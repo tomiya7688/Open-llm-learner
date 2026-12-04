@@ -88,3 +88,5 @@ Presetが前提にする基底モデルは、`base_model` に次を書きます�
 - 利用者は、そのモデルのライセンスに従って使う。
 
 `base_model` はスキーマ（`schemas/model-preset.schema.json`）で定めます。
+
+実装: `tools/strata_adapter/preset_install.py` は、プリセットを検査し、取得先とライセンスを表示します。`--download` を付けた時だけ取得します。既存のファイルは上書きしません。試験は `tools/strata_adapter/test_preset_install.py` にあり、外部通信をしません。

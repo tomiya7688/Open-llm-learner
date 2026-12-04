@@ -1,0 +1,130 @@
+"""プリセットの基底モデルを、利用者の環境へ取得するインストール補助（標準ライブラリのみ）。
+
+使い方:
+  python3 preset_install.py <preset.json> --dest <保存先ディレクトリ>            # 計画とライセンスの表示のみ
+  python3 preset_install.py <preset.json> --dest <保存先ディレクトリ> --download  # 実際に取得する
+
+本プロジェクトは基底モデルを再配布しない。取得元（source）から利用者が取得する。
+設計: docs/design/presets-and-templates.md の「基底モデルとライセンス」
+"""
+
+import argparse
+import json
+import os
+import sys
+import urllib.parse
+import urllib.request
+
+ALLOWED_SCHEMES = {"http", "https"}
+BASE_MODEL_REQUIRED = ("name", "source", "license")
+
+
+class PresetError(Exception):
+    """プリセットの形式が正しくない時の例外。"""
+
+
+# {"責務":{"load_preset":"プリセットのJSONを読み、必要な項目を検査する"},
+#  "処理":["JSONを読む","format と format_version を確かめる","base_model があれば必須項目を確かめる"],
+#  "引数":{"path":"プリセットのJSONファイル"},"戻り値":{"preset":"検査済みの辞書"},
+#  "エラー":{"PresetError":"形式が正しくない"}}
+def load_preset(path):
+    with open(path, encoding="utf-8") as f:
+        try:
+            preset = json.load(f)
+        except json.JSONDecodeError as e:
+            raise PresetError(f"JSONとして読めません: {e}") from e
+    if preset.get("format") != "open-llm-learner.model-preset" or preset.get("format_version") != 1:
+        raise PresetError("モデルプリセットの形式ではありません。")
+    base = preset.get("base_model")
+    if base is not None:
+        missing = [k for k in BASE_MODEL_REQUIRED if not base.get(k)]
+        if missing:
+            raise PresetError(f"base_model に必須項目がありません: {', '.join(missing)}")
+    return preset
+
+
+# {"責務":{"install_plan":"取得先とライセンスを、利用者に見せる計画にまとめる"},
+#  "処理":["基底モデルがなければ取得は不要と返す","取得先のファイル名を決める","ライセンス情報を計画に含める"],
+#  "引数":{"preset":"検査済みのプリセット","dest":"保存先ディレクトリ"},
+#  "戻り値":{"plan":"name, source, license, license_url, target を含む辞書、または None"}}
+def install_plan(preset, dest):
+    base = preset.get("base_model")
+    if not base:
+        return None
+    filename = os.path.basename(urllib.parse.urlparse(base["source"]).path) or "model.bin"
+    return {
+        "name": base["name"],
+        "source": base["source"],
+        "license": base["license"],
+        "license_url": base.get("license_url", ""),
+        "target": os.path.join(dest, filename),
+    }
+
+
+# {"責務":{"license_notice":"利用者に表示するライセンス文を作る"},
+#  "処理":["モデル名・ライセンス名・取得元を並べる","ライセンス本文のURLがあれば添える"],
+#  "引数":{"plan":"install_plan の戻り値"},"戻り値":{"text":"表示用の文字列"}}
+def license_notice(plan):
+    lines = [
+        f"モデル: {plan['name']}",
+        f"ライセンス: {plan['license']}",
+        f"取得元: {plan['source']}",
+    ]
+    if plan["license_url"]:
+        lines.append(f"ライセンス本文: {plan['license_url']}")
+    lines.append("このモデルは、上記のライセンスに従って利用してください。")
+    return "\n".join(lines)
+
+
+# {"責務":{"fetch":"取得元から保存先へファイルを取得する"},
+#  "処理":["取得元のスキームが http か https か確かめる","一時ファイルへ書き、完了後に名前を変える","保存先が既にあれば拒否する"],
+#  "引数":{"source":"取得元URL","target":"保存先のファイルパス","timeout":"秒数"},
+#  "戻り値":{"target":"保存したファイルパス"},"エラー":{"PresetError":"スキームが不正、または保存先が既にある"}}
+def fetch(source, target, timeout=60.0):
+    scheme = urllib.parse.urlparse(source).scheme.lower()
+    if scheme not in ALLOWED_SCHEMES:
+        raise PresetError(f"取得元のスキームは http または https だけです: {scheme or '(なし)'}")
+    if os.path.exists(target):
+        raise PresetError(f"保存先が既にあります（上書きしません）: {target}")
+    os.makedirs(os.path.dirname(os.path.abspath(target)), exist_ok=True)
+    part = target + ".part"
+    with urllib.request.urlopen(source, timeout=timeout) as res, open(part, "wb") as out:
+        while True:
+            chunk = res.read(1024 * 1024)
+            if not chunk:
+                break
+            out.write(chunk)
+    os.replace(part, target)
+    return target
+
+
+# {"責務":{"main":"コマンドとして計画の表示と取得を行う"},
+#  "処理":["引数を読む","プリセットを検査する","計画とライセンスを表示する","--download があれば取得する"],
+#  "引数":{"argv":"コマンドライン引数"},"戻り値":{"code":"終了コード"}}
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="プリセットの基底モデルを取得する（ライセンスを表示）")
+    parser.add_argument("preset")
+    parser.add_argument("--dest", required=True)
+    parser.add_argument("--download", action="store_true")
+    args = parser.parse_args(argv)
+    try:
+        preset = load_preset(args.preset)
+        plan = install_plan(preset, args.dest)
+        if plan is None:
+            print("このプリセットには基底モデルがありません。取得は不要です。")
+            return 0
+        print(license_notice(plan))
+        print(f"保存先: {plan['target']}")
+        if not args.download:
+            print("取得するには --download を付けてください。")
+            return 0
+        fetch(plan["source"], plan["target"])
+        print("取得が完了しました。")
+        return 0
+    except (PresetError, OSError) as e:
+        print(f"エラー: {e}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
