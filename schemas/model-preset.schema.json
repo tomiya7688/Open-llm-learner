@@ -89,6 +89,25 @@
         "license_url": {
           "type": "string",
           "description": "ライセンス本文のURL"
+        },
+        "sha256": {
+          "description": "取得元ファイルのSHA-256。分割ファイルの場合は、取得元と同じ順の配列。取得後に一致を確かめ、違えば取得を失敗させる。",
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{64}$",
+              "description": "取得元の内容のSHA-256（64桁の16進数）"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "pattern": "^[0-9a-fA-F]{64}$",
+                "description": "取得元の内容のSHA-256（64桁の16進数）"
+              }
+            }
+          ]
         }
       },
       "additionalProperties": false

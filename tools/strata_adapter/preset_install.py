@@ -9,6 +9,7 @@
 """
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -78,7 +79,25 @@ def install_plan(preset, dest):
         "targets": targets,
         "license": base["license"],
         "license_url": base.get("license_url", ""),
+        "sha256": hashes_list(base, urls),
     }
+
+
+# {"責務":{"hashes_list":"取得元ごとの期待するSHA-256を、取得元と同じ順の一覧にする"},
+#  "処理":["sha256が無ければ、すべてNoneの一覧を返す","文字列なら1件の時だけ受け入れる","配列なら取得元と同じ件数か確かめる"],
+#  "引数":{"base":"base_model の辞書","urls":"取得元URLの一覧"},
+#  "戻り値":{"hashes":"取得元ごとのSHA-256（無い時はNone）"},"エラー":{"PresetError":"件数が合わない、または形式が違う"}}
+def hashes_list(base, urls):
+    value = base.get("sha256")
+    if value is None:
+        return [None] * len(urls)
+    if isinstance(value, str):
+        if len(urls) != 1:
+            raise PresetError("分割された取得元には、sha256を配列で書いてください")
+        return [value.lower()]
+    if isinstance(value, list) and len(value) == len(urls):
+        return [str(v).lower() for v in value]
+    raise PresetError("sha256は、取得元と同じ件数の配列で書いてください")
 
 
 # {"責務":{"license_notice":"利用者に表示するライセンス文を作る"},
@@ -98,10 +117,12 @@ def license_notice(plan):
 
 
 # {"責務":{"fetch":"取得元から保存先へファイルを取得する"},
-#  "処理":["取得元のスキームが http か https か確かめる","一時ファイルへ書き、完了後に名前を変える","保存先が既にあれば拒否する"],
-#  "引数":{"source":"取得元URL","target":"保存先のファイルパス","timeout":"秒数"},
-#  "戻り値":{"target":"保存したファイルパス"},"エラー":{"PresetError":"スキームが不正、または保存先が既にある"}}
-def fetch(source, target, timeout=60.0):
+#  "処理":["取得元のスキームが http か https か確かめる","一時ファイルへ書きながらSHA-256を計算する",
+#         "期待するSHA-256があれば一致を確かめ、違えば一時ファイルを消して失敗させる","一致後に名前を変える","保存先が既にあれば拒否する"],
+#  "引数":{"source":"取得元URL","target":"保存先のファイルパス","timeout":"秒数","expected_sha256":"期待するSHA-256（任意）"},
+#  "戻り値":{"target":"保存したファイルパス"},
+#  "エラー":{"PresetError":"スキームが不正、保存先が既にある、またはSHA-256が一致しない"}}
+def fetch(source, target, timeout=60.0, expected_sha256=None):
     scheme = urllib.parse.urlparse(source).scheme.lower()
     if scheme not in ALLOWED_SCHEMES:
         raise PresetError(f"取得元のスキームは http または https だけです: {scheme or '(なし)'}")
@@ -109,12 +130,17 @@ def fetch(source, target, timeout=60.0):
         raise PresetError(f"保存先が既にあります（上書きしません）: {target}")
     os.makedirs(os.path.dirname(os.path.abspath(target)), exist_ok=True)
     part = target + ".part"
+    digest = hashlib.sha256()
     with urllib.request.urlopen(source, timeout=timeout) as res, open(part, "wb") as out:
         while True:
             chunk = res.read(1024 * 1024)
             if not chunk:
                 break
             out.write(chunk)
+            digest.update(chunk)
+    if expected_sha256 is not None and digest.hexdigest() != expected_sha256:
+        os.remove(part)  # 壊れた、または違うファイルは残さない
+        raise PresetError(f"SHA-256が一致しません。取得したファイルは消しました: {target}")
     os.replace(part, target)
     return target
 
@@ -143,8 +169,8 @@ def main(argv=None):
         for target in plan["targets"]:
             if os.path.exists(target):
                 raise PresetError(f"保存先が既にあります（上書きしません）: {target}")
-        for url, target in zip(plan["sources"], plan["targets"]):
-            fetch(url, target)
+        for url, target, digest in zip(plan["sources"], plan["targets"], plan["sha256"]):
+            fetch(url, target, expected_sha256=digest)
         print("取得が完了しました。")
         return 0
     except (PresetError, OSError) as e:

@@ -17,6 +17,7 @@
     "name": "Ornith-1.5-35B-A3B（ornith-ai GGUF、Q8_0）",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF/resolve/main/Ornith-1.5-35B-Q8_0.gguf",
     "license": "MIT",
-    "license_url": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF"
+    "license_url": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
+    "sha256": "de46c4baf4b4dd85ea438bb0f757f21c38841a353506579979bba114311658c3"
   }
 }

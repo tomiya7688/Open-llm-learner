@@ -3,6 +3,7 @@
 実行: python3 -m unittest discover -s tools/strata_adapter -v
 """
 
+import hashlib
 import json
 import os
 import tempfile
@@ -139,6 +140,46 @@ class PresetInstallTest(unittest.TestCase):
 
     # {"責務":{"test_fetch_refuses_other_schemes":"http・https以外の取得元を拒否することを確かめる"},
     #  "処理":["file形式の取得元を指定する","PresetErrorが出ることを確かめる"],"引数":{"self":"試験"},"戻り値":{}}
+    # {"責務":{"test_fetch_accepts_matching_sha256":"期待するSHA-256と一致すれば、取得が完了することを確かめる"},
+    #  "処理":["模擬サーバーの内容のSHA-256を求める","その値を期待値にして取得する","保存された内容を確かめる"],"引数":{"self":"試験"},"戻り値":{}}
+    def test_fetch_accepts_matching_sha256(self):
+        expected = hashlib.sha256(b"model-bytes").hexdigest()
+        with tempfile.TemporaryDirectory() as d:
+            target = os.path.join(d, "model.gguf")
+            pi.fetch(self.url, target, expected_sha256=expected)
+            with open(target, "rb") as f:
+                self.assertEqual(f.read(), b"model-bytes")
+
+    # {"責務":{"test_fetch_rejects_wrong_sha256":"期待と違えば失敗し、途中ファイルを残さないことを確かめる"},
+    #  "処理":["違う値を期待して取得する","PresetErrorが出る","保存先も途中ファイルも残らないことを確かめる"],"引数":{"self":"試験"},"戻り値":{}}
+    def test_fetch_rejects_wrong_sha256(self):
+        with tempfile.TemporaryDirectory() as d:
+            target = os.path.join(d, "model.gguf")
+            with self.assertRaises(pi.PresetError):
+                pi.fetch(self.url, target, expected_sha256="0" * 64)
+            self.assertFalse(os.path.exists(target))
+            self.assertFalse(os.path.exists(target + ".part"))
+
+    # {"責務":{"test_hashes_list_shapes":"sha256の書き方（無い・1件・配列・件数違い）を確かめる"},
+    #  "処理":["各形の値で関数を呼ぶ","期待する結果か、エラーになるかを確かめる"],"引数":{"self":"試験"},"戻り値":{}}
+    def test_hashes_list_shapes(self):
+        one, two = ["https://a/x.gguf"], ["https://a/1.gguf", "https://a/2.gguf"]
+        self.assertEqual(pi.hashes_list({}, one), [None])
+        self.assertEqual(pi.hashes_list({"sha256": "AB" * 32}, one), ["ab" * 32])
+        self.assertEqual(pi.hashes_list({"sha256": ["aa", "bb"]}, two), ["aa", "bb"])
+        with self.assertRaises(pi.PresetError):
+            pi.hashes_list({"sha256": "aa"}, two)
+        with self.assertRaises(pi.PresetError):
+            pi.hashes_list({"sha256": ["aa"]}, two)
+
+    # {"責務":{"test_plan_carries_hashes":"計画に、取得元と同じ順のSHA-256が入ることを確かめる"},
+    #  "処理":["分割のプリセットで計画を作る","sha256の一覧が取得元と同じ件数で入ることを確かめる"],"引数":{"self":"試験"},"戻り値":{}}
+    def test_plan_carries_hashes(self):
+        base = {"name": "n", "source": ["https://a/1.gguf", "https://a/2.gguf"], "license": "MIT",
+                "sha256": ["aa", "bb"]}
+        plan = pi.install_plan(_preset(base), "/tmp/x")
+        self.assertEqual(plan["sha256"], ["aa", "bb"])
+
     def test_fetch_refuses_other_schemes(self):
         with tempfile.TemporaryDirectory() as d:
             with self.assertRaises(pi.PresetError):
