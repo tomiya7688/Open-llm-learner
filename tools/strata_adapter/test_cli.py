@@ -56,6 +56,17 @@ class CliTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("こんにちは", out)
 
+    # {"責務":{"test_empty_reply_gives_guidance":"本文が空の時、上限を上げる案内を出して終了コード1になることを確かめる"},
+    #  "処理":["本文が空になる要求でchatを実行する","終了コード1と案内の文言を確かめる"],"引数":{"self":"試験"},"戻り値":{}}
+    def test_empty_reply_gives_guidance(self):
+        err = io.StringIO()
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(err):
+            code = cli.main(["chat", "empty", "--url", self.url, "--max-tokens", "8"])
+        self.assertEqual(code, 1)
+        self.assertIn("--max-tokens", err.getvalue())
+        self.assertEqual(buf.getvalue(), "", "空の本文を標準出力に出してはいけません")
+
     # {"責務":{"test_status_fails_cleanly_when_down":"Strataが起動していない時に終了コード1で止まることを確かめる"},
     #  "処理":["閉じた接続先でstatusを実行する","終了コード1を確かめる"],"引数":{"self":"試験"},"戻り値":{}}
     def test_status_fails_cleanly_when_down(self):

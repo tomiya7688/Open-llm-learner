@@ -48,6 +48,10 @@ class _FakeStrata(BaseHTTPRequestHandler):
         if body.get("messages") and body["messages"][0].get("content") == "broken":
             self._send(200, {"unexpected": True})
             return
+        if body.get("messages") and body["messages"][0].get("content") == "empty":
+            # 推論モデルが思考に上限を使い切った時の模擬（本文が空）
+            self._send(200, {"choices": [{"message": {"role": "assistant", "content": ""}}]})
+            return
         self._send(200, {"choices": [{"message": {"role": "assistant", "content": "こんにちは"}}]})
 
     # {"責務":{"_send":"JSONの応答を書き出す"},
