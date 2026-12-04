@@ -38,15 +38,16 @@
 6. **生成を試す。**
 
    ```text
-   python3 tools/strata_adapter/cli.py chat "こんにちは" --max-tokens 64
+   python3 tools/strata_adapter/cli.py chat "こんにちは" --max-tokens 512
    ```
 
 ## 確認した内容（2026-12-04、CPU環境）
 
-- Strata（`strata serve`、Inkling-2-Mini SQ-10、CPU）を起動し、`status` で `状態: ok` を確認しました。
-- `chat "こんにちは…" --max-tokens 64` で応答を受け取りました（速度は確認対象外）。
-- 注意: `status` の `モデル:` は `qwen3.8-flash-next` と表示されました。実際に読み込んだのは Inkling-2-Mini です。表示名の出所は未確認です。
-- 注意: Inkling の起動には、トークナイザの `vocab.json` が必要です。`tokenizer.json` と `chat_template.jinja` から `vocab.json` を作る変換は、Strataの変換処理を使って作りました。
+- Strata（`strata serve`、Inkling-2-Mini SQ-10、CPU）を起動し、`status` で `状態: ok` と `モデル: inkling-2-mini` を確認しました。
+- `chat "一言で挨拶してください。" --max-tokens 512` で「こんにちは。」の応答を受け取りました。
+- `--max-tokens` が小さいと、Inkling は思考に上限を使い切って本文が空になります。その時は Strata が上限を上げるよう案内します（512で確認）。
+- Inkling の起動には、トークナイザの `vocab.json` が必要です。`tokenizer.json` と `chat_template.jinja` から変換して作りました（手順は未整理）。
+- `モデル:` の名前は、Strataの実行設定 `model_name` で決まります。未指定だと既定名 `qwen3.8-flash-next` になるため、Inkling では `inkling-2-mini` を設定しました。
 
 ## 確認していないこと
 
