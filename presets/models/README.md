@@ -22,3 +22,13 @@
 
 - `recipe` は `runtime-reference`（学習を含まない参照用）。このレシピは、まだ `model-recipes` に定義していない。
 - Q8_0は大きいファイルです。Qwen3.8-Flash-Nextの125BモデルのQ8_0は、特に大きいです（取得前に保存容量を確認してください）。
+
+## 検査
+
+プリセットは、対応するJSON Schemaで検査します。
+
+```text
+python3 tools/validate_presets.py
+```
+
+CIでも同じ検査を行います。接尾辞 `.model-preset.json` は `schemas/model-preset.schema.json`、`.agent-preset.json` は `schemas/agent-preset.schema.json` を使います。
