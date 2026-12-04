@@ -51,6 +51,13 @@
 - Inkling の起動には、トークナイザの `vocab.json` が必要です。`tokenizer.json` と `chat_template.jinja` から変換して作りました（手順は未整理）。
 - `モデル:` の名前は、Strataの実行設定 `model_name` で決まります。未指定だと既定名 `qwen3.8-flash-next` になるため、Inkling では `inkling-2-mini` を設定しました。
 
+## 別のランタイムでの確認（2026-12-04、llama.cpp、CPU）
+
+- Strataのこの環境には、GGUFを配信するサーバのビルド定義がないため、Ornith-1.5-35B-A3B（Q8_0、約37GB）は llama.cpp の `llama-server`（CPU）で動かしました。Strataでの確認ではありません。
+- `preset-install --download` で、プリセットの取得（約37GB）を最後まで行い、`.part` からの改名まで確かめました。
+- `status` は `状態: ok` を返しました。`chat` は、推論モデルの思考で本文が空になる例があり、導入機は「上限を大きくして再試行してください」と案内するようにしました（1024で本文「こんにちは！」を確認）。
+- 数えるAPI（`/v1/messages/count_tokens`）の有無にかかわらず、送信の前確認は成り立ちます。
+
 ## 確認していないこと
 
 - 他のモデル（GGUF系のプリセット）での起動と生成。

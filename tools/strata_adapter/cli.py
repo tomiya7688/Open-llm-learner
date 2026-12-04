@@ -60,6 +60,10 @@ def cmd_chat(args):
     except (StrataUnavailable, StrataError) as e:
         print(f"エラー: {e}", file=sys.stderr)
         return 1
+    if not text.strip():
+        # 推論モデルは、思考に上限を使い切ると本文が空になる
+        print("本文が空でした。思考に出力の上限を使い切った可能性があります。--max-tokens を大きくして再試行してください。", file=sys.stderr)
+        return 1
     print(text)
     return 0
 
