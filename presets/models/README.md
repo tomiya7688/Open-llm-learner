@@ -32,3 +32,15 @@ python3 tools/validate_presets.py
 ```
 
 CIでも同じ検査を行います。接尾辞 `.model-preset.json` は `schemas/model-preset.schema.json`、`.agent-preset.json` は `schemas/agent-preset.schema.json` を使います。
+
+## 取得サイズ（2026-12-04に確認）
+
+取得の前に、ディスクの空き容量を確かめてください。取得元のHTTPヘッダーから読んだ大きさです。
+
+| プリセット | 取得する大きさ |
+| --- | --- |
+| Ornith-1.5-35B-A3B（Q8_0） | 約37GB（1ファイル） |
+| Qwen3.6-35B-A3B（Q8_0） | 約36GB（1ファイル） |
+| Qwen3.8-Flash-Next（Q8_0） | 約190GB（6分割。1分割あたり約34〜54GB） |
+
+Qwen3.8-Flash-Next は、取得の大きさが大きいため、大きな空き容量のある環境で行ってください。
