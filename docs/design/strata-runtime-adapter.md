@@ -90,5 +90,6 @@ APIキーは環境変数 `STRATA_API_KEY` から読み、ファイルには保�
 
 - 決めたこと（2026-12-04）: 導入機はStrataの版を取得しない。`/health` と `/v1/models` に版の情報が無いため。版は利用者が `strata --version` で確認し、不具合の報告に添える。動作を確かめた版は 0.2.25（build 0.1.73）のみ。
 - `.strata` 形式のモデルを、導入機の対象にするかどうか。導入機は接続先のStrataが読み込んだモデルを使うだけなので、形式は問わない。2026-12-04の確認では Inkling-2-Mini（`.strata`）で接続できた。
+- GGUFモデルをStrataで動かすこと（2026-12-04に確認）: Strataのソースには、Linux向けGGUF実行ファイル `strata` のCPU用ビルド定義がない。GGUF用の `strata` は、macOS（Metal）とIntel（SYCL）のCMakeにあり、Linux向けのCUDA・HIPは配布スクリプトで作る。そのため、この環境でStrataを使ってGGUFを動かすことはできなかった。Ornithの確認は llama.cpp（CPU）で行った。
 - 画像入力（任意機能）を対象にするかどうか。第一版では対象外とする。
 - 公開情報の一部は抽出要約に基づく。Strataの最新の仕様は、実装前に公式文書で確認する。
