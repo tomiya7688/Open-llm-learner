@@ -6,7 +6,7 @@
 
 - 状態: 採用
 - 日付: 2026-12-04（記録日。元の合意日は未記録）
-- 関連: [Architecture §5](../../architecture.md)、[小型用途特化モデル戦略](../small-model-strategy.md)
+- 関連: [Architecture §5](../../architecture-outputs-and-official-mods.md)、[小型用途特化モデル戦略](../small-model-strategy.md)
 
 ## 背景
 

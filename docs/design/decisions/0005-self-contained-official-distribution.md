@@ -6,7 +6,7 @@
 
 - 状態: 採用
 - 日付: 2026-12-04（記録日。元の合意日は未記録）
-- 関連: [Architecture §10](../../architecture.md)、[MOD Package v1](../../mod-package-v1.md)
+- 関連: [Architecture §10](../../architecture-distribution-and-protocol.md)、[MOD Package v1](../../mod-package-v1.md)
 
 ## 背景
 

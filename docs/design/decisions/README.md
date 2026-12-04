@@ -16,10 +16,10 @@
 | --- | --- | --- | --- |
 | [ADR-0001](0001-core-flow-execution-only.md) | Coreはフロー実行だけを担う | 採用 | [Architecture](../../architecture.md) |
 | [ADR-0002](0002-official-features-are-ordinary-mods.md) | 公式機能も通常のMODとして提供する | 採用 | [Architecture](../../architecture.md) |
-| [ADR-0003](0003-separate-weight-and-ai-package-generation.md) | 重み生成とAIパッケージ生成を別ワークフローにする | 採用 | [製品の方向性](../product-direction.md) |
-| [ADR-0004](0004-no-architecture-size-limit.md) | アーキテクチャでモデルサイズを制限しない | 採用 | [Architecture](../../architecture.md) |
-| [ADR-0005](0005-self-contained-official-distribution.md) | 公式配布は自己完結させ、システムPythonを前提にしない | 採用 | [Architecture](../../architecture.md) |
-| [ADR-0006](0006-go-core-and-stdio-json-protocol.md) | CoreはGoで実装し、MODとはstdio・JSONで通信する | 採用 | [MOD Protocol v1](../../mod-protocol-v1.md) |
+| [ADR-0003](0003-separate-weight-and-ai-package-generation.md) | 重み生成とAIパッケージ生成を別ワークフローにする | 採用 | [Architecture §4](../../architecture-outputs-and-official-mods.md) |
+| [ADR-0004](0004-no-architecture-size-limit.md) | アーキテクチャでモデルサイズを制限しない | 採用 | [Architecture §5](../../architecture-outputs-and-official-mods.md) |
+| [ADR-0005](0005-self-contained-official-distribution.md) | 公式配布は自己完結させ、システムPythonを前提にしない | 採用 | [Architecture §10](../../architecture-distribution-and-protocol.md) |
+| [ADR-0006](0006-go-core-and-stdio-json-protocol.md) | CoreはGoで実装し、MODとはstdio・JSONで通信する | 採用 | [Architecture §11](../../architecture-distribution-and-protocol.md) |
 | [ADR-0007](0007-task-first-not-llm-first.md) | LLM専用ではなく、Taskから始めてモデルを作る | 採用 | [製品の方向性](../product-direction.md) |
 
 ## 注意

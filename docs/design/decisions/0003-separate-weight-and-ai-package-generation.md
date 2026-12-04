@@ -6,7 +6,7 @@
 
 - 状態: 採用
 - 日付: 2026-12-04（記録日。元の合意日は未記録）
-- 関連: [Architecture §4](../../architecture.md)、[製品の方向性 §7](../product-direction.md)、[Runtime Export草案](../../runtime-export-v1-draft.md)
+- 関連: [Architecture §4](../../architecture-outputs-and-official-mods.md)、[製品の方向性 §7](../product-direction.md)、[Runtime Export草案](../../runtime-export-v1-draft.md)
 
 ## 背景
 
