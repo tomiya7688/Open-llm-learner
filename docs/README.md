@@ -71,6 +71,7 @@
 | 複数Modelの組み合わせ | 複数Modelを組み合わせる方法 | [複数Modelの組み合わせ](design/model-composition.md) | 設計中 | 2026-12-04 |
 | サイズと資源予算 | RAM/VRAM/遅延などの資源予算 | [Model Size / Resource Budget](design/model-size-and-budget.md) | 設計中 | 2026-12-04 |
 | 容量軽量化 | 学習・配布・実行で使う軽量化手法と投入段階 | [容量軽量化の手法と投入段階](design/footprint-reduction-methods.md) | 設計中 | 2026-12-04 |
+| GGUF量子化 | 配布段階で水準を選び、品質と容量を並べて確認する | [GGUF量子化の配布設定](design/gguf-quantization-distribution.md) | ドラフト | 2026-12-04 |
 | Strata連携 | Strataへ接続する導入機の範囲・権限・試験 | [Strata連携Runtime MOD（導入機）](design/strata-runtime-adapter.md) | 設計中 | 2026-12-04 |
 | 評価 | 学習後の評価設計 | [Evaluation](design/evaluation.md) | 設計中 | 2026-12-04 |
 | 成果物の寿命 | Model Artifactの生成から廃棄まで | [Model Artifact Lifecycle](design/model-artifact-lifecycle.md) | 設計中 | 2026-12-04 |

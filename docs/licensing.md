@@ -25,4 +25,4 @@ This project documentation is not legal advice.
 
 ## External runtimes
 
-Open LLM Learner may connect to external runtimes such as Strata through a connector MOD. The connector code is project-owned and is licensed under the Apache License 2.0. The external runtime is not bundled with Open LLM Learner. Users install it themselves and follow its own license, for example the MIT License for Strata. Models used through a runtime remain subject to their own license terms, which the user must check.
+Open LLM Learner may connect to external runtimes such as Strata through a connector MOD. The connector code is project-owned and is licensed under the Apache License 2.0. The external runtime is not bundled with Open LLM Learner. Users install it themselves and follow its own license, which must be checked on the runtime's official page (the Strata engine's license was not stated on the pages checked on 2026-12-04). Models used through a runtime remain subject to their own license terms, which the user must check.

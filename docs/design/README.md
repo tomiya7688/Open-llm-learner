@@ -58,6 +58,7 @@ Weight Export / Runtime Export / AI Package
 - [Model Size / Resource Budget](model-size-and-budget.md)
 - [容量軽量化の手法と投入段階](footprint-reduction-methods.md)
 - [Strata連携Runtime MOD（導入機）](strata-runtime-adapter.md)
+- [GGUF量子化の配布設定](gguf-quantization-distribution.md)
 
 ## 2. Model Builder
 

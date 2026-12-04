@@ -28,7 +28,7 @@ Status: **draft**
 | 剪定と再学習 | Parameter数（構造ごと削る） | 学習 | [反復Prune / Retrain](iterative-prune-retrain.md) |
 | 容量の再配分 | 同じ予算の中で、役立つ容量へ配分 | 学習 | [Capacity Recycling](capacity-recycling.md) |
 | Tokenizer・語彙の縮小 | Embeddingの容量 | 学習（Tokenizer設計時） | [Tokenizer](tokenizer-and-text-representation.md) |
-| 量子化（学習後） | 保存容量とRAM/VRAM | 配布（Weight Export / Runtime Export） | [Model Artifact Lifecycle](model-artifact-lifecycle.md) |
+| 量子化（学習後） | 保存容量とRAM/VRAM | 配布（Weight Export / Runtime Export） | [GGUF量子化の配布設定](gguf-quantization-distribution.md) |
 | KV Cacheの量子化 | 推論時のメモリ | 実行（Runtime設定） | [Runtime Capability Contract](runtime-capability-contracts.md) |
 | MoE Expert の入れ替え・mmap読み込み | RAM/VRAMに常駐させる量 | 実行（Runtime） | [低メモリ・ストリーミング](../low-memory-streaming-runtime.md) |
 | レイヤー単位のストリーミング | 同時に読み込む層の量 | 実行（Runtime） | [低メモリ・ストリーミング](../low-memory-streaming-runtime.md) |
