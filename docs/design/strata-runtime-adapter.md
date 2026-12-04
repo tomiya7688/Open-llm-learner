@@ -66,6 +66,14 @@ Strataが提供するAnthropic互換の `POST /v1/messages` は、第一版で�
 
 通信部分の実装は `tools/strata_adapter/strata_client.py`、試験は `tools/strata_adapter/test_strata_client.py` にあります。実行は `python3 -m unittest discover -s tools/strata_adapter -v` です。
 
+利用者の入口は `tools/strata_adapter/cli.py` です。次のサブコマンドがあります。
+
+- `status`: Strataの起動確認とモデル一覧。
+- `chat`: 質問を送り、生成結果を表示。
+- `preset-install`: プリセットの基底モデルの計画とライセンスを表示。`--download` を付けた時だけ取得。
+
+APIキーは環境変数 `STRATA_API_KEY` から読み、ファイルには保存しません。
+
 | 試験 | 方法 | Strataが必要か |
 | --- | --- | --- |
 | 接続と応答の形式 | モックサーバーで `/health`、`/v1/models`、`/v1/chat/completions` を再現する | 不要 |
