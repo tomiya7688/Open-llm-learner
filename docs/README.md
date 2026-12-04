@@ -31,6 +31,7 @@
 | [マイルストーン](milestones.md) | v0.1からv1.0までの到達条件 |
 | [ライセンス・第三者コンテンツ](licensing.md) | ライセンス方針と第三者コンテンツの扱い |
 | [命名・リポジトリ名](design/naming.md) | プロジェクト名と命名の方針 |
+| [判断記録（ADR）](design/decisions/README.md) | 重要な設計判断と却下案 |
 
 ## 機能別設計
 
@@ -106,7 +107,7 @@ Core・MOD・保存形式など、機械的に扱う仕様です。ドラフト�
 
 ## 判断記録
 
-- 判断記録（ADR）は `design/` 配下の該当文書に理由を残す。1判断1ファイルへの分割は、判断が増えた時点で `decisions/` を作って行う（[ADRテンプレート](../.claude/cloud-rules/ADR_TEMPLATE.md)）。
+- [判断記録（ADR）の一覧](design/decisions/README.md)。1判断1ファイルで、理由・却下案・置換関係を残す（[ADRテンプレート](../.claude/cloud-rules/ADR_TEMPLATE.md)）。
 
 ## 検証
 
