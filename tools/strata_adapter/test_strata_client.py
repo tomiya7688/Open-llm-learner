@@ -8,7 +8,7 @@ import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from strata_client import StrataClient, StrataError, StrataUnavailable, endpoint_warnings
+from strata_client import ContextTooLong, StrataClient, StrataError, StrataUnavailable, endpoint_warnings
 
 
 class _FakeStrata(BaseHTTPRequestHandler):
@@ -19,7 +19,7 @@ class _FakeStrata(BaseHTTPRequestHandler):
     #  "引数":{},"戻り値":{}}
     def do_GET(self):
         if self.path == "/health":
-            self._send(200, {"status": "ok"})
+            self._send(200, {"status": "ok", "max_context": 4096})
         elif self.path == "/v1/models":
             self._send(200, {"data": [{"id": "strata"}]})
         else:
@@ -32,6 +32,16 @@ class _FakeStrata(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length", 0))
         body = json.loads(self.rfile.read(length).decode("utf-8"))
         self.server.last_request = {"path": self.path, "body": body, "auth": self.headers.get("Authorization")}
+        if self.path == "/v1/messages/count_tokens":
+            content = body["messages"][0].get("content")
+            if content == "nocount":  # 古いStrataを模す：数えるAPIが無い
+                self._send(404, {"error": "not found"})
+            elif content == "long":  # コンテキストの上限を超える入力
+                self._send(200, {"input_tokens": 5000})
+            else:
+                self._send(200, {"input_tokens": 10})
+            return
+        self.server.chat_count = getattr(self.server, "chat_count", 0) + 1
         if body.get("messages") and body["messages"][0].get("content") == "fail":
             self._send(500, {"error": "boom"})
             return
@@ -79,7 +89,7 @@ class StrataClientTest(unittest.TestCase):
     #  "処理":["healthを呼ぶ","list_modelsを呼ぶ","戻り値を確かめる"],"引数":{"self":"試験"},"戻り値":{}}
     def test_health_and_models(self):
         client = StrataClient(self.url)
-        self.assertEqual(client.health(), {"status": "ok"})
+        self.assertEqual(client.health(), {"status": "ok", "max_context": 4096})
         self.assertEqual(client.list_models(), [{"id": "strata"}])
 
     # {"責務":{"test_chat_returns_text":"チャットの本文を取り出せることを確かめる"},
@@ -91,6 +101,29 @@ class StrataClientTest(unittest.TestCase):
         req = self.server.last_request
         self.assertEqual(req["path"], "/v1/chat/completions")
         self.assertEqual(req["body"]["max_tokens"], 16)
+
+    # {"責務":{"test_context_overflow_is_refused_before_sending":"上限を超える入力は、Strataへ送る前に拒否されることを確かめる"},
+    #  "処理":["上限を超える入力でchatを呼ぶ","ContextTooLongが出ることを確かめる","生成要求が送られていないことを確かめる"],
+    #  "引数":{"self":"試験"},"戻り値":{}}
+    def test_context_overflow_is_refused_before_sending(self):
+        client = StrataClient(self.url)
+        before = getattr(self.server, "chat_count", 0)
+        with self.assertRaises(ContextTooLong) as cm:
+            client.chat([{"role": "user", "content": "long"}], max_tokens=100)
+        self.assertEqual(cm.exception.input_tokens, 5000)
+        self.assertEqual(getattr(self.server, "chat_count", 0), before, "上限超過の要求が送られてしまいました")
+
+    # {"責務":{"test_within_limit_is_sent":"上限内の入力は送られることを確かめる"},
+    #  "処理":["上限内の入力でchatを呼ぶ","本文が返ることを確かめる"],"引数":{"self":"試験"},"戻り値":{}}
+    def test_within_limit_is_sent(self):
+        client = StrataClient(self.url)
+        self.assertEqual(client.chat([{"role": "user", "content": "hi"}], max_tokens=100), "こんにちは")
+
+    # {"責務":{"test_old_strata_without_count_is_allowed":"数えるAPIが無い古いStrataでは、確認を飛ばして送れることを確かめる"},
+    #  "処理":["数えるAPIが404のままchatを呼ぶ","本文が返ることを確かめる"],"引数":{"self":"試験"},"戻り値":{}}
+    def test_old_strata_without_count_is_allowed(self):
+        client = StrataClient(self.url)
+        self.assertEqual(client.chat([{"role": "user", "content": "nocount"}], max_tokens=100), "こんにちは")
 
     # {"責務":{"test_api_key_is_sent_as_bearer":"APIキーが認証ヘッダーとして送られることを確かめる"},
     #  "処理":["APIキー付きでchatを呼ぶ","送られたヘッダーを確かめる"],"引数":{"self":"試験"},"戻り値":{}}

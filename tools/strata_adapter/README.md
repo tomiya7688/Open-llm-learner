@@ -46,6 +46,8 @@
 - Strata（`strata serve`、Inkling-2-Mini SQ-10、CPU）を起動し、`status` で `状態: ok` と `モデル: inkling-2-mini` を確認しました。
 - `chat "一言で挨拶してください。" --max-tokens 512` で「こんにちは。」の応答を受け取りました。
 - `--max-tokens` が小さいと、Inkling は思考に上限を使い切って本文が空になります。その時は Strata が上限を上げるよう案内します（512で確認）。
+- 入力と出力の合計が、Strataのコンテキスト上限を超える時は、送る前に止めて「送信していません」と表示します。
+- 応答が時間内に返らない時は、「時間内に返りませんでした」と表示します。CPU実行は生成に時間がかかるため、`--timeout`（既定600秒）で長さを変えられます。
 - Inkling の起動には、トークナイザの `vocab.json` が必要です。`tokenizer.json` と `chat_template.jinja` から変換して作りました（手順は未整理）。
 - `モデル:` の名前は、Strataの実行設定 `model_name` で決まります。未指定だと既定名 `qwen3.8-flash-next` になるため、Inkling では `inkling-2-mini` を設定しました。
 
