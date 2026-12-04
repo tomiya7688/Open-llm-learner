@@ -56,6 +56,8 @@ Weight Export / Runtime Export / AI Package
 - [反復Prune / Retrain](iterative-prune-retrain.md)
 - [Capacity Recycling / Structural Reallocation](capacity-recycling.md)
 - [Model Size / Resource Budget](model-size-and-budget.md)
+- [容量軽量化の手法と投入段階](footprint-reduction-methods.md)
+- [Strata連携Runtime MOD（導入機）](strata-runtime-adapter.md)
 
 ## 2. Model Builder
 

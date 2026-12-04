@@ -21,6 +21,8 @@
 | [ADR-0005](0005-self-contained-official-distribution.md) | 公式配布は自己完結させ、システムPythonを前提にしない | 採用 | [Architecture §10](../../architecture-distribution-and-protocol.md) |
 | [ADR-0006](0006-go-core-and-stdio-json-protocol.md) | CoreはGoで実装し、MODとはstdio・JSONで通信する | 採用 | [Architecture §11](../../architecture-distribution-and-protocol.md) |
 | [ADR-0007](0007-task-first-not-llm-first.md) | LLM専用ではなく、Taskから始めてモデルを作る | 採用 | [製品の方向性](../product-direction.md) |
+| [ADR-0008](0008-strata-as-external-runtime-mod.md) | Strataは同梱せず、連携用のRuntime MODを本プロジェクトが持つ | 採用 | [Strata連携Runtime MOD](../strata-runtime-adapter.md) |
+| [ADR-0009](0009-footprint-reduction-as-standard-stage.md) | 容量軽量化を学習と配布の標準段階に入れる | 採用 | [容量軽量化の手法](../footprint-reduction-methods.md) |
 
 ## 注意
 
