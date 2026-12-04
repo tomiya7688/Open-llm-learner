@@ -41,9 +41,17 @@
    python3 tools/strata_adapter/cli.py chat "こんにちは" --max-tokens 64
    ```
 
+## 確認した内容（2026-12-04、CPU環境）
+
+- Strata（`strata serve`、Inkling-2-Mini SQ-10、CPU）を起動し、`status` で `状態: ok` を確認しました。
+- `chat "こんにちは…" --max-tokens 64` で応答を受け取りました（速度は確認対象外）。
+- 注意: `status` の `モデル:` は `qwen3.8-flash-next` と表示されました。実際に読み込んだのは Inkling-2-Mini です。表示名の出所は未確認です。
+- 注意: Inkling の起動には、トークナイザの `vocab.json` が必要です。`tokenizer.json` と `chat_template.jinja` から `vocab.json` を作る変換は、Strataの変換処理を使って作りました。
+
 ## 確認していないこと
 
-- 実際のStrataとの接続、モデルの読み込み、生成の結果は、この文書の作成時点では確かめていません。上の手順で確かめてください。
+- 他のモデル（GGUF系のプリセット）での起動と生成。
+- 利用者の環境（GPU、別OS）での動作。
 - 手順が合わない時は、表示された文言と、Strataのバージョンを控えて報告してください。
 
 ## 試験（開発者向け）
