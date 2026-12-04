@@ -50,6 +50,36 @@
     "metadata": {
       "type": "object",
       "additionalProperties": true
+    },
+    "base_model": {
+      "type": "object",
+      "description": "プリセットが前提にする基底モデル。本プロジェクトは再配布せず、取得元（source）から利用者が取得する。license は利用者への表示用。",
+      "required": [
+        "name",
+        "source",
+        "license"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "description": "取得元のURLまたは識別子"
+        },
+        "license": {
+          "type": "string",
+          "minLength": 1,
+          "description": "ライセンス名（例: Apache-2.0、MIT）"
+        },
+        "license_url": {
+          "type": "string",
+          "description": "ライセンス本文のURL"
+        }
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": false
