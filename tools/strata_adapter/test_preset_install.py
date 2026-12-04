@@ -76,8 +76,24 @@ class PresetInstallTest(unittest.TestCase):
         preset = pi.load_preset(self._write_preset(_preset(base)))
         plan = pi.install_plan(preset, "/tmp/unused-dest")
         self.assertEqual(plan["license"], "Apache-2.0")
-        self.assertTrue(plan["target"].endswith("model.gguf"))
+        self.assertTrue(plan["targets"][0].endswith("model.gguf"))
         self.assertIn("Apache-2.0", pi.license_notice(plan))
+
+    # {"責務":{"test_shards_make_one_target_each":"分割ファイルの取得元ごとに保存先が作られることを確かめる"},
+    #  "処理":["2つのURLを持つプリセットから計画を作る","保存先が2件あり、ファイル名が一致することを確かめる"],
+    #  "引数":{"self":"試験"},"戻り値":{}}
+    def test_shards_make_one_target_each(self):
+        base = {"name": "m", "source": [self.url, self.url.replace("model.gguf", "model-2.gguf")], "license": "MIT"}
+        preset = pi.load_preset(self._write_preset(_preset(base)))
+        plan = pi.install_plan(preset, "/tmp/unused-dest")
+        self.assertEqual(len(plan["targets"]), 2)
+        self.assertTrue(plan["targets"][1].endswith("model-2.gguf"))
+
+    # {"責務":{"test_empty_source_list_is_rejected"},"処理":["空の配列のプリセットを読む","PresetErrorが出ることを確かめる"],"引数":{"self":"試験"},"戻り値":{}}
+    def test_empty_source_list_is_rejected(self):
+        path = self._write_preset(_preset({"name": "m", "source": [], "license": "MIT"}))
+        with self.assertRaises(pi.PresetError):
+            pi.load_preset(path)
 
     # {"責務":{"test_no_base_model_means_no_plan":"基底モデルがない時は取得計画がないことを確かめる"},
     #  "処理":["基底モデルのないプリセットから計画を作る","Noneになることを確かめる"],"引数":{"self":"試験"},"戻り値":{}}
@@ -106,6 +122,20 @@ class PresetInstallTest(unittest.TestCase):
                 pi.fetch(self.url, target)
             with open(target, "rb") as f:
                 self.assertEqual(f.read(), b"keep")
+
+    # {"責務":{"test_main_downloads_all_shards":"--download で分割ファイルがすべて保存されることを確かめる"},
+    #  "処理":["2つのURLのプリセットを作る","--downloadで実行する","両方のファイルが保存されたことを確かめる"],
+    #  "引数":{"self":"試験"},"戻り値":{}}
+    def test_main_downloads_all_shards(self):
+        base = {"name": "m", "source": [self.url, self.url.replace("model.gguf", "model-2.gguf")], "license": "MIT"}
+        ppath = self._write_preset(_preset(base))
+        with tempfile.TemporaryDirectory() as d:
+            import io, contextlib
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = pi.main([ppath, "--dest", d, "--download"])
+            self.assertEqual(code, 0)
+            self.assertTrue(os.path.exists(os.path.join(d, "model.gguf")))
+            self.assertTrue(os.path.exists(os.path.join(d, "model-2.gguf")))
 
     # {"責務":{"test_fetch_refuses_other_schemes":"http・https以外の取得元を拒否することを確かめる"},
     #  "処理":["file形式の取得元を指定する","PresetErrorが出ることを確かめる"],"引数":{"self":"試験"},"戻り値":{}}

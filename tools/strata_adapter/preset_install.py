@@ -40,24 +40,44 @@ def load_preset(path):
         missing = [k for k in BASE_MODEL_REQUIRED if not base.get(k)]
         if missing:
             raise PresetError(f"base_model に必須項目がありません: {', '.join(missing)}")
+        sources_list(base)
     return preset
 
 
+# {"責務":{"sources_list":"取得元を、URLの一覧として取り出す"},
+#  "処理":["文字列なら1件の一覧にする","配列ならそのまま使う","空やURL以外の型は拒否する"],
+#  "引数":{"base":"base_model の辞書"},"戻り値":{"urls":"取得元URLの一覧"},
+#  "エラー":{"PresetError":"取得元の形式が正しくない"}}
+def sources_list(base):
+    src = base["source"]
+    if isinstance(src, str):
+        urls = [src]
+    elif isinstance(src, list) and src and all(isinstance(u, str) and u for u in src):
+        urls = list(src)
+    else:
+        raise PresetError("base_model.source は、URLの文字列か、1件以上のURL文字列の配列にしてください。")
+    return urls
+
+
 # {"責務":{"install_plan":"取得先とライセンスを、利用者に見せる計画にまとめる"},
-#  "処理":["基底モデルがなければ取得は不要と返す","取得先のファイル名を決める","ライセンス情報を計画に含める"],
+#  "処理":["基底モデルがなければ取得は不要と返す","取得先ごとに保存ファイル名を決める","ライセンス情報を計画に含める"],
 #  "引数":{"preset":"検査済みのプリセット","dest":"保存先ディレクトリ"},
-#  "戻り値":{"plan":"name, source, license, license_url, target を含む辞書、または None"}}
+#  "戻り値":{"plan":"name, sources, targets, license, license_url を含む辞書、または None"}}
 def install_plan(preset, dest):
     base = preset.get("base_model")
     if not base:
         return None
-    filename = os.path.basename(urllib.parse.urlparse(base["source"]).path) or "model.bin"
+    urls = sources_list(base)
+    targets = []
+    for url in urls:
+        filename = os.path.basename(urllib.parse.urlparse(url).path) or "model.bin"
+        targets.append(os.path.join(dest, filename))
     return {
         "name": base["name"],
-        "source": base["source"],
+        "sources": urls,
+        "targets": targets,
         "license": base["license"],
         "license_url": base.get("license_url", ""),
-        "target": os.path.join(dest, filename),
     }
 
 
@@ -68,8 +88,9 @@ def license_notice(plan):
     lines = [
         f"モデル: {plan['name']}",
         f"ライセンス: {plan['license']}",
-        f"取得元: {plan['source']}",
     ]
+    for url in plan["sources"]:
+        lines.append(f"取得元: {url}")
     if plan["license_url"]:
         lines.append(f"ライセンス本文: {plan['license_url']}")
     lines.append("このモデルは、上記のライセンスに従って利用してください。")
@@ -114,11 +135,16 @@ def main(argv=None):
             print("このプリセットには基底モデルがありません。取得は不要です。")
             return 0
         print(license_notice(plan))
-        print(f"保存先: {plan['target']}")
+        for target in plan["targets"]:
+            print(f"保存先: {target}")
         if not args.download:
             print("取得するには --download を付けてください。")
             return 0
-        fetch(plan["source"], plan["target"])
+        for target in plan["targets"]:
+            if os.path.exists(target):
+                raise PresetError(f"保存先が既にあります（上書きしません）: {target}")
+        for url, target in zip(plan["sources"], plan["targets"]):
+            fetch(url, target)
         print("取得が完了しました。")
         return 0
     except (PresetError, OSError) as e:

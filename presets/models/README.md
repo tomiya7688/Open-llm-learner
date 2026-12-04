@@ -12,12 +12,13 @@
 | --- | --- | --- | --- | --- |
 | `qwen3.6-35b-a3b-gguf-q8.model-preset.json` | Qwen3.6-35B-A3B（unsloth GGUF、Q8_0） | huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF | Apache-2.0 | 公開APIのタグ |
 | `ornith-1.5-35b-a3b-gguf-q8.model-preset.json` | Ornith-1.5-35B-A3B（ornith-ai GGUF、Q8_0） | huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF | MIT | 公開APIのタグ |
+| `qwen3.8-flash-next-gguf-q8.model-preset.json` | Qwen3.8-Flash-Next（unsloth GGUF、Q8_0、6ファイル） | huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF | qwen-community-1.0（独自ライセンス） | 公開APIのタグ |
 
-## 見送ったもの
+## 取得元が複数ファイルの場合
 
-- **Qwen3.8-Flash-Next（unsloth GGUF）**: ライセンスは独自（qwen-community-1.0）。本体のファイルはシャード（分割ファイル）で、`preset-install` は1ファイルのURLだけを扱うため、今は取得できない。分割ファイルに対応したら追加する。
+`base_model.source` はURLの配列にできます。配列の順に取得し、すべて保存できた時だけ完了とします。既存のファイルがあれば、取得の前に止まります。
 
 ## 注意
 
 - `recipe` は `runtime-reference`（学習を含まない参照用）。このレシピは、まだ `model-recipes` に定義していない。
-- Q8_0は大きいファイルです。取得前に保存容量を確認してください。
+- Q8_0は大きいファイルです。Qwen3.8-Flash-Nextの125BモデルのQ8_0は、特に大きいです（取得前に保存容量を確認してください）。
