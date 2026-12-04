@@ -1,5 +1,9 @@
 # Licensing and third-party content
 
+> 目的: プロジェクト所有のソースコードのライセンスと、第三者コンテンツの扱いを定める。
+> 状態: 現行方針
+> 最終確認日: 2026-12-04
+
 Open LLM Learner project-owned source code is licensed under the Apache License 2.0 unless a file explicitly states otherwise.
 
 ## Third-party models, datasets, MODs, and other content

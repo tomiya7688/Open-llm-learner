@@ -1,5 +1,9 @@
 # Runtime Capability Contract
 
+> 目的: Runtime MODがModel Artifactをsemantic capabilityとして提供する契約を定める。
+> 状態: ドラフト
+> 最終確認日: 2026-12-04
+
 Status: **draft**
 
 ## 1. RuntimeはModelをCapabilityとして見せる

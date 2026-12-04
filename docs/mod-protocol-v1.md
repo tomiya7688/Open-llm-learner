@@ -1,5 +1,9 @@
 # MOD Protocol v1
 
+> 目的: GoのCoreとMODの間の、stdio + NDJSONによる通信仕様を定める。
+> 状態: 基準仕様（baseline）
+> 最終確認日: 2026-12-04
+
 Status: **baseline specification**
 
 MOD Protocol v1 is the local process protocol between the Go Core and MODs.

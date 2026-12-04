@@ -1,5 +1,9 @@
 # Model Recipe
 
+> 目的: Taskをどの構造・学習目的・Runtime能力で実現するかを表すModel Recipeを定める。
+> 状態: ドラフト
+> 最終確認日: 2026-12-04
+
 Status: **draft**
 
 ## 1. Recipeとは

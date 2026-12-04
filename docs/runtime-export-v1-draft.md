@@ -1,5 +1,9 @@
 # Runtime Export v1 draft
 
+> 目的: 正規のModel Artifactから外部Runtime向けのファイル・設定を生成するRuntime Exportの仕様案を定める。
+> 状態: ドラフト
+> 最終確認日: 2026-12-04
+
 Status: **draft**
 
 Runtime Export converts a canonical model artifact into the files, metadata, directory layout, and configuration expected by a specific external runtime/application.

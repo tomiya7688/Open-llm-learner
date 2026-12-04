@@ -1,5 +1,9 @@
 # Naming / Repository Name
 
+> 目的: 製品・リポジトリ名の候補と、その選定理由を整理する。
+> 状態: ドラフト
+> 最終確認日: 2026-12-04
+
 Status: **draft**
 
 ## Proposed name: Text Eater

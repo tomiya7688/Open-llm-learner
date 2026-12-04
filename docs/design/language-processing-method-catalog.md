@@ -1,5 +1,9 @@
 # 言語処理手法カタログ
 
+> 目的: ルール、統計、Transformerなど言語処理手法の分類と選択肢を整理する。
+> 状態: ドラフト
+> 最終確認日: 2026-12-04
+
 Status: **draft**
 
 Open LLM LearnerはLLM/Transformerだけを言語処理手法として扱いません。

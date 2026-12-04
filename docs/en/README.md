@@ -1,5 +1,9 @@
 # Open LLM Learner User Documentation
 
+> 目的: English user documentation の入口と機能ステータスを示す。
+> 状態: 利用者向けドラフト
+> 最終確認日: 2026-12-04
+
 This directory contains English user-facing documentation.
 
 - [Glossary](glossary.md)

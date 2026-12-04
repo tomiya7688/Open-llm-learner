@@ -1,5 +1,9 @@
 # MoE design draft
 
+> 目的: Mixture-of-Expertsの総Parameter数と有効Parameter数の指定方法を定める。
+> 状態: ドラフト
+> 最終確認日: 2026-12-04
+
 Status: **draft**
 
 Mixture-of-Experts support belongs to the weight-generation side of Open LLM Learner and should be implemented through training / model-construction MODs rather than as special logic in the Core.

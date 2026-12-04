@@ -1,5 +1,9 @@
 # Model Size / Resource Budget
 
+> 目的: Parameter数だけでなく品質・成果物サイズ・資源量を含む予算の考え方を定める。
+> 状態: ドラフト
+> 最終確認日: 2026-12-04
+
 Status: **draft**
 
 ## 1. Parameter countだけでModelを選ばない

@@ -1,5 +1,9 @@
 # Project Format v1
 
+> 目的: Projectをディレクトリとして保存する形式と project.json の役割を定める。
+> 状態: 基準仕様（baseline）
+> 最終確認日: 2026-12-04
+
 Status: **baseline specification**
 
 A project is a directory. `project.json` is the entry point and canonical saved state.

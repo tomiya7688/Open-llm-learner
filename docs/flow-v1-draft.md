@@ -1,5 +1,9 @@
 # Flow v1 Draft
 
+> 目的: Core非依存のFlow（Node・Edge・状態など）の仕様案とJSON形式を定める。
+> 状態: ドラフト
+> 最終確認日: 2026-12-04
+
 Status: **draft**
 
 The Flow specification is intentionally domain-neutral. Terms such as LLM, training, image generation, and agent do not belong to the Core Flow model.

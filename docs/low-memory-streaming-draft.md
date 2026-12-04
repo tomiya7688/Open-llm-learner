@@ -1,5 +1,9 @@
 # Low-memory model streaming draft
 
+> 目的: 低メモリでModelを層単位・Expert単位にストリーミング実行する方式を、MODの戦略として定める。
+> 状態: ドラフト
+> 最終確認日: 2026-12-04
+
 Status: **draft**
 
 Open LLM Learner should support AirLLM-style low-memory execution as a **Runtime / Training MOD strategy**, not as Core behavior.

@@ -1,5 +1,9 @@
 # Model Artifact Lifecycle
 
+> 目的: Model Artifactが生成から候補・採用までの段階を経る流れを定める。
+> 状態: ドラフト
+> 最終確認日: 2026-12-04
+
 Status: **draft**
 
 ## 1. Model Artifactは段階を持つ

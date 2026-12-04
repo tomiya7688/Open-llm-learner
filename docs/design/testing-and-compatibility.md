@@ -1,5 +1,9 @@
 # Testing / Compatibility設計
 
+> 目的: Architecture capability・公式テスト済みの経路・コミュニティ対応などの保証範囲を分けて定める。
+> 状態: ドラフト
+> 最終確認日: 2026-12-04
+
 Status: **draft**
 
 ## 1. 何を保証するかを分ける

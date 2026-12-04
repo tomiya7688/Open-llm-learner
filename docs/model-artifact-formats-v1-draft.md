@@ -1,5 +1,9 @@
 # Model Artifact Formats v1 draft
 
+> 目的: 複数のModel Artifact形式（weights・checkpoint・executable_graphなど）の分類を定める。
+> 状態: ドラフト
+> 最終確認日: 2026-12-04
+
 Status: **draft**
 
 Open LLM Learner supports multiple model artifact formats without treating all formats as equivalent.

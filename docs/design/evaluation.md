@@ -1,5 +1,9 @@
 # Evaluation設計
 
+> 目的: Training完了とModel完成を分け、Taskごとの評価契約を定める。
+> 状態: ドラフト
+> 最終確認日: 2026-12-04
+
 Status: **draft**
 
 ## 1. Training完了とModel完成は別

@@ -1,5 +1,8 @@
 # Iterative Usage-Guided Prune / Retrain
 
+> 状態: ドラフト
+> 最終確認日: 2026-12-04
+
 Status: **draft**
 
 ## 1. 目的

@@ -1,5 +1,9 @@
 # Task / Recipe Versioning and Migration
 
+> 目的: Task・Recipeの版と、既存Projectの再現性を保つ移行方針を定める。
+> 状態: ドラフト
+> 最終確認日: 2026-12-04
+
 Status: **draft**
 
 ## 1. Task/Recipeは更新される

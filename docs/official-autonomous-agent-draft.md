@@ -1,5 +1,9 @@
 # Official Autonomous Agent draft
 
+> 目的: 公式の自律Agentを、公開Flow・MOD・権限の仕組みの上に作る方針を定める。
+> 状態: ドラフト
+> 最終確認日: 2026-12-04
+
 Status: **draft**
 
 Open LLM Learner must ship an official autonomous agent implementation.

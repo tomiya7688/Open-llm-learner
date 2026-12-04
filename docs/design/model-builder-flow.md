@@ -1,5 +1,9 @@
 # Model Builder Flow
 
+> 目的: Model Builderが標準Flowを生成し、Project内の普通のFlow/Configへ落とす流れを定める。
+> 状態: ドラフト
+> 最終確認日: 2026-12-04
+
 Status: **draft**
 
 ## 1. Model Builderは標準Flowを生成する

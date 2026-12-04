@@ -1,5 +1,9 @@
 # Config Resolution
 
+> 目的: Model Builderが複数層の設定（Task・Recipe・利用者指定など）を解決する順序を定める。
+> 状態: ドラフト
+> 最終確認日: 2026-12-04
+
 Status: **draft**
 
 ## 1. 設定は複数層から解決する

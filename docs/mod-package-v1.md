@@ -1,5 +1,9 @@
 # MOD Package v1
 
+> 目的: MODの配布単位（mod.json を含むディレクトリ）と構成を定める。
+> 状態: 基準仕様（baseline）
+> 最終確認日: 2026-12-04
+
 Status: **baseline specification**
 
 A MOD package is a directory containing a `mod.json` manifest and everything needed to start the MOD.

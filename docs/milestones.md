@@ -1,5 +1,9 @@
 # Milestones
 
+> 目的: v0.1からv1.0までの到達条件と優先領域を示す。
+> 状態: 計画（目標）
+> 最終確認日: 2026-12-04
+
 ## v0.1 — Core proof
 
 v0.1 is intentionally loose. Its purpose is to prove the architecture, not to be a complete model-building product yet.

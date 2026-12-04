@@ -1,5 +1,9 @@
 # TaskとModel Capability
 
+> 目的: 学習させるTaskと、学習後にRuntimeが提供するCapabilityを分けて定める。
+> 状態: ドラフト
+> 最終確認日: 2026-12-04
+
 Status: **draft**
 
 ## 1. TaskとCapabilityを分ける

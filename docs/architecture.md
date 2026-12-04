@@ -1,5 +1,9 @@
 # Architecture
 
+> 目的: Core・MOD・Runnerの役割と全体構成のうち、合意済みの決定を記録する。
+> 状態: 合意済みの方向性
+> 最終確認日: 2026-12-04
+
 Status: **agreed direction**
 
 This document captures the architectural decisions already agreed for Open LLM Learner.

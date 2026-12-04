@@ -1,5 +1,9 @@
 # Teacher / Distillation設計
 
+> 目的: 学習時だけ強いTeacher Modelを使う蒸留の方針を定める。
+> 状態: ドラフト
+> 最終確認日: 2026-12-04
+
 Status: **draft**
 
 ## 1. 強いModelを学習時だけ使う
