@@ -64,6 +64,8 @@ Strataが提供するAnthropic互換の `POST /v1/messages` は、第一版で�
 
 ## 6. 試験
 
+通信部分の実装は `tools/strata_adapter/strata_client.py`、試験は `tools/strata_adapter/test_strata_client.py` にあります。実行は `python3 -m unittest discover -s tools/strata_adapter -v` です。
+
 | 試験 | 方法 | Strataが必要か |
 | --- | --- | --- |
 | 接続と応答の形式 | モックサーバーで `/health`、`/v1/models`、`/v1/chat/completions` を再現する | 不要 |
