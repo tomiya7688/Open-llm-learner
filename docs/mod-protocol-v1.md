@@ -213,3 +213,8 @@ Protocol major version changes may be breaking.
 Protocol minor version changes must remain backward compatible within the same major version.
 
 The handshake selects a mutually supported version.
+
+## 実装状況（2026-12-04）
+
+- `core/internal/protocol`: NDJSONの読み書き、メッセージの種別と必須欄の検査、hello交換の試験を実装した。
+- 未実装: プロセスの起動、invoke・cancel・shutdownの実行、MOD間のcall、タイムアウト、権限の確認。
