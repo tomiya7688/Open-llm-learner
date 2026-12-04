@@ -20,3 +20,7 @@
 - **作業開始・完了**: skill `start-finish-checklist`（設計書・リンク・整形・テスト・worktree・個人情報の確認）を使う。整形は `.claude/cloud-rules/FORMAT_RULES.md`、検査は `python3 tools/check_docs.py` と `python3 tools/check_links.py`、文脈が約150kを超えたら `.claude/cloud-rules/HANDOFF.md`。
 - **除外（クラウドでは適用しない）**: Eドライブのworktree規則、共通キュー、学習キュー、Codex経由のWeb調査、複数AIレビューの起動手順（これらはローカル環境の仕組み）。
 <!-- /tomiya-common-rules -->
+
+## このリポジトリ固有のルール
+
+- **会話は常に日本語**: ユーザーとの会話（途中経過・最終報告・質問）は、常に日本語で行う。コード・コマンド・ログ・固有名詞など、英語のままが正しいものはそのまま残してよい。
