@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-llm-learner.local/schemas/method-decision.schema.json",
+  "title": "Open LLM Learner Resolved Method Decision",
+  "type": "object",
+  "required": [
+    "format",
+    "format_version",
+    "id",
+    "task_ref",
+    "selected",
+    "constraints"
+  ],
+  "properties": {
+    "format": {
+      "const": "open-llm-learner.method-decision"
+    },
+    "format_version": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "task_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "composition_step_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "selected": {
+      "type": "object",
+      "required": [
+        "method_provider",
+        "provider_version"
+      ],
+      "properties": {
+        "method_provider": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provider_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "recipe": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "recipe_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "constraints": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "preference": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "candidates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "method_provider",
+          "status"
+        ],
+        "properties": {
+          "method_provider": {
+            "type": "string"
+          },
+          "recipe": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "selected",
+              "candidate",
+              "rejected"
+            ]
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "user_override": {
+      "type": "boolean"
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": false
+}
