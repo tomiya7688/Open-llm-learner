@@ -224,6 +224,27 @@ func TestRunProjectWritesRunRecord(t *testing.T) {
 		t.Fatal("状態が無いのに成功しました")
 	}
 	checkRunRecords(t, dir2, "failed")
+	recs := mustListRuns(t, dir2)
+	if recs[0].NodeErrors["g"] == "" || recs[0].NodeTimes["start"].Started.IsZero() {
+		t.Fatalf("ノードの時刻・エラーが記録されていません: %+v", recs[0])
+	}
+	if _, ok := recs[0].NodeTimes["end"]; ok {
+		t.Fatal("実行しなかったendの時刻が記録されています")
+	}
+}
+
+// {"責務":{"mustListRuns":"Projectの実行記録を読み、失敗したら試験を止める"},"引数":{"t":"試験","dir":"Projectのフォルダ"},"戻り値":{"recs":"実行記録の一覧"}}
+func mustListRuns(t *testing.T, dir string) []project.RunRecord {
+	t.Helper()
+	p, err := project.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recs, err := project.ListRuns(p)
+	if err != nil || len(recs) == 0 {
+		t.Fatalf("実行記録を読めません: %v", err)
+	}
+	return recs
 }
 
 // {"責務":{"checkRunRecords":"runs/ に1件の実行記録があり、その状態が期待どおりかを確かめる"},

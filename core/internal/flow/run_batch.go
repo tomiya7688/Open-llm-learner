@@ -22,6 +22,9 @@ type outcome struct {
 	chosen  string
 	status  string
 	err     error
+	// 実行の開始・終了時刻（反映の時に記録する）
+	started  time.Time
+	finished time.Time
 }
 
 // {"責務":{"Run":"Flowを実行し、endノードが受け取った値を返す。依存のないノードは同時に実行する"},
@@ -52,23 +55,30 @@ func (f *Flow) RunWith(ctx context.Context, inv Invoker, input map[string]any, m
 		batch, progressed, err := r.readyBatch(ctx)
 		if err != nil {
 			r.cancelRest(ctx)
-			return Result{Status: r.status}, err
+			return r.result(), err
 		}
 		if !progressed {
-			return Result{Status: r.status}, errors.New("Flowが進められません（依存が解けません）")
+			return r.result(), errors.New("Flowが進められません（依存が解けません）")
 		}
 		for _, o := range r.executeBatch(ctx, batch, input) {
 			if err := r.commit(o); err != nil {
 				r.cancelRest(ctx)
-				return Result{Status: r.status}, err
+				return r.result(), err
 			}
 		}
 	}
+	return r.result(), nil
+}
+
+// {"責務":{"result":"実行の結果（endの値・状態・時刻・エラー）を組み立てる"},
+//
+//	"処理":["endの値が無ければ空のマップにする","状態・時刻・エラーを写す"],"戻り値":{"res":"結果"}}
+func (r *runner) result() Result {
 	out := r.endOut
 	if out == nil {
 		out = map[string]any{}
 	}
-	return Result{Output: out, Status: r.status}, nil
+	return Result{Output: out, Status: r.status, Timing: r.timing, Errors: r.errs}
 }
 
 // {"責務":{"readyBatch":"今回実行できるノードを宣言の順に集め、入力が無効なものはスキップする"},
@@ -121,7 +131,10 @@ func (r *runner) executeBatch(ctx context.Context, batch []prepared, input map[s
 				sem <- struct{}{}
 				defer func() { <-sem }()
 			}
-			outs[i] = r.execute(ctx, p.n, p.inputs, input)
+			started := time.Now()
+			o := r.execute(ctx, p.n, p.inputs, input)
+			o.started, o.finished = started, time.Now()
+			outs[i] = o
 		}(i, p)
 	}
 	wg.Wait()
@@ -195,6 +208,7 @@ func (r *runner) execute(ctx context.Context, n Node, inputs map[string]any, inp
 //	"引数":{"o":"ノードの結果"},"戻り値":{"err":"経路の無い失敗（ノード名を含む）"}}
 func (r *runner) commit(o outcome) error {
 	n := o.n
+	r.timing[n.ID] = Timing{Started: o.started, Finished: o.finished}
 	if o.err == nil && n.Type == TypeSet {
 		r.state[n.Key] = o.outputs["value"]
 	}
@@ -212,6 +226,7 @@ func (r *runner) commit(o outcome) error {
 	}
 	if o.err != nil {
 		r.status[n.ID] = o.status
+		r.errs[n.ID] = o.err.Error()
 		// 取消し以外の失敗は、error の出力があればそこへ流して続ける
 		if o.status != StatusCancelled && r.hasErrorRoute(n.ID) {
 			r.deliverError(n.ID, o.status, o.err)

@@ -35,6 +35,16 @@ type Invoker interface {
 type Result struct {
 	Output map[string]any
 	Status map[string]string
+	// 実行したノードの開始・終了時刻（スキップしたノードは含まない）
+	Timing map[string]Timing
+	// 失敗したノードのエラー内容（error の経路へ流した失敗を含む）
+	Errors map[string]string
+}
+
+// ノード1件の実行時刻。
+type Timing struct {
+	Started  time.Time
+	Finished time.Time
 }
 
 // エッジの状態。pending は未確定、active は値を渡す、dead は値を渡さない（分岐の反対側など）。
@@ -74,6 +84,8 @@ type runner struct {
 	nodes  map[string]Node
 	endOut map[string]any
 	state  map[string]any
+	timing map[string]Timing
+	errs   map[string]string
 }
 
 // {"責務":{"newRunner":"Flowの実行用の状態を、エッジとノードの対応から作る"},
@@ -81,7 +93,8 @@ type runner struct {
 //	"引数":{"f":"Flow","inv":"MODを呼ぶ相手"},"戻り値":{"r":"実行の状態"}}
 func newRunner(f *Flow, inv Invoker) *runner {
 	r := &runner{f: f, inv: inv, in: map[string][]int{}, out: map[string][]int{},
-		status: map[string]string{}, nodes: map[string]Node{}, state: map[string]any{}}
+		status: map[string]string{}, nodes: map[string]Node{}, state: map[string]any{},
+		timing: map[string]Timing{}, errs: map[string]string{}}
 	for _, n := range f.Nodes {
 		r.status[n.ID] = StatusPending
 		r.nodes[n.ID] = n

@@ -98,7 +98,7 @@ func RunProject(opts RunOptions, stdout io.Writer) error {
 	started := time.Now().UTC()
 	res, runErr := f.RunWith(ctx, hostInvoker{h}, opts.Input, opts.MaxParallel)
 	rec := project.RunRecord{Entry: opts.Entry, Status: runStatus(ctx, runErr), StartedAt: started,
-		FinishedAt: time.Now().UTC(), Nodes: res.Status, Output: res.Output}
+		FinishedAt: time.Now().UTC(), Nodes: res.Status, NodeTimes: res.Timing, NodeErrors: res.Errors, Output: res.Output}
 	if runErr != nil {
 		rec.Error = runErr.Error()
 	}
