@@ -96,7 +96,9 @@ oll bench --suite 定義.json [--capability llm.chat] [--user-mods DIR] [--offic
 - `core/internal/bench`: 定義の読込・検査（`Parse`・`Load`・`Validate`）、採点（`Evaluate`）、実行（`Run`）、結果の保存（`WriteReport`）。
 - `core/internal/cli`: `oll bench` の引数（`ParseBenchArgs`）と実行（`RunBench`）。MOD の準備は `openHost` を `oll run` と共有する。
 - 試験: 定義の検査、採点の種類、params の受け渡し、呼出し失敗の記録、保存の排他、束縛の無い能力の拒否、`official.llm` を通した1/2合格の実行（`-short` では飛ばす）、問題ごとのイベントの記録。
-- 実モデルでの確認（Qwen3.6-35B-A3B Q8_0、llama-server、CPU）: 下の「実モデルでの確認」を参照。
+- 実モデルでの確認（2026-12-05、Qwen3.6-35B-A3B Q8_0、llama-server、CPU、max_tokens 2048）: 2問（「2+3」「日本の首都」）を `oll bench` で解かせ、2/2 合格。出力は「5」「東京」。全体で約3分40秒（生成は約2.5トークン/秒）。各問題に `status` の request・response が1件ずつ残り、捨てた件数は0。
+  - 結果ファイルは `results/benchmarks/qwen-smoke-<時刻>.json`（この確認では作業フォルダの外に置いた）。
+  - 問題の定義は `format_version` を文字列 `"1"` で書く必要がある（数字だと読めない）。
 
 ## 7. 未実装（後の単位）
 
