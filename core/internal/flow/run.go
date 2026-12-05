@@ -306,7 +306,7 @@ func (r *runner) deliver(id string, outputs map[string]any, chosen string, input
 
 // {"責務":{"callMod":"MODノードの動作を呼び、結果をオブジェクトとして返す"},
 //
-//	"処理":["入力をJSONにする","対象を mod+action として呼ぶ","結果をオブジェクトに直す"],
+//	"処理":["入力をJSONにする","対象を能力名または mod+action として呼ぶ","結果をオブジェクトに直す"],
 //	"引数":{"ctx":"期限と取消し","n":"ノード","inputs":"入力"},"戻り値":{"outputs":"結果のオブジェクト"},
 //	"エラー":{"error":"MODの誤り、または結果がオブジェクトでない"}}
 func (r *runner) callMod(ctx context.Context, n Node, inputs map[string]any) (map[string]any, error) {
@@ -314,7 +314,12 @@ func (r *runner) callMod(ctx context.Context, n Node, inputs map[string]any) (ma
 	if err != nil {
 		return nil, err
 	}
-	raw, err := r.inv.Invoke(ctx, protocol.Target{Mod: n.Mod, Action: n.Action}, payload)
+	target := protocol.Target{Mod: n.Mod, Action: n.Action}
+	if n.Capability != "" {
+		// 能力名で指定されたら、束縛された提供者へ届く（プロジェクトの選択）
+		target = protocol.Target{Capability: n.Capability}
+	}
+	raw, err := r.inv.Invoke(ctx, target, payload)
 	if err != nil {
 		return nil, err
 	}

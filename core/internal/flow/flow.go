@@ -49,13 +49,14 @@ type Flow struct {
 // {"責務":{"Node":"Flowの実行単位を表す"},
 //
 //	"フィールド":{"ID":"ノードの名前（ドットを含まない）","Type":"start・end・mod・branch",
-//	  "Mod":"modノードの対象MOD","Action":"modノードの動作","Key":"set・getが使う状態の名前","Inputs":"固定の入力（エッジの値で上書きされる）",
+//	  "Mod":"modノードの対象MOD","Action":"modノードの動作","Capability":"modノードの対象の能力名（mod・actionの代わり）","Key":"set・getが使う状態の名前","Inputs":"固定の入力（エッジの値で上書きされる）",
 //	  "Op":"branchの比較演算子","Compare":"branchの比較する値","After":"データ以外の順序の依存",
 //	  "TimeoutMS":"ノードの制限時間（ミリ秒、0は無制限）"}}
 type Node struct {
 	ID            string         `json:"id"`
 	Type          string         `json:"type"`
 	Mod           string         `json:"mod,omitempty"`
+	Capability    string         `json:"capability,omitempty"`
 	Action        string         `json:"action,omitempty"`
 	Key           string         `json:"key,omitempty"`
 	Inputs        map[string]any `json:"inputs,omitempty"`
@@ -138,7 +139,11 @@ func (f *Flow) Validate() error {
 		case TypeEnd:
 			ends++
 		case TypeMod:
-			if n.Mod == "" || n.Action == "" {
+			if n.Capability != "" {
+				if n.Mod != "" || n.Action != "" {
+					return fmt.Errorf("ノード %q: capability と mod・action は同時に指定できません", n.ID)
+				}
+			} else if n.Mod == "" || n.Action == "" {
 				return fmt.Errorf("ノード %q: mod と action が必要です", n.ID)
 			}
 		case TypeBranch:
