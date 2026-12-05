@@ -77,6 +77,7 @@ func Start(ctx context.Context, path string, args []string, env []string, expect
 	events func(id, event string, data json.RawMessage)) (*Process, error) {
 	// プロセスの寿命は ctx に縛らない（起動後も使うため）。期限は handshake にだけ使う
 	cmd := exec.Command(path, args...)
+	setProcessGroup(cmd) // 子孫をまとめて止められるよう、専用のプロセスグループで起動する
 	cmd.Env = append(os.Environ(), env...)
 	cmd.Stderr = os.Stderr // ログはstderrへ（仕様）
 	stdin, err := cmd.StdinPipe()
@@ -332,9 +333,7 @@ func (p *Process) nextID() string {
 
 // {"責務":{"kill":"MODプロセスを強制的に止める"},"副作用":"プロセスを終了させる（既に終わっていれば何もしない）"}
 func (p *Process) kill() {
-	if p.cmd.Process != nil {
-		_ = p.cmd.Process.Kill()
-	}
+	killGroup(p.cmd)
 }
 
 // {"責務":{"readWithContext":"期限付きで1件読む（期限が切れたら止める）"},

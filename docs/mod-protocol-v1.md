@@ -218,6 +218,7 @@ The handshake selects a mutually supported version.
 
 - `core/internal/protocol`: NDJSONの読み書き、メッセージの種別と必須欄の検査。
 - `core/internal/mod`: MODプロセスの起動、hello交換（版と識別子の確認）、invoke・result・error、期限切れと取消し（cancel → cancelled、猶予後は停止、TIMEOUT）、shutdown、MODからのcallの受け口。
+  - MODは専用のプロセスグループで起動する（Unix系）。猶予を過ぎたら、MODの子孫（command.run の子など）を含むグループ全体を強制終了する。Unix以外では本体だけを止める。
 - `core/internal/manifest`: mod.jsonの読み込みと必須欄の検査（concurrencyの既定は serial）。
 - `core/internal/permission`: 権限の付与・取消し。呼出の前に、MODの宣言した権限が全て付与されているかを確かめる（不足は PERMISSION_DENIED）。
 - `core/internal/host`: 登録されたMODの解決、能力名の束縛（プロジェクトの選択）、依存の確認（依存に無い呼出は PERMISSION_DENIED、自己呼出は INVALID_REQUEST）、MOD間のcallの中継。
