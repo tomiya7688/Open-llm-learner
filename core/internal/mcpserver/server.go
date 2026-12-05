@@ -1,0 +1,301 @@
+// Package mcpserver は、エディタ（VS Code の Copilot の Agent 機能など）から使える MCP サーバーを、stdio で提供する。
+// 公開するのは Project の実行・ベンチマーク・検査。権限の扱いは oll run・oll bench と同じ。
+// 設計: docs/editor-integration-v1-draft.md
+package mcpserver
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/tomiya7688/open-llm-learner/core/internal/cli"
+	"github.com/tomiya7688/open-llm-learner/core/internal/project"
+)
+
+// 対応するMCPの版と、サーバーの版。
+const (
+	protocolVersion = "2024-11-05"
+	serverVersion   = "0.1.0"
+)
+
+// {"責務":{"request":"クライアントからのJSON-RPCの要求を表す"},
+//
+//	"フィールド":{"ID":"要求の番号（無い時は通知で、応答しない）","Method":"メソッド名","Params":"引数のJSON"}}
+type request struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id,omitempty"`
+	Method  string          `json:"method"`
+	Params  json.RawMessage `json:"params,omitempty"`
+}
+
+// {"責務":{"response":"サーバーからのJSON-RPCの応答を表す（結果か誤りの一方）"},
+//
+//	"フィールド":{"ID":"要求の番号","Result":"結果","Error":"JSON-RPCの誤り"}}
+type response struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id"`
+	Result  any             `json:"result,omitempty"`
+	Error   *rpcError       `json:"error,omitempty"`
+}
+
+// {"責務":{"rpcError":"JSON-RPCの誤りを表す"},"フィールド":{"Code":"誤りの番号","Message":"説明"}}
+type rpcError struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+}
+
+// {"責務":{"toolResult":"ツールの結果（MCPの形式）を表す"},"フィールド":{"Content":"本文の一覧","IsError":"ツールの失敗か"}}
+type toolResult struct {
+	Content []textContent `json:"content"`
+	IsError bool          `json:"isError"`
+}
+
+// {"責務":{"textContent":"本文の1件（テキスト）を表す"},"フィールド":{"Type":"常に text","Text":"本文"}}
+type textContent struct {
+	Type string `json:"type"`
+	Text string `json:"text"`
+}
+
+// {"責務":{"tool":"公開するツール1つ（説明・入力の形・実行）を表す"},
+//
+//	"フィールド":{"description":"説明","schema":"入力の形（JSON Schema）","run":"引数を受けて結果の本文を返す"}}
+type tool struct {
+	description string
+	schema      map[string]any
+	run         func(args map[string]any) (string, error)
+}
+
+// 公開するツールの一覧。名前はエディタの表示にそのまま出る。
+var tools = map[string]tool{
+	"oll_run": {
+		description: "Projectの入口のFlowを実行し、結果（JSON）を返す。MODは project.json の権限に従って動く。",
+		schema: objectSchema(map[string]any{
+			"project": stringProp("Projectのフォルダ"),
+			"entry":   stringProp("入口の名前（既定 default）"),
+			"input":   map[string]any{"type": "object", "description": "入力（JSONのオブジェクト）"},
+		}, "project"),
+		run: runFlow,
+	},
+	"oll_bench": {
+		description: "ベンチマーク定義を能力（既定 llm.chat）で解かせて採点し、結果を results/benchmarks に保存する。",
+		schema: objectSchema(map[string]any{
+			"project":    stringProp("Projectのフォルダ"),
+			"suite":      stringProp("ベンチマーク定義のファイル（Projectの外でも可）"),
+			"capability": stringProp("問題を解かせる能力名（既定 llm.chat）"),
+		}, "project", "suite"),
+		run: runBench,
+	},
+	"oll_check": {
+		description: "Projectの全ての入口を読み、Flowの検査（外部参照の解決を含む）の結果を返す。",
+		schema:      objectSchema(map[string]any{"project": stringProp("Projectのフォルダ")}, "project"),
+		run:         checkProject,
+	},
+}
+
+// {"責務":{"Serve":"標準入力から要求を1行ずつ読み、応答を標準出力へ書く（MCPのstdio）"},
+//
+//	"処理":["1行を1つのJSON-RPC要求として読む","通知（番号なし）には応答しない","要求ごとに応答を1行で書く",
+//	  "JSONとして読めない行には誤りの応答を返し、続ける"],
+//	"引数":{"in":"要求の入力（標準入力）","out":"応答の出力（標準出力。これ以外を書かない）"},
+//	"エラー":{"error":"入出力の失敗"}}
+func Serve(in io.Reader, out io.Writer) error {
+	sc := bufio.NewScanner(in)
+	sc.Buffer(make([]byte, 0, 64*1024), 16*1024*1024)
+	enc := json.NewEncoder(out)
+	for sc.Scan() {
+		line := bytes.TrimSpace(sc.Bytes())
+		if len(line) == 0 {
+			continue
+		}
+		var req request
+		if err := json.Unmarshal(line, &req); err != nil {
+			if err := enc.Encode(response{JSONRPC: "2.0", ID: json.RawMessage("null"),
+				Error: &rpcError{Code: -32700, Message: "JSONとして読めません"}}); err != nil {
+				return err
+			}
+			continue
+		}
+		if len(req.ID) == 0 {
+			continue
+		}
+		if err := enc.Encode(handle(req)); err != nil {
+			return err
+		}
+	}
+	return sc.Err()
+}
+
+// {"責務":{"handle":"1つの要求を処理し、応答を作る"},
+//
+//	"処理":["initialize・ping・tools/list・tools/call を扱う","未知のメソッドは誤りにする","ツールの失敗は、誤りではなく isError の結果にする"],
+//	"引数":{"req":"要求"},"戻り値":{"res":"応答"}}
+func handle(req request) response {
+	res := response{JSONRPC: "2.0", ID: req.ID}
+	switch req.Method {
+	case "initialize":
+		res.Result = map[string]any{
+			"protocolVersion": protocolVersion,
+			"capabilities":    map[string]any{"tools": map[string]any{}},
+			"serverInfo":      map[string]any{"name": "open-llm-learner", "version": serverVersion},
+		}
+	case "ping":
+		res.Result = map[string]any{}
+	case "tools/list":
+		res.Result = map[string]any{"tools": toolList()}
+	case "tools/call":
+		var p struct {
+			Name      string          `json:"name"`
+			Arguments json.RawMessage `json:"arguments"`
+		}
+		if err := json.Unmarshal(req.Params, &p); err != nil {
+			res.Error = &rpcError{Code: -32602, Message: "params を読めません"}
+			break
+		}
+		t, ok := tools[p.Name]
+		if !ok {
+			res.Error = &rpcError{Code: -32602, Message: fmt.Sprintf("未知のツール %q", p.Name)}
+			break
+		}
+		args, err := parseArgs(p.Arguments)
+		if err != nil {
+			res.Result = toolResult{Content: []textContent{{Type: "text", Text: err.Error()}}, IsError: true}
+			break
+		}
+		text, err := t.run(args)
+		if err != nil {
+			text = err.Error()
+		}
+		res.Result = toolResult{Content: []textContent{{Type: "text", Text: text}}, IsError: err != nil}
+	default:
+		res.Error = &rpcError{Code: -32601, Message: "未対応のメソッド: " + req.Method}
+	}
+	return res
+}
+
+// {"責務":{"parseArgs":"ツールの引数（JSON）をオブジェクトにする（空なら空のオブジェクト）"},
+//
+//	"引数":{"raw":"引数のJSON"},"戻り値":{"args":"引数"},"エラー":{"error":"オブジェクトでない"}}
+func parseArgs(raw json.RawMessage) (map[string]any, error) {
+	args := map[string]any{}
+	if len(raw) == 0 || string(raw) == "null" {
+		return args, nil
+	}
+	if err := json.Unmarshal(raw, &args); err != nil {
+		return nil, fmt.Errorf("引数はJSONのオブジェクトにしてください: %w", err)
+	}
+	return args, nil
+}
+
+// {"責務":{"toolList":"公開するツールを、名前順の一覧（MCPの tools/list の形）にする"},"戻り値":{"list":"ツールの一覧"}}
+func toolList() []map[string]any {
+	names := make([]string, 0, len(tools))
+	for n := range tools {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	list := make([]map[string]any, 0, len(names))
+	for _, n := range names {
+		list = append(list, map[string]any{"name": n, "description": tools[n].description, "inputSchema": tools[n].schema})
+	}
+	return list
+}
+
+// {"責務":{"objectSchema":"必須欄と説明を持つ、オブジェクトの入力の形を作る"},
+//
+//	"引数":{"props":"項目の形","required":"必須の項目名"},"戻り値":{"schema":"JSON Schema"}}
+func objectSchema(props map[string]any, required ...string) map[string]any {
+	return map[string]any{"type": "object", "properties": props, "required": required}
+}
+
+// {"責務":{"stringProp":"文字列の項目の形（説明つき）を作る"},"引数":{"desc":"説明"},"戻り値":{"prop":"項目の形"}}
+func stringProp(desc string) map[string]any {
+	return map[string]any{"type": "string", "description": desc}
+}
+
+// {"責務":{"requireString":"引数の文字列を取り出し、空なら誤りにする"},
+//
+//	"引数":{"args":"引数","key":"項目名"},"戻り値":{"s":"値"},"エラー":{"error":"無い・空・文字列でない"}}
+func requireString(args map[string]any, key string) (string, error) {
+	s, ok := args[key].(string)
+	if !ok || s == "" {
+		return "", fmt.Errorf("%s を文字列で指定してください", key)
+	}
+	return s, nil
+}
+
+// {"責務":{"runFlow":"oll_run: 入口のFlowを実行し、結果の本文を返す"},
+//
+//	"処理":["project・entry・input を取り出す","cli.RunProject と同じ手順で実行する（制限時間は10分）"],
+//	"引数":{"args":"引数"},"戻り値":{"text":"結果（JSON）"},"エラー":{"error":"Projectの誤り・MODの誤り・実行の失敗"}}
+func runFlow(args map[string]any) (string, error) {
+	dir, err := requireString(args, "project")
+	if err != nil {
+		return "", err
+	}
+	entry := "default"
+	if e, ok := args["entry"].(string); ok && e != "" {
+		entry = e
+	}
+	input, _ := args["input"].(map[string]any)
+	if input == nil {
+		input = map[string]any{}
+	}
+	var buf bytes.Buffer
+	err = cli.RunProject(cli.RunOptions{ProjectDir: dir, Entry: entry, Input: input, Timeout: 10 * time.Minute}, &buf)
+	return buf.String(), err
+}
+
+// {"責務":{"runBench":"oll_bench: ベンチマークを実行し、概要と保存先を返す"},
+//
+//	"処理":["project・suite・capability を取り出す（能力の既定は llm.chat）","cli.RunBench と同じ手順で実行する（制限時間は30分）"],
+//	"引数":{"args":"引数"},"戻り値":{"text":"概要（合格数・保存先）"},"エラー":{"error":"定義・Project・束縛・保存の失敗"}}
+func runBench(args map[string]any) (string, error) {
+	dir, err := requireString(args, "project")
+	if err != nil {
+		return "", err
+	}
+	suite, err := requireString(args, "suite")
+	if err != nil {
+		return "", err
+	}
+	capability := "llm.chat"
+	if c, ok := args["capability"].(string); ok && c != "" {
+		capability = c
+	}
+	var buf bytes.Buffer
+	err = cli.RunBench(cli.BenchOptions{ProjectDir: dir, SuitePath: suite, Capability: capability, Timeout: 30 * time.Minute}, &buf)
+	return buf.String(), err
+}
+
+// {"責務":{"checkProject":"oll_check: Projectの全ての入口を読み、検査の結果を入口ごとに返す"},
+//
+//	"処理":["Projectを開く","入口を名前順に読む（外部参照の解決を含む）","読めた入口はOK、読めない入口で止めて誤りを返す"],
+//	"引数":{"args":"引数"},"戻り値":{"text":"入口ごとの結果"},"エラー":{"error":"Projectを開けない・検査の誤り"}}
+func checkProject(args map[string]any) (string, error) {
+	dir, err := requireString(args, "project")
+	if err != nil {
+		return "", err
+	}
+	p, err := project.Open(dir)
+	if err != nil {
+		return "", err
+	}
+	names := make([]string, 0, len(p.Entrypoints))
+	for n := range p.Entrypoints {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	var b strings.Builder
+	for _, n := range names {
+		if _, err := p.LoadFlow(n); err != nil {
+			return b.String(), fmt.Errorf("入口 %q: %w", n, err)
+		}
+		fmt.Fprintf(&b, "入口 %s: OK\n", n)
+	}
+	return b.String(), nil
+}

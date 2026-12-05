@@ -1,4 +1,4 @@
-// コマンド「oll」。Projectを指定してFlowを実行する（oll run）、ベンチマークを実行する（oll bench）。
+// コマンド「oll」。Projectの実行（oll run）、ベンチマーク（oll bench）、エディタ連携のMCPサーバー（oll mcp）。
 // 設計: docs/project-format-v1.md・docs/mod-protocol-v1.md・docs/benchmark-v1-draft.md
 package main
 
@@ -7,6 +7,7 @@ import (
 	"os"
 
 	"github.com/tomiya7688/open-llm-learner/core/internal/cli"
+	"github.com/tomiya7688/open-llm-learner/core/internal/mcpserver"
 )
 
 // {"責務":{"usage":"使い方を標準エラーに表示する"},"処理":["利用できる副命令と主な指定を1行ずつ示す"]}
@@ -14,6 +15,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "使い方:")
 	fmt.Fprintln(os.Stderr, "  oll run [--entry 名前] [--input JSON] [--user-mods DIR] [--official-mods DIR] <projectフォルダ>")
 	fmt.Fprintln(os.Stderr, "  oll bench --suite 定義.json [--capability llm.chat] [--user-mods DIR] [--official-mods DIR] <projectフォルダ>")
+	fmt.Fprintln(os.Stderr, "  oll mcp   （エディタ連携: MCPサーバーを標準入出力で動かす）")
 }
 
 // {"責務":{"main":"副命令を選び、引数を読んで実行する。失敗は終了コード1、使い方の誤りは2で報告する"},
@@ -32,6 +34,11 @@ func main() {
 			os.Exit(2)
 		}
 		if err := cli.RunProject(opts, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "エラー:", err)
+			os.Exit(1)
+		}
+	case "mcp":
+		if err := mcpserver.Serve(os.Stdin, os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, "エラー:", err)
 			os.Exit(1)
 		}

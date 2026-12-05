@@ -52,7 +52,7 @@ type Flow struct {
 //	"フィールド":{"ID":"ノードの名前（ドットを含まない）","Type":"start・end・mod・branch",
 //	  "Mod":"modノードの対象MOD","Action":"modノードの動作","Capability":"modノードの対象の能力名（mod・actionの代わり）","Key":"set・getが使う状態の名前","Inputs":"固定の入力（エッジの値で上書きされる）",
 //	  "Op":"branchの比較演算子","Compare":"branchの比較する値","After":"データ以外の順序の依存",
-//	  "TimeoutMS":"ノードの制限時間（ミリ秒、0は無制限）","Retry":"mod の再試行の設定（無ければ再試行しない）"}}
+//	  "TimeoutMS":"ノードの制限時間（ミリ秒、0は無制限）","Retry":"mod の再試行の設定（無ければ再試行しない）","FlowRef":"call の外部Flowの参照先（Projectの中のファイル）"}}
 type Node struct {
 	ID            string         `json:"id"`
 	Type          string         `json:"type"`
@@ -67,6 +67,7 @@ type Node struct {
 	TimeoutMS     int            `json:"timeout_ms,omitempty"`
 	Retry         *Retry         `json:"retry,omitempty"`
 	Body          *Flow          `json:"body,omitempty"`
+	FlowRef       string         `json:"flow,omitempty"`
 	MaxIterations int            `json:"max_iterations,omitempty"`
 	Until         *Condition     `json:"until,omitempty"`
 }
@@ -162,11 +163,13 @@ func (f *Flow) Validate() error {
 				return err
 			}
 		case TypeCall:
-			if n.Body == nil {
-				return fmt.Errorf("ノード %q: body（呼び出すFlow）が必要です", n.ID)
+			if (n.Body == nil) == (n.FlowRef == "") {
+				return fmt.Errorf("ノード %q: body か flow のどちらか一方が必要です", n.ID)
 			}
-			if err := n.Body.Validate(); err != nil {
-				return fmt.Errorf("ノード %q の body: %w", n.ID, err)
+			if n.Body != nil {
+				if err := n.Body.Validate(); err != nil {
+					return fmt.Errorf("ノード %q の body: %w", n.ID, err)
+				}
 			}
 		case TypeSet, TypeGet:
 			if n.Key == "" {

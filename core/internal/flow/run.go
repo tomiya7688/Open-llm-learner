@@ -225,6 +225,10 @@ func (r *runner) step(ctx context.Context, n Node, input map[string]any) error {
 	case TypeLoop:
 		outputs, err = runLoop(nodeCtx, r.inv, n, inputs)
 	case TypeCall:
+		if n.Body == nil {
+			err = fmt.Errorf("call ノード %q の flow が読み込まれていません（Projectの外で実行しています）", n.ID)
+			break
+		}
 		var res Result
 		res, err = n.Body.Run(nodeCtx, r.inv, inputs)
 		outputs = res.Output

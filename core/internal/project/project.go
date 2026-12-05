@@ -149,7 +149,14 @@ func (p *Project) LoadFlow(entry string) (flow.Flow, error) {
 	if err != nil {
 		return flow.Flow{}, err
 	}
-	return flow.Parse(data)
+	f, err := flow.Parse(data)
+	if err != nil {
+		return flow.Flow{}, err
+	}
+	if err := p.resolveFlowRefs(&f, []string{filepath.Clean(rel)}); err != nil {
+		return flow.Flow{}, err
+	}
+	return f, nil
 }
 
 // {"責務":{"Bind":"プロジェクトが選んだ能力の提供者を、Coreのhostへ登録する"},
