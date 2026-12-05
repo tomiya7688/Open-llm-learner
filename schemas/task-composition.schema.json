@@ -53,15 +53,36 @@
               "null"
             ]
           },
-          "input_from": {
+          "config": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "bindings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "required": [
+                "from_step",
+                "from_port"
+              ],
+              "properties": {
+                "from_step": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "from_port": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "method_decision_ref": {
             "type": [
               "string",
               "null"
             ]
-          },
-          "config": {
-            "type": "object",
-            "additionalProperties": true
           }
         },
         "additionalProperties": false
