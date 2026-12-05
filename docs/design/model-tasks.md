@@ -223,3 +223,31 @@ Metric実装はEvaluator MODです。
 - evaluation.
 
 Core変更は不要です。
+
+
+## 7. Taskは実装方式を意味しない
+
+同じTaskは異なるMethodで実装できます。
+
+例:
+
+```text
+Task: text_classification
+
+Rule
+Linear Classifier
+CNN
+GRU
+Transformer Encoder
+Judgment Model
+```
+
+Task Definitionの `supported_recipe_families` は互換性Hintとして残せますが、Method Provider / Recipe Catalogが実際の候補を宣言する方を優先します。
+
+## 8. Task Port Contract
+
+Task Compositionのため、Task input/outputはnamed portとして扱います。
+
+CompositionではStep全体を曖昧に渡さず、どのoutput portをどのinput portへ接続するか保存します。
+
+詳細は `docs/design/typed-task-composition.md`。
