@@ -43,6 +43,7 @@ type RunOptions struct {
 	UserMods     string
 	OfficialMods string
 	Timeout      time.Duration
+	MaxParallel  int
 }
 
 // {"責務":{"ParseRunArgs":"oll run の引数を読み取り、指定にする"},
@@ -58,6 +59,7 @@ func ParseRunArgs(args []string, stderr io.Writer) (RunOptions, error) {
 	userMods := fs.String("user-mods", "", "利用者のMOD置き場")
 	officialMods := fs.String("official-mods", "", "公式MODの場所")
 	timeout := fs.Duration("timeout", 10*time.Minute, "全体の制限時間")
+	maxParallel := fs.Int("max-parallel", 0, "同時に実行するノードの上限（0 は無制限）")
 	if err := fs.Parse(args); err != nil {
 		return RunOptions{}, err
 	}
@@ -68,8 +70,11 @@ func ParseRunArgs(args []string, stderr io.Writer) (RunOptions, error) {
 	if err := json.Unmarshal([]byte(*input), &in); err != nil {
 		return RunOptions{}, fmt.Errorf("--input はJSONのオブジェクトにしてください: %w", err)
 	}
+	if *maxParallel < 0 {
+		return RunOptions{}, fmt.Errorf("--max-parallel は 0 以上にしてください")
+	}
 	return RunOptions{ProjectDir: fs.Arg(0), Entry: *entry, Input: in,
-		UserMods: *userMods, OfficialMods: *officialMods, Timeout: *timeout}, nil
+		UserMods: *userMods, OfficialMods: *officialMods, Timeout: *timeout, MaxParallel: *maxParallel}, nil
 }
 
 // {"責務":{"RunProject":"Projectを開き、MODを探して登録し、権限と能力を整えてFlowを実行する"},
@@ -91,7 +96,7 @@ func RunProject(opts RunOptions, stdout io.Writer) error {
 	ctx, cancel := context.WithTimeout(context.Background(), opts.Timeout)
 	defer cancel()
 	started := time.Now().UTC()
-	res, runErr := f.Run(ctx, hostInvoker{h}, opts.Input)
+	res, runErr := f.RunWith(ctx, hostInvoker{h}, opts.Input, opts.MaxParallel)
 	rec := project.RunRecord{Entry: opts.Entry, Status: runStatus(ctx, runErr), StartedAt: started,
 		FinishedAt: time.Now().UTC(), Nodes: res.Status, Output: res.Output}
 	if runErr != nil {
@@ -129,7 +134,44 @@ func runStatus(ctx context.Context, err error) string {
 //
 //	"引数":{"w":"出力先","res":"Flowの結果"},"エラー":{"error":"JSONにできない、または書けない"}}
 func writeOutput(w io.Writer, res flow.Result) error {
-	out, err := json.MarshalIndent(res.Output, "", "  ")
+	return writeJSON(w, res.Output)
+}
+
+// {"責務":{"ListRuns":"Projectの実行記録を一覧（識別子・状態・入口・開始・終了）として出す。識別子を指定すると、その記録をJSONで出す"},
+//
+//	"処理":["識別子が空なら runs/ の一覧を表に出す（無ければ「記録はありません」）","識別子があれば、その1件をJSONで出す"],
+//	"引数":{"projectDir":"Projectのフォルダ","id":"実行の識別子（空可）","stdout":"出力先"},
+//	"エラー":{"error":"Projectを開けない、記録が読めない、識別子の記録が無い"}}
+func ListRuns(projectDir, id string, stdout io.Writer) error {
+	p, err := project.Open(projectDir)
+	if err != nil {
+		return err
+	}
+	if id != "" {
+		rec, err := project.LoadRun(p, id)
+		if err != nil {
+			return err
+		}
+		return writeJSON(stdout, rec)
+	}
+	recs, err := project.ListRuns(p)
+	if err != nil {
+		return err
+	}
+	if len(recs) == 0 {
+		fmt.Fprintln(stdout, "記録はありません")
+		return nil
+	}
+	fmt.Fprintf(stdout, "%-22s %-10s %-12s %s\n", "識別子", "状態", "入口", "開始（UTC）")
+	for _, r := range recs {
+		fmt.Fprintf(stdout, "%-22s %-10s %-12s %s\n", r.ID, r.Status, r.Entry, r.StartedAt.Format("2006-01-02 15:04:05"))
+	}
+	return nil
+}
+
+// {"責務":{"writeJSON":"値を整形したJSONとして書く"},"引数":{"w":"出力先","v":"値"},"エラー":{"error":"JSONにできない、書けない"}}
+func writeJSON(w io.Writer, v any) error {
+	out, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		return err
 	}

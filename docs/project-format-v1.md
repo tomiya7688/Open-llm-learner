@@ -228,12 +228,13 @@ The Core should transport/reference these documents but does not need to underst
 - `nodes` は、ノードごとの状態。`output` は end の値（失敗時は空）。
 - 識別子は開始時刻（UTC、ミリ秒まで）から作り、ファイル名に使えない文字は `_` に置き換える。同じ名前のファイルは上書きせず、失敗として返す。
 - 記録を残せなかった時は、Flowが成功していても失敗として返す（結果が残らないまま成功と言わないため）。
+- 一覧と表示: `oll runs <projectフォルダ>` は識別子・状態・入口・開始時刻の表を出す（記録が無ければ「記録はありません」）。`oll runs <projectフォルダ> <識別子>` は1件の記録をJSONで出す。
 
 ## 実装状況（2026-12-05）
 
 - `core/internal/project` で実装済み: `Create`（フォルダと project.json を作る）、`Open`（format と format_version を確かめ、参照先のファイルが無ければ ErrInvalid）、`Save`（一時ファイルへ書いてから置き換える）、`LoadFlow`（入口のFlowを読む）、`Bind`（能力の束縛を host へ渡す）。
 - MODの探索（`Discover`・`ModRoots`）: project の `packages/mods/` を最初に、次に利用者の置き場、最後に公式の `mods/` を見る。同じidは先に見つかったものを採る。
-- 実行（`oll run`）: `oll run [--entry 名前] [--input JSON] [--user-mods DIR] [--official-mods DIR] <projectフォルダ>` で、Projectを開き、MODを探して登録し、能力を束縛し、project.json の権限を付与してから入口のFlowを実行する。結果（endの値）をJSONで出力する。
+- 実行（`oll run`）: `oll run [--entry 名前] [--input JSON] [--user-mods DIR] [--official-mods DIR] [--max-parallel N] <projectフォルダ>`（`--max-parallel` は同時に動くノードの上限。0 は無制限） で、Projectを開き、MODを探して登録し、能力を束縛し、project.json の権限を付与してから入口のFlowを実行する。結果（endの値）をJSONで出力する。
 - Flowのmodノードは、`mod`・`action` の代わりに `capability` で能力名を指定できる（束縛された提供者へ届く）。
 - 能力の束縛に `defaults`（既定の入力）を書ける。呼出の入力はその上に重ねられ、呼出の入力が優先する。入力の null は既定値を消さない。例: `"llm.chat": {"mod":"official.llm","action":"chat","defaults":{"endpoint":"http://127.0.0.1:8081","max_tokens":2048}}`。
 - 実行記録（`project.SaveRun`）: 上の「実行記録」の形式で `runs/` に書く。試験は `runs_test.go` と `cli/run_test.go`（成功・失敗の両方）。

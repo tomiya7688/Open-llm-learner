@@ -390,4 +390,4 @@ are both ordinary Flows from the Core's point of view.
 - 入力は、エッジか固定の `inputs` のどちらかで必ず与える（無ければ検査で拒否）。名前が違う入力も拒否する。
 - 真偽の判定は、分岐と同じ規則（空・0・nullは偽、それ以外は真）。
 
-未実装（後の単位）: 並列数の上限（同時に走るMODの数の制限）。現状は、準備の済んだノードを全て同時に走らせる。
+同時実行の上限: `RunWith` と `oll run --max-parallel N` で、同時に動くノードの数を N 以下にできる（0 は無制限。既定は無制限）。試験 `TestMaxParallelLimitsConcurrency`。

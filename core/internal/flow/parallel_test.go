@@ -100,3 +100,29 @@ func (c counterInvoker) Invoke(ctx context.Context, t protocol.Target, input jso
 	*c.calls++
 	return input, nil
 }
+
+// {"責務":{"TestMaxParallelLimitsConcurrency":"同時実行の上限が効き、上限1では揃わず、上限2以上では揃うことを確かめる"},
+//
+//	"処理":["上限1で並列の Flow を実行すると、2件は揃わず失敗する","上限2で実行すると揃って成功する"]}
+func TestMaxParallelLimitsConcurrency(t *testing.T) {
+	src := `{"format":"open-llm-learner.flow","format_version":"1",
+		"nodes":[{"id":"start","type":"start"},
+		         {"id":"a","type":"mod","mod":"m","action":"echo","inputs":{"v":"1"}},
+		         {"id":"b","type":"mod","mod":"m","action":"echo","inputs":{"v":"2"}},
+		         {"id":"end","type":"end"}],
+		"edges":[{"from":"a.v","to":"end.x"},{"from":"b.v","to":"end.y"}]}`
+	f, err := Parse([]byte(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.RunWith(context.Background(), &barrierInvoker{all: make(chan struct{})}, nil, 1); err == nil {
+		t.Fatal("上限1なのに2件が同時に呼ばれました")
+	}
+	res, err := f.RunWith(context.Background(), &barrierInvoker{all: make(chan struct{})}, nil, 2)
+	if err != nil {
+		t.Fatalf("上限2では成功するはずです: %v", err)
+	}
+	if res.Output["x"] != "1" || res.Output["y"] != "2" {
+		t.Fatalf("output = %v", res.Output)
+	}
+}

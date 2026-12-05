@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -247,5 +248,39 @@ func checkRunRecords(t *testing.T, dir, want string) {
 	}
 	if rec.Status != want || rec.Format != project.RunFormat {
 		t.Fatalf("記録 = %+v（期待する状態 %s）", rec, want)
+	}
+}
+
+// {"責務":{"TestListRunsShowsTableAndDetail":"oll runs の一覧と1件の表示、--max-parallel の検査を確かめる"},
+//
+//	"処理":["成功のFlowを1回実行し、一覧に状態 succeeded が出ることを見る","識別子を指定すると、その記録のJSONが出ることを見る",
+//	  "--max-parallel に負の値を渡すと拒否されることを見る"]}
+func TestListRunsShowsTableAndDetail(t *testing.T) {
+	okFlow := `{"format":"open-llm-learner.flow","format_version":"1",
+		"nodes":[{"id":"start","type":"start"},{"id":"end","type":"end"}],
+		"edges":[{"from":"start.text","to":"end.text"}]}`
+	dir := makeProject(t, okFlow, nil, nil)
+	var out bytes.Buffer
+	if err := RunProject(RunOptions{ProjectDir: dir, Entry: "default", Input: map[string]any{}, Timeout: time.Minute, MaxParallel: 2}, &out); err != nil {
+		t.Fatal(err)
+	}
+	var table bytes.Buffer
+	if err := ListRuns(dir, "", &table); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(table.String(), "succeeded") || !strings.Contains(table.String(), "識別子") {
+		t.Fatalf("一覧: %s", table.String())
+	}
+	entries, _ := os.ReadDir(filepath.Join(dir, "runs"))
+	id := strings.TrimSuffix(entries[0].Name(), ".json")
+	var detail bytes.Buffer
+	if err := ListRuns(dir, id, &detail); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(detail.String(), `"status": "succeeded"`) {
+		t.Fatalf("詳細: %s", detail.String())
+	}
+	if _, err := ParseRunArgs([]string{"--max-parallel", "-1", dir}, io.Discard); err == nil {
+		t.Fatal("負の --max-parallel は拒否するはずです")
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"time"
 )
 
@@ -76,4 +77,60 @@ func SaveRun(p *Project, rec RunRecord) (string, error) {
 		return "", err
 	}
 	return path, nil
+}
+
+// {"責務":{"ListRuns":"runs/ にある実行記録を、識別子の順（古い順）に読む"},
+//
+//	"処理":["runs/ の .json を名前順に並べる（runs/ が無ければ空）","各ファイルを実行記録として読み、形式名を確かめる"],
+//	"引数":{"p":"Project"},"戻り値":{"recs":"実行記録の一覧"},
+//	"エラー":{"error":"読めない・形式が違う記録がある（どの記録かを含む）"}}
+func ListRuns(p *Project) ([]RunRecord, error) {
+	dir := filepath.Join(p.Dir, runsDir)
+	entries, err := os.ReadDir(dir)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var recs []RunRecord
+	for _, e := range entries {
+		if e.IsDir() || filepath.Ext(e.Name()) != ".json" {
+			continue
+		}
+		rec, err := readRun(filepath.Join(dir, e.Name()))
+		if err != nil {
+			return nil, err
+		}
+		recs = append(recs, rec)
+	}
+	sort.Slice(recs, func(i, j int) bool { return recs[i].ID < recs[j].ID })
+	return recs, nil
+}
+
+// {"責務":{"LoadRun":"識別子で1件の実行記録を読む"},
+//
+//	"引数":{"p":"Project","id":"実行の識別子"},"戻り値":{"rec":"実行記録"},
+//	"エラー":{"error":"無い・読めない・形式が違う"}}
+func LoadRun(p *Project, id string) (RunRecord, error) {
+	return readRun(filepath.Join(p.Dir, runsDir, unsafeRunName.ReplaceAllString(id, "_")+".json"))
+}
+
+// {"責務":{"readRun":"実行記録のファイルを読み、形式名と版を確かめる"},
+//
+//	"引数":{"path":"実行記録のファイル"},"戻り値":{"rec":"実行記録"},
+//	"エラー":{"error":"読めない、JSONでない、形式名か版が違う"}}
+func readRun(path string) (RunRecord, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return RunRecord{}, err
+	}
+	var rec RunRecord
+	if err := json.Unmarshal(data, &rec); err != nil {
+		return RunRecord{}, fmt.Errorf("実行記録 %s を読めません: %w", filepath.Base(path), err)
+	}
+	if rec.Format != RunFormat || rec.FormatVersion != RunFormatVersion {
+		return RunRecord{}, fmt.Errorf("実行記録 %s の形式が違います（%s v%d）", filepath.Base(path), rec.Format, rec.FormatVersion)
+	}
+	return rec, nil
 }

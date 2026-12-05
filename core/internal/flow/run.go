@@ -66,6 +66,7 @@ type edgeRun struct {
 type runner struct {
 	f      *Flow
 	inv    Invoker
+	limit  int // 同時に実行するノードの上限（0 は無制限）
 	edges  []*edgeRun
 	in     map[string][]int
 	out    map[string][]int

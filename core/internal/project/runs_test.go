@@ -59,3 +59,35 @@ func TestSaveRunMakesSafeIDFromTime(t *testing.T) {
 		t.Fatalf("ファイル名 = %s", filepath.Base(path))
 	}
 }
+
+// {"責務":{"TestListRunsSortsAndLoadsOne":"実行記録の一覧が識別子順に並び、1件を識別子で読めることを確かめる"},
+//
+//	"処理":["記録を2件書く（後の識別子を先に書く）","一覧が識別子順になり、LoadRunで1件読めることを見る"]}
+func TestListRunsSortsAndLoadsOne(t *testing.T) {
+	p, err := Create(filepath.Join(t.TempDir(), "proj"), "demo", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if recs, err := ListRuns(p); err != nil || len(recs) != 0 {
+		t.Fatalf("記録の無い時は空のはずです: %v %v", recs, err)
+	}
+	for _, id := range []string{"run-b", "run-a"} {
+		if _, err := SaveRun(p, RunRecord{ID: id, Entry: "default", Status: "succeeded"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	recs, err := ListRuns(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(recs) != 2 || recs[0].ID != "run-a" || recs[1].ID != "run-b" {
+		t.Fatalf("一覧 = %+v", recs)
+	}
+	one, err := LoadRun(p, "run-b")
+	if err != nil || one.ID != "run-b" {
+		t.Fatalf("LoadRun = %+v %v", one, err)
+	}
+	if _, err := LoadRun(p, "missing"); err == nil {
+		t.Fatal("無い記録の読込は失敗するはずです")
+	}
+}

@@ -34,7 +34,20 @@ type outcome struct {
 //	"エラー":{"error":"ノードの失敗・取消し・期限切れ（ノード名を含む）。取り消された時は未実行のノードを cancelled にする"},
 //	"補足":"同じ回に集まったノードは互いに依存しないため、順序を変えても結果は同じになる。状態は実行ごとに新しく作る"}
 func (f *Flow) Run(ctx context.Context, inv Invoker, input map[string]any) (Result, error) {
+	return f.RunWith(ctx, inv, input, 0)
+}
+
+// {"責務":{"RunWith":"Flowを実行する。同時に動くノードの数を maxParallel 以下に抑える"},
+//
+//	"処理":["Run と同じ流れで実行し、同時実行の上限を設定する"],
+//	"引数":{"ctx":"期限と取消し","inv":"MODを呼ぶ相手","input":"startへの入力","maxParallel":"同時に実行するノードの上限（0 以下は無制限）"},
+//	"戻り値":{"res":"結果","err":"失敗・取消し・期限切れ"},
+//	"補足":"上限を1にすると、依存の無いノードも1つずつ実行される（試験や、MODが同時に動けない時に使う）"}
+func (f *Flow) RunWith(ctx context.Context, inv Invoker, input map[string]any, maxParallel int) (Result, error) {
 	r := newRunner(f, inv)
+	if maxParallel > 0 {
+		r.limit = maxParallel
+	}
 	for !r.allDone() {
 		batch, progressed, err := r.readyBatch(ctx)
 		if err != nil {
@@ -91,14 +104,23 @@ func (r *runner) readyBatch(ctx context.Context) ([]prepared, bool, error) {
 //
 //	"処理":["ノードごとに goroutine で実行する","全てが終わるのを待つ","結果を集めた順（宣言の順）で返す"],
 //	"引数":{"ctx":"期限と取消し","batch":"実行するノード","input":"Flowの入力"},
+//	"補足":"同時実行数は r.limit で抑える（0 は無制限）",
 //	"戻り値":{"outs":"結果（batch と同じ順）"}}
 func (r *runner) executeBatch(ctx context.Context, batch []prepared, input map[string]any) []outcome {
 	outs := make([]outcome, len(batch))
+	var sem chan struct{}
+	if r.limit > 0 {
+		sem = make(chan struct{}, r.limit)
+	}
 	var wg sync.WaitGroup
 	for i, p := range batch {
 		wg.Add(1)
 		go func(i int, p prepared) {
 			defer wg.Done()
+			if sem != nil {
+				sem <- struct{}{}
+				defer func() { <-sem }()
+			}
 			outs[i] = r.execute(ctx, p.n, p.inputs, input)
 		}(i, p)
 	}
