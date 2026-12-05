@@ -225,4 +225,6 @@ The handshake selects a mutually supported version.
 - `core/internal/flow`: Flowの検査と実行（start・end・mod・branch、制限時間、取消し）。詳細は [Flow v1 Draft](flow-v1-draft.md) の実装状況を参照。
 - `core/internal/project`: Projectフォルダの作成・開く・保存（project.json の形式名と版の検査、参照先ファイルの存在確認、保存は一時ファイル経由）、MODの探索（project の packages/mods → 利用者 → 公式 mods/ の順、同じidは先を採る）、能力の束縛。詳細は [Project Format v1](project-format-v1.md) の実装状況を参照。
 - 参照用MOD: `core/cmd/mods/file`（official.file、read_text）、`core/cmd/mods/text`（official.text、upper）、`core/cmd/mods/llm`（official.llm、chat：OpenAI互換の `/v1/chat/completions` を呼ぶ。権限 host.network が必要。上限到達で本文が空なら CONTENT_EMPTY）。実モデル（Qwen3.6-35B-A3B Q8_0、llama-server、CPU）で、Flow経由の応答を確認済み（`OLL_LLM_ENDPOINT` を指定した試験）。`mods/` の mod.json と対応する。試験 `core/internal/demo` は、2つのMODをビルドし、権限の有無を確かめた上で、多段のFlowを実行する。
-- 未実装: Flowの状態（set・get）、mod:// による起動、イベントの記録、既定の権限付与の画面、Pythonなど他言語のMOD。
+- イベントの受け取り: `core/internal/event` で、呼出しの文脈に受け口（Sink）を載せる。`mod.Process` は、呼出し番号ごとに受け口を持ち、そのMODのイベントを届いた順に渡す（他の呼出しへは混ざらない）。Flow はmodノードごとに集め（上限は1ノード200件、超えた分は件数だけ数える）、実行記録の `node_events` へ残す。イベントは記録のみで、Flowのデータ値にはならない。
+- 未実装: Flowの状態の外への公開（実行中の表示）、mod:// による起動、既定の権限付与の画面、Pythonなど他言語のMOD。
+  - MODが別のMODを呼んだ時（call）の、呼ばれた側のイベントは、呼出し元の記録には入らない。

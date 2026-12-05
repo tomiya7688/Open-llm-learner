@@ -9,6 +9,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/tomiya7688/open-llm-learner/core/internal/event"
 	"github.com/tomiya7688/open-llm-learner/core/internal/flow"
 )
 
@@ -29,21 +30,24 @@ var unsafeRunName = regexp.MustCompile(`[^A-Za-z0-9._-]`)
 //	  "Entry":"入口の名前","Status":"succeeded・failed・timed_out・cancelled のいずれか",
 //	  "Error":"失敗の内容（成功時は空）","StartedAt":"開始時刻（UTC）","FinishedAt":"終了時刻（UTC）",
 //	  "Nodes":"ノードidごとの状態","NodeTimes":"実行したノードの開始・終了時刻","NodeErrors":"失敗したノードのエラー内容",
+//	  "NodeEvents":"modノードが送ったイベント（届いた順）","EventsDropped":"上限を超えて捨てたイベントの件数",
 //	  "Output":"endの出力"},
 //	"補足":"Statusの語は Flow の実行状態（flow.Status*）と揃えてある"}
 type RunRecord struct {
-	Format        string                 `json:"format"`
-	FormatVersion int                    `json:"format_version"`
-	ID            string                 `json:"id"`
-	Entry         string                 `json:"entry"`
-	Status        string                 `json:"status"`
-	Error         string                 `json:"error,omitempty"`
-	StartedAt     time.Time              `json:"started_at"`
-	FinishedAt    time.Time              `json:"finished_at"`
-	Nodes         map[string]string      `json:"nodes,omitempty"`
-	NodeTimes     map[string]flow.Timing `json:"node_times,omitempty"`
-	NodeErrors    map[string]string      `json:"node_errors,omitempty"`
-	Output        map[string]any         `json:"output,omitempty"`
+	Format        string                   `json:"format"`
+	FormatVersion int                      `json:"format_version"`
+	ID            string                   `json:"id"`
+	Entry         string                   `json:"entry"`
+	Status        string                   `json:"status"`
+	Error         string                   `json:"error,omitempty"`
+	StartedAt     time.Time                `json:"started_at"`
+	FinishedAt    time.Time                `json:"finished_at"`
+	Nodes         map[string]string        `json:"nodes,omitempty"`
+	NodeTimes     map[string]flow.Timing   `json:"node_times,omitempty"`
+	NodeErrors    map[string]string        `json:"node_errors,omitempty"`
+	NodeEvents    map[string][]event.Event `json:"node_events,omitempty"`
+	EventsDropped map[string]int           `json:"events_dropped,omitempty"`
+	Output        map[string]any           `json:"output,omitempty"`
 }
 
 // {"責務":{"SaveRun":"実行記録を runs/ の新しいファイルへ書く（既存は上書きしない）"},

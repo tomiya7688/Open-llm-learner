@@ -6,7 +6,12 @@ import (
 	"fmt"
 	"sync"
 	"time"
+
+	"github.com/tomiya7688/open-llm-learner/core/internal/event"
 )
+
+// 1ノードが保存するイベントの上限（件数）。超えた分は件数だけ数える。
+const maxNodeEvents = 200
 
 // 準備の済んだノード（入力は組み立て済み）。
 type prepared struct {
@@ -25,6 +30,8 @@ type outcome struct {
 	// 実行の開始・終了時刻（反映の時に記録する）
 	started  time.Time
 	finished time.Time
+	// MODのイベントを集めた器（modノードだけ）
+	events *event.Collector
 }
 
 // {"責務":{"Run":"Flowを実行し、endノードが受け取った値を返す。依存のないノードは同時に実行する"},
@@ -78,7 +85,8 @@ func (r *runner) result() Result {
 	if out == nil {
 		out = map[string]any{}
 	}
-	return Result{Output: out, Status: r.status, Timing: r.timing, Errors: r.errs}
+	return Result{Output: out, Status: r.status, Timing: r.timing, Errors: r.errs,
+		Events: r.events, EventsDropped: r.dropped}
 }
 
 // {"責務":{"readyBatch":"今回実行できるノードを宣言の順に集め、入力が無効なものはスキップする"},
@@ -168,7 +176,9 @@ func (r *runner) execute(ctx context.Context, n Node, inputs map[string]any, inp
 			o.chosen = "true"
 		}
 	case TypeMod:
-		o.outputs, o.status, o.err = r.callWithRetry(ctx, n, inputs)
+		col := event.NewCollector(maxNodeEvents)
+		o.events = col
+		o.outputs, o.status, o.err = r.callWithRetry(event.WithSink(ctx, col.Sink()), n, inputs)
 	case TypeLoop:
 		o.outputs, o.err = runLoop(nodeCtx, r.inv, n, inputs)
 	case TypeCall:
@@ -209,6 +219,15 @@ func (r *runner) execute(ctx context.Context, n Node, inputs map[string]any, inp
 func (r *runner) commit(o outcome) error {
 	n := o.n
 	r.timing[n.ID] = Timing{Started: o.started, Finished: o.finished}
+	if o.events != nil {
+		evs, dropped := o.events.Snapshot()
+		if len(evs) > 0 {
+			r.events[n.ID] = evs
+		}
+		if dropped > 0 {
+			r.dropped[n.ID] = dropped
+		}
+	}
 	if o.err == nil && n.Type == TypeSet {
 		r.state[n.Key] = o.outputs["value"]
 	}

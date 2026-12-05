@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"time"
 
+	"github.com/tomiya7688/open-llm-learner/core/internal/event"
 	"github.com/tomiya7688/open-llm-learner/core/internal/protocol"
 )
 
@@ -39,6 +40,9 @@ type Result struct {
 	Timing map[string]Timing
 	// 失敗したノードのエラー内容（error の経路へ流した失敗を含む）
 	Errors map[string]string
+	// MODが送ったイベント（ノードごと・届いた順）と、上限を超えて捨てた件数
+	Events        map[string][]event.Event
+	EventsDropped map[string]int
 }
 
 // ノード1件の実行時刻。
@@ -74,18 +78,20 @@ type edgeRun struct {
 //	  "nodes":"ノード名 → ノード","endOut":"endノードが受け取った値",
 //	  "state":"set・getが使う実行単位の状態（名前 → 値）"}}
 type runner struct {
-	f      *Flow
-	inv    Invoker
-	limit  int // 同時に実行するノードの上限（0 は無制限）
-	edges  []*edgeRun
-	in     map[string][]int
-	out    map[string][]int
-	status map[string]string
-	nodes  map[string]Node
-	endOut map[string]any
-	state  map[string]any
-	timing map[string]Timing
-	errs   map[string]string
+	f       *Flow
+	inv     Invoker
+	limit   int // 同時に実行するノードの上限（0 は無制限）
+	edges   []*edgeRun
+	in      map[string][]int
+	out     map[string][]int
+	status  map[string]string
+	nodes   map[string]Node
+	endOut  map[string]any
+	state   map[string]any
+	timing  map[string]Timing
+	errs    map[string]string
+	events  map[string][]event.Event
+	dropped map[string]int
 }
 
 // {"責務":{"newRunner":"Flowの実行用の状態を、エッジとノードの対応から作る"},
@@ -94,7 +100,8 @@ type runner struct {
 func newRunner(f *Flow, inv Invoker) *runner {
 	r := &runner{f: f, inv: inv, in: map[string][]int{}, out: map[string][]int{},
 		status: map[string]string{}, nodes: map[string]Node{}, state: map[string]any{},
-		timing: map[string]Timing{}, errs: map[string]string{}}
+		timing: map[string]Timing{}, errs: map[string]string{},
+		events: map[string][]event.Event{}, dropped: map[string]int{}}
 	for _, n := range f.Nodes {
 		r.status[n.ID] = StatusPending
 		r.nodes[n.ID] = n

@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/tomiya7688/open-llm-learner/core/internal/event"
 	"github.com/tomiya7688/open-llm-learner/core/internal/protocol"
 )
 
@@ -57,6 +58,7 @@ type Process struct {
 	invokeMu sync.Mutex
 	done     chan struct{}
 	events   func(id, event string, data json.RawMessage)
+	sinks    map[string]event.Sink // 呼出番号ごとのイベントの受け口（文脈から取る）
 	seq      int
 
 	callMu      sync.Mutex
@@ -96,6 +98,7 @@ func Start(ctx context.Context, path string, args []string, env []string, expect
 		cmd:     cmd,
 		w:       protocol.NewWriter(stdin),
 		pending: map[string]chan protocol.Message{},
+		sinks:   map[string]event.Sink{},
 		done:    make(chan struct{}),
 		events:  events,
 	}
@@ -194,6 +197,9 @@ func (p *Process) Invoke(ctx context.Context, action string, input json.RawMessa
 	ch := make(chan protocol.Message, 1)
 	p.mu.Lock()
 	p.pending[id] = ch
+	if sink := event.From(ctx); sink != nil {
+		p.sinks[id] = sink
+	}
 	p.mu.Unlock()
 	defer p.forget(id)
 
@@ -289,6 +295,7 @@ func (p *Process) readLoop(reader *protocol.Reader, stdout io.ReadCloser) {
 			if p.events != nil {
 				p.events(msg.ID, msg.Event, msg.Data)
 			}
+			p.emit(msg)
 		case protocol.TypeResult, protocol.TypeError, protocol.TypeCancelled:
 			p.deliver(msg)
 		case protocol.TypeCall:
@@ -320,7 +327,21 @@ func (p *Process) deliver(msg protocol.Message) {
 func (p *Process) forget(id string) {
 	p.mu.Lock()
 	delete(p.pending, id)
+	delete(p.sinks, id)
 	p.mu.Unlock()
+}
+
+// {"責務":{"emit":"MODのイベントを、その呼出しの受け口へ渡す（受け口が無ければ捨てる）"},
+//
+//	"処理":["呼出番号の受け口を探す（鍵の中）","あれば鍵の外で、イベントを渡す"],
+//	"引数":{"msg":"event の応答"},"副作用":"受け口の中身（呼出し元の器）を変える"}
+func (p *Process) emit(msg protocol.Message) {
+	p.mu.Lock()
+	sink := p.sinks[msg.ID]
+	p.mu.Unlock()
+	if sink != nil {
+		sink(event.Event{Name: msg.Event, Data: msg.Data, At: time.Now().UTC()})
+	}
 }
 
 // {"責務":{"nextID":"呼出番号を作る（このプロセス内で一意）"},"戻り値":{"id":"例: inv-001"}}

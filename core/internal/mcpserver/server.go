@@ -88,6 +88,14 @@ var tools = map[string]tool{
 		}, "project", "suite"),
 		run: runBench,
 	},
+	"oll_runs": {
+		description: "Projectの実行記録を一覧する。識別子を指定すると、その1件（ノードごとの状態・時刻・エラー・イベントを含む）をJSONで返す。",
+		schema: objectSchema(map[string]any{
+			"project": stringProp("Projectのフォルダ"),
+			"id":      stringProp("実行の識別子（省くと一覧）"),
+		}, "project"),
+		run: runRuns,
+	},
 	"oll_check": {
 		description: "Projectの全ての入口を読み、Flowの検査（外部参照の解決を含む）の結果を返す。",
 		schema:      objectSchema(map[string]any{"project": stringProp("Projectのフォルダ")}, "project"),
@@ -267,6 +275,21 @@ func runBench(args map[string]any) (string, error) {
 	}
 	var buf bytes.Buffer
 	err = cli.RunBench(cli.BenchOptions{ProjectDir: dir, SuitePath: suite, Capability: capability, Timeout: 30 * time.Minute}, &buf)
+	return buf.String(), err
+}
+
+// {"責務":{"runRuns":"oll_runs: 実行記録の一覧、または識別子の1件を本文で返す（cli.ListRuns と同じ手順）"},
+//
+//	"処理":["project と任意の id を取り出す","cli.ListRuns で一覧か1件を書く"],
+//	"引数":{"args":"引数"},"戻り値":{"text":"一覧の表、または1件のJSON"},"エラー":{"error":"Projectを開けない・記録が読めない・識別子が無い"}}
+func runRuns(args map[string]any) (string, error) {
+	dir, err := requireString(args, "project")
+	if err != nil {
+		return "", err
+	}
+	id, _ := args["id"].(string)
+	var buf bytes.Buffer
+	err = cli.ListRuns(dir, id, &buf)
 	return buf.String(), err
 }
 

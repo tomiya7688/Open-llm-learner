@@ -8,7 +8,7 @@ Status: **draft**
 
 ## 要約
 
-`oll mcp` は、MCP（Model Context Protocol）のサーバーを標準入出力（stdio）で動かします。エディタの Agent 機能は、このサーバーのツールを呼んで Project を動かせます。公開するのは次の 3 つだけです。`oll_run`（入口の Flow を実行）、`oll_bench`（ベンチマークを実行し、結果を保存）、`oll_check`（全ての入口の Flow を検査）。MOD の権限は、`oll run` と同じく project.json の宣言と付与に従います。
+`oll mcp` は、MCP（Model Context Protocol）のサーバーを標準入出力（stdio）で動かします。エディタの Agent 機能は、このサーバーのツールを呼んで Project を動かせます。公開するのは次の 4 つだけです。`oll_run`（入口の Flow を実行）、`oll_bench`（ベンチマークを実行し、結果を保存）、`oll_check`（全ての入口の Flow を検査）、`oll_runs`（実行記録の一覧と1件の表示）。MOD の権限は、`oll run` と同じく project.json の宣言と付与に従います。
 
 ## 1. 位置づけ
 
@@ -47,6 +47,7 @@ VS Code の `.vscode/mcp.json`（ワークスペースの設定）に次のよ�
 | `oll_run` | `project`（必須）・`entry`・`input`（JSONのオブジェクト） | 入口の Flow を実行し、結果を返す。制限時間は10分 |
 | `oll_bench` | `project`・`suite`（必須）・`capability`（既定 `llm.chat`） | ベンチマークを実行し、概要と保存先を返す。結果は `results/benchmarks` に保存。制限時間は30分 |
 | `oll_check` | `project`（必須） | 全ての入口を読み、検査の結果（外部参照の解決を含む）を返す |
+| `oll_runs` | `project`（必須）・`id`（任意） | `id` を省くと実行記録の一覧（識別子・状態・入口・開始）。指定すると1件をJSONで返す。ノードごとの状態・時刻・エラー・MODのイベントを含む |
 
 ツールの失敗は、MCP の `isError` の結果として返します。取り違えを避けるため、JSON-RPC の誤りは、未知のツール・未知のメソッド・壊れた行にだけ使います。
 

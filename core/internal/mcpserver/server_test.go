@@ -62,7 +62,7 @@ func TestInitializeAndToolList(t *testing.T) {
 	for _, x := range res[1]["result"].(map[string]any)["tools"].([]any) {
 		names = append(names, x.(map[string]any)["name"].(string))
 	}
-	if strings.Join(names, ",") != "oll_bench,oll_check,oll_run" {
+	if strings.Join(names, ",") != "oll_bench,oll_check,oll_run,oll_runs" {
 		t.Fatalf("tools = %v", names)
 	}
 }
@@ -121,5 +121,28 @@ func TestToolFailureAndProtocolErrors(t *testing.T) {
 	}
 	if e := res[3]["error"].(map[string]any); e["code"] != float64(-32700) {
 		t.Fatalf("壊れた行の誤り = %v", e)
+	}
+}
+
+// {"責務":{"TestRunsToolListsAndShowsOneRecord":"oll_runs が実行記録の一覧と、識別子での1件の表示を返すことを確かめる"},
+//
+//	"処理":["実行記録を1件保存したProjectを作る","一覧に識別子が出ること、識別子を指定すると状態がJSONに出ることを見る"]}
+func TestRunsToolListsAndShowsOneRecord(t *testing.T) {
+	p, err := project.Create(filepath.Join(t.TempDir(), "proj"), "demo", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := project.SaveRun(p, project.RunRecord{ID: "run-x", Entry: "default", Status: "succeeded"}); err != nil {
+		t.Fatal(err)
+	}
+	dir, _ := json.Marshal(p.Dir)
+	res := session(t,
+		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"oll_runs","arguments":{"project":`+string(dir)+`}}}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"oll_runs","arguments":{"project":`+string(dir)+`,"id":"run-x"}}}`)
+	if got := textOf(t, res[0]); !strings.Contains(got, "run-x") || !strings.Contains(got, "succeeded") {
+		t.Fatalf("一覧 = %q", got)
+	}
+	if got := textOf(t, res[1]); !strings.Contains(got, `"status": "succeeded"`) {
+		t.Fatalf("1件 = %q", got)
 	}
 }

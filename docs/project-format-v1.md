@@ -230,7 +230,7 @@ The Core should transport/reference these documents but does not need to underst
 ```
 
 - `status` は `succeeded`・`failed`・`timed_out`・`cancelled` のいずれか（Flowの実行状態と同じ語）。
-- `nodes` は、ノードごとの状態。`node_times` は実行したノードの開始・終了時刻（UTC。スキップしたノードは含まない）。`node_errors` は失敗したノードのエラー内容（error の経路へ流した失敗を含む）。`output` は end の値（失敗時は空）。
+- `nodes` は、ノードごとの状態。`node_events` は modノードが送ったイベント（届いた順。`name`・`data`（MODの内容をそのまま）・`at`）。1ノードあたり200件まで。超えた分は `events_dropped`（ノードごとの件数）に数える。`node_times` は実行したノードの開始・終了時刻（UTC。スキップしたノードは含まない）。`node_errors` は失敗したノードのエラー内容（error の経路へ流した失敗を含む）。`output` は end の値（失敗時は空）。
 - 識別子は開始時刻（UTC、ミリ秒まで）から作り、ファイル名に使えない文字は `_` に置き換える。同じ名前のファイルは上書きせず、失敗として返す。
 - 記録を残せなかった時は、Flowが成功していても失敗として返す（結果が残らないまま成功と言わないため）。
 - 一覧と表示: `oll runs <projectフォルダ>` は識別子・状態・入口・開始時刻の表を出す（記録が無ければ「記録はありません」）。`oll runs <projectフォルダ> <識別子>` は1件の記録をJSONで出す。

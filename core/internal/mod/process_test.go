@@ -6,10 +6,12 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/tomiya7688/open-llm-learner/core/internal/event"
 	"github.com/tomiya7688/open-llm-learner/core/internal/protocol"
 )
 
@@ -63,6 +65,11 @@ func runHelperMOD() {
 			switch msg.Action {
 			case "echo":
 				_ = writer.Write(protocol.Message{Type: protocol.TypeResult, ID: msg.ID, Output: msg.Input})
+			case "emit":
+				// 進捗を2件送ってから結果を返す（イベントの受け渡しの試験用）
+				_ = writer.Write(protocol.Message{Type: protocol.TypeEvent, ID: msg.ID, Event: "progress", Data: json.RawMessage(`{"current":1}`)})
+				_ = writer.Write(protocol.Message{Type: protocol.TypeEvent, ID: msg.ID, Event: "log", Data: json.RawMessage(`{"text":"ok"}`)})
+				_ = writer.Write(protocol.Message{Type: protocol.TypeResult, ID: msg.ID, Output: json.RawMessage(`{"done":true}`)})
 			case "fail":
 				_ = writer.Write(protocol.Message{Type: protocol.TypeError, ID: msg.ID,
 					Error: &protocol.Error{Code: "FILE_NOT_FOUND", Message: "見つかりません"}})
@@ -171,6 +178,35 @@ func TestInvokeRoundTrip(t *testing.T) {
 	}
 	if string(out) != `{"text":"こんにちは"}` {
 		t.Fatalf("結果が違います: %s", out)
+	}
+}
+
+// {"責務":{"TestEventsReachInvocationSink":"呼出しの文脈に載せた受け口へ、そのMODのイベントが届いた順に入り、他の呼出しへは混ざらないことを確かめる"},
+//
+//	"処理":["受け口を載せた文脈で emit を呼び、2件のイベントと結果を見る","受け口を載せない呼出しのイベントは届かないことを見る"]}
+func TestEventsReachInvocationSink(t *testing.T) {
+	p := startHelper(t)
+	defer p.Shutdown()
+
+	var got []string
+	var mu sync.Mutex
+	ctx := event.WithSink(context.Background(), func(e event.Event) {
+		mu.Lock()
+		got = append(got, e.Name)
+		mu.Unlock()
+	})
+	out, err := p.Invoke(ctx, "emit", nil)
+	if err != nil || string(out) != `{"done":true}` {
+		t.Fatalf("結果 = %s, %v", out, err)
+	}
+	if strings.Join(got, ",") != "progress,log" {
+		t.Fatalf("届いたイベント = %v", got)
+	}
+	if _, err := p.Invoke(context.Background(), "emit", nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("受け口の無い呼出しのイベントが届いた: %v", got)
 	}
 }
 
