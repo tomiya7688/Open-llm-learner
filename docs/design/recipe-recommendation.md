@@ -96,3 +96,36 @@ Recommendationには短い理由を表示します。
 選択したRecipeとRecommendation結果をProjectへ保存できます。
 
 再Open時に同じ選択理由を確認できます。
+
+
+## 9. Methodを先に選ぶ
+
+RecommendationはModel Recipeだけを直接比較しません。
+
+```text
+Task
+ -> Method Provider候補
+ -> Recipe候補
+```
+
+と二段階にします。
+
+これによりRule/Search/Classical MLのようにModel Recipeを必要としない方式も同じ推薦系へ入ります。
+
+## 10. Hard Constraint
+
+Offline、RAM上限、必須Runtime、Export形式、決定性などをHard Constraintとして候補除外に使えます。
+
+品質・軽さ・速度・柔軟性はPreferenceとしてRankingへ使えます。
+
+## 11. Resolutionの固定
+
+選択結果は `method-decision` として保存します。
+
+Projectを再Openしただけでは新しいProviderへ自動変更しません。
+
+利用者が再推薦を選んだ場合のみ再評価します。
+
+詳細:
+- `docs/design/method-provider-contract.md`
+- `docs/design/method-recipe-resolution.md`
