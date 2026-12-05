@@ -1,7 +1,7 @@
 // Package flow は、Flow（ノード・エッジ）のJSONを読み、検査し、実行する。
 // 設計: docs/flow-v1-draft.md
-// この単位の範囲: start・end・mod・branch、データのエッジと順序のエッジ、ノードごとのタイムアウトと取消し。
-// ループ・状態（set/get）・サブフロー・再試行・エラー経路は後の単位で扱う。
+// 対応範囲: start・end・mod・branch・loop・set・get、データのエッジと順序のエッジ、ノードごとのタイムアウトと取消し。
+// サブフロー（flow.call）・再試行・エラー経路は後の単位で扱う。
 package flow
 
 import (
@@ -23,6 +23,8 @@ const (
 	TypeMod    = "mod"
 	TypeBranch = "branch"
 	TypeLoop   = "loop"
+	TypeSet    = "set"
+	TypeGet    = "get"
 )
 
 // ループの回数の上限（仕様の有限の保護）。これを超える max_iterations は拒否する。
@@ -47,7 +49,7 @@ type Flow struct {
 // {"責務":{"Node":"Flowの実行単位を表す"},
 //
 //	"フィールド":{"ID":"ノードの名前（ドットを含まない）","Type":"start・end・mod・branch",
-//	  "Mod":"modノードの対象MOD","Action":"modノードの動作","Inputs":"固定の入力（エッジの値で上書きされる）",
+//	  "Mod":"modノードの対象MOD","Action":"modノードの動作","Key":"set・getが使う状態の名前","Inputs":"固定の入力（エッジの値で上書きされる）",
 //	  "Op":"branchの比較演算子","Compare":"branchの比較する値","After":"データ以外の順序の依存",
 //	  "TimeoutMS":"ノードの制限時間（ミリ秒、0は無制限）"}}
 type Node struct {
@@ -55,6 +57,7 @@ type Node struct {
 	Type          string         `json:"type"`
 	Mod           string         `json:"mod,omitempty"`
 	Action        string         `json:"action,omitempty"`
+	Key           string         `json:"key,omitempty"`
 	Inputs        map[string]any `json:"inputs,omitempty"`
 	Op            string         `json:"op,omitempty"`
 	Compare       any            `json:"compare,omitempty"`
@@ -145,6 +148,10 @@ func (f *Flow) Validate() error {
 		case TypeLoop:
 			if err := validateLoop(n); err != nil {
 				return err
+			}
+		case TypeSet, TypeGet:
+			if n.Key == "" {
+				return fmt.Errorf("ノード %q: key（状態の名前）が必要です", n.ID)
 			}
 		default:
 			return fmt.Errorf("ノード %q: 未知の種類 %q", n.ID, n.Type)

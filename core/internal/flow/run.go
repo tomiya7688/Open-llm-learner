@@ -61,7 +61,8 @@ type edgeRun struct {
 //
 //	"フィールド":{"f":"検査済みのFlow","inv":"MODを呼ぶ相手","edges":"エッジの実行用の状態",
 //	  "in":"ノード → 入るエッジの番号","out":"ノード → 出るエッジの番号","status":"ノード → 実行状態",
-//	  "nodes":"ノード名 → ノード","endOut":"endノードが受け取った値"}}
+//	  "nodes":"ノード名 → ノード","endOut":"endノードが受け取った値",
+//	  "state":"set・getが使う実行単位の状態（名前 → 値）"}}
 type runner struct {
 	f      *Flow
 	inv    Invoker
@@ -71,6 +72,7 @@ type runner struct {
 	status map[string]string
 	nodes  map[string]Node
 	endOut map[string]any
+	state  map[string]any
 }
 
 // {"責務":{"Run":"Flowを実行し、endノードが受け取った値を返す"},
@@ -80,7 +82,7 @@ type runner struct {
 //	"引数":{"ctx":"期限と取消し","inv":"MODを呼ぶ相手","input":"startノードへ渡す入力"},
 //	"戻り値":{"res":"結果（endの入力と各ノードの状態）"},
 //	"エラー":{"error":"ノードの失敗・取消し・期限切れ（ノード名を含む）"},
-//	"補足":"同時実行は仕様で任意のため、この単位では直列に実行する"}
+//	"補足":"同時実行は仕様で任意のため、この単位では直列に実行する。状態は実行ごとに新しく作り、loopの本体は自分の状態を持つ"}
 func (f *Flow) Run(ctx context.Context, inv Invoker, input map[string]any) (Result, error) {
 	r := newRunner(f, inv)
 	for {
@@ -114,7 +116,7 @@ func (f *Flow) Run(ctx context.Context, inv Invoker, input map[string]any) (Resu
 //	"引数":{"f":"Flow","inv":"MODを呼ぶ相手"},"戻り値":{"r":"実行の状態"}}
 func newRunner(f *Flow, inv Invoker) *runner {
 	r := &runner{f: f, inv: inv, in: map[string][]int{}, out: map[string][]int{},
-		status: map[string]string{}, nodes: map[string]Node{}}
+		status: map[string]string{}, nodes: map[string]Node{}, state: map[string]any{}}
 	for _, n := range f.Nodes {
 		r.status[n.ID] = StatusPending
 		r.nodes[n.ID] = n
@@ -220,6 +222,23 @@ func (r *runner) step(ctx context.Context, n Node, input map[string]any) error {
 		outputs, err = r.callMod(nodeCtx, n, inputs)
 	case TypeLoop:
 		outputs, err = runLoop(nodeCtx, r.inv, n, inputs)
+	case TypeSet:
+		// 状態へ入力の value を保存し、同じ値を出力する
+		v, ok := inputs["value"]
+		if !ok {
+			err = fmt.Errorf("set ノードには value が必要です")
+			break
+		}
+		r.state[n.Key] = v
+		outputs = map[string]any{"value": v}
+	case TypeGet:
+		// 状態から key の値を読む（無ければ誤り）
+		v, ok := r.state[n.Key]
+		if !ok {
+			err = fmt.Errorf("状態 %q がありません（set より先に実行されているか確かめてください）", n.Key)
+			break
+		}
+		outputs = map[string]any{"value": v}
 	}
 	if err != nil {
 		r.status[n.ID] = classify(ctx, nodeCtx, err)

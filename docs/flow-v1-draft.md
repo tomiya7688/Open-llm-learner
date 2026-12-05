@@ -356,4 +356,6 @@ are both ordinary Flows from the Core's point of view.
 - 終了条件は `until: {"key": "項目名", "op": "比較演算子", "compare": 値}`。状態の項目をこの条件で比べ、満たせば終わる。仕様例の `$state.finished` 形式は、この単位では使わない。
 - 上限まで終了条件を満たさなければ、loop は失敗する（無限ループは作らない）。上限は 1 以上 1000 以下。
 
-未実装（後の単位）: 状態の set・get、サブフロー（flow.call）、再試行、エラー経路、AND・OR・NOT、同時実行。
+- 状態（set・get）は、Flowの1回の実行ごとに新しく作る。set は `key` に入力の `value` を保存し、`value` を出力する。get は `key` の値を `value` として出力し、無ければ失敗する。実行の順は `after` で決める（順序を決めないと、get が先に動く場合がある）。loop の本体は別の実行なので、外側の状態を読めない（試験 `TestLoopBodyDoesNotSeeOuterState`）。
+
+未実装（後の単位）: サブフロー（flow.call）、再試行、エラー経路、AND・OR・NOT、同時実行。
