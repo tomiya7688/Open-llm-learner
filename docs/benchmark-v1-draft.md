@@ -83,6 +83,8 @@ Status: **draft**
 
 呼出しに失敗した問題は、`error` 欄に理由を入れ、`passed` は false にします。
 
+各問題の `events`（届いた順）と `events_dropped`（上限200件を超えて捨てた件数）には、その問題の呼出しの間に MOD が送ったイベントが入ります。`official.llm` は、要求の前後に `status` イベント（`phase` が `request` と `response`）を送ります。
+
 ## 5. 利用方法
 
 ```text
@@ -93,7 +95,8 @@ oll bench --suite 定義.json [--capability llm.chat] [--user-mods DIR] [--offic
 
 - `core/internal/bench`: 定義の読込・検査（`Parse`・`Load`・`Validate`）、採点（`Evaluate`）、実行（`Run`）、結果の保存（`WriteReport`）。
 - `core/internal/cli`: `oll bench` の引数（`ParseBenchArgs`）と実行（`RunBench`）。MOD の準備は `openHost` を `oll run` と共有する。
-- 試験: 定義の検査、採点の種類、params の受け渡し、呼出し失敗の記録、保存の排他、束縛の無い能力の拒否、`official.llm` を通した1/2合格の実行（`-short` では飛ばす）。
+- 試験: 定義の検査、採点の種類、params の受け渡し、呼出し失敗の記録、保存の排他、束縛の無い能力の拒否、`official.llm` を通した1/2合格の実行（`-short` では飛ばす）、問題ごとのイベントの記録。
+- 実モデルでの確認（Qwen3.6-35B-A3B Q8_0、llama-server、CPU）: 下の「実モデルでの確認」を参照。
 
 ## 7. 未実装（後の単位）
 

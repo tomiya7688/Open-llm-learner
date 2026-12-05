@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/tomiya7688/open-llm-learner/core/internal/event"
 	"github.com/tomiya7688/open-llm-learner/core/internal/protocol"
 )
 
@@ -189,5 +190,37 @@ func TestWriteReportCreatesFileAndRefusesOverwrite(t *testing.T) {
 	}
 	if _, err := WriteReport(dir, r); err == nil {
 		t.Error("second write with the same name was not refused")
+	}
+}
+
+// 呼出しの文脈へ、固定の件数のイベントを送る呼出し口（問題ごとのイベントの試験用）。
+type eventingInvoker struct{ n int }
+
+// {"責務":{"Invoke":"文脈の受け口へ2件のイベントを送り、固定の答えを返す"},
+//
+//	"処理":["受け口があれば、status を n 件送る","text を持つ結果を返す"],
+//	"引数":{"ctx":"文脈","t":"呼出先","input":"入力"},"戻り値":{"output":"{text}"}}
+func (e eventingInvoker) Invoke(ctx context.Context, t protocol.Target, input json.RawMessage) (json.RawMessage, error) {
+	if sink := event.From(ctx); sink != nil {
+		for i := 0; i < e.n; i++ {
+			sink(event.Event{Name: "status", Data: json.RawMessage(`{"phase":"request"}`)})
+		}
+	}
+	return json.RawMessage(`{"text":"2"}`), nil
+}
+
+// {"責務":{"TestRunRecordsEventsPerCase":"問題ごとに、呼出しの間のMODのイベントが結果に載ることを確かめる"},
+//
+//	"処理":["2件のイベントを送る呼出し口で問題集を解く","各問題に2件ずつ載り、捨てた件数が0であることを見る"]}
+func TestRunRecordsEventsPerCase(t *testing.T) {
+	s, err := Parse([]byte(sampleSuite))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep := Run(context.Background(), eventingInvoker{n: 2}, s, "llm.chat")
+	for _, c := range rep.Cases {
+		if len(c.Events) != 2 || c.Events[0].Name != "status" || c.EventsDropped != 0 {
+			t.Fatalf("問題 %s のイベント = %+v（捨て %d）", c.ID, c.Events, c.EventsDropped)
+		}
 	}
 }

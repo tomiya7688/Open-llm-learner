@@ -59,6 +59,8 @@ func chat(ctx context.Context, input json.RawMessage) (json.RawMessage, error) {
 		return nil, &modsdk.CodedError{Code: "INVALID_INPUT", Message: "endpoint が不正です"}
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
+	// 進捗を Core へ送る（実行記録に残る。送れなくても結果には影響しない）
+	_ = modsdk.Emit(ctx, "status", map[string]any{"phase": "request", "messages": len(req.Messages), "max_tokens": req.MaxTokens})
 	resp, err := http.DefaultClient.Do(httpReq)
 	if err != nil {
 		return nil, &modsdk.CodedError{Code: "UPSTREAM_UNAVAILABLE", Message: fmt.Sprintf("サーバーに接続できません: %v", err)}
@@ -68,6 +70,7 @@ func chat(ctx context.Context, input json.RawMessage) (json.RawMessage, error) {
 	if err != nil {
 		return nil, &modsdk.CodedError{Code: "UPSTREAM_ERROR", Message: "応答を読めません"}
 	}
+	_ = modsdk.Emit(ctx, "status", map[string]any{"phase": "response", "http_status": resp.StatusCode, "bytes": len(raw)})
 	if resp.StatusCode/100 != 2 {
 		return nil, &modsdk.CodedError{Code: "UPSTREAM_ERROR", Message: fmt.Sprintf("サーバーが %d を返しました", resp.StatusCode)}
 	}

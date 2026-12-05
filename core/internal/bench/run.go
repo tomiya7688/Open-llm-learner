@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"time"
 
+	"github.com/tomiya7688/open-llm-learner/core/internal/event"
 	"github.com/tomiya7688/open-llm-learner/core/internal/flow"
 	"github.com/tomiya7688/open-llm-learner/core/internal/protocol"
 )
@@ -25,7 +26,13 @@ type CaseResult struct {
 	Output string `json:"output,omitempty"`
 	Reason string `json:"reason"`
 	Error  string `json:"error,omitempty"`
+	// 能力の呼出しの間にMODが送ったイベント（届いた順）と、上限を超えて捨てた件数
+	Events        []event.Event `json:"events,omitempty"`
+	EventsDropped int           `json:"events_dropped,omitempty"`
 }
+
+// 1問で保存するイベントの上限（件数）。
+const maxCaseEvents = 200
 
 // {"責務":{"Report":"1回のベンチマーク実行の結果を表す（results/benchmarks に記録する内容）"},
 //
@@ -65,7 +72,24 @@ func Run(ctx context.Context, inv flow.Invoker, s Suite, capability string) Repo
 //	"処理":["入力を作る","能力を呼ぶ","出力の text を取り出す","採点する"],
 //	"引数":{"ctx":"期限と取消し","inv":"呼出し口","s":"定義（params を使う）","capability":"能力名","c":"問題"},
 //	"戻り値":{"cr":"問題の結果（失敗時は Error を入れる）"}}
+//
+// {"責務":{"runCase":"1問を解かせて採点し、その間にMODが送ったイベントを結果に載せる"},
+//
+//	"処理":["イベントの集め器を作り、文脈に載せる","問題を解く（runCaseWith）","集めたイベントを結果に写す"],
+//	"引数":{"ctx":"文脈","inv":"呼出し口","s":"問題集","capability":"能力名","c":"問題"},
+//	"戻り値":{"res":"1問の結果（イベントを含む）"}}
 func runCase(ctx context.Context, inv flow.Invoker, s Suite, capability string, c Case) CaseResult {
+	col := event.NewCollector(maxCaseEvents)
+	res := runCaseWith(event.WithSink(ctx, col.Sink()), inv, s, capability, c)
+	res.Events, res.EventsDropped = col.Snapshot()
+	return res
+}
+
+// {"責務":{"runCaseWith":"1問を解かせて採点する（イベントの集めは runCase が行う）"},
+//
+//	"引数":{"ctx":"文脈（イベントの受け口を含む）","inv":"呼出し口","s":"問題集","capability":"能力名","c":"問題"},
+//	"戻り値":{"res":"1問の結果"}}
+func runCaseWith(ctx context.Context, inv flow.Invoker, s Suite, capability string, c Case) CaseResult {
 	input, err := buildInput(s.Params, c.Messages)
 	if err != nil {
 		return CaseResult{ID: c.ID, Reason: "入力を作れませんでした", Error: err.Error()}

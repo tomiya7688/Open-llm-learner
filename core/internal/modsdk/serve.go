@@ -68,7 +68,8 @@ func run(w *protocol.Writer, handlers map[string]Handler, msg protocol.Message) 
 			Error: &protocol.Error{Code: "ACTION_NOT_FOUND", Message: "動作 " + msg.Action + " はありません"}})
 		return
 	}
-	out, err := h(context.Background(), msg.Input)
+	ctx := context.WithValue(context.Background(), emitKey{}, emitter{w: w, id: msg.ID})
+	out, err := h(ctx, msg.Input)
 	if err != nil {
 		code, text := "MOD_ERROR", err.Error()
 		var ce *CodedError
@@ -80,4 +81,31 @@ func run(w *protocol.Writer, handlers map[string]Handler, msg protocol.Message) 
 		return
 	}
 	_ = w.Write(protocol.Message{Type: protocol.TypeResult, ID: msg.ID, Output: out})
+}
+
+// 文脈に載せる、イベントの送り先（呼出しごとに決まる）。
+type emitKey struct{}
+
+// emitter は、1件の呼出しのイベントを書き戻す先を表す。
+type emitter struct {
+	w  *protocol.Writer
+	id string
+}
+
+// {"責務":{"Emit":"処理中の呼出しに、進捗などのイベントを1件送る（Coreの実行記録に残る）"},
+//
+//	"処理":["文脈から、送り先（呼出しの番号と出力の口）を取り出す","内容をJSONにして event を書く"],
+//	"引数":{"ctx":"Handler に渡された文脈","name":"イベント名（progress・log など）","data":"内容（JSONにできる値）"},
+//	"エラー":{"error":"呼出しの文脈でない・JSONにできない・書けない"},
+//	"補足":"イベントは届かなくても結果には影響しない。内容は Core が解釈しない"}
+func Emit(ctx context.Context, name string, data any) error {
+	e, ok := ctx.Value(emitKey{}).(emitter)
+	if !ok {
+		return fmt.Errorf("Emit は呼出しの処理の中でだけ使えます")
+	}
+	raw, err := json.Marshal(data)
+	if err != nil {
+		return err
+	}
+	return e.w.Write(protocol.Message{Type: protocol.TypeEvent, ID: e.id, Event: name, Data: raw})
 }
