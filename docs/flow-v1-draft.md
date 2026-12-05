@@ -346,8 +346,14 @@ are both ordinary Flows from the Core's point of view.
 `core/internal/flow` に、次を実装した。
 
 - 検査: 形式名、ノードのid・種類・必須欄、エッジの参照、分岐の端子（true・false・value）、同じ入力への複数エッジの禁止、endの数（1つ）、循環（データと after の両方）。
-- 実行: start・end・mod・branch。データのエッジと after（順序だけ）。分岐は選ばれた側だけを有効にし、反対側はスキップされる。比較演算子は `==` `!=` `>` `>=` `<` `<=` `exists` `empty` `truthy`。
+- 実行: start・end・mod・branch・loop。データのエッジと after（順序だけ）。分岐は選ばれた側だけを有効にし、反対側はスキップされる。比較演算子は `==` `!=` `>` `>=` `<` `<=` `exists` `empty` `truthy`。
 - 制限時間（ノードごとの timeout_ms）と、全体の取消し。取消された時は未実行のノードを cancelled にする。
 - 同時実行はしない（仕様では任意）。実行は宣言の順に直列に行う。
 
-未実装（後の単位）: ループ、状態（set・get）、サブフロー（flow.call）、再試行、エラー経路、AND・OR・NOT、同時実行。
+### この単位で決めたこと（仕様の未定を埋めた）
+
+- loop は、本体（`body`、入れ子のFlow）を `max_iterations` 回まで繰り返す。本体の入力は、loopの状態（最初は loop の入力）。本体の結果を状態へ上書きし、次の回へ渡す。
+- 終了条件は `until: {"key": "項目名", "op": "比較演算子", "compare": 値}`。状態の項目をこの条件で比べ、満たせば終わる。仕様例の `$state.finished` 形式は、この単位では使わない。
+- 上限まで終了条件を満たさなければ、loop は失敗する（無限ループは作らない）。上限は 1 以上 1000 以下。
+
+未実装（後の単位）: 状態の set・get、サブフロー（flow.call）、再試行、エラー経路、AND・OR・NOT、同時実行。

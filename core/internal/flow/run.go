@@ -218,6 +218,8 @@ func (r *runner) step(ctx context.Context, n Node, input map[string]any) error {
 		}
 	case TypeMod:
 		outputs, err = r.callMod(nodeCtx, n, inputs)
+	case TypeLoop:
+		outputs, err = runLoop(nodeCtx, r.inv, n, inputs)
 	}
 	if err != nil {
 		r.status[n.ID] = classify(ctx, nodeCtx, err)
@@ -302,6 +304,48 @@ func (r *runner) callMod(ctx context.Context, n Node, inputs map[string]any) (ma
 		return nil, fmt.Errorf("結果がオブジェクトではありません: %w", err)
 	}
 	return out, nil
+}
+
+// {"責務":{"runLoop":"本体のFlowを、終了条件が満たされるか上限に達するまで繰り返す"},
+//
+//	"処理":["入力を状態の初期値とする","本体を状態を入力にして実行し、結果を状態へ上書きする","終了条件を状態で確かめ、満たせば終える",
+//	  "上限に達しても満たせなければ誤りにする"],
+//	"引数":{"ctx":"期限と取消し","inv":"MODを呼ぶ相手","n":"loopノード","inputs":"ノードの入力（状態の初期値）"},
+//	"戻り値":{"state":"最後の状態（ノードの出力になる）"},
+//	"エラー":{"error":"本体の失敗、取消し、または上限までに終了条件を満たさなかった"}}
+func runLoop(ctx context.Context, inv Invoker, n Node, inputs map[string]any) (map[string]any, error) {
+	state := copyMap(inputs)
+	for i := 0; i < n.MaxIterations; i++ {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		res, err := n.Body.Run(ctx, inv, state)
+		if err != nil {
+			return nil, fmt.Errorf("繰り返し %d 回目: %w", i+1, err)
+		}
+		for k, v := range res.Output {
+			state[k] = v
+		}
+		done, err := decide(n.Until.Op, state[n.Until.Key], n.Until.Compare)
+		if err != nil {
+			return nil, err
+		}
+		if done {
+			return state, nil
+		}
+	}
+	return nil, fmt.Errorf("終了条件 %q を満たさないまま、上限 %d 回に達しました", n.Until.Key, n.MaxIterations)
+}
+
+// {"責務":{"copyMap":"オブジェクトを浅くコピーする（元の入力を書き換えないため）"},
+//
+//	"引数":{"m":"元のオブジェクト"},"戻り値":{"c":"コピー"}}
+func copyMap(m map[string]any) map[string]any {
+	c := make(map[string]any, len(m))
+	for k, v := range m {
+		c[k] = v
+	}
+	return c
 }
 
 // {"責務":{"classify":"失敗の種類を状態の名前に直す（取消し・期限切れを区別する）"},

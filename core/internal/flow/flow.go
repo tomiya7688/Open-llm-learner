@@ -22,7 +22,11 @@ const (
 	TypeEnd    = "end"
 	TypeMod    = "mod"
 	TypeBranch = "branch"
+	TypeLoop   = "loop"
 )
+
+// ループの回数の上限（仕様の有限の保護）。これを超える max_iterations は拒否する。
+const maxIterationsLimit = 1000
 
 // 分岐の比較演算子（仕様の一覧）。AND・OR・NOT は後の単位で扱う。
 var branchOps = map[string]bool{
@@ -47,15 +51,27 @@ type Flow struct {
 //	  "Op":"branchの比較演算子","Compare":"branchの比較する値","After":"データ以外の順序の依存",
 //	  "TimeoutMS":"ノードの制限時間（ミリ秒、0は無制限）"}}
 type Node struct {
-	ID        string         `json:"id"`
-	Type      string         `json:"type"`
-	Mod       string         `json:"mod,omitempty"`
-	Action    string         `json:"action,omitempty"`
-	Inputs    map[string]any `json:"inputs,omitempty"`
-	Op        string         `json:"op,omitempty"`
-	Compare   any            `json:"compare,omitempty"`
-	After     []string       `json:"after,omitempty"`
-	TimeoutMS int            `json:"timeout_ms,omitempty"`
+	ID            string         `json:"id"`
+	Type          string         `json:"type"`
+	Mod           string         `json:"mod,omitempty"`
+	Action        string         `json:"action,omitempty"`
+	Inputs        map[string]any `json:"inputs,omitempty"`
+	Op            string         `json:"op,omitempty"`
+	Compare       any            `json:"compare,omitempty"`
+	After         []string       `json:"after,omitempty"`
+	TimeoutMS     int            `json:"timeout_ms,omitempty"`
+	Body          *Flow          `json:"body,omitempty"`
+	MaxIterations int            `json:"max_iterations,omitempty"`
+	Until         *Condition     `json:"until,omitempty"`
+}
+
+// {"責務":{"Condition":"loopの終了条件（状態の項目と比較）を表す"},
+//
+//	"フィールド":{"Key":"状態の項目名","Op":"比較演算子","Compare":"比べる値"}}
+type Condition struct {
+	Key     string `json:"key"`
+	Op      string `json:"op"`
+	Compare any    `json:"compare,omitempty"`
 }
 
 // {"責務":{"Edge":"あるノードの出力を、別のノードの入力へつなぐ"},
@@ -126,6 +142,10 @@ func (f *Flow) Validate() error {
 			if !branchOps[n.Op] {
 				return fmt.Errorf("ノード %q: 比較演算子 %q は使えません", n.ID, n.Op)
 			}
+		case TypeLoop:
+			if err := validateLoop(n); err != nil {
+				return err
+			}
 		default:
 			return fmt.Errorf("ノード %q: 未知の種類 %q", n.ID, n.Type)
 		}
@@ -179,6 +199,26 @@ func (f *Flow) Validate() error {
 	}
 	if cyc := f.cycle(); cyc != "" {
 		return fmt.Errorf("循環があります（ノード %q）。ループは後の単位で扱います", cyc)
+	}
+	return nil
+}
+
+// {"責務":{"validateLoop":"loopノードの本体・回数の上限・終了条件を確かめる"},
+//
+//	"処理":["本体があり、本体のFlowを検査する","回数の上限が1以上・上限以内であることを確かめる","終了条件の項目名と演算子を確かめる"],
+//	"引数":{"n":"loopノード"},"戻り値":{"err":"問題がなければnil"},"エラー":{"error":"本体・回数・終了条件の誤り"}}
+func validateLoop(n Node) error {
+	if n.Body == nil {
+		return fmt.Errorf("ノード %q: body（本体のFlow）が必要です", n.ID)
+	}
+	if err := n.Body.Validate(); err != nil {
+		return fmt.Errorf("ノード %q の本体: %w", n.ID, err)
+	}
+	if n.MaxIterations < 1 || n.MaxIterations > maxIterationsLimit {
+		return fmt.Errorf("ノード %q: max_iterations は1以上%d以下が必要です（%d）", n.ID, maxIterationsLimit, n.MaxIterations)
+	}
+	if n.Until == nil || n.Until.Key == "" || !branchOps[n.Until.Op] {
+		return fmt.Errorf("ノード %q: until（key と有効な op）が必要です", n.ID)
 	}
 	return nil
 }

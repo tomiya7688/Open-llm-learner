@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -32,6 +33,12 @@ func (f fakeInvoker) Invoke(ctx context.Context, t protocol.Target, input json.R
 		return json.RawMessage(`{"text":"読んだ:` + in.Path + `"}`), nil
 	case "echo":
 		return input, nil
+	case "inc":
+		var in struct {
+			Count float64 `json:"count"`
+		}
+		_ = json.Unmarshal(input, &in)
+		return json.RawMessage(`{"count":` + strconv.FormatFloat(in.Count+1, 'f', -1, 64) + `}`), nil
 	}
 	return nil, errors.New("未知の動作")
 }
@@ -185,5 +192,57 @@ func TestAfterOrdersWithoutData(t *testing.T) {
 	}
 	if res.Output["v"] != 2.0 {
 		t.Fatalf("終了の値が違います: %v", res.Output)
+	}
+}
+
+// {"責務":{"loopFlow":"countを1ずつ増やす本体を持つloopのFlowを作る（試験用）"},
+//
+//	"引数":{"maxIter":"回数の上限","compare":"終了する値"},"戻り値":{"s":"Flow(JSON)"}}
+func loopFlow(maxIter int, compare int) string {
+	return `{"format":"open-llm-learner.flow","format_version":"1",
+		"nodes":[{"id":"start","type":"start"},
+		  {"id":"loop","type":"loop","max_iterations":` + strconv.Itoa(maxIter) + `,
+		   "until":{"key":"count","op":">=","compare":` + strconv.Itoa(compare) + `},
+		   "body":{"format":"open-llm-learner.flow","format_version":"1",
+		     "nodes":[{"id":"bstart","type":"start"},{"id":"inc","type":"mod","mod":"m","action":"inc"},
+		              {"id":"bend","type":"end"}],
+		     "edges":[{"from":"bstart.count","to":"inc.count"},{"from":"inc.count","to":"bend.count"}]}},
+		  {"id":"end","type":"end"}],
+		"edges":[{"from":"start.count","to":"loop.count"},{"from":"loop.count","to":"end.count"}]}`
+}
+
+// {"責務":{"TestLoopStopsWhenConditionMet":"終了条件が満たされると、その回で繰り返しが終わることを確かめる"},
+//
+//	"処理":["回数の上限10、終了条件 count>=3 のloopを実行する","結果のcountが3になることを見る"]}
+func TestLoopStopsWhenConditionMet(t *testing.T) {
+	f := mustParse(t, loopFlow(10, 3))
+	res, err := f.Run(context.Background(), fakeInvoker{}, map[string]any{"count": 0.0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Output["count"] != 3.0 {
+		t.Fatalf("結果が違います: %v", res.Output)
+	}
+}
+
+// {"責務":{"TestLoopStopsAtLimit":"終了条件が満たされないまま上限に達すると、誤りになることを確かめる"},
+//
+//	"処理":["上限2回、終了条件 count>=5 のloopを実行する","誤りになることを見る"]}
+func TestLoopStopsAtLimit(t *testing.T) {
+	f := mustParse(t, loopFlow(2, 5))
+	_, err := f.Run(context.Background(), fakeInvoker{}, map[string]any{"count": 0.0})
+	if err == nil || !strings.Contains(err.Error(), "上限") {
+		t.Fatalf("上限の誤りを期待しました: %v", err)
+	}
+}
+
+// {"責務":{"TestLoopGuardIsRequired":"回数の上限が無い、または大きすぎるloopは検査で拒否されることを確かめる"},
+//
+//	"処理":["上限0と上限の超過をそれぞれ読む","どちらも誤りになることを見る"]}
+func TestLoopGuardIsRequired(t *testing.T) {
+	for _, n := range []int{0, maxIterationsLimit + 1} {
+		if _, err := Parse([]byte(loopFlow(n, 1))); err == nil {
+			t.Fatalf("max_iterations=%d が通りました", n)
+		}
 	}
 }
