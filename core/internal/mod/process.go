@@ -58,7 +58,13 @@ type Process struct {
 	done     chan struct{}
 	events   func(id, event string, data json.RawMessage)
 	seq      int
+
+	callMu      sync.Mutex
+	callHandler CallHandler
 }
+
+// CallHandler は、MODからの call を処理する関数の型。出力か誤りを返す。
+type CallHandler func(ctx context.Context, msg protocol.Message) (json.RawMessage, error)
 
 // {"責務":{"Start":"MODを起動し、handshakeを行って使える状態にする"},
 //
@@ -124,6 +130,46 @@ func Start(ctx context.Context, path string, args []string, env []string, expect
 
 	go p.readLoop(reader, stdout)
 	return p, nil
+}
+
+// {"責務":{"SetCallHandler":"MODからのcallを処理する関数を登録する"},
+//
+//	"処理":["鍵を取って登録する"],
+//	"引数":{"h":"callを処理する関数（nilなら無効）"},"副作用":"以後のcallはこの関数で処理される"}
+func (p *Process) SetCallHandler(h CallHandler) {
+	p.callMu.Lock()
+	defer p.callMu.Unlock()
+	p.callHandler = h
+}
+
+// {"責務":{"handleCall":"MODからのcallを、登録された関数で処理し、call_result か call_error を返す"},
+//
+//	"処理":["登録された関数を取る（無ければ誤り）","処理して結果か誤りを書き戻す"],
+//	"引数":{"msg":"MODからのcall"},
+//	"副作用":"MODへ call_result か call_error を書く"}
+func (p *Process) handleCall(msg protocol.Message) {
+	p.callMu.Lock()
+	h := p.callHandler
+	p.callMu.Unlock()
+
+	var out json.RawMessage
+	var err error
+	if h == nil {
+		err = &Error{Code: "CAPABILITY_NOT_FOUND", Message: "このCoreはMOD間の呼出を受け付けていません"}
+	} else {
+		out, err = h(context.Background(), msg)
+	}
+	if err != nil {
+		var modErr *Error
+		code, text := "INVALID_REQUEST", err.Error()
+		if errors.As(err, &modErr) {
+			code, text = modErr.Code, modErr.Message
+		}
+		_ = p.w.Write(protocol.Message{Type: protocol.TypeCallError, ID: msg.ID,
+			Error: &protocol.Error{Code: code, Message: text}})
+		return
+	}
+	_ = p.w.Write(protocol.Message{Type: protocol.TypeCallResult, ID: msg.ID, Output: out})
 }
 
 // {"責務":{"Identity":"handshakeで確かめたMODの識別子を返す"},"戻り値":{"identity":"id と version"}}
@@ -244,6 +290,9 @@ func (p *Process) readLoop(reader *protocol.Reader, stdout io.ReadCloser) {
 			}
 		case protocol.TypeResult, protocol.TypeError, protocol.TypeCancelled:
 			p.deliver(msg)
+		case protocol.TypeCall:
+			// 別の処理で返す。読み取りを止めると、待っている呼出の応答も止まるため
+			go p.handleCall(msg)
 		case protocol.TypeShutdownAck:
 			return
 		}
