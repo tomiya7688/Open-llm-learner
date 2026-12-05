@@ -1,5 +1,5 @@
-// コマンド「oll」。Projectを指定してFlowを実行する（oll run）。
-// 設計: docs/project-format-v1.md・docs/mod-protocol-v1.md
+// コマンド「oll」。Projectを指定してFlowを実行する（oll run）、ベンチマークを実行する（oll bench）。
+// 設計: docs/project-format-v1.md・docs/mod-protocol-v1.md・docs/benchmark-v1-draft.md
 package main
 
 import (
@@ -9,21 +9,44 @@ import (
 	"github.com/tomiya7688/open-llm-learner/core/internal/cli"
 )
 
-// {"責務":{"main":"引数を読み、run を実行する。失敗は終了コード1で報告する"},
+// {"責務":{"usage":"使い方を標準エラーに表示する"},"処理":["利用できる副命令と主な指定を1行ずつ示す"]}
+func usage() {
+	fmt.Fprintln(os.Stderr, "使い方:")
+	fmt.Fprintln(os.Stderr, "  oll run [--entry 名前] [--input JSON] [--user-mods DIR] [--official-mods DIR] <projectフォルダ>")
+	fmt.Fprintln(os.Stderr, "  oll bench --suite 定義.json [--capability llm.chat] [--user-mods DIR] [--official-mods DIR] <projectフォルダ>")
+}
+
+// {"責務":{"main":"副命令を選び、引数を読んで実行する。失敗は終了コード1、使い方の誤りは2で報告する"},
 //
-//	"処理":["最初の引数が run か確かめる","指定を読み、Projectを実行する"]}
+//	"処理":["最初の引数で run か bench を選ぶ（それ以外は使い方を出す）","指定を読み、対応する処理を実行する"]}
 func main() {
-	if len(os.Args) < 2 || os.Args[1] != "run" {
-		fmt.Fprintln(os.Stderr, "使い方: oll run [--entry 名前] [--input JSON] [--user-mods DIR] [--official-mods DIR] <projectフォルダ>")
+	if len(os.Args) < 2 {
+		usage()
 		os.Exit(2)
 	}
-	opts, err := cli.ParseRunArgs(os.Args[2:], os.Stderr)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+	switch os.Args[1] {
+	case "run":
+		opts, err := cli.ParseRunArgs(os.Args[2:], os.Stderr)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
+		if err := cli.RunProject(opts, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "エラー:", err)
+			os.Exit(1)
+		}
+	case "bench":
+		opts, err := cli.ParseBenchArgs(os.Args[2:], os.Stderr)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
+		if err := cli.RunBench(opts, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "エラー:", err)
+			os.Exit(1)
+		}
+	default:
+		usage()
 		os.Exit(2)
-	}
-	if err := cli.RunProject(opts, os.Stdout); err != nil {
-		fmt.Fprintln(os.Stderr, "エラー:", err)
-		os.Exit(1)
 	}
 }

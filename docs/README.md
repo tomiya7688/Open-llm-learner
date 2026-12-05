@@ -88,6 +88,7 @@ Core・MOD・保存形式など、機械的に扱う仕様です。ドラフト�
 | [Flow v1 Draft](flow-v1-draft.md) | Flowの定義と実行の仕様 | ドラフト |
 | [MOD Protocol v1](mod-protocol-v1.md) | MODとCoreの通信仕様 | 仕様 |
 | [MOD Package v1](mod-package-v1.md) | MODの配布単位と構成 | 仕様 |
+| [Benchmark v1 draft](benchmark-v1-draft.md) | ベンチマーク定義の形式・採点・結果の保存 | ドラフト |
 | [Model Capabilities draft](model-capabilities-draft.md) | Model Capabilityの仕様案 | ドラフト |
 | [Model Artifact Formats v1 draft](model-artifact-formats-v1-draft.md) | Model Artifactの保存形式案 | ドラフト |
 | [Runtime Export v1 draft](runtime-export-v1-draft.md) | 外部Runtime向け出力の仕様案 | ドラフト |

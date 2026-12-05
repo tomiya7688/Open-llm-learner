@@ -1,0 +1,104 @@
+# Benchmark v1 Draft
+
+> 目的: ベンチマークの定義（問題と採点）の形式、実行の流れ、結果の保存先を定める。
+> 状態: ドラフト（最小版を実装済み）
+> 最終確認日: 2026-12-05
+
+Status: **draft**
+
+## 要約
+
+ベンチマークは、問題（会話）と期待する答えを JSON で定義し、能力（例 `llm.chat`）を通して解かせ、機械的に採点する仕組みです。採点は、答えに語句が含まれるか（contains）、前後の空白を除いて一致するか（equals）、正規表現に合うか（regex）で行います。結果は Project の `results/benchmarks/` に JSON で残します。Core は能力名の呼出しと採点だけを担い、モデルの推論は MOD（例 `official.llm`）が行います。
+
+## 1. 位置づけ
+
+- 評価（[Evaluation](design/evaluation.md)）の契約のうち、問題を機械的に採点する最小の部分です。
+- 学習結果の確認に使います。対象のモデルは、Project の `llm.chat` 能力を束縛した MOD で決まります。
+- 採点は Core が行います。MOD が採点を兼ねることはしません。
+
+## 2. 定義の形式
+
+```json
+{
+  "format": "open-llm-learner.benchmark",
+  "format_version": "1",
+  "id": "arith-smoke",
+  "name": "四則演算の確認",
+  "params": { "temperature": 0, "max_tokens": 2048 },
+  "cases": [
+    {
+      "id": "add",
+      "messages": [{ "role": "user", "content": "1+1は？" }],
+      "expect": { "type": "contains", "value": "2" }
+    }
+  ]
+}
+```
+
+| 欄 | 必須 | 内容 |
+| --- | --- | --- |
+| `format` | はい | 必ず `open-llm-learner.benchmark` |
+| `format_version` | はい | 必ず `"1"` |
+| `id` | はい | 定義のid。結果のファイル名に使う（記号は `_` に置き換える） |
+| `name` | いいえ | 表示名 |
+| `params` | いいえ | 全問題に共通の生成パラメータ（能力の入力へ入る。`messages` は会話が優先） |
+| `cases` | はい | 問題の一覧（1件以上） |
+| `cases[].id` | はい | 問題のid（定義の中で一意） |
+| `cases[].messages` | はい | 会話（`role` と `content` の配列、1件以上） |
+| `cases[].expect` | はい | 採点の方法（下）。`value` は空にできない |
+
+### 採点の種類
+
+| type | 合格の条件 |
+| --- | --- |
+| `contains` | 答えが `value` を部分文字列として含む |
+| `equals` | 答えの前後の空白を除いたものが `value` と一致する |
+| `regex` | 答えが `value` の正規表現に一致する（成り立たない正規表現は検査で拒否） |
+
+## 3. 実行の流れ
+
+1. 定義を読み、検査する（形式・版・問題のid の一意性・採点の種類と基準）。
+2. Project を開き、MOD を準備する（[Project Format v1](project-format-v1.md) と同じ手順）。
+3. 能力（既定 `llm.chat`）が束縛されているかを確かめる。束縛が無ければ、解かせる前に止まる。
+4. 問題ごとに、`params` と会話を入力にして能力を呼ぶ。呼出しが失敗した問題は不合格として記録し、次の問題へ進む。
+5. 出力の `text` を採点し、結果を `results/benchmarks/<id>-<開始時刻>.json` へ新しく保存する（既存のファイルは上書きしない）。
+6. 合格数と保存先を表示する。個々の問題の不合格は、実行の失敗にしない。
+
+## 4. 結果の形式
+
+```json
+{
+  "suite": "arith-smoke",
+  "capability": "llm.chat",
+  "started_at": "2026-12-05T10:00:00Z",
+  "finished_at": "2026-12-05T10:00:07Z",
+  "total": 2,
+  "passed": 1,
+  "cases": [
+    { "id": "add", "passed": true, "output": "答えは2です", "reason": "基準の語句を含みます" },
+    { "id": "mul", "passed": false, "output": "5", "reason": "基準と一致しません" }
+  ]
+}
+```
+
+呼出しに失敗した問題は、`error` 欄に理由を入れ、`passed` は false にします。
+
+## 5. 利用方法
+
+```text
+oll bench --suite 定義.json [--capability llm.chat] [--user-mods DIR] [--official-mods DIR] [--timeout 30m] <projectフォルダ>
+```
+
+## 6. 実装状況（2026-12-05）
+
+- `core/internal/bench`: 定義の読込・検査（`Parse`・`Load`・`Validate`）、採点（`Evaluate`）、実行（`Run`）、結果の保存（`WriteReport`）。
+- `core/internal/cli`: `oll bench` の引数（`ParseBenchArgs`）と実行（`RunBench`）。MOD の準備は `openHost` を `oll run` と共有する。
+- 試験: 定義の検査、採点の種類、params の受け渡し、呼出し失敗の記録、保存の排他、束縛の無い能力の拒否、`official.llm` を通した1/2合格の実行（`-short` では飛ばす）。
+
+## 7. 未実装（後の単位）
+
+- 複数の定義の一括実行、比較表、前回との差分。
+- 採点に使う評価器（判定用のモデル）。
+- 結果の Model 記録への紐付け（学習の成果物との対応）。
+- 並列実行、問題の途中再開。
+- 評価の指標（正答率以外）。

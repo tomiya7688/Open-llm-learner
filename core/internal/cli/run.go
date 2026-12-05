@@ -12,8 +12,6 @@ import (
 
 	"github.com/tomiya7688/open-llm-learner/core/internal/flow"
 	"github.com/tomiya7688/open-llm-learner/core/internal/host"
-	"github.com/tomiya7688/open-llm-learner/core/internal/permission"
-	"github.com/tomiya7688/open-llm-learner/core/internal/project"
 	"github.com/tomiya7688/open-llm-learner/core/internal/protocol"
 )
 
@@ -78,26 +76,11 @@ func ParseRunArgs(args []string, stderr io.Writer) (RunOptions, error) {
 //	"引数":{"opts":"指定","stdout":"結果の出力先"},
 //	"戻り値":{"err":"失敗の内容（MODの誤りのcodeを含む）"}}
 func RunProject(opts RunOptions, stdout io.Writer) error {
-	p, err := project.Open(opts.ProjectDir)
+	p, h, err := openHost(opts.ProjectDir, opts.UserMods, opts.OfficialMods)
 	if err != nil {
 		return err
 	}
-	found, err := project.Discover(p.ModRoots(opts.UserMods, opts.OfficialMods)...)
-	if err != nil {
-		return err
-	}
-	policy := permission.NewPolicy()
-	h := host.New(policy)
 	defer h.Shutdown()
-	if err := project.RegisterAll(h, found); err != nil {
-		return err
-	}
-	if err := p.Bind(h); err != nil {
-		return err
-	}
-	if err := p.ApplyGrants(policy, found); err != nil {
-		return err
-	}
 	f, err := p.LoadFlow(opts.Entry)
 	if err != nil {
 		return err
