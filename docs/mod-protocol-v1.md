@@ -214,7 +214,8 @@ Protocol minor version changes must remain backward compatible within the same m
 
 The handshake selects a mutually supported version.
 
-## 実装状況（2026-12-04）
+## 実装状況（2026-12-05）
 
-- `core/internal/protocol`: NDJSONの読み書き、メッセージの種別と必須欄の検査、hello交換の試験を実装した。
-- 未実装: プロセスの起動、invoke・cancel・shutdownの実行、MOD間のcall、タイムアウト、権限の確認。
+- `core/internal/protocol`: NDJSONの読み書き、メッセージの種別と必須欄の検査を実装した。
+- `core/internal/mod`: MODプロセスの起動、hello交換（版と識別子の確認）、invoke・result・error、期限切れと取消し（cancel → cancelled、猶予後は停止、TIMEOUTとして返す）、shutdown（shutdown_ack、猶予後は停止）を実装した。試験は、試験バイナリ自身を模擬MODとして起動して行う。
+- 未実装: MOD間のcall、権限の確認（許可・拒否）、イベントの記録、同時実行の宣言（既定は直列）。
