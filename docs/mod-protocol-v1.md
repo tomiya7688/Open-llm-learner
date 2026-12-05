@@ -223,5 +223,5 @@ The handshake selects a mutually supported version.
 - `core/internal/host`: 登録されたMODの解決、能力名の束縛（プロジェクトの選択）、依存の確認（依存に無い呼出は PERMISSION_DENIED、自己呼出は INVALID_REQUEST）、MOD間のcallの中継。
 - `core/internal/flow`: Flowの検査と実行（start・end・mod・branch、制限時間、取消し）。詳細は [Flow v1 Draft](flow-v1-draft.md) の実装状況を参照。
 - `core/internal/project`: Projectフォルダの作成・開く・保存（project.json の形式名と版の検査、参照先ファイルの存在確認、保存は一時ファイル経由）、MODの探索（project の packages/mods → 利用者 → 公式 mods/ の順、同じidは先を採る）、能力の束縛。詳細は [Project Format v1](project-format-v1.md) の実装状況を参照。
-- 参照用MOD: `core/cmd/mods/file`（official.file、read_text）、`core/cmd/mods/text`（official.text、upper）、`core/cmd/mods/llm`（official.llm、chat：OpenAI互換の `/v1/chat/completions` を呼ぶ。権限 host.network が必要。上限到達で本文が空なら CONTENT_EMPTY）。`mods/` の mod.json と対応する。試験 `core/internal/demo` は、2つのMODをビルドし、権限の有無を確かめた上で、多段のFlowを実行する。
+- 参照用MOD: `core/cmd/mods/file`（official.file、read_text）、`core/cmd/mods/text`（official.text、upper）、`core/cmd/mods/llm`（official.llm、chat：OpenAI互換の `/v1/chat/completions` を呼ぶ。権限 host.network が必要。上限到達で本文が空なら CONTENT_EMPTY）。実モデル（Qwen3.6-35B-A3B Q8_0、llama-server、CPU）で、Flow経由の応答を確認済み（`OLL_LLM_ENDPOINT` を指定した試験）。`mods/` の mod.json と対応する。試験 `core/internal/demo` は、2つのMODをビルドし、権限の有無を確かめた上で、多段のFlowを実行する。
 - 未実装: Flowの状態（set・get）、mod:// による起動、同時実行の parallel、イベントの記録、既定の権限付与の画面、Pythonなど他言語のMOD。
