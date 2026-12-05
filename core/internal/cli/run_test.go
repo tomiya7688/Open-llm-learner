@@ -267,6 +267,9 @@ func checkRunRecords(t *testing.T, dir, want string) {
 	if err := json.Unmarshal(data, &rec); err != nil {
 		t.Fatal(err)
 	}
+	if rec.Kind != project.KindFlow {
+		t.Fatalf("Flowの記録の種類が違います: %q", rec.Kind)
+	}
 	if rec.Status != want || rec.Format != project.RunFormat {
 		t.Fatalf("記録 = %+v（期待する状態 %s）", rec, want)
 	}

@@ -83,6 +83,8 @@ Status: **draft**
 
 呼出しに失敗した問題は、`error` 欄に理由を入れ、`passed` は false にします。
 
+実行は、実行記録（`runs/`、`kind: bench`）にも残ります（`oll runs` で一覧に出る）。問題ごとの合否と理由、イベントもそこに入ります（形式は project-format-v1 の「実行記録」を参照）。
+
 各問題の `events`（届いた順）と `events_dropped`（上限200件を超えて捨てた件数）には、その問題の呼出しの間に MOD が送ったイベントが入ります。`official.llm` は、要求の前後に `status` イベント（`phase` が `request` と `response`）を送ります。
 
 ## 5. 利用方法

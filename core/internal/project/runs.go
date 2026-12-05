@@ -20,14 +20,20 @@ const (
 	runsDir          = "runs"
 )
 
+// 実行記録の種類。古い記録は種類を持たないので、空の時は flow として扱う。
+const (
+	KindFlow  = "flow"  // oll run による Flow の実行
+	KindBench = "bench" // oll bench によるベンチマークの実行
+)
+
 // 実行記録のファイル名に使えない文字を置き換える。
 var unsafeRunName = regexp.MustCompile(`[^A-Za-z0-9._-]`)
 
 // {"責務":{"RunRecord":"1回のFlow実行の記録（Task Stateの土台）を表す"},
 //
 //	"処理":["実行の識別子・入口・状態・時刻を持つ","ノードごとの状態と、endの出力を持つ"],
-//	"フィールド":{"Format":"形式名","FormatVersion":"版","ID":"実行の識別子（ファイル名になる）",
-//	  "Entry":"入口の名前","Status":"succeeded・failed・timed_out・cancelled のいずれか",
+//	"フィールド":{"Format":"形式名","Kind":"種類（flow・bench。空は flow）","FormatVersion":"版","ID":"実行の識別子（ファイル名になる）",
+//	  "Entry":"入口の名前（benchでは定義のid）","Status":"succeeded・failed・timed_out・cancelled のいずれか",
 //	  "Error":"失敗の内容（成功時は空）","StartedAt":"開始時刻（UTC）","FinishedAt":"終了時刻（UTC）",
 //	  "Nodes":"ノードidごとの状態","NodeTimes":"実行したノードの開始・終了時刻","NodeErrors":"失敗したノードのエラー内容",
 //	  "NodeEvents":"modノードが送ったイベント（届いた順）","EventsDropped":"上限を超えて捨てたイベントの件数",
@@ -35,6 +41,7 @@ var unsafeRunName = regexp.MustCompile(`[^A-Za-z0-9._-]`)
 //	"補足":"Statusの語は Flow の実行状態（flow.Status*）と揃えてある"}
 type RunRecord struct {
 	Format        string                   `json:"format"`
+	Kind          string                   `json:"kind,omitempty"`
 	FormatVersion int                      `json:"format_version"`
 	ID            string                   `json:"id"`
 	Entry         string                   `json:"entry"`

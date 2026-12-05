@@ -97,7 +97,7 @@ func RunProject(opts RunOptions, stdout io.Writer) error {
 	defer cancel()
 	started := time.Now().UTC()
 	res, runErr := f.RunWith(ctx, hostInvoker{h}, opts.Input, opts.MaxParallel)
-	rec := project.RunRecord{Entry: opts.Entry, Status: runStatus(ctx, runErr), StartedAt: started,
+	rec := project.RunRecord{Kind: project.KindFlow, Entry: opts.Entry, Status: runStatus(ctx, runErr), StartedAt: started,
 		FinishedAt: time.Now().UTC(), Nodes: res.Status, NodeTimes: res.Timing, NodeErrors: res.Errors,
 		NodeEvents: res.Events, EventsDropped: res.EventsDropped, Output: res.Output}
 	if runErr != nil {
@@ -163,9 +163,13 @@ func ListRuns(projectDir, id string, stdout io.Writer) error {
 		fmt.Fprintln(stdout, "記録はありません")
 		return nil
 	}
-	fmt.Fprintf(stdout, "%-22s %-10s %-12s %s\n", "識別子", "状態", "入口", "開始（UTC）")
+	fmt.Fprintf(stdout, "%-22s %-6s %-10s %-12s %s\n", "識別子", "種類", "状態", "入口", "開始（UTC）")
 	for _, r := range recs {
-		fmt.Fprintf(stdout, "%-22s %-10s %-12s %s\n", r.ID, r.Status, r.Entry, r.StartedAt.Format("2006-01-02 15:04:05"))
+		kind := r.Kind
+		if kind == "" {
+			kind = project.KindFlow
+		}
+		fmt.Fprintf(stdout, "%-22s %-6s %-10s %-12s %s\n", r.ID, kind, r.Status, r.Entry, r.StartedAt.Format("2006-01-02 15:04:05"))
 	}
 	return nil
 }

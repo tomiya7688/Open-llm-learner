@@ -106,6 +106,13 @@ func TestRunBenchScoresThroughLLMMod(t *testing.T) {
 	if err := RunBench(opts, &out); err != nil {
 		t.Fatalf("RunBench: %v", err)
 	}
+	recs := mustListRuns(t, p.Dir)
+	if len(recs) != 1 || recs[0].Kind != project.KindBench || recs[0].Entry != "smoke" {
+		t.Fatalf("ベンチマークの実行記録 = %+v", recs)
+	}
+	if recs[0].Output["passed"] != float64(1) || recs[0].Nodes["equals-6"] != "failed" || recs[0].NodeErrors["equals-6"] == "" {
+		t.Fatalf("記録の内容が違います: %+v", recs[0])
+	}
 	if !strings.Contains(out.String(), "合格 1 / 2") || !strings.Contains(out.String(), "equals-6") {
 		t.Fatalf("概要が違います: %s", out.String())
 	}

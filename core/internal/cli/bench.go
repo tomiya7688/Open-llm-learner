@@ -6,9 +6,13 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/tomiya7688/open-llm-learner/core/internal/bench"
+	"github.com/tomiya7688/open-llm-learner/core/internal/event"
+	"github.com/tomiya7688/open-llm-learner/core/internal/flow"
+	"github.com/tomiya7688/open-llm-learner/core/internal/project"
 )
 
 // {"責務":{"BenchOptions":"oll bench の指定を表す"},
@@ -84,6 +88,39 @@ func RunBench(opts BenchOptions, stdout io.Writer) error {
 			fmt.Fprintf(stdout, "  不合格: %s（%s）\n", c.ID, c.Reason)
 		}
 	}
+	if err := saveBenchRecord(p, r, path); err != nil {
+		return err
+	}
 	fmt.Fprintf(stdout, "結果: %s\n", path)
 	return nil
+}
+
+// {"責務":{"saveBenchRecord":"ベンチマークの実行を、実行記録（kind: bench）として runs/ に残す"},
+//
+//	"処理":["問題ごとの状態・理由・イベントを記録に写す","合計と結果ファイルの場所を出力に入れる","runs/ へ書く"],
+//	"引数":{"p":"Project","r":"ベンチマークの結果","path":"結果ファイルの場所"},
+//	"エラー":{"error":"記録を残せない"},
+//	"補足":"問題が不合格でも、実行そのものは成功として記録する（合否は出力の passed で見る）"}
+func saveBenchRecord(p *project.Project, r bench.Report, path string) error {
+	rec := project.RunRecord{Kind: project.KindBench, Entry: r.Suite, Status: flow.StatusSucceeded,
+		StartedAt: r.StartedAt, FinishedAt: r.FinishedAt,
+		Nodes: map[string]string{}, NodeErrors: map[string]string{},
+		NodeEvents: map[string][]event.Event{}, EventsDropped: map[string]int{},
+		Output: map[string]any{"capability": r.Capability, "total": r.Total, "passed": r.Passed, "report": path}}
+	for _, c := range r.Cases {
+		if c.Passed {
+			rec.Nodes[c.ID] = flow.StatusSucceeded
+		} else {
+			rec.Nodes[c.ID] = flow.StatusFailed
+			rec.NodeErrors[c.ID] = strings.TrimSpace(c.Reason + " " + c.Error)
+		}
+		if len(c.Events) > 0 {
+			rec.NodeEvents[c.ID] = c.Events
+		}
+		if c.EventsDropped > 0 {
+			rec.EventsDropped[c.ID] = c.EventsDropped
+		}
+	}
+	_, err := project.SaveRun(p, rec)
+	return err
 }
