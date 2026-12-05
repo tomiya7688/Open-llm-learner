@@ -2,6 +2,7 @@ package project
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -218,4 +219,23 @@ func (p *Project) ListSaves() ([]string, error) {
 	}
 	sort.Strings(ids)
 	return ids, nil
+}
+
+// {"責務":{"DeleteSave":"タスクの保存を消す（再度の実行は新しい保存から始まる）"},
+//
+//	"処理":["識別子の形を確かめる","saves/<id>.json を消す（無ければ何もしない）"],
+//	"引数":{"id":"タスクの識別子"},"戻り値":{"existed":"消す前に保存があったか"},
+//	"エラー":{"ErrInvalid":"識別子の形が違う","error":"消せない"},"副作用":"saves/ のファイルを1つ消す（実行記録 runs/ は消さない）"}
+func (p *Project) DeleteSave(id string) (bool, error) {
+	if !ValidTaskID(id) {
+		return false, fmt.Errorf("%w: タスクの識別子 %q は使えません", ErrInvalid, id)
+	}
+	err := os.Remove(p.savePath(id))
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
 }

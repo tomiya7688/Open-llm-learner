@@ -219,3 +219,25 @@ func TaskStatus(projectDir, id string, stdout io.Writer) error {
 	}
 	return writeJSON(stdout, save)
 }
+
+// {"責務":{"ResetTask":"タスクの保存を消し、次の実行を新しい保存から始められるようにする（実行記録は残す）"},
+//
+//	"処理":["Projectを開き、保存を消す","保存が無ければその旨を、消せたら実行記録が残ることを表示する"],
+//	"引数":{"projectDir":"Projectのフォルダ","id":"タスクの識別子","stdout":"結果の出力先"},
+//	"エラー":{"error":"Projectを開けない・保存を消せない"},"副作用":"saves/ のファイルを1つ消す"}
+func ResetTask(projectDir, id string, stdout io.Writer) error {
+	p, err := project.Open(projectDir)
+	if err != nil {
+		return err
+	}
+	existed, err := p.DeleteSave(id)
+	if err != nil {
+		return err
+	}
+	if !existed {
+		fmt.Fprintln(stdout, "消す保存はありません")
+		return nil
+	}
+	fmt.Fprintf(stdout, "タスク %s の保存を消しました（実行記録は runs/ に残ります）\n", id)
+	return nil
+}

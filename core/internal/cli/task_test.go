@@ -140,3 +140,32 @@ func TestTaskStatusShowsSaveOrNone(t *testing.T) {
 		t.Fatalf("保存の表示が違います: %v %s", err, out.String())
 	}
 }
+
+// {"責務":{"TestResetTaskAllowsNewRunAfterChange":"保存を消すと、定義を変えた後も新しい保存から実行でき、実行記録は残ることを確かめる"},
+//
+//	"処理":["保存の無いタスクを reset しても失敗せず、無いと表示する","一度実行して保存を作り、reset で消す",
+//	  "消した後は --resume 無しで新しく実行でき、実行記録が残っていることを見る"]}
+func TestResetTaskAllowsNewRunAfterChange(t *testing.T) {
+	passB := `{"format":"open-llm-learner.flow","format_version":"1",
+		"nodes":[{"id":"start","type":"start"},{"id":"end","type":"end"}],
+		"edges":[{"from":"start.input","to":"end.v"}]}`
+	dir := makeTaskProject(t, passB)
+	var out bytes.Buffer
+	if err := ResetTask(dir, "two", &out); err != nil || !strings.Contains(out.String(), "消す保存はありません") {
+		t.Fatalf("保存が無い時の reset が違います: %v %q", err, out.String())
+	}
+	if err := RunTask(TaskOptions{ProjectDir: dir, TaskID: "two", Input: map[string]any{}, Timeout: time.Minute}, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	before := len(mustListRuns(t, dir))
+	out.Reset()
+	if err := ResetTask(dir, "two", &out); err != nil || !strings.Contains(out.String(), "保存を消しました") {
+		t.Fatalf("reset が失敗しました: %v %q", err, out.String())
+	}
+	if err := RunTask(TaskOptions{ProjectDir: dir, TaskID: "two", Input: map[string]any{"text": "again"}, Timeout: time.Minute}, &bytes.Buffer{}); err != nil {
+		t.Fatalf("reset の後の新規実行に失敗: %v", err)
+	}
+	if n := len(mustListRuns(t, dir)); n != before+2 {
+		t.Fatalf("実行記録が残っていません: 前%d件・後%d件", before, n)
+	}
+}

@@ -19,6 +19,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  oll runs <projectフォルダ> [実行の識別子]   （実行記録の一覧、または1件のJSON）")
 	fmt.Fprintln(os.Stderr, "  oll task run [--input JSON | --resume] [--user-mods DIR] [--official-mods DIR] <projectフォルダ> <タスクID>")
 	fmt.Fprintln(os.Stderr, "  oll task status <projectフォルダ> <タスクID>   （段階の保存をJSONで表示）")
+	fmt.Fprintln(os.Stderr, "  oll task reset <projectフォルダ> <タスクID>   （保存を消し、次の実行を新しく始める）")
 	fmt.Fprintln(os.Stderr, "  oll mcp   （エディタ連携: MCPサーバーを標準入出力で動かす）")
 }
 
@@ -88,7 +89,7 @@ func main() {
 
 // {"責務":{"runTaskCommand":"oll task の run・status を読み、対応する処理を実行する"},
 //
-//	"処理":["最初の引数で run か status を選ぶ（それ以外は使い方を出して終了コード2）","run は指定を読んで実行、status は保存を表示する"],
+//	"処理":["最初の引数で run・status・reset を選ぶ（それ以外は使い方を出して終了コード2）","run は指定を読んで実行、status は保存を表示、reset は保存を消す"],
 //	"引数":{"args":"task の後ろの引数"}}
 func runTaskCommand(args []string) {
 	if len(args) < 1 {
@@ -103,6 +104,15 @@ func runTaskCommand(args []string) {
 			os.Exit(2)
 		}
 		if err := cli.RunTask(opts, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "エラー:", err)
+			os.Exit(1)
+		}
+	case "reset":
+		if len(args) != 3 {
+			fmt.Fprintln(os.Stderr, "使い方: oll task reset <projectフォルダ> <タスクID>")
+			os.Exit(2)
+		}
+		if err := cli.ResetTask(args[1], args[2], os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, "エラー:", err)
 			os.Exit(1)
 		}

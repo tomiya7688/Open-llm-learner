@@ -97,12 +97,12 @@ oll task status <projectフォルダ> <タスクid>
 
 ## 8. 実装状況（2026-12-05）
 
-- 実装済み: タスクの読込と検査（`project.LoadTask`）、保存の読み書きと一覧（`LoadSave`・`WriteSave`・`ListSaves`）、段階の順次実行と段階ごとの保存（`cli.RunTask`）、`--resume` と組合せの検査、段階の実行記録（`task`・`stage` を持つ）、`oll task run|status`、MCP の `oll_task`。
-- 試験: `project/stage_test.go`（定義の検査・保存の往復と一覧）、`cli/task_test.go`（段階 second の失敗 → 直して `--resume` → 段階 first が再実行されないこと、組合せの拒否、保存の表示）。
+- 実装済み: タスクの読込と検査（`project.LoadTask`）、保存の読み書きと一覧（`LoadSave`・`WriteSave`・`ListSaves`）、段階の順次実行と段階ごとの保存（`cli.RunTask`）、`--resume` と組合せの検査、段階の実行記録（`task`・`stage` を持つ）、`oll task run|status|reset`（reset は保存を消す。実行記録は残す）、MCP の `oll_task`。
+- 試験: `project/stage_test.go`（定義の検査・保存の往復と一覧）、`project/stage_delete_test.go`（保存の消去）、`cli/task_test.go`（reset の後に新しく実行できること）、`cli/task_test.go`（段階 second の失敗 → 直して `--resume` → 段階 first が再実行されないこと、組合せの拒否、保存の表示）。
 
 ## 9. 未実装（後の単位）
 
 - 段階の並列実行（段階どうしに依存が無い場合）。
 - 段階の結果を別の段階の入力へ、名前で選んで渡す（今は全部まとめて渡す）。
-- 保存の世代管理（前の保存を残す）、保存の消去コマンド。
+- 保存の世代管理（前の保存を残す）。
 - 段階の再試行（retry）の指定。
