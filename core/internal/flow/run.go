@@ -196,7 +196,8 @@ func (r *runner) step(ctx context.Context, n Node, input map[string]any) error {
 	}
 
 	nodeCtx := ctx
-	if n.TimeoutMS > 0 {
+	// mod は試行ごとに制限時間を区切る（callWithRetry）
+	if n.TimeoutMS > 0 && n.Type != TypeMod {
 		var cancel context.CancelFunc
 		nodeCtx, cancel = context.WithTimeout(ctx, time.Duration(n.TimeoutMS)*time.Millisecond)
 		defer cancel()
@@ -205,6 +206,7 @@ func (r *runner) step(ctx context.Context, n Node, input map[string]any) error {
 	var outputs map[string]any
 	var chosen string
 	var err error
+	var fail string
 	switch n.Type {
 	case TypeStart:
 		outputs = input
@@ -219,7 +221,7 @@ func (r *runner) step(ctx context.Context, n Node, input map[string]any) error {
 			chosen = "true"
 		}
 	case TypeMod:
-		outputs, err = r.callMod(nodeCtx, n, inputs)
+		outputs, fail, err = r.callWithRetry(ctx, n, inputs)
 	case TypeLoop:
 		outputs, err = runLoop(nodeCtx, r.inv, n, inputs)
 	case TypeSet:
@@ -241,7 +243,10 @@ func (r *runner) step(ctx context.Context, n Node, input map[string]any) error {
 		outputs = map[string]any{"value": v}
 	}
 	if err != nil {
-		r.status[n.ID] = classify(ctx, nodeCtx, err)
+		if fail == "" {
+			fail = classify(ctx, nodeCtx, err)
+		}
+		r.status[n.ID] = fail
 		return fmt.Errorf("ノード %q が失敗しました: %w", n.ID, err)
 	}
 	r.status[n.ID] = StatusSucceeded
@@ -448,4 +453,65 @@ func truthy(v any) bool {
 		return x != 0
 	}
 	return !isEmpty(v)
+}
+
+// {"責務":{"callWithRetry":"mod の呼出しを、retry の回数まで再試行する（取消しは再試行しない）"},
+//
+//	"処理":["試行ごとに制限時間（timeout_ms）を新しく区切る","失敗したら、取消しでなく残りの回数があれば待ってから再試行する",
+//	  "全部失敗したら最後の状態と誤りを返す（2回以上試した時は回数も書く）"],
+//	"引数":{"ctx":"全体の期限と取消し","n":"modノード","inputs":"入力"},
+//	"戻り値":{"outputs":"成功時の出力","status":"最終的な状態（成功・失敗・制限時間・取消し）","err":"失敗時の誤り"}}
+func (r *runner) callWithRetry(ctx context.Context, n Node, inputs map[string]any) (map[string]any, string, error) {
+	attempts := 1
+	var delay time.Duration
+	if n.Retry != nil {
+		attempts += n.Retry.Max
+		delay = time.Duration(n.Retry.DelayMS) * time.Millisecond
+	}
+	var lastErr error
+	status := StatusFailed
+	for i := 0; i < attempts; i++ {
+		if i > 0 {
+			if err := sleepCtx(ctx, delay); err != nil {
+				return nil, StatusCancelled, fmt.Errorf("ノード %q は再試行の待ち中に取り消されました: %w", n.ID, err)
+			}
+		}
+		attemptCtx, cancel := ctx, context.CancelFunc(func() {})
+		if n.TimeoutMS > 0 {
+			attemptCtx, cancel = context.WithTimeout(ctx, time.Duration(n.TimeoutMS)*time.Millisecond)
+		}
+		out, err := r.callMod(attemptCtx, n, inputs)
+		if err == nil {
+			cancel()
+			return out, StatusSucceeded, nil
+		}
+		status = classify(ctx, attemptCtx, err)
+		cancel()
+		lastErr = err
+		if status == StatusCancelled {
+			return nil, status, err
+		}
+	}
+	if attempts > 1 {
+		lastErr = fmt.Errorf("%d 回試行しましたが失敗しました: %w", attempts, lastErr)
+	}
+	return nil, status, lastErr
+}
+
+// {"責務":{"sleepCtx":"指定の時間だけ待つ。待ちの途中で文脈が終わったら、待ちを止めて文脈の誤りを返す"},
+//
+//	"処理":["時間が0以下なら、文脈の状態だけを返す","タイマーと文脈の終わりを待つ"],
+//	"引数":{"ctx":"期限と取消し","d":"待つ時間"},"戻り値":{"err":"待ち切ったらnil、文脈が終わったらその誤り"}}
+func sleepCtx(ctx context.Context, d time.Duration) error {
+	if d <= 0 {
+		return ctx.Err()
+	}
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
+	}
 }

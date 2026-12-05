@@ -51,7 +51,7 @@ type Flow struct {
 //	"フィールド":{"ID":"ノードの名前（ドットを含まない）","Type":"start・end・mod・branch",
 //	  "Mod":"modノードの対象MOD","Action":"modノードの動作","Capability":"modノードの対象の能力名（mod・actionの代わり）","Key":"set・getが使う状態の名前","Inputs":"固定の入力（エッジの値で上書きされる）",
 //	  "Op":"branchの比較演算子","Compare":"branchの比較する値","After":"データ以外の順序の依存",
-//	  "TimeoutMS":"ノードの制限時間（ミリ秒、0は無制限）"}}
+//	  "TimeoutMS":"ノードの制限時間（ミリ秒、0は無制限）","Retry":"mod の再試行の設定（無ければ再試行しない）"}}
 type Node struct {
 	ID            string         `json:"id"`
 	Type          string         `json:"type"`
@@ -64,6 +64,7 @@ type Node struct {
 	Compare       any            `json:"compare,omitempty"`
 	After         []string       `json:"after,omitempty"`
 	TimeoutMS     int            `json:"timeout_ms,omitempty"`
+	Retry         *Retry         `json:"retry,omitempty"`
 	Body          *Flow          `json:"body,omitempty"`
 	MaxIterations int            `json:"max_iterations,omitempty"`
 	Until         *Condition     `json:"until,omitempty"`
@@ -134,6 +135,11 @@ func (f *Flow) Validate() error {
 			return fmt.Errorf("ノード %q が重複しています", n.ID)
 		}
 		types[n.ID] = n
+		if n.Retry != nil {
+			if err := validateRetry(n); err != nil {
+				return err
+			}
+		}
 		switch n.Type {
 		case TypeStart:
 		case TypeEnd:
@@ -288,4 +294,35 @@ func (f *Flow) cycle() string {
 		}
 	}
 	return ""
+}
+
+// 再試行の回数の上限と、待ち時間の上限（ミリ秒）。
+const (
+	maxRetryLimit   = 10
+	maxRetryDelayMS = 60000
+)
+
+// {"責務":{"Retry":"mod ノードの再試行の設定を表す"},
+//
+//	"フィールド":{"Max":"再試行の回数（1以上10以下。失敗後に追加で試す回数）","DelayMS":"再試行の前に待つ時間（ミリ秒、0以上60000以下）"}}
+type Retry struct {
+	Max     int `json:"max"`
+	DelayMS int `json:"delay_ms,omitempty"`
+}
+
+// {"責務":{"validateRetry":"retry が mod ノードに付いていて、回数と待ち時間が範囲内かを確かめる"},
+//
+//	"処理":["mod ノードであることを確かめる","回数が1以上・上限以内であることを確かめる","待ち時間が0以上・上限以内であることを確かめる"],
+//	"引数":{"n":"retry を持つノード"},"戻り値":{"err":"問題がなければnil"},"エラー":{"error":"種類・回数・待ち時間の誤り"}}
+func validateRetry(n Node) error {
+	if n.Type != TypeMod {
+		return fmt.Errorf("ノード %q: retry は mod ノードだけに使えます", n.ID)
+	}
+	if n.Retry.Max < 1 || n.Retry.Max > maxRetryLimit {
+		return fmt.Errorf("ノード %q: retry.max は1以上%d以下が必要です（%d）", n.ID, maxRetryLimit, n.Retry.Max)
+	}
+	if n.Retry.DelayMS < 0 || n.Retry.DelayMS > maxRetryDelayMS {
+		return fmt.Errorf("ノード %q: retry.delay_ms は0以上%d以下が必要です（%d）", n.ID, maxRetryDelayMS, n.Retry.DelayMS)
+	}
+	return nil
 }
