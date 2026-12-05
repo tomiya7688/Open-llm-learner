@@ -207,5 +207,5 @@ The Core should transport/reference these documents but does not need to underst
 
 - `core/internal/project` で実装済み: `Create`（フォルダと project.json を作る）、`Open`（format と format_version を確かめ、参照先のファイルが無ければ ErrInvalid）、`Save`（一時ファイルへ書いてから置き換える）、`LoadFlow`（入口のFlowを読む）、`Bind`（能力の束縛を host へ渡す）。
 - MODの探索（`Discover`・`ModRoots`）: project の `packages/mods/` を最初に、次に利用者の置き場、最後に公式の `mods/` を見る。同じidは先に見つかったものを採る。
-- 未実装: project.json の権限付与（project 単位の付与）、digest の検査（記録のみで、照合は未実装）、`$ref` の参照解決、`mod://` の起動。
+- 未実装: project.json の権限付与（project 単位の付与）、digest の検査（記録のみで、照合は未実装）、`mod://` の起動。
 - 試験 `core/internal/demo/project_demo_test.go`: Projectフォルダの中の `packages/mods` と入口のFlowだけで、多段のFlowが権限の付与後に動くことを確かめる。

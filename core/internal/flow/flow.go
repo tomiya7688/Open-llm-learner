@@ -156,6 +156,12 @@ func (f *Flow) Validate() error {
 		default:
 			return fmt.Errorf("ノード %q: 未知の種類 %q", n.ID, n.Type)
 		}
+		if err := checkRefs(n.Inputs); err != nil {
+			return fmt.Errorf("ノード %q の inputs: %w", n.ID, err)
+		}
+		if err := checkRefs(n.Compare); err != nil {
+			return fmt.Errorf("ノード %q の compare: %w", n.ID, err)
+		}
 	}
 	if ends != 1 {
 		return fmt.Errorf("endノードは1つ必要です（現在 %d 個）", ends)

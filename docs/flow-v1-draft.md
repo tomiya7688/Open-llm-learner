@@ -358,4 +358,6 @@ are both ordinary Flows from the Core's point of view.
 
 - 状態（set・get）は、Flowの1回の実行ごとに新しく作る。set は `key` に入力の `value` を保存し、`value` を出力する。get は `key` の値を `value` として出力し、無ければ失敗する。実行の順は `after` で決める（順序を決めないと、get が先に動く場合がある）。loop の本体は別の実行なので、外側の状態を読めない（試験 `TestLoopBodyDoesNotSeeOuterState`）。
 
+- 参照値（`{"$ref": "…"}`）は、Core が中身を解釈せずに運ぶ。実行中はそのまま渡り、endに届く（試験 `TestRefPassesThroughUnchanged`）。形の検査は、固定の入力と比較値に対して行う。`$ref` を含むオブジェクトは、`$ref` だけを持ち、値が空でない文字列でなければならない。
+
 未実装（後の単位）: サブフロー（flow.call）、再試行、エラー経路、AND・OR・NOT、同時実行。
