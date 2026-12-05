@@ -224,6 +224,10 @@ func (r *runner) step(ctx context.Context, n Node, input map[string]any) error {
 		outputs, fail, err = r.callWithRetry(ctx, n, inputs)
 	case TypeLoop:
 		outputs, err = runLoop(nodeCtx, r.inv, n, inputs)
+	case TypeCall:
+		var res Result
+		res, err = n.Body.Run(nodeCtx, r.inv, inputs)
+		outputs = res.Output
 	case TypeSet:
 		// 状態へ入力の value を保存し、同じ値を出力する
 		v, ok := inputs["value"]
@@ -247,6 +251,11 @@ func (r *runner) step(ctx context.Context, n Node, input map[string]any) error {
 			fail = classify(ctx, nodeCtx, err)
 		}
 		r.status[n.ID] = fail
+		// 取消し以外の失敗は、error の出力があればそこへ流して続ける
+		if fail != StatusCancelled && r.hasErrorRoute(n.ID) {
+			r.deliverError(n.ID, fail, err)
+			return nil
+		}
 		return fmt.Errorf("ノード %q が失敗しました: %w", n.ID, err)
 	}
 	r.status[n.ID] = StatusSucceeded
@@ -513,5 +522,37 @@ func sleepCtx(ctx context.Context, d time.Duration) error {
 		return ctx.Err()
 	case <-t.C:
 		return nil
+	}
+}
+
+// {"責務":{"hasErrorRoute":"ノードの error の出力に、流し先のエッジがあるかを返す"},
+//
+//	"引数":{"id":"ノード名"},"戻り値":{"ok":"error の出力から出るデータのエッジが1つでもあるか"}}
+func (r *runner) hasErrorRoute(id string) bool {
+	for _, idx := range r.out[id] {
+		e := r.edges[idx]
+		if !e.order && e.fromPort == PortError {
+			return true
+		}
+	}
+	return false
+}
+
+// {"責務":{"deliverError":"失敗したノードの error の出力へ、失敗の内容を流す（他の出力は無効にする）"},
+//
+//	"処理":["順序のエッジは有効にする","error の出力のエッジには {code, message} を渡して有効にする","それ以外の出力は無効にする"],
+//	"引数":{"id":"失敗したノード名","status":"失敗の種類","err":"失敗の内容"},
+//	"副作用":"出るエッジの状態を確定させる"}
+func (r *runner) deliverError(id, status string, err error) {
+	for _, idx := range r.out[id] {
+		e := r.edges[idx]
+		switch {
+		case e.order:
+			e.state = edgeActive
+		case e.fromPort == PortError:
+			e.state, e.value = edgeActive, map[string]any{"code": status, "message": err.Error()}
+		default:
+			e.state = edgeDead
+		}
 	}
 }

@@ -23,6 +23,7 @@ const (
 	TypeMod    = "mod"
 	TypeBranch = "branch"
 	TypeLoop   = "loop"
+	TypeCall   = "call"
 	TypeSet    = "set"
 	TypeGet    = "get"
 )
@@ -160,6 +161,13 @@ func (f *Flow) Validate() error {
 			if err := validateLoop(n); err != nil {
 				return err
 			}
+		case TypeCall:
+			if n.Body == nil {
+				return fmt.Errorf("ノード %q: body（呼び出すFlow）が必要です", n.ID)
+			}
+			if err := n.Body.Validate(); err != nil {
+				return fmt.Errorf("ノード %q の body: %w", n.ID, err)
+			}
 		case TypeSet, TypeGet:
 			if n.Key == "" {
 				return fmt.Errorf("ノード %q: key（状態の名前）が必要です", n.ID)
@@ -201,6 +209,9 @@ func (f *Flow) Validate() error {
 		}
 		if dst.Type == TypeBranch && toPort != "value" {
 			return fmt.Errorf("分岐ノード %q の入力は value だけです（%q）", toNode, toPort)
+		}
+		if fromPort == PortError && !errorPortTypes[src.Type] {
+			return fmt.Errorf("ノード %q（%s）には error の出力がありません", fromNode, src.Type)
 		}
 		if src.Type == TypeEnd {
 			return fmt.Errorf("endノード %q からは出られません", fromNode)
@@ -326,3 +337,9 @@ func validateRetry(n Node) error {
 	}
 	return nil
 }
+
+// 失敗を受け取る出力ポートの名前。mod・loop・call ノードの失敗は、この項目から別のノードへ流せる。
+const PortError = "error"
+
+// {"責務":{"errorPortTypes":"error の出力を持てる種類（失敗しうるノード）の一覧"}}
+var errorPortTypes = map[string]bool{TypeMod: true, TypeLoop: true, TypeCall: true}
