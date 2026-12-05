@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -89,5 +90,27 @@ func TestListRunsSortsAndLoadsOne(t *testing.T) {
 	}
 	if _, err := LoadRun(p, "missing"); err == nil {
 		t.Fatal("無い記録の読込は失敗するはずです")
+	}
+}
+
+// {"責務":{"TestSaveRunAvoidsSameMillisecondName":"同じ時刻から作られた識別子が重ならず、番号を付けて両方残ることを確かめる"},
+//
+//	"処理":["同じ開始時刻の記録を2件保存する","2件とも別の名前で残り、2件目は番号が付くことを見る"]}
+func TestSaveRunAvoidsSameMillisecondName(t *testing.T) {
+	p, err := Create(filepath.Join(t.TempDir(), "proj"), "demo", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := time.Date(2026, 12, 5, 1, 2, 3, 4_000_000, time.UTC)
+	first, err := SaveRun(p, RunRecord{Kind: KindFlow, StartedAt: at})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := SaveRun(p, RunRecord{Kind: KindFlow, StartedAt: at})
+	if err != nil {
+		t.Fatalf("同じ時刻の2件目が保存できません: %v", err)
+	}
+	if first == second || !strings.HasSuffix(second, "-2.json") {
+		t.Fatalf("2件目の名前が重なったか番号が無い: %s / %s", first, second)
 	}
 }

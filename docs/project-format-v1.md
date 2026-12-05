@@ -19,6 +19,8 @@ my-project/
 │  └─ *.task.json
 ├─ runs/
 │  └─ <実行の識別子>.json
+├─ saves/
+│  └─ <タスクの識別子>.json
 ├─ dataset-contracts/
 │  └─ *.dataset-contract.json
 ├─ recipes/
@@ -230,7 +232,7 @@ The Core should transport/reference these documents but does not need to underst
 }
 ```
 
-- `kind` は実行の種類。`flow`（`oll run`）または `bench`（`oll bench`）。空の記録は flow として扱う。
+- `kind` は実行の種類。`flow`（`oll run`・タスクの段階）または `bench`（`oll bench`）。空の記録は flow として扱う。タスクの段階の記録は、`task`（タスクの識別子）と `stage`（段階の名前）を持つ。
 - `status` は `succeeded`・`failed`・`timed_out`・`cancelled` のいずれか（Flowの実行状態と同じ語）。
 - ベンチマーク（`kind: bench`）では、`entry` に定義の id を入れ、`nodes` に問題ごとの合否（succeeded・failed）、`node_errors` に不合格の理由、`node_events` に問題ごとのイベントを入れる。`output` には能力名・合計・合格数・結果ファイルの場所を入れる。不合格があっても、実行そのものは `succeeded` になる（合否は `output.passed` で見る）。
 - `nodes` は、ノードごとの状態。`node_events` は modノードが送ったイベント（届いた順。`name`・`data`（MODの内容をそのまま）・`at`）。1ノードあたり200件まで。超えた分は `events_dropped`（ノードごとの件数）に数える。`node_times` は実行したノードの開始・終了時刻（UTC。スキップしたノードは含まない）。`node_errors` は失敗したノードのエラー内容（error の経路へ流した失敗を含む）。`output` は end の値（失敗時は空）。
@@ -245,7 +247,8 @@ The Core should transport/reference these documents but does not need to underst
 - 実行（`oll run`）: `oll run [--entry 名前] [--input JSON] [--user-mods DIR] [--official-mods DIR] [--max-parallel N] <projectフォルダ>`（`--max-parallel` は同時に動くノードの上限。0 は無制限） で、Projectを開き、MODを探して登録し、能力を束縛し、project.json の権限を付与してから入口のFlowを実行する。結果（endの値）をJSONで出力する。
 - Flowのmodノードは、`mod`・`action` の代わりに `capability` で能力名を指定できる（束縛された提供者へ届く）。
 - 能力の束縛に `defaults`（既定の入力）を書ける。呼出の入力はその上に重ねられ、呼出の入力が優先する。入力の null は既定値を消さない。例: `"llm.chat": {"mod":"official.llm","action":"chat","defaults":{"endpoint":"http://127.0.0.1:8081","max_tokens":2048}}`。
-- 実行記録（`project.SaveRun`）: 上の「実行記録」の形式で `runs/` に書く。試験は `runs_test.go` と `cli/run_test.go`（成功・失敗の両方）。
+- 実行記録（`project.SaveRun`）: 上の「実行記録」の形式で `runs/` に書く。同じ時刻から作られた識別子は `-2`・`-3` と番号を付けて避ける。試験は `runs_test.go` と `cli/run_test.go`（成功・失敗の両方）。
+- タスク（`tasks/<id>.task.json`、形式 `open-llm-learner.task` 版 `1`）: 段階（id と入口の名前）の並びを宣言の順に実行する。`oll task run [--input JSON | --resume] <projectフォルダ> <タスクid>` と `oll task status`。保存（`saves/<id>.json`、形式 `open-llm-learner.save` 版 `1`）は段階ごとに書き換え、失敗した段階で止まる。`--resume` で成功済みの段階を飛ばして続きを実行する。試験は `project/stage_test.go` と `cli/task_test.go`。設計は [段階実行](stage-run-v1-draft.md)。
 - 権限の付与（`ApplyGrants`）: `mods[].permissions` を権限の方針へ付与する。MODの宣言していない権限は拒否し、1つでも誤りなら何も付与しない。
 - 未実装: digest の検査（記録のみで、照合は未実装）、`mod://` の起動。
 - 試験 `core/internal/demo/project_demo_test.go`: Projectフォルダの中の `packages/mods` と入口のFlowだけで、多段のFlowが権限の付与後に動くことを確かめる。

@@ -62,7 +62,7 @@ func TestInitializeAndToolList(t *testing.T) {
 	for _, x := range res[1]["result"].(map[string]any)["tools"].([]any) {
 		names = append(names, x.(map[string]any)["name"].(string))
 	}
-	if strings.Join(names, ",") != "oll_bench,oll_check,oll_run,oll_runs" {
+	if strings.Join(names, ",") != "oll_bench,oll_check,oll_run,oll_runs,oll_task" {
 		t.Fatalf("tools = %v", names)
 	}
 }

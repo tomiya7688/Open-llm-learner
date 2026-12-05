@@ -1,0 +1,142 @@
+package cli
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/tomiya7688/open-llm-learner/core/internal/project"
+)
+
+// {"責務":{"makeTaskProject":"試験用のProjectを作り、段階の入口（flows/a・b）とタスク定義を書く（MODは使わない）"},
+//
+//	"引数":{"t":"試験の枠","flowB":"段階 second の入口Flowの内容"},"戻り値":{"dir":"Projectのフォルダ"}}
+func makeTaskProject(t *testing.T, flowB string) string {
+	t.Helper()
+	p, err := project.Create(filepath.Join(t.TempDir(), "proj"), "demo", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(p.Dir, "flows"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	passFlow := `{"format":"open-llm-learner.flow","format_version":"1",
+		"nodes":[{"id":"start","type":"start"},{"id":"end","type":"end"}],
+		"edges":[{"from":"start.input","to":"end.v"}]}`
+	if err := os.WriteFile(filepath.Join(p.Dir, "flows", "a.flow.json"), []byte(passFlow), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(p.Dir, "flows", "b.flow.json"), []byte(flowB), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	p.Entrypoints = map[string]string{"a": "flows/a.flow.json", "b": "flows/b.flow.json"}
+	if err := p.Save(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(p.Dir, "tasks"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	task := `{"format":"open-llm-learner.task","format_version":"1","id":"two",
+		"stages":[{"id":"first","entry":"a"},{"id":"second","entry":"b"}]}`
+	if err := os.WriteFile(filepath.Join(p.Dir, "tasks", "two.task.json"), []byte(task), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return p.Dir
+}
+
+// {"責務":{"TestRunTaskResumesFromFailedStage":"失敗した段階で止まった保存から --resume で続きを実行でき、成功済みの段階は再実行されないことを確かめる"},
+//
+//	"処理":["段階 second が失敗するタスクを実行し、保存と失敗を見る","保存があるのに --resume 無しは拒否されることを見る",
+//	  "--resume と --input の同時指定は拒否されることを見る","Flowを直してから --resume で続きを実行し、段階 first の記録が増えないことを見る",
+//	  "保存が無いのに --resume は拒否されることを見る"]}
+func TestRunTaskResumesFromFailedStage(t *testing.T) {
+	failB := `{"format":"open-llm-learner.flow","format_version":"1",
+		"nodes":[{"id":"start","type":"start"},{"id":"g","type":"get","key":"missing"},{"id":"end","type":"end"}],
+		"edges":[{"from":"g.value","to":"end.v"}]}`
+	passB := `{"format":"open-llm-learner.flow","format_version":"1",
+		"nodes":[{"id":"start","type":"start"},{"id":"end","type":"end"}],
+		"edges":[{"from":"start.input","to":"end.v"}]}`
+	dir := makeTaskProject(t, failB)
+	in := map[string]any{"text": "hi"}
+
+	var out bytes.Buffer
+	err := RunTask(TaskOptions{ProjectDir: dir, TaskID: "two", Input: in, Timeout: time.Minute}, &out)
+	if err == nil || !strings.Contains(err.Error(), "second") {
+		t.Fatalf("段階 second の失敗が報告されません: %v", err)
+	}
+	p, err := project.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	save, ok, err := p.LoadSave("two")
+	if err != nil || !ok {
+		t.Fatalf("保存がありません: %v", err)
+	}
+	if save.Stages[0].Status != project.StageSucceeded || save.Stages[1].Status != project.StageFailed || save.Stages[1].Error == "" {
+		t.Fatalf("段階の状態が違います: %+v", save.Stages)
+	}
+	firstRun := save.Stages[0].RunID
+	if n := len(mustListRuns(t, dir)); n != 2 {
+		t.Fatalf("実行記録は2件のはずです: %d", n)
+	}
+
+	if err := RunTask(TaskOptions{ProjectDir: dir, TaskID: "two", Input: in, Timeout: time.Minute}, &out); err == nil {
+		t.Fatal("保存があるのに --resume 無しで実行できました")
+	}
+	if err := RunTask(TaskOptions{ProjectDir: dir, TaskID: "two", Input: in, Resume: true, Timeout: time.Minute}, &out); err == nil {
+		t.Fatal("--resume と --input の同時指定が通りました")
+	}
+
+	if err := os.WriteFile(filepath.Join(dir, "flows", "b.flow.json"), []byte(passB), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if err := RunTask(TaskOptions{ProjectDir: dir, TaskID: "two", Resume: true, Timeout: time.Minute}, &out); err != nil {
+		t.Fatalf("続きの実行に失敗: %v", err)
+	}
+	if !strings.Contains(out.String(), `"text": "hi"`) {
+		t.Fatalf("最後の段階の出力が違います: %s", out.String())
+	}
+	save, _, _ = p.LoadSave("two")
+	if save.Stages[0].RunID != firstRun || save.Stages[1].Status != project.StageSucceeded {
+		t.Fatalf("成功済みの段階が再実行されたか、続きが完了していません: %+v", save.Stages)
+	}
+	if n := len(mustListRuns(t, dir)); n != 3 {
+		t.Fatalf("続きで増えた実行記録は1件のはずです: 全%d件", n)
+	}
+	recs := mustListRuns(t, dir)
+	if recs[len(recs)-1].Task != "two" || recs[len(recs)-1].Stage != "second" {
+		t.Fatalf("実行記録に段階の情報がありません: %+v", recs[len(recs)-1])
+	}
+
+	if err := os.Remove(filepath.Join(dir, "saves", "two.json")); err != nil {
+		t.Fatal(err)
+	}
+	if err := RunTask(TaskOptions{ProjectDir: dir, TaskID: "two", Resume: true, Timeout: time.Minute}, &out); err == nil {
+		t.Fatal("保存が無いのに --resume が通りました")
+	}
+}
+
+// {"責務":{"TestTaskStatusShowsSaveOrNone":"保存が無い時は無いと表示し、ある時は保存のJSONを表示することを確かめる"},
+//
+//	"処理":["保存が無い状態で表示する","タスクを1回実行して表示すると、段階の状態が出る"]}
+func TestTaskStatusShowsSaveOrNone(t *testing.T) {
+	passB := `{"format":"open-llm-learner.flow","format_version":"1",
+		"nodes":[{"id":"start","type":"start"},{"id":"end","type":"end"}],
+		"edges":[{"from":"start.input","to":"end.v"}]}`
+	dir := makeTaskProject(t, passB)
+	var out bytes.Buffer
+	if err := TaskStatus(dir, "two", &out); err != nil || !strings.Contains(out.String(), "保存はありません") {
+		t.Fatalf("保存が無い時の表示が違います: %v %q", err, out.String())
+	}
+	if err := RunTask(TaskOptions{ProjectDir: dir, TaskID: "two", Input: map[string]any{}, Timeout: time.Minute}, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if err := TaskStatus(dir, "two", &out); err != nil || !strings.Contains(out.String(), `"status": "succeeded"`) {
+		t.Fatalf("保存の表示が違います: %v %s", err, out.String())
+	}
+}

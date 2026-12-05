@@ -42,6 +42,8 @@ var unsafeRunName = regexp.MustCompile(`[^A-Za-z0-9._-]`)
 type RunRecord struct {
 	Format        string                   `json:"format"`
 	Kind          string                   `json:"kind,omitempty"`
+	Task          string                   `json:"task,omitempty"`
+	Stage         string                   `json:"stage,omitempty"`
 	FormatVersion int                      `json:"format_version"`
 	ID            string                   `json:"id"`
 	Entry         string                   `json:"entry"`
@@ -60,39 +62,51 @@ type RunRecord struct {
 // {"責務":{"SaveRun":"実行記録を runs/ の新しいファイルへ書く（既存は上書きしない）"},
 //
 //	"処理":["記録の形式名・版を入れ、識別子が無ければ開始時刻から作る","runs/ を作る",
-//	  "<識別子>.json を排他的に作って書く（同じ名前があれば失敗する）"],
+//	  "<識別子>.json を排他的に作って書く（作った識別子は同じ名前なら -2・-3 と番号を付け直す。明示した識別子は同じ名前なら失敗する）"],
 //	"引数":{"p":"Project","rec":"実行記録（Format・FormatVersion は上書きされる）"},
 //	"戻り値":{"path":"書いたファイルのパス"},"エラー":{"error":"作れない・既に同名がある・書けない"},
 //	"副作用":"runs/ にファイルを1つ作る"}
 func SaveRun(p *Project, rec RunRecord) (string, error) {
 	rec.Format = RunFormat
 	rec.FormatVersion = RunFormatVersion
-	if rec.ID == "" {
+	generated := rec.ID == ""
+	if generated {
 		rec.ID = rec.StartedAt.UTC().Format("20060102-150405.000")
 	}
-	rec.ID = unsafeRunName.ReplaceAllString(rec.ID, "_")
+	base := unsafeRunName.ReplaceAllString(rec.ID, "_")
 	dir := filepath.Join(p.Dir, runsDir)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
-	data, err := json.MarshalIndent(rec, "", "  ")
-	if err != nil {
-		return "", err
+	// 識別子を作った時刻はミリ秒単位なので、同じ時刻の記録が続くと同じ名前になる。
+	// 作った識別子（時刻から作る時だけ）は -2・-3 と番号を付けて避ける。明示した識別子は上書きしない。
+	for n := 1; ; n++ {
+		rec.ID = base
+		if generated && n > 1 {
+			rec.ID = fmt.Sprintf("%s-%d", base, n)
+		}
+		data, err := json.MarshalIndent(rec, "", "  ")
+		if err != nil {
+			return "", err
+		}
+		data = append(data, '\n')
+		path := filepath.Join(dir, rec.ID+".json")
+		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		if err != nil {
+			if generated && os.IsExist(err) && n < 1000 {
+				continue
+			}
+			return "", fmt.Errorf("実行記録を作れません: %w", err)
+		}
+		if _, err := f.Write(data); err != nil {
+			f.Close()
+			return "", err
+		}
+		if err := f.Close(); err != nil {
+			return "", err
+		}
+		return path, nil
 	}
-	data = append(data, '\n')
-	path := filepath.Join(dir, rec.ID+".json")
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
-	if err != nil {
-		return "", fmt.Errorf("実行記録を作れません: %w", err)
-	}
-	if _, err := f.Write(data); err != nil {
-		f.Close()
-		return "", err
-	}
-	if err := f.Close(); err != nil {
-		return "", err
-	}
-	return path, nil
 }
 
 // {"責務":{"ListRuns":"runs/ にある実行記録を、識別子の順（古い順）に読む"},

@@ -89,6 +89,7 @@ Core・MOD・保存形式など、機械的に扱う仕様です。ドラフト�
 | [MOD Protocol v1](mod-protocol-v1.md) | MODとCoreの通信仕様 | 仕様 |
 | [MOD Package v1](mod-package-v1.md) | MODの配布単位と構成 | 仕様 |
 | [Benchmark v1 draft](benchmark-v1-draft.md) | ベンチマーク定義の形式・採点・結果の保存 | ドラフト |
+| [Stage Run v1 draft](stage-run-v1-draft.md) | タスクの段階実行・保存・再開の形式 | ドラフト |
 | [Editor Integration v1 draft](editor-integration-v1-draft.md) | エディタ（VS Code の Copilot など）から `oll mcp` で Project を動かす仕様 | ドラフト |
 | [Model Capabilities draft](model-capabilities-draft.md) | Model Capabilityの仕様案 | ドラフト |
 | [Model Artifact Formats v1 draft](model-artifact-formats-v1-draft.md) | Model Artifactの保存形式案 | ドラフト |

@@ -7,6 +7,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"sort"
@@ -95,6 +96,16 @@ var tools = map[string]tool{
 			"id":      stringProp("実行の識別子（省くと一覧）"),
 		}, "project"),
 		run: runRuns,
+	},
+	"oll_task": {
+		description: "Projectのタスク（段階の並び）を実行する。段階ごとに保存し、失敗した段階で止まる。resume が true なら保存から続き（成功済みの段階は飛ばす）。結果は保存（段階ごとの状態・出力・エラー）をJSONで返す。",
+		schema: objectSchema(map[string]any{
+			"project": stringProp("Projectのフォルダ"),
+			"task":    stringProp("タスクの識別子（tasks/<識別子>.task.json）"),
+			"input":   map[string]any{"type": "object", "description": "タスクの最初の入力（新規のみ。resume と同時には使えない）"},
+			"resume":  map[string]any{"type": "boolean", "description": "保存から続きを実行する"},
+		}, "project", "task"),
+		run: runTask,
 	},
 	"oll_check": {
 		description: "Projectの全ての入口を読み、Flowの検査（外部参照の解決を含む）の結果を返す。",
@@ -291,6 +302,33 @@ func runRuns(args map[string]any) (string, error) {
 	var buf bytes.Buffer
 	err = cli.ListRuns(dir, id, &buf)
 	return buf.String(), err
+}
+
+// {"責務":{"runTask":"oll_task: タスクを実行し、保存をJSONで返す（cli.RunTask と cli.TaskStatus と同じ手順）"},
+//
+//	"処理":["project・task・任意の input・resume を取り出す","cli.RunTask で段階を実行する","実行の結果に関わらず、保存をJSONで返す"],
+//	"引数":{"args":"引数"},"戻り値":{"text":"保存のJSON"},"エラー":{"error":"Projectを開けない・タスクの誤り・段階の失敗"}}
+func runTask(args map[string]any) (string, error) {
+	dir, err := requireString(args, "project")
+	if err != nil {
+		return "", err
+	}
+	id, err := requireString(args, "task")
+	if err != nil {
+		return "", err
+	}
+	opts := cli.TaskOptions{ProjectDir: dir, TaskID: id, Timeout: 30 * time.Minute}
+	if v, ok := args["input"].(map[string]any); ok {
+		opts.Input = v
+	}
+	opts.Resume, _ = args["resume"].(bool)
+	var discard bytes.Buffer
+	runErr := cli.RunTask(opts, &discard)
+	var buf bytes.Buffer
+	if err := cli.TaskStatus(dir, id, &buf); err != nil {
+		return "", errors.Join(runErr, err)
+	}
+	return buf.String(), runErr
 }
 
 // {"責務":{"checkProject":"oll_check: Projectの全ての入口を検査し、結果の本文を返す（cli.CheckProject と同じ手順）"},
