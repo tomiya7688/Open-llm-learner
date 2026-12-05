@@ -1,0 +1,61 @@
+package project
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+// {"責務":{"TestSaveRunWritesOnceAndRefusesOverwrite":"実行記録が runs/ に書かれ、同じ識別子では上書きされないことを確かめる"},
+//
+//	"処理":["記録を1件書き、形式名と状態を読み戻す","同じ識別子でもう一度書くと失敗する"]}
+func TestSaveRunWritesOnceAndRefusesOverwrite(t *testing.T) {
+	p, err := Create(filepath.Join(t.TempDir(), "proj"), "demo", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := RunRecord{ID: "run-1", Entry: "default", Status: "succeeded",
+		StartedAt: time.Date(2026, 12, 5, 1, 2, 3, 0, time.UTC), FinishedAt: time.Now().UTC(),
+		Nodes: map[string]string{"start": "succeeded"}, Output: map[string]any{"text": "hi"}}
+	path, err := SaveRun(p, rec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Dir(path) != filepath.Join(p.Dir, "runs") {
+		t.Fatalf("保存先が runs/ ではありません: %s", path)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var back RunRecord
+	if err := json.Unmarshal(data, &back); err != nil {
+		t.Fatal(err)
+	}
+	if back.Format != RunFormat || back.FormatVersion != RunFormatVersion || back.Status != "succeeded" || back.Output["text"] != "hi" {
+		t.Fatalf("読み戻した記録が違います: %+v", back)
+	}
+	if _, err := SaveRun(p, rec); err == nil {
+		t.Fatal("同じ識別子で上書きしてはいけません")
+	}
+}
+
+// {"責務":{"TestSaveRunMakesSafeIDFromTime":"識別子が無い時、時刻から安全な名前を作ることを確かめる"},
+//
+//	"処理":["識別子を空にして保存し、ファイル名に / などが入らないことを見る"]}
+func TestSaveRunMakesSafeIDFromTime(t *testing.T) {
+	p, err := Create(filepath.Join(t.TempDir(), "proj"), "demo", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path, err := SaveRun(p, RunRecord{Entry: "default", Status: "failed", Error: "x",
+		StartedAt: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Base(path) != "20260102-030405.000.json" {
+		t.Fatalf("ファイル名 = %s", filepath.Base(path))
+	}
+}

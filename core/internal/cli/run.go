@@ -5,13 +5,16 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"os"
 	"time"
 
 	"github.com/tomiya7688/open-llm-learner/core/internal/flow"
 	"github.com/tomiya7688/open-llm-learner/core/internal/host"
+	"github.com/tomiya7688/open-llm-learner/core/internal/project"
 	"github.com/tomiya7688/open-llm-learner/core/internal/protocol"
 )
 
@@ -87,11 +90,39 @@ func RunProject(opts RunOptions, stdout io.Writer) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), opts.Timeout)
 	defer cancel()
-	res, err := f.Run(ctx, hostInvoker{h}, opts.Input)
-	if err != nil {
-		return err
+	started := time.Now().UTC()
+	res, runErr := f.Run(ctx, hostInvoker{h}, opts.Input)
+	rec := project.RunRecord{Entry: opts.Entry, Status: runStatus(ctx, runErr), StartedAt: started,
+		FinishedAt: time.Now().UTC(), Nodes: res.Status, Output: res.Output}
+	if runErr != nil {
+		rec.Error = runErr.Error()
 	}
+	path, saveErr := project.SaveRun(p, rec)
+	if runErr != nil {
+		return runErr
+	}
+	if saveErr != nil {
+		return fmt.Errorf("Flowは成功しましたが、実行記録を残せませんでした: %w", saveErr)
+	}
+	fmt.Fprintf(os.Stderr, "実行記録: %s\n", path)
 	return writeOutput(stdout, res)
+}
+
+// {"責務":{"runStatus":"Flowの終了の仕方から、実行記録の状態（succeeded・failed・timed_out・cancelled）を決める"},
+//
+//	"処理":["誤りが無ければ succeeded","期限切れなら timed_out、取消しなら cancelled","それ以外は failed"],
+//	"引数":{"ctx":"実行に使った文脈","err":"Flowの実行の誤り（無ければ nil）"},"戻り値":{"status":"状態の語"}}
+func runStatus(ctx context.Context, err error) string {
+	switch {
+	case err == nil:
+		return flow.StatusSucceeded
+	case errors.Is(ctx.Err(), context.DeadlineExceeded):
+		return flow.StatusTimedOut
+	case errors.Is(ctx.Err(), context.Canceled):
+		return flow.StatusCancelled
+	default:
+		return flow.StatusFailed
+	}
 }
 
 // {"責務":{"writeOutput":"Flowの結果（endの値）を、JSONで出力する"},

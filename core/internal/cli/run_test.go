@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
@@ -194,5 +195,57 @@ func TestRunProjectCapabilityDefaults(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), `"text": "ABC"`) {
 		t.Fatalf("入力が優先されていません: %s", out.String())
+	}
+}
+
+// {"責務":{"TestRunProjectWritesRunRecord":"成功と失敗のどちらの実行も、runs/ に1件の記録を残すことを確かめる"},
+//
+//	"処理":["MODを使わない成功のFlowを実行し、状態 succeeded の記録が1件あることを見る",
+//	  "未設定の状態を読む失敗のFlowを実行し、状態 failed の記録が残り、誤りが返ることを見る"]}
+func TestRunProjectWritesRunRecord(t *testing.T) {
+	okFlow := `{"format":"open-llm-learner.flow","format_version":"1",
+		"nodes":[{"id":"start","type":"start"},{"id":"end","type":"end"}],
+		"edges":[{"from":"start.text","to":"end.text"}]}`
+	dir := makeProject(t, okFlow, nil, nil)
+	var out bytes.Buffer
+	if err := RunProject(RunOptions{ProjectDir: dir, Entry: "default", Input: map[string]any{"text": "hi"},
+		Timeout: time.Minute}, &out); err != nil {
+		t.Fatal(err)
+	}
+	checkRunRecords(t, dir, "succeeded")
+
+	failFlow := `{"format":"open-llm-learner.flow","format_version":"1",
+		"nodes":[{"id":"start","type":"start"},{"id":"g","type":"get","key":"missing"},{"id":"end","type":"end"}],
+		"edges":[{"from":"g.value","to":"end.v"}]}`
+	dir2 := makeProject(t, failFlow, nil, nil)
+	err := RunProject(RunOptions{ProjectDir: dir2, Entry: "default", Input: map[string]any{}, Timeout: time.Minute}, &out)
+	if err == nil {
+		t.Fatal("状態が無いのに成功しました")
+	}
+	checkRunRecords(t, dir2, "failed")
+}
+
+// {"責務":{"checkRunRecords":"runs/ に1件の実行記録があり、その状態が期待どおりかを確かめる"},
+//
+//	"引数":{"t":"試験","dir":"Projectのフォルダ","want":"期待する状態"}}
+func checkRunRecords(t *testing.T, dir, want string) {
+	t.Helper()
+	entries, err := os.ReadDir(filepath.Join(dir, "runs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("実行記録は1件のはずです: %d", len(entries))
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "runs", entries[0].Name()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rec project.RunRecord
+	if err := json.Unmarshal(data, &rec); err != nil {
+		t.Fatal(err)
+	}
+	if rec.Status != want || rec.Format != project.RunFormat {
+		t.Fatalf("記録 = %+v（期待する状態 %s）", rec, want)
 	}
 }
