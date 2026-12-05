@@ -53,3 +53,10 @@ jobs:
           python3 -m unittest discover -s tools -p "test_validate_presets.py"
       - name: Run Strata adapter tests
         run: python3 -m unittest discover -s tools/strata_adapter
+
+      - name: Go core tests
+        working-directory: core
+        run: |
+          gofmt -l . | tee /dev/stderr | (! grep .)
+          go vet ./...
+          go test -race ./...

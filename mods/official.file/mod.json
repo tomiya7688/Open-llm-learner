@@ -1,0 +1,15 @@
+{
+  "format": "open-llm-learner.mod",
+  "format_version": "1",
+  "id": "official.file",
+  "name": "Official File MOD",
+  "version": "0.1.0",
+  "protocol": "1.0",
+  "entry": { "command": "bin/file-mod", "args": [] },
+  "concurrency": "serial",
+  "permissions": ["host.filesystem.read"],
+  "provides": {
+    "read_text": { "capability": "filesystem.read_text", "title": "テキストを読む" }
+  },
+  "dependencies": []
+}
