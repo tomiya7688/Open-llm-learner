@@ -64,6 +64,7 @@
 | --- | --- | --- |
 | Inkling-2-Mini（SQ-10）の `status` と `chat` | Strata、CPU | 確認済み |
 | Ornith-1.5-35B-A3B（Q8_0）の取得、`status`、`chat` | llama.cpp（`llama-server`）、CPU | 確認済み（Strataではない） |
+| Qwen3.6-35B-A3B（Q8_0）の取得（SHA-256照合）と `llama-server` での応答 | llama.cpp（`llama-server`）、CPU | 確認済み（Strataではない）。取得ファイルはpresetのSHA-256と一致し、日本語の短い応答を確認 |
 | GGUFモデルをStrataで動かす | Strata、Linux CPU | 未確認。この版のStrataには、Linux CPU向けのGGUF実行ファイルのビルド定義がない |
 | Qwen3.8-Flash-Next（Q8_0） | - | 未確認。取得サイズが約190GBあり、この環境には入らない |
 | GPU（CUDA・HIP）での動作 | - | 未確認 |
