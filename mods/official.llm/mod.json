@@ -1,0 +1,15 @@
+{
+  "format": "open-llm-learner.mod",
+  "format_version": "1",
+  "id": "official.llm",
+  "name": "Official LLM Chat MOD",
+  "version": "0.1.0",
+  "protocol": "1.0",
+  "entry": { "command": "bin/llm-mod", "args": [] },
+  "concurrency": "serial",
+  "permissions": ["host.network"],
+  "provides": {
+    "chat": { "capability": "llm.chat", "title": "会話を送る（OpenAI互換）" }
+  },
+  "dependencies": []
+}
