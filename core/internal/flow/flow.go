@@ -1,0 +1,233 @@
+// Package flow は、Flow（ノード・エッジ）のJSONを読み、検査し、実行する。
+// 設計: docs/flow-v1-draft.md
+// この単位の範囲: start・end・mod・branch、データのエッジと順序のエッジ、ノードごとのタイムアウトと取消し。
+// ループ・状態（set/get）・サブフロー・再試行・エラー経路は後の単位で扱う。
+package flow
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+)
+
+// 対応する Flow の形式名と版。
+const (
+	FormatName    = "open-llm-learner.flow"
+	FormatVersion = "1"
+)
+
+// ノードの種類。
+const (
+	TypeStart  = "start"
+	TypeEnd    = "end"
+	TypeMod    = "mod"
+	TypeBranch = "branch"
+)
+
+// 分岐の比較演算子（仕様の一覧）。AND・OR・NOT は後の単位で扱う。
+var branchOps = map[string]bool{
+	"==": true, "!=": true, ">": true, ">=": true, "<": true, "<=": true,
+	"exists": true, "empty": true, "truthy": true,
+}
+
+// {"責務":{"Flow":"Flowの定義（JSON）を表す"},
+//
+//	"フィールド":{"Format":"形式名","FormatVersion":"形式の版","Nodes":"ノードの一覧","Edges":"エッジの一覧"}}
+type Flow struct {
+	Format        string `json:"format"`
+	FormatVersion string `json:"format_version"`
+	Nodes         []Node `json:"nodes"`
+	Edges         []Edge `json:"edges"`
+}
+
+// {"責務":{"Node":"Flowの実行単位を表す"},
+//
+//	"フィールド":{"ID":"ノードの名前（ドットを含まない）","Type":"start・end・mod・branch",
+//	  "Mod":"modノードの対象MOD","Action":"modノードの動作","Inputs":"固定の入力（エッジの値で上書きされる）",
+//	  "Op":"branchの比較演算子","Compare":"branchの比較する値","After":"データ以外の順序の依存",
+//	  "TimeoutMS":"ノードの制限時間（ミリ秒、0は無制限）"}}
+type Node struct {
+	ID        string         `json:"id"`
+	Type      string         `json:"type"`
+	Mod       string         `json:"mod,omitempty"`
+	Action    string         `json:"action,omitempty"`
+	Inputs    map[string]any `json:"inputs,omitempty"`
+	Op        string         `json:"op,omitempty"`
+	Compare   any            `json:"compare,omitempty"`
+	After     []string       `json:"after,omitempty"`
+	TimeoutMS int            `json:"timeout_ms,omitempty"`
+}
+
+// {"責務":{"Edge":"あるノードの出力を、別のノードの入力へつなぐ"},
+//
+//	"フィールド":{"From":"「ノード.出力名」","To":"「ノード.入力名」"}}
+type Edge struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
+// {"責務":{"ref":"「ノード.項目」の文字列を、ノード名と項目名に分ける"},
+//
+//	"処理":["ドットで分ける（ドットは1つだけ）","空なら誤り"],
+//	"引数":{"s":"「ノード.項目」"},"戻り値":{"node":"ノード名","port":"項目名"},
+//	"エラー":{"error":"形式が違う"}}
+func ref(s string) (string, string, error) {
+	node, port, ok := strings.Cut(s, ".")
+	if !ok || node == "" || port == "" || strings.Contains(port, ".") {
+		return "", "", fmt.Errorf("参照の形式が違います（「ノード.項目」が必要）: %q", s)
+	}
+	return node, port, nil
+}
+
+// {"責務":{"Parse":"JSONのバイト列をFlowにし、検査する"},
+//
+//	"処理":["JSONとして読む","形式名と版を確かめる","ノードの種類と必須欄を確かめる","エッジの参照先を確かめる","循環が無いかを確かめる"],
+//	"引数":{"data":"Flowのファイルの内容"},"戻り値":{"f":"検査を通ったFlow"},
+//	"エラー":{"error":"JSONの誤り、形式・必須欄・参照・循環の誤り"}}
+func Parse(data []byte) (Flow, error) {
+	var f Flow
+	if err := json.Unmarshal(data, &f); err != nil {
+		return Flow{}, fmt.Errorf("Flowとして読めません: %w", err)
+	}
+	if err := f.Validate(); err != nil {
+		return Flow{}, err
+	}
+	return f, nil
+}
+
+// {"責務":{"Validate":"Flowの内容が仕様に合うかを確かめる"},
+//
+//	"処理":["形式名と版を確かめる","ノードのid・種類・必須欄を確かめる","エッジの参照と端子の種類を確かめる",
+//	  "after の参照を確かめる","endノードが1つであることを確かめる","循環が無いことを確かめる"],
+//	"戻り値":{"err":"問題がなければnil"},"エラー":{"error":"問題の内容（ノード名を含む）"}}
+func (f *Flow) Validate() error {
+	if f.Format != FormatName || f.FormatVersion != FormatVersion {
+		return fmt.Errorf("format は %q、format_version は %q が必要です", FormatName, FormatVersion)
+	}
+	types := map[string]Node{}
+	ends := 0
+	for _, n := range f.Nodes {
+		if n.ID == "" || strings.Contains(n.ID, ".") {
+			return fmt.Errorf("ノードの id が不正です（空、またはドットを含む）: %q", n.ID)
+		}
+		if _, dup := types[n.ID]; dup {
+			return fmt.Errorf("ノード %q が重複しています", n.ID)
+		}
+		types[n.ID] = n
+		switch n.Type {
+		case TypeStart:
+		case TypeEnd:
+			ends++
+		case TypeMod:
+			if n.Mod == "" || n.Action == "" {
+				return fmt.Errorf("ノード %q: mod と action が必要です", n.ID)
+			}
+		case TypeBranch:
+			if !branchOps[n.Op] {
+				return fmt.Errorf("ノード %q: 比較演算子 %q は使えません", n.ID, n.Op)
+			}
+		default:
+			return fmt.Errorf("ノード %q: 未知の種類 %q", n.ID, n.Type)
+		}
+	}
+	if ends != 1 {
+		return fmt.Errorf("endノードは1つ必要です（現在 %d 個）", ends)
+	}
+
+	inputs := map[string]bool{} // 同じ入力へ2本以上のエッジが入るのを防ぐ
+	for _, e := range f.Edges {
+		fromNode, fromPort, err := ref(e.From)
+		if err != nil {
+			return err
+		}
+		toNode, toPort, err := ref(e.To)
+		if err != nil {
+			return err
+		}
+		src, ok := types[fromNode]
+		if !ok {
+			return fmt.Errorf("エッジの元のノード %q がありません", fromNode)
+		}
+		dst, ok := types[toNode]
+		if !ok {
+			return fmt.Errorf("エッジの先のノード %q がありません", toNode)
+		}
+		if src.Type == TypeBranch && fromPort != "true" && fromPort != "false" {
+			return fmt.Errorf("分岐ノード %q の出力は true か false です（%q）", fromNode, fromPort)
+		}
+		if dst.Type == TypeBranch && toPort != "value" {
+			return fmt.Errorf("分岐ノード %q の入力は value だけです（%q）", toNode, toPort)
+		}
+		if src.Type == TypeEnd {
+			return fmt.Errorf("endノード %q からは出られません", fromNode)
+		}
+		if dst.Type == TypeStart {
+			return fmt.Errorf("startノード %q へは入れません", toNode)
+		}
+		key := toNode + "." + toPort
+		if inputs[key] {
+			return fmt.Errorf("入力 %s に2本以上のエッジが入っています", key)
+		}
+		inputs[key] = true
+	}
+	for _, n := range f.Nodes {
+		for _, a := range n.After {
+			if _, ok := types[a]; !ok {
+				return fmt.Errorf("ノード %q の after に %q がありません", n.ID, a)
+			}
+		}
+	}
+	if cyc := f.cycle(); cyc != "" {
+		return fmt.Errorf("循環があります（ノード %q）。ループは後の単位で扱います", cyc)
+	}
+	return nil
+}
+
+// {"責務":{"cycle":"依存（データと after）に循環があれば、そのノードの名前を返す"},
+//
+//	"処理":["入次数を数える","入次数0のノードを順に外す（Kahn法）","残ったノードの1つを返す"],
+//	"戻り値":{"node":"循環に含まれるノード（無ければ空）"}}
+func (f *Flow) cycle() string {
+	indeg := map[string]int{}
+	out := map[string][]string{}
+	for _, n := range f.Nodes {
+		indeg[n.ID] += 0
+		for _, a := range n.After {
+			out[a] = append(out[a], n.ID)
+			indeg[n.ID]++
+		}
+	}
+	for _, e := range f.Edges {
+		from, _, _ := ref(e.From)
+		to, _, _ := ref(e.To)
+		out[from] = append(out[from], to)
+		indeg[to]++
+	}
+	var queue []string
+	for _, n := range f.Nodes {
+		if indeg[n.ID] == 0 {
+			queue = append(queue, n.ID)
+		}
+	}
+	seen := 0
+	for len(queue) > 0 {
+		id := queue[0]
+		queue = queue[1:]
+		seen++
+		for _, next := range out[id] {
+			indeg[next]--
+			if indeg[next] == 0 {
+				queue = append(queue, next)
+			}
+		}
+	}
+	if seen == len(f.Nodes) {
+		return ""
+	}
+	for _, n := range f.Nodes {
+		if indeg[n.ID] > 0 {
+			return n.ID
+		}
+	}
+	return ""
+}

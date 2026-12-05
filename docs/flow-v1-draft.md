@@ -2,7 +2,7 @@
 
 > 目的: Core非依存のFlow（Node・Edge・状態など）の仕様案とJSON形式を定める。
 > 状態: ドラフト
-> 最終確認日: 2026-12-04
+> 最終確認日: 2026-12-05
 
 Status: **draft**
 
@@ -339,3 +339,15 @@ Input -> LLM MOD -> Action -> Tool MOD -> Result -> Loop
 ```
 
 are both ordinary Flows from the Core's point of view.
+
+
+## 17. 実装状況（2026-12-05）
+
+`core/internal/flow` に、次を実装した。
+
+- 検査: 形式名、ノードのid・種類・必須欄、エッジの参照、分岐の端子（true・false・value）、同じ入力への複数エッジの禁止、endの数（1つ）、循環（データと after の両方）。
+- 実行: start・end・mod・branch。データのエッジと after（順序だけ）。分岐は選ばれた側だけを有効にし、反対側はスキップされる。比較演算子は `==` `!=` `>` `>=` `<` `<=` `exists` `empty` `truthy`。
+- 制限時間（ノードごとの timeout_ms）と、全体の取消し。取消された時は未実行のノードを cancelled にする。
+- 同時実行はしない（仕様では任意）。実行は宣言の順に直列に行う。
+
+未実装（後の単位）: ループ、状態（set・get）、サブフロー（flow.call）、再試行、エラー経路、AND・OR・NOT、同時実行。
