@@ -209,6 +209,7 @@ The Core should transport/reference these documents but does not need to underst
 - MODの探索（`Discover`・`ModRoots`）: project の `packages/mods/` を最初に、次に利用者の置き場、最後に公式の `mods/` を見る。同じidは先に見つかったものを採る。
 - 実行（`oll run`）: `oll run [--entry 名前] [--input JSON] [--user-mods DIR] [--official-mods DIR] <projectフォルダ>` で、Projectを開き、MODを探して登録し、能力を束縛し、project.json の権限を付与してから入口のFlowを実行する。結果（endの値）をJSONで出力する。
 - Flowのmodノードは、`mod`・`action` の代わりに `capability` で能力名を指定できる（束縛された提供者へ届く）。
+- 能力の束縛に `defaults`（既定の入力）を書ける。呼出の入力はその上に重ねられ、呼出の入力が優先する。入力の null は既定値を消さない。例: `"llm.chat": {"mod":"official.llm","action":"chat","defaults":{"endpoint":"http://127.0.0.1:8081","max_tokens":2048}}`。
 - 権限の付与（`ApplyGrants`）: `mods[].permissions` を権限の方針へ付与する。MODの宣言していない権限は拒否し、1つでも誤りなら何も付与しない。
 - 未実装: digest の検査（記録のみで、照合は未実装）、`mod://` の起動。
 - 試験 `core/internal/demo/project_demo_test.go`: Projectフォルダの中の `packages/mods` と入口のFlowだけで、多段のFlowが権限の付与後に動くことを確かめる。

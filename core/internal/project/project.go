@@ -56,10 +56,11 @@ type ModRef struct {
 	Permissions []string `json:"permissions,omitempty"`
 }
 
-// {"責務":{"Binding":"能力名を提供するMODの動作を表す"},"フィールド":{"Mod":"MODのid","Action":"動作名"}}
+// {"責務":{"Binding":"能力名を提供するMODの動作を表す"},"フィールド":{"Mod":"MODのid","Action":"動作名","Defaults":"呼出の既定の入力（呼出の入力が優先）"}}
 type Binding struct {
-	Mod    string `json:"mod"`
-	Action string `json:"action"`
+	Mod      string         `json:"mod"`
+	Action   string         `json:"action"`
+	Defaults map[string]any `json:"defaults,omitempty"`
 }
 
 // {"責務":{"Create":"Projectのフォルダを作り、空の project.json を書く"},
@@ -158,6 +159,9 @@ func (p *Project) Bind(h *host.Host) error {
 	for capability, b := range p.Capabilities {
 		if err := h.Bind(capability, b.Mod); err != nil {
 			return err
+		}
+		if len(b.Defaults) > 0 {
+			h.BindDefaults(capability, b.Defaults)
 		}
 	}
 	return nil

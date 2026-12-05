@@ -161,3 +161,38 @@ func TestParseRunArgs(t *testing.T) {
 		t.Fatal("壊れた入力を拒否すべきです")
 	}
 }
+
+// {"責務":{"TestRunProjectCapabilityDefaults":"Projectの能力の既定値が呼出の入力に足され、呼出の入力が優先されることを確かめる"},
+//
+//	"処理":["既定の text を持つ能力を束縛し、入力を省いて実行する（既定値が使われる）","入力に text を書いて実行する（入力が優先される）"]}
+func TestRunProjectCapabilityDefaults(t *testing.T) {
+	if testing.Short() {
+		t.Skip("MODのビルドを伴うため -short では飛ばす")
+	}
+	flowBody := `{"format":"open-llm-learner.flow","format_version":"1",
+		"nodes":[{"id":"start","type":"start"},
+		         {"id":"up","type":"mod","capability":"text.upper"},
+		         {"id":"end","type":"end"}],
+		"edges":[{"from":"start.text","to":"up.text"},{"from":"up.text","to":"end.text"}]}`
+	caps := map[string]project.Binding{"text.upper": {
+		Mod: "official.text", Action: "upper", Defaults: map[string]any{"text": "xyz"},
+	}}
+	dir := makeProject(t, flowBody, caps, []project.ModRef{{ID: "official.text", Version: "0.1.0"}},
+		[3]string{"official.text", "text", "text-mod"})
+
+	var out bytes.Buffer
+	if err := RunProject(RunOptions{ProjectDir: dir, Entry: "default", Input: map[string]any{}, Timeout: time.Minute}, &out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), `"text": "XYZ"`) {
+		t.Fatalf("既定値が使われていません: %s", out.String())
+	}
+
+	out.Reset()
+	if err := RunProject(RunOptions{ProjectDir: dir, Entry: "default", Input: map[string]any{"text": "abc"}, Timeout: time.Minute}, &out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), `"text": "ABC"`) {
+		t.Fatalf("入力が優先されていません: %s", out.String())
+	}
+}

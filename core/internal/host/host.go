@@ -35,6 +35,7 @@ type Host struct {
 	policy   *permission.Policy
 	mods     map[string]registered
 	bindings map[string]string
+	defaults map[string]map[string]any
 	procs    map[string]*mod.Process
 }
 
@@ -54,6 +55,7 @@ func New(policy *permission.Policy) *Host {
 		policy:   policy,
 		mods:     map[string]registered{},
 		bindings: map[string]string{},
+		defaults: map[string]map[string]any{},
 		procs:    map[string]*mod.Process{},
 	}
 }
@@ -154,6 +156,11 @@ func (h *Host) Invoke(ctx context.Context, caller string, t protocol.Target, inp
 	if err != nil {
 		return nil, err
 	}
+	if t.Capability != "" {
+		if input, err = h.applyDefaults(t.Capability, input); err != nil {
+			return nil, err
+		}
+	}
 	if caller != "" {
 		if err := h.checkCall(caller, providerID); err != nil {
 			return nil, err
@@ -170,6 +177,47 @@ func (h *Host) Invoke(ctx context.Context, caller string, t protocol.Target, inp
 		return nil, err
 	}
 	return p.Invoke(ctx, action, input)
+}
+
+// {"責務":{"BindDefaults":"能力に既定の入力を結びつける（Projectの設定）"},
+//
+//	"処理":["既定値を記録する（同じ能力は上書き）"],
+//	"引数":{"capability":"能力名","defaults":"既定の入力（オブジェクト）"}}
+func (h *Host) BindDefaults(capability string, defaults map[string]any) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.defaults[capability] = defaults
+}
+
+// {"責務":{"applyDefaults":"能力の既定値を呼出の入力へ足す（呼出の入力の値が優先する）"},
+//
+//	"処理":["既定値が無ければ入力をそのまま返す","入力を既定値の上に重ねる（入力が空なら既定値だけ、null は既定値を消さない）","JSONにして返す"],
+//	"引数":{"capability":"能力名","input":"呼出の入力（JSON）"},"戻り値":{"merged":"合わせた入力（JSON）"},
+//	"エラー":{"*mod.Error":"入力がJSONのオブジェクトでない（INVALID_REQUEST）"}}
+func (h *Host) applyDefaults(capability string, input json.RawMessage) (json.RawMessage, error) {
+	h.mu.Lock()
+	defaults := h.defaults[capability]
+	h.mu.Unlock()
+	if len(defaults) == 0 {
+		return input, nil
+	}
+	merged := make(map[string]any, len(defaults))
+	for k, v := range defaults {
+		merged[k] = v
+	}
+	if len(input) > 0 && string(input) != "null" {
+		var in map[string]any
+		if err := json.Unmarshal(input, &in); err != nil {
+			return nil, &mod.Error{Code: codeInvalidRequest, Message: "入力はJSONのオブジェクトにしてください"}
+		}
+		for k, v := range in {
+			// null は「指定なし」として扱い、既定値を消さない（Flowで未接続の入力が null で届くため）
+			if v != nil {
+				merged[k] = v
+			}
+		}
+	}
+	return json.Marshal(merged)
 }
 
 // {"責務":{"checkCall":"呼出元が、呼出先を依存として宣言しているかを確かめる"},
