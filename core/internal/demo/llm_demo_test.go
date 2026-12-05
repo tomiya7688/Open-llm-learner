@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 	"time"
 
@@ -112,4 +113,36 @@ func TestLLMEmptyAtLimitIsReported(t *testing.T) {
 	if !errors.As(err, &modErr) || modErr.Code != "CONTENT_EMPTY" {
 		t.Fatalf("CONTENT_EMPTY を期待しました: %v", err)
 	}
+}
+
+// {"責務":{"TestLLMRealEndpoint":"実際のOpenAI互換サーバー（環境変数で指定）へ、LLM MODで会話を送れることを確かめる"},
+//
+//	"処理":["環境変数 OLL_LLM_ENDPOINT が無ければ飛ばす","MODを登録して権限を付与する","短い会話を送り、本文が空でないことを見る"],
+//	"補足":"実モデルの確認用。例: OLL_LLM_ENDPOINT=http://127.0.0.1:8081 go test -run TestLLMRealEndpoint"}
+func TestLLMRealEndpoint(t *testing.T) {
+	endpoint := os.Getenv("OLL_LLM_ENDPOINT")
+	if endpoint == "" {
+		t.Skip("OLL_LLM_ENDPOINT が無いため飛ばします（実モデルの確認用）")
+	}
+	dir := buildPackage(t, "official.llm", "llm", "llm-mod")
+	policy := permission.NewPolicy()
+	policy.Grant("official.llm", "host.network")
+	h := host.New(policy)
+	defer h.Shutdown()
+	if _, err := h.Register(dir); err != nil {
+		t.Fatal(err)
+	}
+	f := llmFlow(t, endpoint, 2048)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+	defer cancel()
+	input := map[string]any{"messages": []any{map[string]any{"role": "user", "content": "日本語で一文だけ答えてください。"}}}
+	res, err := f.Run(ctx, hostInvoker{h}, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, _ := res.Output["text"].(string)
+	if text == "" {
+		t.Fatalf("本文が空です: %v", res.Output)
+	}
+	t.Logf("本文: %s", text)
 }
