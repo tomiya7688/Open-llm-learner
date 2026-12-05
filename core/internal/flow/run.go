@@ -232,6 +232,12 @@ func (r *runner) step(ctx context.Context, n Node, input map[string]any) error {
 		var res Result
 		res, err = n.Body.Run(nodeCtx, r.inv, inputs)
 		outputs = res.Output
+	case TypeAnd:
+		outputs = map[string]any{"value": truthy(inputs["a"]) && truthy(inputs["b"])}
+	case TypeOr:
+		outputs = map[string]any{"value": truthy(inputs["a"]) || truthy(inputs["b"])}
+	case TypeNot:
+		outputs = map[string]any{"value": !truthy(inputs["a"])}
 	case TypeSet:
 		// 状態へ入力の value を保存し、同じ値を出力する
 		v, ok := inputs["value"]

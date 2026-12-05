@@ -10,11 +10,9 @@ import (
 	"fmt"
 	"io"
 	"sort"
-	"strings"
 	"time"
 
 	"github.com/tomiya7688/open-llm-learner/core/internal/cli"
-	"github.com/tomiya7688/open-llm-learner/core/internal/project"
 )
 
 // 対応するMCPの版と、サーバーの版。
@@ -272,30 +270,15 @@ func runBench(args map[string]any) (string, error) {
 	return buf.String(), err
 }
 
-// {"責務":{"checkProject":"oll_check: Projectの全ての入口を読み、検査の結果を入口ごとに返す"},
+// {"責務":{"checkProject":"oll_check: Projectの全ての入口を検査し、結果の本文を返す（cli.CheckProject と同じ手順）"},
 //
-//	"処理":["Projectを開く","入口を名前順に読む（外部参照の解決を含む）","読めた入口はOK、読めない入口で止めて誤りを返す"],
 //	"引数":{"args":"引数"},"戻り値":{"text":"入口ごとの結果"},"エラー":{"error":"Projectを開けない・検査の誤り"}}
 func checkProject(args map[string]any) (string, error) {
 	dir, err := requireString(args, "project")
 	if err != nil {
 		return "", err
 	}
-	p, err := project.Open(dir)
-	if err != nil {
-		return "", err
-	}
-	names := make([]string, 0, len(p.Entrypoints))
-	for n := range p.Entrypoints {
-		names = append(names, n)
-	}
-	sort.Strings(names)
-	var b strings.Builder
-	for _, n := range names {
-		if _, err := p.LoadFlow(n); err != nil {
-			return b.String(), fmt.Errorf("入口 %q: %w", n, err)
-		}
-		fmt.Fprintf(&b, "入口 %s: OK\n", n)
-	}
-	return b.String(), nil
+	var buf bytes.Buffer
+	err = cli.CheckProject(dir, &buf)
+	return buf.String(), err
 }

@@ -24,6 +24,9 @@ const (
 	TypeBranch = "branch"
 	TypeLoop   = "loop"
 	TypeCall   = "call"
+	TypeAnd    = "and"
+	TypeOr     = "or"
+	TypeNot    = "not"
 	TypeSet    = "set"
 	TypeGet    = "get"
 )
@@ -171,6 +174,7 @@ func (f *Flow) Validate() error {
 					return fmt.Errorf("ノード %q の body: %w", n.ID, err)
 				}
 			}
+		case TypeAnd, TypeOr, TypeNot:
 		case TypeSet, TypeGet:
 			if n.Key == "" {
 				return fmt.Errorf("ノード %q: key（状態の名前）が必要です", n.ID)
@@ -210,6 +214,9 @@ func (f *Flow) Validate() error {
 		if src.Type == TypeBranch && fromPort != "true" && fromPort != "false" {
 			return fmt.Errorf("分岐ノード %q の出力は true か false です（%q）", fromNode, fromPort)
 		}
+		if ports, ok := logicPorts[dst.Type]; ok && !hasPort(ports, toPort) {
+			return fmt.Errorf("ノード %q（%s）の入力は %v だけです（%q）", toNode, dst.Type, ports, toPort)
+		}
 		if dst.Type == TypeBranch && toPort != "value" {
 			return fmt.Errorf("分岐ノード %q の入力は value だけです（%q）", toNode, toPort)
 		}
@@ -227,6 +234,22 @@ func (f *Flow) Validate() error {
 			return fmt.Errorf("入力 %s に2本以上のエッジが入っています", key)
 		}
 		inputs[key] = true
+	}
+	for _, n := range f.Nodes {
+		if ports, ok := logicPorts[n.Type]; ok {
+			for k := range n.Inputs {
+				if !hasPort(ports, k) {
+					return fmt.Errorf("ノード %q（%s）の inputs %q は使えません", n.ID, n.Type, k)
+				}
+			}
+		}
+		for _, port := range logicPorts[n.Type] {
+			if !inputs[n.ID+"."+port] {
+				if _, fixed := n.Inputs[port]; !fixed {
+					return fmt.Errorf("ノード %q: 入力 %s が必要です（エッジか inputs で与える）", n.ID, port)
+				}
+			}
+		}
 	}
 	for _, n := range f.Nodes {
 		for _, a := range n.After {
@@ -346,3 +369,18 @@ const PortError = "error"
 
 // {"責務":{"errorPortTypes":"error の出力を持てる種類（失敗しうるノード）の一覧"}}
 var errorPortTypes = map[string]bool{TypeMod: true, TypeLoop: true, TypeCall: true}
+
+// 論理演算ノードの入力の名前。and・or は a と b、not は a を使う。
+var logicPorts = map[string][]string{TypeAnd: {"a", "b"}, TypeOr: {"a", "b"}, TypeNot: {"a"}}
+
+// {"責務":{"hasPort":"入力の名前の一覧に、指定の名前が含まれるかを返す"},
+//
+//	"引数":{"ports":"入力の名前の一覧","port":"調べる名前"},"戻り値":{"ok":"含まれるか"}}
+func hasPort(ports []string, port string) bool {
+	for _, p := range ports {
+		if p == port {
+			return true
+		}
+	}
+	return false
+}

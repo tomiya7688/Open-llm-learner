@@ -15,6 +15,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "使い方:")
 	fmt.Fprintln(os.Stderr, "  oll run [--entry 名前] [--input JSON] [--user-mods DIR] [--official-mods DIR] <projectフォルダ>")
 	fmt.Fprintln(os.Stderr, "  oll bench --suite 定義.json [--capability llm.chat] [--user-mods DIR] [--official-mods DIR] <projectフォルダ>")
+	fmt.Fprintln(os.Stderr, "  oll check <projectフォルダ>   （全ての入口の Flow を検査する）")
 	fmt.Fprintln(os.Stderr, "  oll mcp   （エディタ連携: MCPサーバーを標準入出力で動かす）")
 }
 
@@ -34,6 +35,15 @@ func main() {
 			os.Exit(2)
 		}
 		if err := cli.RunProject(opts, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "エラー:", err)
+			os.Exit(1)
+		}
+	case "check":
+		if len(os.Args) != 3 {
+			fmt.Fprintln(os.Stderr, "使い方: oll check <projectフォルダ>")
+			os.Exit(2)
+		}
+		if err := cli.CheckProject(os.Args[2], os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, "エラー:", err)
 			os.Exit(1)
 		}
