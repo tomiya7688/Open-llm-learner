@@ -222,5 +222,6 @@ The handshake selects a mutually supported version.
 - `core/internal/permission`: 権限の付与・取消し。呼出の前に、MODの宣言した権限が全て付与されているかを確かめる（不足は PERMISSION_DENIED）。
 - `core/internal/host`: 登録されたMODの解決、能力名の束縛（プロジェクトの選択）、依存の確認（依存に無い呼出は PERMISSION_DENIED、自己呼出は INVALID_REQUEST）、MOD間のcallの中継。
 - `core/internal/flow`: Flowの検査と実行（start・end・mod・branch、制限時間、取消し）。詳細は [Flow v1 Draft](flow-v1-draft.md) の実装状況を参照。
+- `core/internal/project`: Projectフォルダの作成・開く・保存（project.json の形式名と版の検査、参照先ファイルの存在確認、保存は一時ファイル経由）、MODの探索（project の packages/mods → 利用者 → 公式 mods/ の順、同じidは先を採る）、能力の束縛。詳細は [Project Format v1](project-format-v1.md) の実装状況を参照。
 - 参照用MOD: `core/cmd/mods/file`（official.file、read_text）と `core/cmd/mods/text`（official.text、upper）。`mods/` の mod.json と対応する。試験 `core/internal/demo` は、2つのMODをビルドし、権限の有無を確かめた上で、多段のFlowを実行する。
 - 未実装: Flowの状態（set・get）、mod:// による起動、同時実行の parallel、イベントの記録、既定の権限付与の画面、Pythonなど他言語のMOD。
