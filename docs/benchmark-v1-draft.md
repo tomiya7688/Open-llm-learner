@@ -84,7 +84,7 @@ Status: **draft**
 
 呼出しに失敗した問題は、`error` 欄に理由を入れ、`passed` は false にします。
 
-実行は、実行記録（`runs/`、`kind: bench`）にも残ります（`oll runs` で一覧に出る）。`--suite` を繰り返すと定義を順に実行し、定義ごとに結果と実行記録を残して、最後に全体の合計を出します。どれか1つでも読めない時は、1つも解かせずに止まります。制限時間（`--timeout`）は全定義で共有します。過ぎた時点で解かせるのを止め、途中で止まった定義の結果は保存せず、残りの定義も解かせません（不完全な結果を残さないため）。問題ごとの合否と理由、イベントもそこに入ります（形式は project-format-v1 の「実行記録」を参照）。
+実行は、実行記録（`runs/`、`kind: bench`）にも残ります（`oll runs` で一覧に出る）。`--suite` を繰り返すと定義を順に実行し、定義ごとに結果と実行記録を残して、最後に全体の合計を出します。どれか1つでも読めない時は、1つも解かせずに止まります。制限時間（`--timeout`）は全定義で共有します。過ぎた時点で解かせるのを止め、途中で止まった定義の結果は `results/benchmarks/partial/` に途中結果として残し、残りの定義も解かせません。途中結果は `results/benchmarks/` の結果と混ぜません（`oll bench-compare --latest` や `oll bench-table` の対象にならない）。問題ごとの合否と理由、イベントもそこに入ります（形式は project-format-v1 の「実行記録」を参照）。
 
 各問題の `events`（届いた順）と `events_dropped`（上限200件を超えて捨てた件数）には、その問題の呼出しの間に MOD が送ったイベントが入ります。`official.llm` は、要求の前後に `status` イベント（`phase` が `request` と `response`）を送ります。
 
@@ -92,6 +92,7 @@ Status: **draft**
 
 ```text
 oll bench --suite 定義.json [--suite 別の定義.json ...] [--capability llm.chat] [--user-mods DIR] [--official-mods DIR] [--timeout 30m] <projectフォルダ>
+oll bench --resume <途中結果.json> --suite 定義.json [--timeout 30m] <projectフォルダ>
 oll bench-compare <基準の結果ファイル> <比べる結果ファイル>
 oll bench-compare --latest <projectフォルダ> <問題集id>
 oll bench-table <結果ファイル> <結果ファイル> [...]
@@ -100,6 +101,8 @@ oll bench-table <結果ファイル> <結果ファイル> [...]
 `oll bench-table` は、結果ファイルを2つ以上並べ、問題ごとの合否（○合格・×不合格・-その結果に無い）と合計を Markdown の表にして出します。列の名前は結果ファイルの名前です。同じ名前の結果ファイルが並ぶ時は、指定の順に #1・#2 を付けて区別します。フォルダの名前や絶対パスは出しません。同じ結果ファイルを2回指定すると、エラーで止まります。MCP（`oll_bench_compare`）には、比較表は入れていません（CLI のみ）。
 
 ## 6. 実装状況（2026-12-06）
+
+- `oll bench --resume <途中結果.json> --suite 定義.json <projectフォルダ>`: 途中結果の問題は解き直さず、残りの問題だけを解いて完成した結果を `results/benchmarks/` に保存する（開始時刻は途中結果のものを引き継ぐ）。途中結果の問題集・能力・問題が定義と違う時は、解かせる前に止まる。`--resume` は `--suite` を1つだけ指定する。途中結果は、その回の終わりの時刻を名前にして作るので、再開しても名前が重ならない。
 
 - `oll bench-compare --latest <projectフォルダ> <問題集id>`: `results/benchmarks` の中から同じ問題集の結果を開始時刻で並べ、直近2件を基準（古い方）と比べる（前回との差分）。2件未満ならエラーで止まる。表示は絶対パスを出さず、ファイル名だけを出す。
 
@@ -115,5 +118,5 @@ oll bench-table <結果ファイル> <結果ファイル> [...]
 
 - 採点に使う評価器（判定用のモデル）。
 - 結果の Model 記録への紐付け（学習の成果物との対応）。
-- 並列実行、問題の途中再開。
+- 並列実行。
 - 評価の指標（正答率以外）。

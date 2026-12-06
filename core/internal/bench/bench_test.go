@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/tomiya7688/open-llm-learner/core/internal/event"
 	"github.com/tomiya7688/open-llm-learner/core/internal/protocol"
@@ -249,5 +250,50 @@ func TestEvaluateNotContains(t *testing.T) {
 	}
 	if ok, _ := Evaluate(e, "これは禁止です"); ok {
 		t.Fatal("含む答えを合格にしています")
+	}
+}
+
+// {"責務":{"TestRunWithResumesOnlyRemainingCases":"途中結果の問題は解き直さず、残りの問題だけを解いて結果を完成させることを確かめる"},
+//
+//	"引数":{"t":"テストの状態"},
+//	"補足":"開始時刻は途中結果のものを引き継ぐ"}
+func TestRunWithResumesOnlyRemainingCases(t *testing.T) {
+	s := Suite{ID: "s", Cases: []Case{
+		{ID: "a", Messages: []Message{{Role: "user", Content: "a"}}, Expect: Expect{Type: ExpectContains, Value: "a"}},
+		{ID: "b", Messages: []Message{{Role: "user", Content: "b"}}, Expect: Expect{Type: ExpectContains, Value: "b"}},
+	}}
+	started := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	prior := Report{Suite: "s", Capability: "llm.chat", StartedAt: started, Total: 2, Passed: 1,
+		Cases: []CaseResult{{ID: "a", Passed: true, Output: "a"}}}
+	asked := []string{}
+	inv := &fakeInvoker{answer: func(in map[string]any) (string, error) {
+		asked = append(asked, lastUser(in))
+		return "b", nil
+	}}
+	r := RunWith(context.Background(), inv, s, "llm.chat", &prior)
+	if len(asked) != 1 || asked[0] != "b" {
+		t.Fatalf("解き直した問題があります: %v", asked)
+	}
+	if r.Passed != 2 || len(r.Cases) != 2 || !r.StartedAt.Equal(started) {
+		t.Fatalf("結果が完成していません: %+v", r)
+	}
+}
+
+// {"責務":{"TestCheckResumeRejectsOtherSuite":"別の問題集・別の能力・定義に無い問題の途中結果を、続きとして拒否することを確かめる"},
+//
+//	"引数":{"t":"テストの状態"}}
+func TestCheckResumeRejectsOtherSuite(t *testing.T) {
+	s := Suite{ID: "s", Cases: []Case{{ID: "a"}}}
+	if err := CheckResume(s, "llm.chat", Report{Suite: "other", Capability: "llm.chat"}); err == nil {
+		t.Fatal("別の問題集を拒否していません")
+	}
+	if err := CheckResume(s, "llm.chat", Report{Suite: "s", Capability: "x"}); err == nil {
+		t.Fatal("別の能力を拒否していません")
+	}
+	if err := CheckResume(s, "llm.chat", Report{Suite: "s", Capability: "llm.chat", Cases: []CaseResult{{ID: "zz"}}}); err == nil {
+		t.Fatal("定義に無い問題を拒否していません")
+	}
+	if err := CheckResume(s, "llm.chat", Report{Suite: "s", Capability: "llm.chat", Cases: []CaseResult{{ID: "a"}}}); err != nil {
+		t.Fatalf("正しい途中結果を拒否しています: %v", err)
 	}
 }

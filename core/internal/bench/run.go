@@ -48,6 +48,30 @@ type Report struct {
 	Cases      []CaseResult `json:"cases"`
 }
 
+// {"責務":{"CheckResume":"途中で止まった結果が、この定義と能力の続きとして使えるかを確かめる"},
+//
+//	"処理":["問題集の id と能力名が一致するかを見る","途中結果の問題が定義の中にあるかを見る"],
+//	"引数":{"s":"定義","capability":"能力名","prior":"途中で止まった結果"},
+//	"エラー":{"error":"別の定義・能力の結果、または定義に無い問題を含む場合"}}
+func CheckResume(s Suite, capability string, prior Report) error {
+	if prior.Suite != s.ID {
+		return fmt.Errorf("途中結果の問題集 %q が、指定の定義 %q と違います", prior.Suite, s.ID)
+	}
+	if prior.Capability != capability {
+		return fmt.Errorf("途中結果の能力 %q が、指定の能力 %q と違います", prior.Capability, capability)
+	}
+	ids := map[string]bool{}
+	for _, c := range s.Cases {
+		ids[c.ID] = true
+	}
+	for _, c := range prior.Cases {
+		if !ids[c.ID] {
+			return fmt.Errorf("途中結果の問題 %q は、定義にありません", c.ID)
+		}
+	}
+	return nil
+}
+
 // {"責務":{"Run":"定義の全問題を能力で実行し、採点して結果を返す"},
 //
 //	"処理":["問題ごとに、定義の params と会話を入力にして能力を呼ぶ","出力の text を採点する",
@@ -55,8 +79,33 @@ type Report struct {
 //	"引数":{"ctx":"期限と取消し","inv":"呼出し口（Flowと同じ形）","s":"検査済みの定義","capability":"呼ぶ能力名（例 llm.chat）"},
 //	"戻り値":{"r":"結果"},"副作用":"呼出先のMODが実際に動く（モデルへの要求など）"}
 func Run(ctx context.Context, inv flow.Invoker, s Suite, capability string) Report {
+	return RunWith(ctx, inv, s, capability, nil)
+}
+
+// {"責務":{"RunWith":"定義の問題を能力で解かせる。途中で止まった結果（prior）があれば、解いた問題を引き継ぎ、残りだけを解く"},
+//
+//	"処理":["prior が無ければ、全問題を解く","prior があれば、その問題の結果と開始時刻を引き継ぎ、残りだけを解く",
+//	  "期限切れ・取消しの時は、そこで止まり、それまでの問題の結果だけを返す（Cases の数で完了を判定できる）"],
+//	"引数":{"ctx":"期限と取消し","inv":"呼出し口","s":"検査済みの定義","capability":"能力名","prior":"途中で止まった結果（無ければ nil）"},
+//	"戻り値":{"r":"結果（期限切れで止まった時は Cases が Total より少ない）"},
+//	"副作用":"prior の問題は解き直さない（呼出し先のMODは残りの問題だけを受ける）"}
+func RunWith(ctx context.Context, inv flow.Invoker, s Suite, capability string, prior *Report) Report {
 	r := Report{Suite: s.ID, Capability: capability, StartedAt: time.Now().UTC(), Total: len(s.Cases)}
+	done := map[string]bool{}
+	if prior != nil {
+		r.StartedAt = prior.StartedAt
+		for _, c := range prior.Cases {
+			done[c.ID] = true
+			if c.Passed {
+				r.Passed++
+			}
+			r.Cases = append(r.Cases, c)
+		}
+	}
 	for _, c := range s.Cases {
+		if done[c.ID] {
+			continue
+		}
 		// 期限切れ・取消しの後は、残りの問題を解かせず、不合格としても記録しない（結果が不完全になるため）。
 		if ctx.Err() != nil {
 			break
@@ -155,10 +204,28 @@ var unsafeName = regexp.MustCompile(`[^A-Za-z0-9._-]`)
 //	"引数":{"dir":"保存先（例 results/benchmarks）","r":"結果"},"戻り値":{"path":"保存したファイルの場所"},
 //	"副作用":"ファイルを1つ作る","エラー":{"error":"作れない、または同名が既にある場合"}}
 func WriteReport(dir string, r Report) (string, error) {
+	return writeNamed(dir, r, r.StartedAt)
+}
+
+// {"責務":{"WritePartial":"途中で止まった結果を、この回の終わりの時刻を名前にして dir に新しく保存する（再開の回ごとに名前が重ならない）"},
+//
+//	"処理":["名前に問題集のidと、この回の終了時刻を使う","WriteReport と同じく排他的に新規作成する"],
+//	"引数":{"dir":"保存先（例 results/benchmarks/partial）","r":"途中結果"},"戻り値":{"path":"保存したファイルの場所"},
+//	"副作用":"ファイルを1つ作る","エラー":{"error":"作れない、または同名が既にある場合"}}
+func WritePartial(dir string, r Report) (string, error) {
+	return writeNamed(dir, r, r.FinishedAt)
+}
+
+// {"責務":{"writeNamed":"結果を、指定の時刻を名前に使って dir に JSON で新しく保存する（既存のファイルは上書きしない）"},
+//
+//	"処理":["dirを作る","問題集のidと時刻からファイル名を作る（記号は _ に置き換える）","排他的に新規作成して整形したJSONを書く"],
+//	"引数":{"dir":"保存先","r":"結果","stamp":"ファイル名に使う時刻"},"戻り値":{"path":"保存したファイルの場所"},
+//	"副作用":"ファイルを1つ作る","エラー":{"error":"作れない、または同名が既にある場合"}}
+func writeNamed(dir string, r Report, stamp time.Time) (string, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
-	name := fmt.Sprintf("%s-%s.json", unsafeName.ReplaceAllString(r.Suite, "_"), r.StartedAt.Format("20060102-150405.000"))
+	name := fmt.Sprintf("%s-%s.json", unsafeName.ReplaceAllString(r.Suite, "_"), stamp.Format("20060102-150405.000"))
 	path := filepath.Join(dir, name)
 	data, err := json.MarshalIndent(r, "", "  ")
 	if err != nil {
