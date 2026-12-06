@@ -100,6 +100,10 @@ func TestCheckResumeMods(t *testing.T) {
 		t.Fatal("digest の無い途中結果を、今の digest があるのに通しています")
 	}
 	// 判定を使わない定義では、判定の記録を見ない
+	// 判定の MOD の id が違えば、判定の digest が同じでも止める
+	if err := checkResumeMods(ok, "m", "d", "other", "jd", true); err == nil {
+		t.Fatal("判定の MOD の id の違いを止めていません")
+	}
 	if err := checkResumeMods(ok, "m", "d", "other", "other", false); err != nil {
 		t.Fatalf("判定を使わない定義で判定を見ています: %v", err)
 	}

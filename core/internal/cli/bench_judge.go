@@ -61,7 +61,7 @@ func checkResumeMods(r bench.Report, bindMod, modDigest, judgeMod, judgeDigest s
 		return fmt.Errorf("途中結果は MOD %s の答えです。今の MOD %s と違うので再開しません", r.Mod, bindMod)
 	}
 	if err := digestMismatch(r.ModDigest, modDigest); err != nil {
-		return fmt.Errorf("途中結果の MOD %s は、%w のため再開しません", bindMod, err)
+		return fmt.Errorf("途中結果の MOD %s は再開しません（理由: %w）", bindMod, err)
 	}
 	if !usesJudge {
 		return nil
@@ -70,7 +70,7 @@ func checkResumeMods(r bench.Report, bindMod, modDigest, judgeMod, judgeDigest s
 		return fmt.Errorf("途中結果は判定の MOD %s です。今の判定の MOD %s と違うので再開しません", r.JudgeMod, judgeMod)
 	}
 	if err := digestMismatch(r.JudgeDigest, judgeDigest); err != nil {
-		return fmt.Errorf("途中結果の判定の MOD %s は、%w のため再開しません", judgeMod, err)
+		return fmt.Errorf("途中結果の判定の MOD %s は再開しません（理由: %w）", judgeMod, err)
 	}
 	return nil
 }
@@ -86,7 +86,7 @@ func digestMismatch(recorded, now string) error {
 	case recorded == "":
 		return fmt.Errorf("記録の無い途中結果（要約が無かった時の結果）で、今は要約がある")
 	case now == "":
-		return fmt.Errorf("project.json から要約が消えている")
+		return fmt.Errorf("project.json から要約が消えている（MOD の項目ごと、または digest が消えた）")
 	default:
 		return fmt.Errorf("中身（要約）が違う")
 	}
