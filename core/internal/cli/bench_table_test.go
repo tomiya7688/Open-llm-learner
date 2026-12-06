@@ -73,28 +73,16 @@ func TestBenchTableNeedsTwoFiles(t *testing.T) {
 	}
 }
 
-// {"責務":{"TestDisambiguateHeadersSplitsSameNames":"同じ名前の結果ファイルの列を親フォルダの名前で区別し、違う名前の列は変えないことを確かめる"},
+// {"責務":{"TestDisambiguateHeadersSplitsSameNames":"同じ名前の結果ファイルの列を #1・#2 で区別し、違う名前の列は変えないことを確かめる"},
 //
 //	"引数":{"t":"テストの状態"}}
 func TestDisambiguateHeadersSplitsSameNames(t *testing.T) {
 	headers := []string{"問題", "r.json", "r.json", "other.json"}
 	paths := []string{"runA/r.json", "runB/r.json", "runC/other.json"}
 	got := disambiguateHeaders(headers, paths)
-	want := []string{"問題", "runA/r.json", "runB/r.json", "other.json"}
+	want := []string{"問題", "r.json#1", "r.json#2", "other.json"}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("列名が違います: %v", got)
-	}
-}
-
-// {"責務":{"TestDisambiguateHeadersDeepSameNames":"親フォルダも同じ名前の時、さらに親をさかのぼって列名が重ならないことを確かめる"},
-//
-//	"引数":{"t":"テストの状態"}}
-func TestDisambiguateHeadersDeepSameNames(t *testing.T) {
-	headers := []string{"問題", "r.json", "r.json"}
-	paths := []string{"a/x/r.json", "b/x/r.json"}
-	got := disambiguateHeaders(headers, paths)
-	if got[1] == got[2] {
-		t.Fatalf("列名が重なっています: %v", got)
 	}
 }
 

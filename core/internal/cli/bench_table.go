@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/tomiya7688/open-llm-learner/core/internal/bench"
@@ -52,7 +53,7 @@ func BenchTableRows(reports []bench.Report) (ids []string, cells map[string][]st
 //	"処理":["全ての結果ファイルを読む","列の名前は結果ファイルの名前（フォルダを除く）にする","問題ごとの行と合計の行を表にする"],
 //	"引数":{"paths":"結果ファイルの場所（2つ以上）","stdout":"出力先"},
 //	"エラー":{"error":"2つ未満・どれかを読めない"},
-//	"補足":"列名はファイル名。同名の時だけ親フォルダの名前を足す（絶対パスは出ない）"}
+//	"補足":"列名はファイル名。同名の時だけ #1・#2 を付ける（フォルダの名前や絶対パスは出ない）"}
 func BenchTable(paths []string, stdout io.Writer) error {
 	if len(paths) < 2 {
 		return fmt.Errorf("比べる結果ファイルを2つ以上指定してください")
@@ -75,7 +76,7 @@ func BenchTable(paths []string, stdout io.Writer) error {
 		reports = append(reports, r)
 		headers = append(headers, mdEscape(filepath.Base(p)))
 	}
-	// 同じ名前のファイルが並ぶ時は、親フォルダの名前も付けて列を区別する（絶対パスは出さない）
+	// 同じ名前のファイルが並ぶ時は、#1・#2 の番号で列を区別する（フォルダの名前は出さない）
 	headers = disambiguateHeaders(headers, paths)
 	// 問題集が違う結果は、同じ表に並べても比べられないので注意を出す（bench-compare と同じ扱い）
 	for _, r := range reports[1:] {
@@ -94,60 +95,28 @@ func BenchTable(paths []string, stdout io.Writer) error {
 	return nil
 }
 
-// {"責務":{"disambiguateHeaders":"同じ名前の結果ファイルの列名を、列名が全て違うまで親フォルダの名前で区別する"},
+// {"責務":{"disambiguateHeaders":"同じ名前の結果ファイルの列名に、指定の順の番号（#1・#2…）を付けて区別する"},
 //
-//	"処理":["列名の出現数を数える","重なる列は、ファイル名に親フォルダを1段ずつ足して名前を伸ばす","重なりが無くなるまで繰り返す（上限あり）"],
+//	"処理":["列名の出現数を数える","2回以上ある名前は、出現した順に #1・#2… を付ける","1回だけの名前は変えない"],
 //	"引数":{"headers":"先頭の「問題」を含む列名","paths":"結果ファイルの指定（headers[1:] と同じ順）"},
-//	"戻り値":{"[]string":"区別できる列名（Markdown の | は逃がしてある）"},
-//	"補足":"親フォルダの名前は指定のとおりの相対名で、絶対パスは出さない"}
+//	"戻り値":{"[]string":"区別できる列名"},
+//	"補足":"フォルダの名前は使わない（利用者のフォルダ名を表に出さないため）"}
 func disambiguateHeaders(headers []string, paths []string) []string {
-	depth := make([]int, len(paths))
-	for i := range depth {
-		depth[i] = 1
+	total := map[string]int{}
+	for _, h := range headers[1:] {
+		total[h]++
 	}
-	labels := make([]string, len(paths))
-	for iter := 0; iter < 8; iter++ {
-		count := map[string]int{}
-		for i, p := range paths {
-			labels[i] = relativeSuffix(p, depth[i])
-			count[labels[i]]++
-		}
-		again := false
-		for i := range paths {
-			if count[labels[i]] > 1 {
-				depth[i]++
-				again = true
-			}
-		}
-		if !again {
-			break
-		}
-	}
+	seen := map[string]int{}
 	out := append([]string(nil), headers...)
 	for i := range paths {
-		// 重ならない列は、ファイル名のまま（従来どおり）
-		if depth[i] > 1 {
-			out[i+1] = mdEscape(labels[i])
+		name := headers[i+1]
+		if total[name] < 2 {
+			continue
 		}
+		seen[name]++
+		out[i+1] = mdEscape(name) + "#" + strconv.Itoa(seen[name])
 	}
 	return out
-}
-
-// {"責務":{"relativeSuffix":"パスの末尾から、指定の段数（ファイル名を含む）の名前を作る"},
-//
-//	"引数":{"p":"結果ファイルのパス","depth":"ファイル名を含めた段数（1ならファイル名だけ）"},
-//	"戻り値":{"string":"末尾の名前（区切りは /）"}}
-func relativeSuffix(p string, depth int) string {
-	parts := []string{}
-	for _, part := range strings.Split(filepath.ToSlash(filepath.Clean(p)), "/") {
-		if part != "" {
-			parts = append(parts, part)
-		}
-	}
-	if depth > len(parts) {
-		depth = len(parts)
-	}
-	return strings.Join(parts[len(parts)-depth:], "/")
 }
 
 // {"責務":{"mdEscape":"Markdown の表の区切りになる | を、表が崩れないように逃がす"},
