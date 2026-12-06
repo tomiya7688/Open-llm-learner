@@ -83,14 +83,14 @@ Status: **draft**
 
 呼出しに失敗した問題は、`error` 欄に理由を入れ、`passed` は false にします。
 
-実行は、実行記録（`runs/`、`kind: bench`）にも残ります（`oll runs` で一覧に出る）。問題ごとの合否と理由、イベントもそこに入ります（形式は project-format-v1 の「実行記録」を参照）。
+実行は、実行記録（`runs/`、`kind: bench`）にも残ります（`oll runs` で一覧に出る）。`--suite` を繰り返すと定義を順に実行し、定義ごとに結果と実行記録を残して、最後に全体の合計を出します。どれか1つでも読めない時は、1つも解かせずに止まります。問題ごとの合否と理由、イベントもそこに入ります（形式は project-format-v1 の「実行記録」を参照）。
 
 各問題の `events`（届いた順）と `events_dropped`（上限200件を超えて捨てた件数）には、その問題の呼出しの間に MOD が送ったイベントが入ります。`official.llm` は、要求の前後に `status` イベント（`phase` が `request` と `response`）を送ります。
 
 ## 5. 利用方法
 
 ```text
-oll bench --suite 定義.json [--capability llm.chat] [--user-mods DIR] [--official-mods DIR] [--timeout 30m] <projectフォルダ>
+oll bench --suite 定義.json [--suite 別の定義.json ...] [--capability llm.chat] [--user-mods DIR] [--official-mods DIR] [--timeout 30m] <projectフォルダ>
 ```
 
 ## 6. 実装状況（2026-12-05）
@@ -105,7 +105,7 @@ oll bench --suite 定義.json [--capability llm.chat] [--user-mods DIR] [--offic
 
 ## 7. 未実装（後の単位）
 
-- 複数の定義の一括実行、比較表。
+- 比較表（複数の結果を1つの表にまとめる）。
 - 前回との差分の自動選択（今は `oll bench-compare <基準> <比べる>` で2つの結果ファイルを指定する）。
 - 採点に使う評価器（判定用のモデル）。
 - 結果の Model 記録への紐付け（学習の成果物との対応）。

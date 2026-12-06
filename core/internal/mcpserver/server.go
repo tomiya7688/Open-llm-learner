@@ -318,7 +318,7 @@ func runBench(args map[string]any) (string, error) {
 		capability = c
 	}
 	var buf bytes.Buffer
-	err = cli.RunBench(cli.BenchOptions{ProjectDir: dir, SuitePath: suite, Capability: capability, Timeout: 30 * time.Minute}, &buf)
+	err = cli.RunBench(cli.BenchOptions{ProjectDir: dir, SuitePaths: []string{suite}, Capability: capability, Timeout: 30 * time.Minute}, &buf)
 	return buf.String(), err
 }
 
