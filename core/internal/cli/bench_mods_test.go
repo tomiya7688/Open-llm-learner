@@ -78,15 +78,41 @@ func TestRecordedModsDriveResumeCheck(t *testing.T) {
 //
 //	"引数":{"t":"テストの状態"}}
 func TestDigestNoticesForMissingDigest(t *testing.T) {
-	if lines := digestNotices(resumeMods{Mod: "ans", Digest: "d", UsesJudge: true, JudgeMod: "judge", JudgeDigest: "jd"}); len(lines) != 0 {
+	p := wiringProject()
+	if lines := digestNotices(p, resumeMods{Mod: "ans", Digest: "ans-d1", UsesJudge: true, JudgeMod: "judge", JudgeDigest: "judge-d1"}); len(lines) != 0 {
 		t.Fatalf("宣言済みなのに注意が出ています: %v", lines)
 	}
-	lines := digestNotices(resumeMods{Mod: "ans", Digest: "", UsesJudge: true, JudgeMod: "judge", JudgeDigest: ""})
-	if len(lines) != 2 || !strings.Contains(lines[0], "ans") || !strings.Contains(lines[1], "判定") {
+	lines := digestNotices(p, resumeMods{Mod: "ans", Digest: "", UsesJudge: true, JudgeMod: "judge", JudgeDigest: ""})
+	if len(lines) != 2 || !strings.Contains(lines[0], "要約（digest）が宣言されていない") || !strings.Contains(lines[1], "判定") {
 		t.Fatalf("要約の無い MOD の注意が違います: %v", lines)
 	}
 	// 判定を使わない時は、判定の注意を出さない
-	if lines := digestNotices(resumeMods{Mod: "ans", Digest: "d", UsesJudge: false, JudgeMod: "judge"}); len(lines) != 0 {
+	if lines := digestNotices(p, resumeMods{Mod: "ans", Digest: "ans-d1", UsesJudge: false, JudgeMod: "judge"}); len(lines) != 0 {
 		t.Fatalf("判定を使わないのに判定の注意が出ています: %v", lines)
+	}
+}
+
+// {"責務":{"TestDigestNoticeForUnregisteredMod":"project.json に登録の無い MOD は、要約の注意と区別して登録が要ることを知らせる"},
+//
+//	"引数":{"t":"テストの状態"}}
+func TestDigestNoticeForUnregisteredMod(t *testing.T) {
+	p := wiringProject()
+	lines := digestNotices(p, resumeMods{Mod: "unknown", Digest: ""})
+	if len(lines) != 1 || !strings.Contains(lines[0], "登録されていない") || strings.Contains(lines[0], "要約（digest）が宣言") {
+		t.Fatalf("登録の無い MOD の注意が違います: %v", lines)
+	}
+}
+
+// {"責務":{"TestAnyHasJudgeCase":"定義のどれかに judge の問題があれば true、無ければ false を返すことを確かめる"},
+//
+//	"引数":{"t":"テストの状態"}}
+func TestAnyHasJudgeCase(t *testing.T) {
+	plain := bench.Suite{ID: "a", Cases: []bench.Case{{ID: "q", Expect: bench.Expect{Type: bench.ExpectContains, Value: "x"}}}}
+	judged := bench.Suite{ID: "b", Cases: []bench.Case{{ID: "q", Expect: bench.Expect{Type: bench.ExpectJudge, Value: "x"}}}}
+	if anyHasJudgeCase([]bench.Suite{plain}) {
+		t.Fatal("judge の無い定義を判定ありとしています")
+	}
+	if !anyHasJudgeCase([]bench.Suite{plain, judged}) {
+		t.Fatal("judge の問題を含む定義を見落としています")
 	}
 }
