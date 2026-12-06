@@ -53,6 +53,14 @@ def is_number(v):
     return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
+# {"責務":{"safe_exp":"損失から perplexity（exp）を計算する。溢れる大きさの損失は学習の失敗として扱う"},
+#  "引数":{"loss":"1語彙あたりの損失（自然対数）"},"戻り値":{"ppl":"perplexity"},"エラー":{"RuntimeError":"exp が溢れる大きさの損失"}}
+def safe_exp(loss):
+    if loss > 700:
+        raise RuntimeError("損失が大きすぎて perplexity を計算できません（学習が収束していません）")
+    return math.exp(loss)
+
+
 # {"責務":{"is_int":"値が整数（真偽値は含まない）か調べる"},"引数":{"v":"調べる値"},"戻り値":{"ok":"整数なら真"}}
 def is_int(v):
     return isinstance(v, int) and not isinstance(v, bool)
@@ -245,6 +253,7 @@ def train(req):
     valid_loss = evaluate_loss(model, valid_tokens, cfg["context"], cfg["batch_size"], device)
     if not math.isfinite(valid_loss):
         fail("検証の損失が有限になりません。lr を下げてください")
+    valid_ppl = safe_exp(valid_loss)  # 保存の前に確かめ、溢れる時は成果物を残さない
     os.makedirs(out_dir, exist_ok=True)
     torch.save(model.state_dict(), os.path.join(out_dir, "model.pt"))
     meta = {"format": "open-llm-learner.language-model", "format_version": "1", "tokenizer": "byte",
@@ -257,7 +266,7 @@ def train(req):
         json.dump(log, f, ensure_ascii=False, indent=2)
     return {"out_dir": out_dir, "arch": cfg["arch"], "parameters": n_params, "steps": cfg["steps"],
             "device": str(device), "final_train_loss": curve[-1]["loss"] if curve else None,
-            "valid_loss": valid_loss, "valid_perplexity": math.exp(valid_loss), "torch": torch.__version__}
+            "valid_loss": valid_loss, "valid_perplexity": valid_ppl, "torch": torch.__version__}
 
 
 # {"責務":{"load_model":"成果物のフォルダから、設定と重みを読んで言語モデルを作る"},
@@ -279,7 +288,13 @@ def generate(req):
     if not is_int(max_new) or not (1 <= max_new <= 4096):
         fail("max_new_tokens は 1 から 4096 の整数にしてください")
     temperature = req.get("temperature", 0.8)
-    if not is_number(temperature) or not math.isfinite(temperature) or temperature < 0:
+    if not is_number(temperature):
+        fail("temperature は 0 以上の有限な数にしてください")
+    try:
+        temperature = float(temperature)
+    except OverflowError:
+        fail("temperature は 0 以上の有限な数にしてください")
+    if not math.isfinite(temperature) or temperature < 0:
         fail("temperature は 0 以上の有限な数にしてください")
     seed = req.get("seed", 0)
     if not is_int(seed) or not (0 <= seed <= MAX_SEED):
@@ -317,7 +332,7 @@ def evaluate(req):
     loss = evaluate_loss(model, tokens, cfg["context"], cfg["batch_size"], device)
     if not math.isfinite(loss):
         fail("評価の損失が有限になりません")
-    return {"loss": loss, "perplexity": math.exp(loss), "bytes": len(tokens), "device": str(device)}
+    return {"loss": loss, "perplexity": safe_exp(loss), "bytes": len(tokens), "device": str(device)}
 
 
 OPS = {"train": train, "generate": generate, "evaluate": evaluate}
