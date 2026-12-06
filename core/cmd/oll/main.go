@@ -16,7 +16,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  oll run [--entry 名前] [--input JSON] [--user-mods DIR] [--official-mods DIR] <projectフォルダ>")
 	fmt.Fprintln(os.Stderr, "  oll bench --suite 定義.json [--capability llm.chat] [--user-mods DIR] [--official-mods DIR] <projectフォルダ>")
 	fmt.Fprintln(os.Stderr, "  oll check <projectフォルダ>   （全ての入口の Flow を検査する）")
-	fmt.Fprintln(os.Stderr, "  oll runs <projectフォルダ> [実行の識別子]   （実行記録の一覧、または1件のJSON）")
+	fmt.Fprintln(os.Stderr, "  oll runs [--task ID] [--stage 名前] <projectフォルダ> [実行の識別子]   （実行記録の一覧、または1件のJSON）")
 	fmt.Fprintln(os.Stderr, "  oll task run [--input JSON | --resume] [--parallel N] [--user-mods DIR] [--official-mods DIR] <projectフォルダ> <タスクID>")
 	fmt.Fprintln(os.Stderr, "  oll task status <projectフォルダ> <タスクID>   （段階の保存をJSONで表示）")
 	fmt.Fprintln(os.Stderr, "  oll task reset <projectフォルダ> <タスクID>   （保存を消し、次の実行を新しく始める）")
@@ -52,15 +52,12 @@ func main() {
 			os.Exit(1)
 		}
 	case "runs":
-		if len(os.Args) < 3 || len(os.Args) > 4 {
-			fmt.Fprintln(os.Stderr, "使い方: oll runs <projectフォルダ> [実行の識別子]")
+		dir, id, f, err := cli.ParseRunsArgs(os.Args[2:], os.Stderr)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
 			os.Exit(2)
 		}
-		id := ""
-		if len(os.Args) == 4 {
-			id = os.Args[3]
-		}
-		if err := cli.ListRuns(os.Args[2], id, os.Stdout); err != nil {
+		if err := cli.ListRunsFiltered(dir, id, f, os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, "エラー:", err)
 			os.Exit(1)
 		}

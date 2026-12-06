@@ -93,7 +93,9 @@ var tools = map[string]tool{
 		description: "Projectの実行記録を一覧する。識別子を指定すると、その1件（ノードごとの状態・時刻・エラー・イベントを含む）をJSONで返す。",
 		schema: objectSchema(map[string]any{
 			"project": stringProp("Projectのフォルダ"),
-			"id":      stringProp("実行の識別子（省くと一覧）"),
+			"id":      stringProp("実行の識別子（省くと一覧。一覧では task・stage で絞れる）"),
+			"task":    stringProp("タスクの識別子で絞る（一覧の時だけ）"),
+			"stage":   stringProp("段階の名前で絞る（一覧の時だけ）"),
 		}, "project"),
 		run: runRuns,
 	},
@@ -299,8 +301,10 @@ func runRuns(args map[string]any) (string, error) {
 		return "", err
 	}
 	id, _ := args["id"].(string)
+	task, _ := args["task"].(string)
+	stage, _ := args["stage"].(string)
 	var buf bytes.Buffer
-	err = cli.ListRuns(dir, id, &buf)
+	err = cli.ListRunsFiltered(dir, id, cli.RunFilter{Task: task, Stage: stage}, &buf)
 	return buf.String(), err
 }
 
