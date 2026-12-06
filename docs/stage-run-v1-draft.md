@@ -101,7 +101,7 @@ oll task status <projectフォルダ> <タスクid>
 ```
 
 - `status` は保存の内容を JSON で表示する（保存が無ければ「保存はありません」）。
-- MCP: `oll_task`（`project`・`task`・`input`・`resume`）。結果は保存の内容（JSON）。
+- MCP: `oll_task`（`project`・`task`・`input`・`resume`・`parallel`）。結果は保存の内容（JSON）。`oll_task_list`（`project`）は定義の一覧と保存の進み、`oll_task_plan`（`project`・`task`）は実行せずに段階の波を返す。
 
 ## 8. 実装状況（2026-12-05）
 
@@ -112,5 +112,4 @@ oll task status <projectフォルダ> <タスクid>
 
 ## 9. 未実装（後の単位）
 
-- 履歴の一覧や復元の操作（今は `saves/history/` のファイルを手で見る）。
-- MCP の `oll_task` から並列数を指定する引数（今は既定の 1）。
+- 履歴からの復元（元の保存へ戻す操作）。一覧は `oll task history` で出せる。
