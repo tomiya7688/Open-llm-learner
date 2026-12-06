@@ -134,19 +134,13 @@ func RunBench(opts BenchOptions, stdout io.Writer) error {
 		if err := bench.CheckResume(suites[0], opts.Capability, r); err != nil {
 			return err
 		}
-		// 前の回と今回で、答えたMOD・判定のMODが違えば、混ざった結果になるので止まる
-		if r.Mod != "" && r.Mod != bind.Mod {
-			return fmt.Errorf("途中結果は MOD %s の答えです。今の MOD %s と違うので再開しません", r.Mod, bind.Mod)
+		// 途中結果と今の MOD（id と digest）が違えば、混ざった結果になるので止まる
+		judgeDigest := ""
+		if hasJudgeCase(suites[0]) {
+			judgeDigest = modRefOf(p, judgeMod).Digest
 		}
-		// 記録された digest と今の digest が違えば止まる（project.json から MOD が消えた時も、今の digest は空で違うことになる）
-		if r.ModDigest != "" && r.ModDigest != modRefOf(p, bind.Mod).Digest {
-			return fmt.Errorf("途中結果の MOD %s は、中身（digest）が今と違う、または project.json から消えたため再開しません", bind.Mod)
-		}
-		if r.JudgeDigest != "" && hasJudgeCase(suites[0]) && r.JudgeDigest != modRefOf(p, judgeMod).Digest {
-			return fmt.Errorf("途中結果の判定の MOD %s は、中身（digest）が今と違う、または project.json から消えたため再開しません", judgeMod)
-		}
-		if r.JudgeMod != "" && hasJudgeCase(suites[0]) && r.JudgeMod != judgeMod {
-			return fmt.Errorf("途中結果は判定の MOD %s です。今の判定の MOD %s と違うので再開しません", r.JudgeMod, judgeMod)
+		if err := checkResumeMods(r, bind.Mod, modRefOf(p, bind.Mod).Digest, judgeMod, judgeDigest, hasJudgeCase(suites[0])); err != nil {
+			return err
 		}
 		prior = &r
 	}
