@@ -114,6 +114,7 @@ func RunBench(opts BenchOptions, stdout io.Writer) error {
 	}
 	// judge の問題がある定義は、判定の能力も束縛されている必要がある（解かせる前に確かめる）。
 	judgeMod := ""
+	anyJudge := false
 	for _, s := range suites {
 		if !hasJudgeCase(s) {
 			continue
@@ -123,6 +124,7 @@ func RunBench(opts BenchOptions, stdout io.Writer) error {
 			return fmt.Errorf("判定の能力 %q が project.json に束縛されていません（定義 %s は judge の問題を含みます）", opts.JudgeCapability, s.ID)
 		}
 		judgeMod = jb.Mod
+		anyJudge = true
 	}
 	// 途中結果から再開する時は、その結果を読んで定義と能力を確かめる（定義は1つだけ）。
 	var prior *bench.Report
@@ -135,15 +137,14 @@ func RunBench(opts BenchOptions, stdout io.Writer) error {
 			return err
 		}
 		// 途中結果と今の MOD（id と digest）が違えば、混ざった結果になるので止まる
-		judgeDigest := ""
-		if hasJudgeCase(suites[0]) {
-			judgeDigest = modRefOf(p, judgeMod).Digest
-		}
-		want := resumeMods{Mod: bind.Mod, Digest: modRefOf(p, bind.Mod).Digest, JudgeMod: judgeMod, JudgeDigest: judgeDigest, UsesJudge: hasJudgeCase(suites[0])}
-		if err := checkResumeMods(r, want); err != nil {
+		if err := checkResumeMods(r, modsForRun(p, bind.Mod, judgeMod, hasJudgeCase(suites[0]))); err != nil {
 			return err
 		}
 		prior = &r
+	}
+	// 要約を宣言していない MOD は、中身の変化を確かめられないことを実行前に知らせる
+	for _, l := range digestNotices(modsForRun(p, bind.Mod, judgeMod, anyJudge)) {
+		fmt.Fprintln(stdout, l)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), opts.Timeout)
 	defer cancel()
@@ -155,13 +156,7 @@ func RunBench(opts BenchOptions, stdout io.Writer) error {
 		}
 		r := bench.RunWith(ctx, hostInvoker{h}, s, opts.Capability, judgeCapabilityFor(s, opts.JudgeCapability), prior)
 		// 結果に、答えを出したMODと判定に使ったMODを記録する（後で結果どうしを比べる時の確認に使う）
-		r.Mod = bind.Mod
-		ref := modRefOf(p, bind.Mod)
-		r.ModVersion, r.ModDigest = ref.Version, ref.Digest
-		if hasJudgeCase(s) {
-			r.JudgeMod = judgeMod
-			r.JudgeDigest = modRefOf(p, judgeMod).Digest
-		}
+		recordMods(&r, p, bind.Mod, judgeMod, hasJudgeCase(s))
 		// 期限切れで途中で止まった結果は、完全な結果としては保存せず、途中結果（partial）として残す。残りの定義も解かせない。
 		if len(r.Cases) < r.Total {
 			partialPath, err := bench.WritePartial(filepath.Join(p.Dir, "results", "benchmarks", "partial"), r)
