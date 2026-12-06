@@ -83,7 +83,7 @@ func TestDigestNoticesForMissingDigest(t *testing.T) {
 		t.Fatalf("宣言済みなのに注意が出ています: %v", lines)
 	}
 	lines := digestNotices(p, resumeMods{Mod: "ans", Digest: "", UsesJudge: true, JudgeMod: "judge", JudgeDigest: ""})
-	if len(lines) != 2 || !strings.Contains(lines[0], "要約（digest）が宣言されていない") || !strings.Contains(lines[1], "判定") {
+	if len(lines) != 2 || !strings.Contains(lines[0], "MOD ans") || !strings.Contains(lines[0], "要約（digest）が宣言されていない") || !strings.Contains(lines[1], "判定の MOD judge") {
 		t.Fatalf("要約の無い MOD の注意が違います: %v", lines)
 	}
 	// 判定を使わない時は、判定の注意を出さない
@@ -98,8 +98,18 @@ func TestDigestNoticesForMissingDigest(t *testing.T) {
 func TestDigestNoticeForUnregisteredMod(t *testing.T) {
 	p := wiringProject()
 	lines := digestNotices(p, resumeMods{Mod: "unknown", Digest: ""})
-	if len(lines) != 1 || !strings.Contains(lines[0], "登録されていない") || strings.Contains(lines[0], "要約（digest）が宣言") {
+	if len(lines) != 1 || !strings.Contains(lines[0], "登録されていない") || !strings.Contains(lines[0], "登録してください") || strings.Contains(lines[0], "要約（digest）が宣言") {
 		t.Fatalf("登録の無い MOD の注意が違います: %v", lines)
+	}
+	// 判定の MOD が未登録の時も、判定の注意を出す
+	lines = digestNotices(p, resumeMods{Mod: "ans", Digest: "ans-d1", UsesJudge: true, JudgeMod: "unknown"})
+	if len(lines) != 1 || !strings.Contains(lines[0], "判定の MOD unknown") || !strings.Contains(lines[0], "登録されていない") {
+		t.Fatalf("判定の MOD の未登録の注意が違います: %v", lines)
+	}
+	// 答えと判定が同じ MOD なら、注意は1行だけ
+	same := digestNotices(p, resumeMods{Mod: "ans", Digest: "", UsesJudge: true, JudgeMod: "ans", JudgeDigest: ""})
+	if len(same) != 1 {
+		t.Fatalf("同じ MOD の注意が重複しています: %v", same)
 	}
 }
 

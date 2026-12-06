@@ -37,26 +37,26 @@ func recordMods(r *bench.Report, p *project.Project, bindMod, judgeMod string, u
 
 // {"責務":{"digestNotices":"要約（digest）が無い MOD、または project.json に無い MOD を、実行前の注意として返す（中身の変化は確かめられないことを知らせる）"},
 //
-//	"処理":["答えの MOD が project.json に無ければ、登録が要る注意を入れる","要約が無ければ、要約が無い注意を入れる","判定を使う時は、判定の MOD も同じ順で調べる"],
+//	"処理":["答えの MOD を調べ、登録が無ければ登録の注意だけを入れる（要約の注意は出さない）。登録があり要約が無ければ要約の注意を入れる","判定を使う時は、判定の MOD も同じ順で調べる","判定の MOD が答えの MOD と同じ id なら、判定側の注意は出さない（同じ注意の二重表示を防ぐ）"],
 //	"引数":{"p":"プロジェクト","m":"今回の実行の MOD"},
 //	"戻り値":{"lines":"注意の行（無ければ空）"},
 //	"補足":"要約が無い MOD は、途中結果の再開でも中身の変化を確かめられない（設計書 ベンチ v1 草案 を参照）"}
 func digestNotices(p *project.Project, m resumeMods) []string {
 	var lines []string
 	lines = append(lines, modNotice(p, "MOD", m.Mod, m.Digest)...)
-	if m.UsesJudge {
+	if m.UsesJudge && m.JudgeMod != m.Mod {
 		lines = append(lines, modNotice(p, "判定の MOD", m.JudgeMod, m.JudgeDigest)...)
 	}
 	return lines
 }
 
-// {"責務":{"modNotice":"1つの MOD について、登録が無い・要約が無い時の注意を返す"},
+// {"責務":{"modNotice":"1つの MOD について、登録が無い・要約が無い時の注意を返す（登録が無い時は登録の注意だけを返す）"},
 //
 //	"引数":{"p":"プロジェクト","label":"表示名（MOD や判定の MOD）","id":"MOD の id","digest":"要約"},
 //	"戻り値":{"lines":"注意の行（問題が無ければ空）"}}
 func modNotice(p *project.Project, label, id, digest string) []string {
 	if !modRegistered(p, id) {
-		return []string{fmt.Sprintf("注意: %s %s は project.json の mods に登録されていないため、要約を確かめられません", label, id)}
+		return []string{fmt.Sprintf("注意: %s %s は project.json の mods に登録されていないため、要約を確かめられません。project.json の mods に登録してください", label, id)}
 	}
 	if digest == "" {
 		return []string{fmt.Sprintf("注意: %s %s に要約（digest）が宣言されていないため、中身の変化は確かめられません", label, id)}
