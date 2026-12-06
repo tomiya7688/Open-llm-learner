@@ -35,14 +35,14 @@ func ModWarning(a, b bench.Report) string {
 	if a.Mod != "" && b.Mod != "" && a.Mod != b.Mod {
 		return "注意: 答えたMODが違います（" + a.Mod + " と " + b.Mod + "）"
 	}
-	if a.ModDigest != "" && b.ModDigest != "" && a.ModDigest != b.ModDigest {
-		return "注意: 同じMOD（" + a.Mod + "）でも中身（digest）が違います"
-	}
-	if a.JudgeDigest != "" && b.JudgeDigest != "" && a.JudgeDigest != b.JudgeDigest {
-		return "注意: 判定のMODの中身（digest）が違います"
-	}
 	if a.JudgeMod != "" && b.JudgeMod != "" && a.JudgeMod != b.JudgeMod {
 		return "注意: 判定のMODが違います（" + a.JudgeMod + " と " + b.JudgeMod + "）"
+	}
+	if a.ModDigest != "" && b.ModDigest != "" && a.ModDigest != b.ModDigest {
+		return "注意: 答えたMODの中身（digest）が違います（id は同じ）"
+	}
+	if a.JudgeDigest != "" && b.JudgeDigest != "" && a.JudgeDigest != b.JudgeDigest {
+		return "注意: 判定のMODの中身（digest）が違います（id は同じ）"
 	}
 	return ""
 }

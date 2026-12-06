@@ -41,3 +41,22 @@ func TestModWarningOnDigestDifference(t *testing.T) {
 		t.Fatalf("digest の違いの注意がありません: %q", w)
 	}
 }
+
+// {"責務":{"TestModWarningPriorityAndPartialRecords":"MOD の id の違いが digest の違いより先に出ること、一方だけの記録では注意を出さないことを確かめる"},
+//
+//	"引数":{"t":"テストの状態"}}
+func TestModWarningPriorityAndPartialRecords(t *testing.T) {
+	// 判定の id が違えば、digest が違っても id の注意を出す
+	w := ModWarning(bench.Report{JudgeMod: "a", JudgeDigest: "x"}, bench.Report{JudgeMod: "b", JudgeDigest: "y"})
+	if !strings.Contains(w, "判定のMODが違います") {
+		t.Fatalf("判定の id の注意が先に出ていません: %q", w)
+	}
+	// 判定の digest だけの違い
+	if w := ModWarning(bench.Report{JudgeMod: "a", JudgeDigest: "x"}, bench.Report{JudgeMod: "a", JudgeDigest: "y"}); !strings.Contains(w, "判定のMODの中身") {
+		t.Fatalf("判定の digest の注意がありません: %q", w)
+	}
+	// 一方だけ digest があれば注意を出さない
+	if ModWarning(bench.Report{ModDigest: "x"}, bench.Report{}) != "" {
+		t.Fatal("一方だけの digest で注意を出しています")
+	}
+}
