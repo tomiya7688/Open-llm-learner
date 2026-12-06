@@ -26,6 +26,8 @@ type CaseResult struct {
 	Output string `json:"output,omitempty"`
 	Reason string `json:"reason"`
 	Error  string `json:"error,omitempty"`
+	// judge で採点した時の、判定用モデルの出力（判定の根拠を後から確かめるため）
+	Judge string `json:"judge,omitempty"`
 	// 能力の呼出しの間にMODが送ったイベント（届いた順）と、上限を超えて捨てた件数
 	Events        []event.Event `json:"events,omitempty"`
 	EventsDropped int           `json:"events_dropped,omitempty"`
@@ -39,13 +41,16 @@ const maxCaseEvents = 200
 //	"フィールド":{"Suite":"定義のid","Capability":"呼んだ能力名","StartedAt・FinishedAt":"開始と終了（UTC）",
 //	  "Total・Passed":"問題数と合格数","Cases":"問題ごとの結果"}}
 type Report struct {
-	Suite      string       `json:"suite"`
-	Capability string       `json:"capability"`
-	StartedAt  time.Time    `json:"started_at"`
-	FinishedAt time.Time    `json:"finished_at"`
-	Total      int          `json:"total"`
-	Passed     int          `json:"passed"`
-	Cases      []CaseResult `json:"cases"`
+	Suite      string    `json:"suite"`
+	Capability string    `json:"capability"`
+	StartedAt  time.Time `json:"started_at"`
+	FinishedAt time.Time `json:"finished_at"`
+	Total      int       `json:"total"`
+	Passed     int       `json:"passed"`
+	// 答えを出したMOD（能力 capability を束縛したMOD）と、判定に使ったMOD（judge を使った時だけ）
+	Mod      string       `json:"mod,omitempty"`
+	JudgeMod string       `json:"judge_mod,omitempty"`
+	Cases    []CaseResult `json:"cases"`
 }
 
 // {"責務":{"CheckResume":"途中で止まった結果が、この定義と能力の続きとして使えるかを確かめる"},
@@ -79,7 +84,7 @@ func CheckResume(s Suite, capability string, prior Report) error {
 //	"引数":{"ctx":"期限と取消し","inv":"呼出し口（Flowと同じ形）","s":"検査済みの定義","capability":"呼ぶ能力名（例 llm.chat）"},
 //	"戻り値":{"r":"結果"},"副作用":"呼出先のMODが実際に動く（モデルへの要求など）"}
 func Run(ctx context.Context, inv flow.Invoker, s Suite, capability string) Report {
-	return RunWith(ctx, inv, s, capability, nil)
+	return RunWith(ctx, inv, s, capability, "", nil)
 }
 
 // {"責務":{"RunWith":"定義の問題を能力で解かせる。途中で止まった結果（prior）があれば、解いた問題を引き継ぎ、残りだけを解く"},
@@ -89,7 +94,7 @@ func Run(ctx context.Context, inv flow.Invoker, s Suite, capability string) Repo
 //	"引数":{"ctx":"期限と取消し","inv":"呼出し口","s":"検査済みの定義","capability":"能力名","prior":"途中で止まった結果（無ければ nil）"},
 //	"戻り値":{"r":"結果（期限切れで止まった時は Cases が Total より少ない）"},
 //	"副作用":"prior の問題は解き直さない（呼出し先のMODは残りの問題だけを受ける）"}
-func RunWith(ctx context.Context, inv flow.Invoker, s Suite, capability string, prior *Report) Report {
+func RunWith(ctx context.Context, inv flow.Invoker, s Suite, capability, judge string, prior *Report) Report {
 	r := Report{Suite: s.ID, Capability: capability, StartedAt: time.Now().UTC(), Total: len(s.Cases)}
 	done := map[string]bool{}
 	if prior != nil {
@@ -110,7 +115,7 @@ func RunWith(ctx context.Context, inv flow.Invoker, s Suite, capability string, 
 		if ctx.Err() != nil {
 			break
 		}
-		cr := runCase(ctx, inv, s, capability, c)
+		cr := runCase(ctx, inv, s, capability, judge, c)
 		if cr.Passed {
 			r.Passed++
 		}
@@ -131,9 +136,9 @@ func RunWith(ctx context.Context, inv flow.Invoker, s Suite, capability string, 
 //	"処理":["イベントの集め器を作り、文脈に載せる","問題を解く（runCaseWith）","集めたイベントを結果に写す"],
 //	"引数":{"ctx":"文脈","inv":"呼出し口","s":"問題集","capability":"能力名","c":"問題"},
 //	"戻り値":{"res":"1問の結果（イベントを含む）"}}
-func runCase(ctx context.Context, inv flow.Invoker, s Suite, capability string, c Case) CaseResult {
+func runCase(ctx context.Context, inv flow.Invoker, s Suite, capability, judge string, c Case) CaseResult {
 	col := event.NewCollector(maxCaseEvents)
-	res := runCaseWith(event.WithSink(ctx, col.Sink()), inv, s, capability, c)
+	res := runCaseWith(event.WithSink(ctx, col.Sink()), inv, s, capability, judge, c)
 	res.Events, res.EventsDropped = col.Snapshot()
 	return res
 }
@@ -142,7 +147,7 @@ func runCase(ctx context.Context, inv flow.Invoker, s Suite, capability string, 
 //
 //	"引数":{"ctx":"文脈（イベントの受け口を含む）","inv":"呼出し口","s":"問題集","capability":"能力名","c":"問題"},
 //	"戻り値":{"res":"1問の結果"}}
-func runCaseWith(ctx context.Context, inv flow.Invoker, s Suite, capability string, c Case) CaseResult {
+func runCaseWith(ctx context.Context, inv flow.Invoker, s Suite, capability, judge string, c Case) CaseResult {
 	input, err := buildInput(s.Params, c.Messages)
 	if err != nil {
 		return CaseResult{ID: c.ID, Reason: "入力を作れませんでした", Error: err.Error()}
@@ -155,8 +160,38 @@ func runCaseWith(ctx context.Context, inv flow.Invoker, s Suite, capability stri
 	if err != nil {
 		return CaseResult{ID: c.ID, Reason: "出力を読めませんでした", Error: err.Error()}
 	}
+	if c.Expect.Type == ExpectJudge {
+		return runJudge(ctx, inv, s, judge, c, text)
+	}
 	ok, reason := Evaluate(c.Expect, text)
 	return CaseResult{ID: c.ID, Passed: ok, Output: text, Reason: reason}
+}
+
+// {"責務":{"runJudge":"判定用のモデルに、答えが基準を満たすかを判定させる"},
+//
+//	"処理":["判定の能力が無ければ、不合格として記録する","依頼文（問題・答え・基準）を作り、判定の能力を呼ぶ","出力から合格・不合格を読む（読めなければ不合格）"],
+//	"引数":{"ctx":"文脈","inv":"呼出し口","s":"問題集（params を判定にも使う）","judge":"判定の能力名","c":"問題","text":"採点される答え"},
+//	"戻り値":{"cr":"問題の結果（判定の出力を Judge に入れる）"},
+//	"エラー":{"error":"判定の呼出しに失敗した時は、Error を入れて不合格にする"}}
+func runJudge(ctx context.Context, inv flow.Invoker, s Suite, judge string, c Case, text string) CaseResult {
+	if judge == "" {
+		return CaseResult{ID: c.ID, Reason: "判定の能力が指定されていません", Output: text}
+	}
+	prompt := JudgePrompt(questionText(c.Messages), text, c.Expect.Value)
+	input, err := buildInput(s.Params, []Message{{Role: "user", Content: prompt}})
+	if err != nil {
+		return CaseResult{ID: c.ID, Reason: "判定の入力を作れませんでした", Error: err.Error(), Output: text}
+	}
+	raw, err := inv.Invoke(ctx, protocol.Target{Capability: judge}, input)
+	if err != nil {
+		return CaseResult{ID: c.ID, Reason: "判定の能力の呼出しに失敗しました", Error: err.Error(), Output: text}
+	}
+	verdict, err := outputText(raw)
+	if err != nil {
+		return CaseResult{ID: c.ID, Reason: "判定の出力を読めませんでした", Error: err.Error(), Output: text}
+	}
+	passed, _, reason := ParseJudgeVerdict(verdict)
+	return CaseResult{ID: c.ID, Passed: passed, Output: text, Reason: reason, Judge: verdict}
 }
 
 // {"責務":{"buildInput":"定義の params と会話を、能力の入力（JSONオブジェクト）にする"},

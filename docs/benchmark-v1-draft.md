@@ -53,6 +53,7 @@ Status: **draft**
 | --- | --- |
 | `contains` | 答えが `value` を部分文字列として含む |
 | `not_contains` | 答えが `value` を部分文字列として含まない（禁止語句の確認に使う） |
+| `judge` | 判定用のモデル（判定の能力、既定 `llm.judge`）に、答えが `value`（採点の基準の文）を満たすかを判定させる。判定の出力の1行目が「判定: 合格」なら合格、「判定: 不合格」なら不合格。どちらでもなければ不合格（理由に「読めませんでした」と残す） |
 | `equals` | 答えの前後の空白を除いたものが `value` と一致する |
 | `regex` | 答えが `value` の正規表現に一致する（成り立たない正規表現は検査で拒否） |
 
@@ -91,7 +92,7 @@ Status: **draft**
 ## 5. 利用方法
 
 ```text
-oll bench --suite 定義.json [--suite 別の定義.json ...] [--capability llm.chat] [--user-mods DIR] [--official-mods DIR] [--timeout 30m] <projectフォルダ>
+oll bench --suite 定義.json [--suite 別の定義.json ...] [--capability llm.chat] [--judge-capability llm.judge] [--user-mods DIR] [--official-mods DIR] [--timeout 30m] <projectフォルダ>
 oll bench --resume <途中結果.json> --suite 定義.json [--timeout 30m] <projectフォルダ>
 oll bench-compare <基準の結果ファイル> <比べる結果ファイル>
 oll bench-compare --latest <projectフォルダ> <問題集id>
@@ -101,6 +102,9 @@ oll bench-table <結果ファイル> <結果ファイル> [...]
 `oll bench-table` は、結果ファイルを2つ以上並べ、問題ごとの合否（○合格・×不合格・-その結果に無い）と合計を Markdown の表にして出します。列の名前は結果ファイルの名前です。同じ名前の結果ファイルが並ぶ時は、指定の順に #1・#2 を付けて区別します。フォルダの名前や絶対パスは出しません。同じ結果ファイルを2回指定すると、エラーで止まります。MCP（`oll_bench_compare`）には、比較表は入れていません（CLI のみ）。
 
 ## 6. 実装状況（2026-12-06）
+
+- `judge` 採点: 判定の能力（`--judge-capability`、既定 `llm.judge`）を project.json に束縛する必要がある。束縛が無い時は、解かせる前に止まる。判定の出力は結果の `judge` 欄に残す。判定の依頼文は、問題・答え・基準の順に並べ、判定の書式を指定する（`JudgePrompt`）。
+- 結果に、答えたMOD（`mod`）と判定のMOD（`judge_mod`）を記録する。`oll bench-compare` と `oll bench-table` は、両方に記録があって MOD が違う時、注意を出す。
 
 - `oll bench --resume <途中結果.json> --suite 定義.json <projectフォルダ>`: 途中結果の問題は解き直さず、残りの問題だけを解いて完成した結果を `results/benchmarks/` に保存する（開始時刻は途中結果のものを引き継ぐ）。途中結果の問題集・能力・問題が定義と違う時は、解かせる前に止まる。`--resume` は `--suite` を1つだけ指定する。途中結果は、その回の終わりの時刻を名前にして作るので、再開しても名前が重ならない。
 
@@ -116,7 +120,6 @@ oll bench-table <結果ファイル> <結果ファイル> [...]
 
 ## 7. 未実装（後の単位）
 
-- 採点に使う評価器（判定用のモデル）。
-- 結果の Model 記録への紐付け（学習の成果物との対応）。
+- 結果と学習の成果物（Model）の対応づけ。今は結果の `mod` に、能力を束縛したMOD の id を記録するだけ（学習の成果物の識別子までは書かない）。
 - 並列実行。
 - 評価の指標（正答率以外）。

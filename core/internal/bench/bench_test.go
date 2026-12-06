@@ -270,7 +270,7 @@ func TestRunWithResumesOnlyRemainingCases(t *testing.T) {
 		asked = append(asked, lastUser(in))
 		return "b", nil
 	}}
-	r := RunWith(context.Background(), inv, s, "llm.chat", &prior)
+	r := RunWith(context.Background(), inv, s, "llm.chat", "", &prior)
 	if len(asked) != 1 || asked[0] != "b" {
 		t.Fatalf("解き直した問題があります: %v", asked)
 	}
@@ -295,5 +295,66 @@ func TestCheckResumeRejectsOtherSuite(t *testing.T) {
 	}
 	if err := CheckResume(s, "llm.chat", Report{Suite: "s", Capability: "llm.chat", Cases: []CaseResult{{ID: "a"}}}); err != nil {
 		t.Fatalf("正しい途中結果を拒否しています: %v", err)
+	}
+}
+
+// {"責務":{"TestParseJudgeVerdict":"判定用モデルの出力を、合格・不合格・読めない（印が無い・不明な語）に分けることを確かめる"},
+//
+//	"引数":{"t":"テストの状態"}}
+func TestParseJudgeVerdict(t *testing.T) {
+	cases := []struct {
+		text             string
+		wantPass, wantOK bool
+	}{
+		{"判定: 合格", true, true},
+		{"判定: 不合格", false, true},
+		{"  判定: 合格  \n理由: 基準を満たす", true, true},
+		{"説明だけで印がありません", false, false},
+		{"判定: たぶん", false, false},
+	}
+	for _, c := range cases {
+		passed, ok, _ := ParseJudgeVerdict(c.text)
+		if passed != c.wantPass || ok != c.wantOK {
+			t.Fatalf("%q: passed=%v ok=%v", c.text, passed, ok)
+		}
+	}
+}
+
+// {"責務":{"TestRunJudgesAnswerWithJudgeCapability":"judge の問題は、判定の能力を呼んで合否を決め、判定の出力を結果に残すことを確かめる"},
+//
+//	"引数":{"t":"テストの状態"},
+//	"補足":"判定の依頼文には基準が入るので、それを目印にして判定の呼出しを見分ける"}
+func TestRunJudgesAnswerWithJudgeCapability(t *testing.T) {
+	s := Suite{ID: "s", Cases: []Case{
+		{ID: "j", Messages: []Message{{Role: "user", Content: "問い"}}, Expect: Expect{Type: ExpectJudge, Value: "丁寧である"}},
+	}}
+	var judgeCaps []string
+	inv := &fakeInvoker{answer: func(in map[string]any) (string, error) {
+		if strings.Contains(lastUser(in), "採点の基準") {
+			return "判定: 合格", nil
+		}
+		return "はい、どうぞ", nil
+	}}
+	r := RunWith(context.Background(), inv, s, "llm.chat", "llm.judge", nil)
+	judgeCaps = append(judgeCaps, inv.gotCap)
+	if r.Passed != 1 || r.Cases[0].Judge != "判定: 合格" || r.Cases[0].Output != "はい、どうぞ" {
+		t.Fatalf("判定の結果が違います: %+v", r.Cases[0])
+	}
+	if len(judgeCaps) != 1 || judgeCaps[0] != "llm.judge" {
+		t.Fatalf("判定の能力が使われていません: %v", judgeCaps)
+	}
+}
+
+// {"責務":{"TestRunJudgeWithoutCapabilityFails":"判定の能力が無い時は、judge の問題を不合格にして理由を残すことを確かめる"},
+//
+//	"引数":{"t":"テストの状態"}}
+func TestRunJudgeWithoutCapabilityFails(t *testing.T) {
+	s := Suite{ID: "s", Cases: []Case{
+		{ID: "j", Messages: []Message{{Role: "user", Content: "問い"}}, Expect: Expect{Type: ExpectJudge, Value: "丁寧"}},
+	}}
+	inv := &fakeInvoker{answer: func(in map[string]any) (string, error) { return "答え", nil }}
+	r := RunWith(context.Background(), inv, s, "llm.chat", "", nil)
+	if r.Passed != 0 || r.Cases[0].Reason == "" {
+		t.Fatalf("判定の能力が無いのに合格にしています: %+v", r.Cases[0])
 	}
 }
