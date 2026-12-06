@@ -207,6 +207,9 @@ func RunBench(opts BenchOptions, stdout io.Writer) error {
 		if ms := r.AverageDurationMS(); ms > 0 {
 			fmt.Fprintf(stdout, "  平均応答 %d ms\n", ms)
 		}
+		if chars := r.AverageOutputChars(); chars > 0 {
+			fmt.Fprintf(stdout, "  平均の答えの長さ %d 文字\n", chars)
+		}
 		for _, c := range r.Cases {
 			if !c.Passed {
 				fmt.Fprintf(stdout, "  不合格: %s（%s）\n", c.ID, c.Reason)

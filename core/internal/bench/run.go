@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/tomiya7688/open-llm-learner/core/internal/event"
 	"github.com/tomiya7688/open-llm-learner/core/internal/flow"
@@ -213,6 +214,24 @@ func (r Report) AverageDurationMS() int64 {
 	for _, c := range r.Cases {
 		if c.DurationMS > 0 {
 			sum += c.DurationMS
+			n++
+		}
+	}
+	if n == 0 {
+		return 0
+	}
+	return sum / n
+}
+
+// {"責務":{"AverageOutputChars":"結果の問題の答えの平均の長さ（文字数）を返す（答えが空の問題は数えない）"},
+//
+//	"処理":["答えが空でない問題の文字数（ルーンの数）を合計する","件数で割る"],
+//	"戻り値":{"chars":"平均（数えられる答えが無ければ0）"}}
+func (r Report) AverageOutputChars() int64 {
+	var sum, n int64
+	for _, c := range r.Cases {
+		if c.Output != "" {
+			sum += int64(utf8.RuneCountInString(c.Output))
 			n++
 		}
 	}
