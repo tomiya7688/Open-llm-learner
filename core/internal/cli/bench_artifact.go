@@ -36,10 +36,23 @@ func loadArtifact(path string) (id, digest string, err error) {
 	switch {
 	case json.Unmarshal(pr.BaseModel.SHA256, &one) == nil && one != "":
 		digest = one
-	case json.Unmarshal(pr.BaseModel.SHA256, &many) == nil && len(many) > 0:
-		digest = strings.Join(many, "+")
+	case json.Unmarshal(pr.BaseModel.SHA256, &many) == nil && len(nonEmpty(many)) > 0:
+		digest = strings.Join(nonEmpty(many), "+")
 	default:
 		return "", "", fmt.Errorf("モデルのプリセットに base_model.sha256 がありません（%s）", filepath.Base(path))
 	}
 	return pr.ID, digest, nil
+}
+
+// {"責務":{"nonEmpty":"文字列の並びから空の要素を除く（sha256 の配列に空が混じっても、空の要約を作らないため）"},
+//
+//	"引数":{"xs":"文字列の並び"},"戻り値":{"out":"空でない要素だけの並び"}}
+func nonEmpty(xs []string) []string {
+	var out []string
+	for _, x := range xs {
+		if x != "" {
+			out = append(out, x)
+		}
+	}
+	return out
 }

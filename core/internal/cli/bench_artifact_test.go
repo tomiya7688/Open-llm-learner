@@ -119,3 +119,12 @@ func TestParseBenchArgsParallelBounds(t *testing.T) {
 		t.Fatalf("指定の読取り: parallel=%d preset=%q (%v)", opts.Parallel, opts.PresetPath, err)
 	}
 }
+
+// {"責務":{"TestLoadArtifactRejectsEmptyDigestList":"sha256 が空の要素だけの配列のプリセットを拒否し、空の要約を作らないことを確かめる"},
+//
+//	"引数":{"t":"テストの状態"}}
+func TestLoadArtifactRejectsEmptyDigestList(t *testing.T) {
+	if _, _, err := loadArtifact(writePresetForTest(t, t.TempDir(), `["",""]`)); err == nil {
+		t.Fatal("空の要素だけの sha256 を受け付けています")
+	}
+}

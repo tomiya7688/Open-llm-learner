@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -28,6 +29,50 @@ func (sleepInvoker) Invoke(ctx context.Context, t protocol.Target, input json.Ra
 	n, _ := strconv.Atoi(strings.TrimPrefix(lastUser(in), "q"))
 	time.Sleep(time.Duration(10-n) * 3 * time.Millisecond)
 	return json.Marshal(map[string]any{"text": fmt.Sprintf("ok%d", n)})
+}
+
+// {"責務":{"countingInvoker":"試験用に、同時に呼ばれている数の最大を数える呼出し口（並列の確認用）"},
+//
+//	"フィールド":{"inflight":"今呼ばれている数","peak":"同時の最大","mu":"上の2つを守る鍵"}}
+type countingInvoker struct {
+	mu       sync.Mutex
+	inflight int
+	peak     int
+}
+
+// {"責務":{"Invoke":"呼ばれている数を数えながら、sleepInvoker と同じ答えを返す"},
+//
+//	"引数":{"ctx":"文脈","t":"呼出先","input":"入力"},"戻り値":{"output":"{text}のJSON"}}
+func (c *countingInvoker) Invoke(ctx context.Context, t protocol.Target, input json.RawMessage) (json.RawMessage, error) {
+	c.mu.Lock()
+	c.inflight++
+	if c.inflight > c.peak {
+		c.peak = c.inflight
+	}
+	c.mu.Unlock()
+	defer func() {
+		c.mu.Lock()
+		c.inflight--
+		c.mu.Unlock()
+	}()
+	return sleepInvoker{}.Invoke(ctx, t, input)
+}
+
+// {"責務":{"TestRunOptsParallelRunsConcurrently":"同時に解く数を2以上にすると、実際に同時に呼ばれることを確かめる（直列の実装では失敗する）"},
+//
+//	"引数":{"t":"テストの状態"}}
+func TestRunOptsParallelRunsConcurrently(t *testing.T) {
+	inv := &countingInvoker{}
+	r := RunOpts(context.Background(), inv, orderedSuite(8), "llm.chat", RunOptions{Parallel: 4})
+	if r.Passed != 8 {
+		t.Fatalf("合格数が違います: %d", r.Passed)
+	}
+	if inv.peak < 2 {
+		t.Fatalf("同時に呼ばれていません（最大 %d）", inv.peak)
+	}
+	if inv.peak > 4 {
+		t.Fatalf("同時に解く数の上限を超えています（最大 %d）", inv.peak)
+	}
 }
 
 // {"責務":{"orderedSuite":"試験用に、問題の番号ごとに答えが決まる定義を作る（問題 q0〜q(n-1)、答えは ok0〜）"},
