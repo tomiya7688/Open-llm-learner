@@ -56,6 +56,9 @@ func TestBenchTablePrintsMarkdownWithoutFolders(t *testing.T) {
 	if !strings.Contains(got, "| 問題 | base.json | after.json |") || !strings.Contains(got, "| q1 | ○ | × |") || !strings.Contains(got, "| 合計 | 1/1 | 0/1 |") {
 		t.Fatalf("表が違います:\n%s", got)
 	}
+	if !strings.Contains(got, "|---") && !strings.Contains(got, "| --- | --- | --- |") {
+		t.Fatalf("区切り行が表の列数と合っていません:\n%s", got)
+	}
 	if strings.Contains(got, dir) {
 		t.Fatalf("表に絶対パスが出ています:\n%s", got)
 	}
@@ -80,5 +83,17 @@ func TestDisambiguateHeadersSplitsSameNames(t *testing.T) {
 	want := []string{"問題", "runA/r.json", "runB/r.json", "other.json"}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("列名が違います: %v", got)
+	}
+}
+
+// {"責務":{"TestDisambiguateHeadersDeepSameNames":"親フォルダも同じ名前の時、さらに親をさかのぼって列名が重ならないことを確かめる"},
+//
+//	"引数":{"t":"テストの状態"}}
+func TestDisambiguateHeadersDeepSameNames(t *testing.T) {
+	headers := []string{"問題", "r.json", "r.json"}
+	paths := []string{"a/x/r.json", "b/x/r.json"}
+	got := disambiguateHeaders(headers, paths)
+	if got[1] == got[2] {
+		t.Fatalf("列名が重なっています: %v", got)
 	}
 }

@@ -9,9 +9,9 @@ set -euo pipefail
 REPO=tomiya7688/Open-llm-learner
 ROOT=$(git rev-parse --show-toplevel)
 # 相対パスは cd の前に絶対パスにする
-TITLE=$1
-BODY=$(realpath "$2")
-EVIDENCE=$(realpath "$3")
+TITLE=${1:-}
+BODY=$(realpath -m "${2:-}")
+EVIDENCE=$(realpath -m "${3:-}")
 cd "$ROOT"
 
 # 1. 引数・作業ブランチ・作業ツリーの確認（push の前に行う）
@@ -45,6 +45,7 @@ text = open(sys.argv[1], encoding="utf-8").read().replace("\\", "\\\\").replace(
 print(text[:300])' "$1"
 }
 # 結果の欄は、証跡ファイルの「結果:」行から読む（固定値を書かない）
+# {"責務":{"result_of":"証跡ファイルの先頭行（結果: 実施 / 省略）から、結果の語だけを取り出す"},"引数":{"path":"証跡ファイル"},"戻り値":{"text":"実施・省略など"}}
 result_of() { head -n 1 "$1" | sed 's/^結果: //'; }
 
 # 5. PR を作る（同じブランチの PR が既にあれば、その番号を使う）
@@ -65,10 +66,10 @@ fi
 
 # 6. CI（check）の完了を待つ（最大20分）。全件が completed になるまで待つ
 for _ in $(seq 1 120); do
-  STATE=$(gh api "repos/$REPO/commits/$SHA/check-runs" --jq '[.check_runs[] | select(.name=="check")] | map(.status) | join(",")')
+  STATE=$(gh api --paginate "repos/$REPO/commits/$SHA/check-runs" --jq '.check_runs[] | select(.name=="check") | .status' | paste -sd, -)
   case "$STATE" in ""|*in_progress*|*queued*|*waiting*|*pending*|*requested*) sleep 10 ;; *) break ;; esac
 done
-RES=$(gh api "repos/$REPO/commits/$SHA/check-runs" --jq '[.check_runs[] | select(.name=="check")] | map(.conclusion) | join(",")')
+RES=$(gh api --paginate "repos/$REPO/commits/$SHA/check-runs" --jq '.check_runs[] | select(.name=="check") | .conclusion' | paste -sd, -)
 echo "check: $RES"
 
 # 7. CodeRabbit の結果を確認する（PR後の確認。10分を上限に待ち、未着なら「未着」と記録する）
