@@ -31,7 +31,7 @@ func judgeCapabilityFor(s bench.Suite, capability string) string {
 
 // {"責務":{"ModWarnings":"2つの結果で答えたMOD（または判定のMOD）が違う時、比べ方に注意する行を全て返す"},
 //
-//	"処理":["答えたMOD（id）の違いを見る","判定のMOD（id）の違いを見る","id が同じ時だけ、答えたMODと判定のMODの中身（digest）の違いを見る","記録が両方に無い項目は見ない"],
+//	"処理":["答えたMOD（id）の違いを見る","判定のMOD（id）の違いを見る","id が同じ時だけ、答えたMODと判定のMODの中身（digest）の違いを見る（両方に digest の記録がある時だけ比べる。片方だけなら比べない）"],
 //	"引数":{"a":"1つ目の結果","b":"2つ目の結果"},"戻り値":{"lines":"注意の文の一覧（無ければ空）"}}
 func ModWarnings(a, b bench.Report) []string {
 	var lines []string
@@ -53,7 +53,7 @@ func ModWarnings(a, b bench.Report) []string {
 
 // {"責務":{"resumeMods":"再開の確認に使う、今の MOD と判定の MOD（id と digest）をまとめる"},
 //
-//	"引数":{"Mod":"今の MOD の id","Digest":"今の MOD の要約","JudgeMod":"今の判定の MOD の id","JudgeDigest":"今の判定の MOD の要約","UsesJudge":"判定を使うか"}}
+//	"フィールド":{"Mod":"今の MOD の id","Digest":"今の MOD の要約","JudgeMod":"今の判定の MOD の id","JudgeDigest":"今の判定の MOD の要約","UsesJudge":"判定を使うか"}}
 type resumeMods struct {
 	Mod         string
 	Digest      string
