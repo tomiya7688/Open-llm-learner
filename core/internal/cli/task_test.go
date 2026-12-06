@@ -160,8 +160,11 @@ func TestResetTaskAllowsNewRunAfterChange(t *testing.T) {
 	}
 	before := len(mustListRuns(t, dir))
 	out.Reset()
-	if err := ResetTask(dir, "two", &out); err != nil || !strings.Contains(out.String(), "保存を消しました") {
+	if err := ResetTask(dir, "two", &out); err != nil || !strings.Contains(out.String(), "保存を履歴へ移しました") {
 		t.Fatalf("reset が失敗しました: %v %q", err, out.String())
+	}
+	if n := len(mustHistory(t, dir)); n != 1 {
+		t.Fatalf("履歴に前の保存が残っていません: %d件", n)
 	}
 	if err := RunTask(TaskOptions{ProjectDir: dir, TaskID: "two", Input: map[string]any{"text": "again"}, Timeout: time.Minute}, &bytes.Buffer{}); err != nil {
 		t.Fatalf("reset の後の新規実行に失敗: %v", err)
@@ -291,6 +294,114 @@ func TestResumeRejectsChangedUse(t *testing.T) {
 	err := RunTask(TaskOptions{ProjectDir: dir, TaskID: "two", Resume: true, Timeout: time.Minute}, &bytes.Buffer{})
 	if err == nil || !strings.Contains(err.Error(), "定義と違います") {
 		t.Fatalf("use の変更後の再開が拒否されません: %v", err)
+	}
+}
+
+// {"責務":{"mustHistory":"saves/history の保存の一覧を返す（無ければ空）"},
+//
+//	"引数":{"t":"試験の枠","dir":"Projectのフォルダ"},"戻り値":{"files":"履歴のファイル名"}}
+func mustHistory(t *testing.T, dir string) []string {
+	t.Helper()
+	entries, err := os.ReadDir(filepath.Join(dir, "saves", "history"))
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	return names
+}
+
+// {"責務":{"writeTaskFile":"タスク定義を tasks/<id>.task.json に書く（試験用）"},
+//
+//	"引数":{"t":"試験の枠","dir":"Projectのフォルダ","id":"タスクの識別子","body":"タスク定義のJSON"}}
+func writeTaskFile(t *testing.T, dir, id, body string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, "tasks", id+".task.json"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// {"責務":{"TestParallelStagesRespectUseAndKeepOrder":"use で依存を決めた段階を並列に（同時数2で）実行し、各段階が use の出力だけを受け取ることを確かめる"},
+//
+//	"処理":["root → left・right（どちらも root を use）→ join（left と right だけを use）を、同時数2で実行する",
+//	  "全段階が成功し、実行記録が4件できること","join の出力に left と right だけが入り、root は入らないことを見る"]}
+func TestParallelStagesRespectUseAndKeepOrder(t *testing.T) {
+	dir := makeTaskProject(t, `{"format":"open-llm-learner.flow","format_version":"1",
+		"nodes":[{"id":"start","type":"start"},{"id":"end","type":"end"}],
+		"edges":[{"from":"start.input","to":"end.v"}]}`)
+	if err := os.WriteFile(filepath.Join(dir, "flows", "c.flow.json"), []byte(`{"format":"open-llm-learner.flow","format_version":"1",
+		"nodes":[{"id":"start","type":"start"},{"id":"end","type":"end"}],
+		"edges":[{"from":"start.stages","to":"end.v"}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	p, err := project.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Entrypoints["c"] = "flows/c.flow.json"
+	if err := p.Save(); err != nil {
+		t.Fatal(err)
+	}
+	writeTaskFile(t, dir, "fan", `{"format":"open-llm-learner.task","format_version":"1","id":"fan",
+		"stages":[{"id":"root","entry":"a"},{"id":"left","entry":"a","use":["root"]},
+		{"id":"right","entry":"a","use":["root"]},{"id":"join","entry":"c","use":["left","right"]}]}`)
+	var out bytes.Buffer
+	if err := RunTask(TaskOptions{ProjectDir: dir, TaskID: "fan", Input: map[string]any{"text": "hi"}, Timeout: time.Minute, Parallel: 2}, &out); err != nil {
+		t.Fatalf("並列の実行に失敗: %v", err)
+	}
+	if n := len(mustListRuns(t, dir)); n != 4 {
+		t.Fatalf("実行記録は4件のはずです: %d件", n)
+	}
+	got := out.String()
+	if !strings.Contains(got, `"left"`) || !strings.Contains(got, `"right"`) || strings.Contains(got, `"root"`) {
+		t.Fatalf("join が use の段階だけを受け取っていません: %s", got)
+	}
+}
+
+// {"責務":{"TestParallelFailureKeepsFinishedBranch":"並列の一方が失敗しても、もう一方の成功は保存に残り、再開では失敗した段階だけが実行されることを確かめる"},
+//
+//	"処理":["root → left（失敗する）・right（成功する）を実行して失敗させる","保存で right が succeeded、left が failed になることを見る",
+//	  "left を直して --resume すると、right の実行記録が増えず、left だけが実行されることを見る"]}
+func TestParallelFailureKeepsFinishedBranch(t *testing.T) {
+	failB := `{"format":"open-llm-learner.flow","format_version":"1",
+		"nodes":[{"id":"start","type":"start"},{"id":"g","type":"get","key":"missing"},{"id":"end","type":"end"}],
+		"edges":[{"from":"g.value","to":"end.v"}]}`
+	passB := `{"format":"open-llm-learner.flow","format_version":"1",
+		"nodes":[{"id":"start","type":"start"},{"id":"end","type":"end"}],
+		"edges":[{"from":"start.input","to":"end.v"}]}`
+	dir := makeTaskProject(t, failB)
+	writeTaskFile(t, dir, "fan", `{"format":"open-llm-learner.task","format_version":"1","id":"fan",
+		"stages":[{"id":"root","entry":"a"},{"id":"left","entry":"b","use":["root"]},{"id":"right","entry":"a","use":["root"]}]}`)
+	in := map[string]any{"text": "hi"}
+	if err := RunTask(TaskOptions{ProjectDir: dir, TaskID: "fan", Input: in, Timeout: time.Minute, Parallel: 2}, &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "left") {
+		t.Fatalf("段階 left の失敗が報告されません: %v", err)
+	}
+	p, err := project.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	save, _, _ := p.LoadSave("fan")
+	if save.Stages[2].Status != project.StageSucceeded || save.Stages[1].Status != project.StageFailed {
+		t.Fatalf("並列の枝の状態が違います: %+v", save.Stages)
+	}
+	rightRun := save.Stages[2].RunID
+	if err := os.WriteFile(filepath.Join(dir, "flows", "b.flow.json"), []byte(passB), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := RunTask(TaskOptions{ProjectDir: dir, TaskID: "fan", Resume: true, Timeout: time.Minute, Parallel: 2}, &bytes.Buffer{}); err != nil {
+		t.Fatalf("続きの実行に失敗: %v", err)
+	}
+	save, _, _ = p.LoadSave("fan")
+	if save.Stages[2].RunID != rightRun {
+		t.Fatalf("成功済みの枝が再実行されました")
+	}
+	if n := len(mustListRuns(t, dir)); n != 4 {
+		t.Fatalf("続きで増えた記録は left の1件のはずです: 全%d件", n)
 	}
 }
 

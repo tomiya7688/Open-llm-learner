@@ -67,6 +67,7 @@
 
 - `status` は段階ごとに `pending`・`succeeded`・`failed`。まだ実行していない段階は `pending`。
 - 保存は、段階が終わるたびに書く（一時ファイルを作って置き換える）。途中で止まっても、それまでの段階は残る。
+- `reset` で消した保存は `saves/history/<id>-<時刻>.json` に移り、前の保存として残る（再度の実行は新しい保存から始まる）。
 
 ## 5. 実行の流れ
 
@@ -76,10 +77,12 @@
    - 有り、`--resume` も無い: 失敗（`保存があります。続きから実行するには --resume を付けてください`）。上書きしない。
    - 有り、`--resume` あり: 保存を読み、入力は保存のものを使う。`--input` を同時に指定すると失敗する。
    - 無く、`--resume` あり: 失敗（`続きから実行する保存がありません`）。
-3. 段階を宣言の順に見る。`succeeded` の段階は飛ばす（再実行しない）。
-4. それ以外の段階を実行する。入力は 3 の形。結果は実行記録に残す（`kind: flow`、`stage` と `task` を入れる）。
-5. 成功なら `succeeded` と出力を保存して次へ。失敗なら `failed` と理由を保存して止まる（後の段階は pending のまま）。
-6. 全段階が成功すれば、最後の段階の出力を表示する。
+3. 実行できる段階を集める。`succeeded` の段階は飛ばす（再実行しない）。段階は次のとき実行できる。
+   - `use` がある: `use` の段階が全て `succeeded`。
+   - `use` が無い: その前の段階が全て `succeeded`（従来どおりの順次の意味）。
+4. 集めた段階を、`--parallel N`（既定 1）の上限まで同時に実行する。入力は 3 の形。結果は段階ごとに実行記録に残す（`kind: flow`、`stage` と `task` を入れる）。
+5. 段階が終わるたびに保存を書く。成功なら `succeeded` と出力、失敗なら `failed` と理由を保存する。失敗が出た後は、新しい段階を始めず止まる（同じ束の成功した段階は保存に残り、後の `--resume` で再実行しない）。
+6. 実行できる段階が無くなったら終わり。全段階が成功していれば、最後の段階の出力を表示する。
 
 ## 6. 取消し・期限
 
@@ -92,7 +95,8 @@
 ## 7. 利用方法
 
 ```text
-oll task run    [--input JSON] [--resume] [--user-mods DIR] [--official-mods DIR] [--timeout 30m] <projectフォルダ> <タスクid>
+oll task run    [--input JSON] [--resume] [--parallel N] [--user-mods DIR] [--official-mods DIR] [--timeout 30m] <projectフォルダ> <タスクid>
+oll task reset  <projectフォルダ> <タスクid>
 oll task status <projectフォルダ> <タスクid>
 ```
 
@@ -101,11 +105,12 @@ oll task status <projectフォルダ> <タスクid>
 
 ## 8. 実装状況（2026-12-05）
 
+- 実装済み（2026-12-06 追加分）: 段階の並列実行（`use` で依存を決め、`--parallel N` の上限まで同時に実行。`use` が無い段階は前の段階の成功を待つ）、段階の成功は1件ずつ保存する（並列でも書き込みは直列）、`reset` は保存を `saves/history/` へ移す（前の保存を残す）。
 - 実装済み: タスクの読込と検査（`project.LoadTask`）、保存の読み書きと一覧（`LoadSave`・`WriteSave`・`ListSaves`）、段階の順次実行と段階ごとの保存（`cli.RunTask`）、`--resume` と組合せの検査、段階の実行記録（`task`・`stage` を持つ）、`oll task run|status|reset`（reset は保存を消す。実行記録は残す）、段階の入力の選択（段階定義の `use`。前の段階の出力だけを渡す）、段階の再試行（段階定義の `retry`、0〜5。失敗後に同じ入口を最大その回数まで実行し直す。試行ごとに実行記録を残し、保存の `attempts` に回数を書く。制限時間を過ぎたら再試行しない）、MCP の `oll_task`。
 - 再開時の検査: 段階の id・入口・`use` のどれかが保存と違えば、`--resume` でも拒否する。既定の制限時間は、指定が 0 以下の時 30 分。
 - 試験: `project/stage_test.go`（定義の検査・保存の往復と一覧）、`cli/task_test.go`（use を変えた後の再開の拒否、制限時間 0 の既定値）、`project/stage_delete_test.go`（保存の消去）、`cli/task_test.go` の再試行（常に失敗する段階が3回実行されて止まる、範囲外は拒否）、`cli/task_test.go`（reset の後に新しく実行できること）、`cli/task_test.go`（段階 second の失敗 → 直して `--resume` → 段階 first が再実行されないこと、組合せの拒否、保存の表示）。
 
 ## 9. 未実装（後の単位）
 
-- 段階の並列実行（段階どうしに依存が無い場合）。
-- 保存の世代管理（前の保存を残す）。
+- 履歴の一覧や復元の操作（今は `saves/history/` のファイルを手で見る）。
+- MCP の `oll_task` から並列数を指定する引数（今は既定の 1）。

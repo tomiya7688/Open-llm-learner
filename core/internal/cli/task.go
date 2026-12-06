@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/tomiya7688/open-llm-learner/core/internal/flow"
@@ -24,7 +25,7 @@ const defaultTaskTimeout = 30 * time.Minute
 //
 //	"フィールド":{"ProjectDir":"Projectのフォルダ","TaskID":"タスクの識別子","Input":"タスクの最初の入力（nilなら未指定）",
 //	  "Resume":"保存から続きを実行するか","UserMods":"利用者のMOD置き場（空可）","OfficialMods":"公式MODの場所（空可）",
-//	  "Timeout":"タスク全体の制限時間"}}
+//	  "Timeout":"タスク全体の制限時間","Parallel":"同時に実行する段階の数（1以上。0なら1）"}}
 type TaskOptions struct {
 	ProjectDir   string
 	TaskID       string
@@ -33,12 +34,13 @@ type TaskOptions struct {
 	UserMods     string
 	OfficialMods string
 	Timeout      time.Duration
+	Parallel     int
 }
 
 // {"責務":{"ParseTaskRunArgs":"oll task run の引数を読み、指定にする"},
 //
-//	"処理":["フラグを読む（--input・--resume・--user-mods・--official-mods・--timeout）","位置引数は Projectのフォルダとタスクの識別子",
-//	  "--resume と --input の同時指定は拒否する"],
+//	"処理":["フラグを読む（--input・--resume・--user-mods・--official-mods・--timeout・--parallel）","位置引数は Projectのフォルダとタスクの識別子",
+//	  "--resume と --input の同時指定は拒否する","--parallel は1以上にする"],
 //	"引数":{"args":"run の後ろの引数","stderr":"使い方の表示先"},"戻り値":{"opts":"指定","err":"引数の誤り"}}
 func ParseTaskRunArgs(args []string, stderr io.Writer) (TaskOptions, error) {
 	fs := flag.NewFlagSet("task run", flag.ContinueOnError)
@@ -48,14 +50,18 @@ func ParseTaskRunArgs(args []string, stderr io.Writer) (TaskOptions, error) {
 	userMods := fs.String("user-mods", "", "利用者のMOD置き場")
 	officialMods := fs.String("official-mods", "", "公式MODの場所")
 	timeout := fs.Duration("timeout", defaultTaskTimeout, "タスク全体の制限時間")
+	parallel := fs.Int("parallel", 1, "同時に実行する段階の数（1以上）")
 	if err := fs.Parse(args); err != nil {
 		return TaskOptions{}, err
 	}
 	if fs.NArg() != 2 {
 		return TaskOptions{}, fmt.Errorf("Projectのフォルダとタスクの識別子を指定してください（例: oll task run ./myproject summarize）")
 	}
+	if *parallel < 1 {
+		return TaskOptions{}, fmt.Errorf("--parallel は1以上にしてください")
+	}
 	opts := TaskOptions{ProjectDir: fs.Arg(0), TaskID: fs.Arg(1), Resume: *resume,
-		UserMods: *userMods, OfficialMods: *officialMods, Timeout: *timeout}
+		UserMods: *userMods, OfficialMods: *officialMods, Timeout: *timeout, Parallel: *parallel}
 	if *input != "" {
 		if err := json.Unmarshal([]byte(*input), &opts.Input); err != nil || opts.Input == nil {
 			return TaskOptions{}, fmt.Errorf("--input はJSONのオブジェクトにしてください")
@@ -67,11 +73,11 @@ func ParseTaskRunArgs(args []string, stderr io.Writer) (TaskOptions, error) {
 	return opts, nil
 }
 
-// {"責務":{"RunTask":"タスクの段階を宣言の順に実行し、段階ごとに保存する（失敗で止まり、再開できる）"},
+// {"責務":{"RunTask":"タスクの段階を、実行できる段階から並列に（上限まで）実行し、段階ごとに保存する（失敗で止まり、再開できる）"},
 //
 //	"処理":["Projectを開きMODを準備する","タスクを読み、保存の有無と --resume の組合せを確かめる",
-//	  "成功済みの段階は飛ばし、残りを順に実行する（入力は {input, stages}）","段階ごとに実行記録を残し、保存を書く",
-//	  "失敗したらその段階を failed にして止まる","全て成功したら最後の段階の出力を表示する"],
+//	  "実行できる段階（use の段階が全て成功、use が無ければ前の段階が全て成功）を集め、上限まで同時に実行する",
+//	  "段階が終わるたびに保存を書く","失敗したら、それ以上の段階を始めず止まる","全て成功したら最後の段階の出力を表示する"],
 //	"引数":{"opts":"指定","stdout":"結果の出力先"},
 //	"エラー":{"error":"タスクの誤り・保存の組合せの誤り・段階の失敗（段階の名前を含む）"}}
 func RunTask(opts TaskOptions, stdout io.Writer) error {
@@ -119,13 +125,23 @@ func RunTask(opts TaskOptions, stdout io.Writer) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	for i := range save.Stages {
-		st := &save.Stages[i]
-		if st.Status == project.StageSucceeded {
-			continue
+	maxPar := opts.Parallel
+	if maxPar < 1 {
+		maxPar = 1
+	}
+	for {
+		batch := readyStages(save, task)
+		if len(batch) == 0 {
+			break
 		}
-		if err := runStage(ctx, p, h, &save, i, input, task.Stages[i]); err != nil {
+		if err := runBatch(ctx, p, h, &save, task, input, batch, maxPar); err != nil {
 			return err
+		}
+	}
+	for _, st := range save.Stages {
+		if st.Status != project.StageSucceeded {
+			// 失敗は上で返しているため、ここに来るのは保存と定義の食い違いだけ。
+			return fmt.Errorf("段階 %q が実行されていません", st.ID)
 		}
 	}
 	last := save.Stages[len(save.Stages)-1]
@@ -135,30 +151,118 @@ func RunTask(opts TaskOptions, stdout io.Writer) error {
 	return writeJSON(stdout, last.Output)
 }
 
-// {"責務":{"runStage":"保存の i 番目の段階を実行し、失敗したら再試行の回数まで実行し直して、保存を書き換える"},
+// {"責務":{"readyStages":"今実行できる段階（まだ成功していず、入力の段階が全て成功したもの）の位置を、宣言の順に返す"},
 //
-//	"処理":["入力を {input, stages（use があればその段階の出力だけ、無ければ成功済みの全部）} にする","試行ごとに入口を実行して実行記録を残す（task・stage を入れる）",
-//	  "成功したら succeeded と出力を保存して終わる","失敗したら、再試行が残っていて制限時間内なら同じ入口を実行し直す",
-//	  "全て失敗したら failed と最後の理由を保存する"],
-//	"引数":{"ctx":"タスク全体の文脈","p":"Project","h":"Coreのhost","save":"保存（段階を書き換える）","i":"段階の位置",
-//	  "input":"タスクの最初の入力","def":"段階の定義（retry と use を使う）"},
-//	"エラー":{"error":"段階の失敗（段階の名前と試行の回数を含む）"},
-//	"副作用":"runs/ に試行ごとに記録を作り、saves/ を書き換える"}
-func runStage(ctx context.Context, p *project.Project, h *host.Host, save *project.Save, i int, input map[string]any, def project.Stage) error {
-	st := &save.Stages[i]
-	stageInput := map[string]any{"input": input, "stages": succeededOutputs(save, def.Use)}
-	st.StartedAt = time.Now().UTC()
+//	"引数":{"save":"保存","t":"タスク定義"},"戻り値":{"idx":"実行できる段階の位置（空なら無い）"}}
+func readyStages(save project.Save, t project.Task) []int {
+	var out []int
+	for i := range save.Stages {
+		if save.Stages[i].Status == project.StageSucceeded {
+			continue
+		}
+		if depsDone(save, i, t.Stages[i].Use) {
+			out = append(out, i)
+		}
+	}
+	return out
+}
 
+// {"責務":{"depsDone":"段階 i の入力になる段階が全て成功したかを確かめる（use が無ければ、前の段階が全て成功したか）"},
+//
+//	"引数":{"save":"保存","i":"段階の位置","use":"段階の use（空可）"},"戻り値":{"ok":"実行してよいならtrue"}}
+func depsDone(save project.Save, i int, use []string) bool {
+	if len(use) == 0 {
+		for j := 0; j < i; j++ {
+			if save.Stages[j].Status != project.StageSucceeded {
+				return false
+			}
+		}
+		return true
+	}
+	for _, u := range use {
+		if !stageSucceeded(save, u) {
+			return false
+		}
+	}
+	return true
+}
+
+// {"責務":{"stageSucceeded":"段階の名前が保存で成功しているかを返す"},
+//
+//	"引数":{"save":"保存","id":"段階の名前"},"戻り値":{"ok":"成功していればtrue"}}
+func stageSucceeded(save project.Save, id string) bool {
+	for _, st := range save.Stages {
+		if st.ID == id {
+			return st.Status == project.StageSucceeded
+		}
+	}
+	return false
+}
+
+// {"責務":{"runBatch":"実行できる段階をまとめて（上限まで同時に）実行し、段階が終わるたびに保存を書く"},
+//
+//	"処理":["各段階の入力を、開始前の保存から作る（同じ束の段階どうしは入力にならない）",
+//	  "段階ごとに goroutine で実行し、同時数を上限で絞る","終わった段階は保存へ入れて書く（書き込みは1つずつ）",
+//	  "束の中で最初の失敗を返す（成功した段階は保存に残る）"],
+//	"引数":{"ctx":"タスク全体の文脈","p":"Project","h":"Coreのhost","save":"保存（段階を書き換える）",
+//	  "t":"タスク定義","input":"タスクの最初の入力","batch":"実行する段階の位置","maxPar":"同時に実行する上限（1以上）"},
+//	"エラー":{"error":"束の中の最初の段階の失敗、または保存を書けない"},"副作用":"runs/ に記録を作り、saves/ を書き換える"}
+func runBatch(ctx context.Context, p *project.Project, h *host.Host, save *project.Save, t project.Task, input map[string]any, batch []int, maxPar int) error {
+	states := make([]project.StageState, len(batch))
+	inputs := make([]map[string]any, len(batch))
+	for k, i := range batch {
+		states[k] = save.Stages[i]
+		states[k].StartedAt = time.Now().UTC()
+		inputs[k] = map[string]any{"input": input, "stages": succeededOutputs(save, t.Stages[i].Use)}
+	}
+	errs := make([]error, len(batch))
+	var mu sync.Mutex
+	sem := make(chan struct{}, maxPar)
+	var wg sync.WaitGroup
+	for k, i := range batch {
+		wg.Add(1)
+		go func(k, i int) {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			errs[k] = runStage(ctx, p, h, &states[k], save.Task, inputs[k], t.Stages[i])
+			// 保存への書き込みは1つずつにする（同時に書くと内容が混ざるため）。
+			mu.Lock()
+			defer mu.Unlock()
+			save.Stages[i] = states[k]
+			if werr := p.WriteSave(*save); werr != nil && errs[k] == nil {
+				errs[k] = werr
+			}
+		}(k, i)
+	}
+	wg.Wait()
+	for _, err := range errs {
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// {"責務":{"runStage":"段階1件を、失敗したら再試行の回数まで実行し直して、結果を st に入れる（保存へは書かない）"},
+//
+//	"処理":["試行ごとに入口を実行して実行記録を残す（task・stage を入れる）","成功したら succeeded と出力を入れて終わる",
+//	  "失敗したら、再試行が残っていて制限時間内なら同じ入口を実行し直す","全て失敗したら failed と最後の理由を入れる"],
+//	"引数":{"ctx":"タスク全体の文脈","p":"Project","h":"Coreのhost","st":"段階の状態（結果を入れる）","taskID":"タスクの識別子",
+//	  "stageInput":"段階の入力","def":"段階の定義（retry を使う）"},
+//	"エラー":{"error":"段階の失敗（段階の名前と累計の試行の回数を含む）"},
+//	"副作用":"runs/ に試行ごとに記録を作る"}
+func runStage(ctx context.Context, p *project.Project, h *host.Host, st *project.StageState, taskID string, stageInput map[string]any, def project.Stage) error {
 	var lastErr error
 	for attempt := 1; attempt <= 1+def.Retry; attempt++ {
 		// 試行回数は再開をまたいで累計する（保存に残っている回数に足す）。
 		st.Attempts++
-		res, err := attemptStage(ctx, p, h, save, st, stageInput)
+		res, err := attemptStage(ctx, p, h, taskID, st, stageInput)
 		if err == nil {
 			st.Status = project.StageSucceeded
 			st.Output = res.Output
 			st.Error = ""
-			return p.WriteSave(*save)
+			return nil
 		}
 		lastErr = err
 		// 実行記録を残せなかった試行は再試行しない（同じ入口を再実行すると副作用が重なるため）。
@@ -173,9 +277,6 @@ func runStage(ctx context.Context, p *project.Project, h *host.Host, save *proje
 	}
 	st.Status = project.StageFailed
 	st.Error = lastErr.Error()
-	if werr := p.WriteSave(*save); werr != nil {
-		return errors.Join(lastErr, werr)
-	}
 	return fmt.Errorf("段階 %q が失敗しました（累計 %d 回実行）: %w", st.ID, st.Attempts, lastErr)
 }
 
@@ -183,11 +284,11 @@ func runStage(ctx context.Context, p *project.Project, h *host.Host, save *proje
 //
 //	"処理":["入口を読んで実行する","試行の結果を実行記録（task・stage を入れる）に残し、記録の RunID を段階に入れる",
 //	  "記録を残せなかった場合は失敗として返す"],
-//	"引数":{"ctx":"タスク全体の文脈","p":"Project","h":"Coreのhost","save":"保存（タスクの識別子を使う）","st":"この段階の状態",
+//	"引数":{"ctx":"タスク全体の文脈","p":"Project","h":"Coreのhost","taskID":"タスクの識別子","st":"この段階の状態",
 //	  "stageInput":"段階の入力"},
 //	"戻り値":{"res":"Flowの結果（失敗時も入る）","err":"試行の失敗（nil なら成功）"},
 //	"副作用":"runs/ に記録を1件作る"}
-func attemptStage(ctx context.Context, p *project.Project, h *host.Host, save *project.Save, st *project.StageState, stageInput map[string]any) (flow.Result, error) {
+func attemptStage(ctx context.Context, p *project.Project, h *host.Host, taskID string, st *project.StageState, stageInput map[string]any) (flow.Result, error) {
 	started := time.Now().UTC()
 	f, err := p.LoadFlow(st.Entry)
 	var res flow.Result
@@ -195,7 +296,7 @@ func attemptStage(ctx context.Context, p *project.Project, h *host.Host, save *p
 	if err == nil {
 		res, runErr = f.RunWith(ctx, hostInvoker{h}, stageInput, 0)
 	}
-	rec := project.RunRecord{Kind: project.KindFlow, Entry: st.Entry, Task: save.Task, Stage: st.ID,
+	rec := project.RunRecord{Kind: project.KindFlow, Entry: st.Entry, Task: taskID, Stage: st.ID,
 		Status: runStatus(ctx, runErr), StartedAt: started, FinishedAt: time.Now().UTC(),
 		Nodes: res.Status, NodeTimes: res.Timing, NodeErrors: res.Errors,
 		NodeEvents: res.Events, EventsDropped: res.EventsDropped, Output: res.Output}
@@ -257,6 +358,7 @@ func succeededOutputs(save *project.Save, use []string) map[string]any {
 
 // {"責務":{"sameStages":"保存の段階が、今のタスク定義と同じ並びかを確かめる（定義が変わった後の再開を防ぐ）"},
 //
+//	"処理":["段階の数を比べる","段階ごとに id・入口・use を比べる"],
 //	"引数":{"save":"保存","t":"タスク定義"},"エラー":{"error":"段階の並びが違う"}}
 func sameStages(save project.Save, t project.Task) error {
 	if len(save.Stages) != len(t.Stages) {
@@ -304,17 +406,17 @@ func TaskStatus(projectDir, id string, stdout io.Writer) error {
 	return writeJSON(stdout, save)
 }
 
-// {"責務":{"ResetTask":"タスクの保存を消し、次の実行を新しい保存から始められるようにする（実行記録は残す）"},
+// {"責務":{"ResetTask":"タスクの保存を履歴へ移し、次の実行を新しい保存から始められるようにする（前の保存と実行記録は残す）"},
 //
-//	"処理":["Projectを開き、保存を消す","保存が無ければその旨を、消せたら実行記録が残ることを表示する"],
+//	"処理":["Projectを開き、保存を履歴へ移す","保存が無ければその旨を、移せたら移し先と実行記録が残ることを表示する"],
 //	"引数":{"projectDir":"Projectのフォルダ","id":"タスクの識別子","stdout":"結果の出力先"},
-//	"エラー":{"error":"Projectを開けない・保存を消せない"},"副作用":"saves/ のファイルを1つ消す"}
+//	"エラー":{"error":"Projectを開けない・保存を移せない"},"副作用":"saves/ の保存を saves/history/ へ移す"}
 func ResetTask(projectDir, id string, stdout io.Writer) error {
 	p, err := project.Open(projectDir)
 	if err != nil {
 		return err
 	}
-	existed, err := p.DeleteSave(id)
+	dst, existed, err := p.ArchiveSave(id)
 	if err != nil {
 		return err
 	}
@@ -322,6 +424,6 @@ func ResetTask(projectDir, id string, stdout io.Writer) error {
 		fmt.Fprintln(stdout, "消す保存はありません")
 		return nil
 	}
-	fmt.Fprintf(stdout, "タスク %s の保存を消しました（実行記録は runs/ に残ります）\n", id)
+	fmt.Fprintf(stdout, "タスク %s の保存を履歴へ移しました（%s。実行記録は runs/ に残ります）\n", id, filepath.Base(dst))
 	return nil
 }
