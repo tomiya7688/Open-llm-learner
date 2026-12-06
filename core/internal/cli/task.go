@@ -116,7 +116,7 @@ func RunTask(opts TaskOptions, stdout io.Writer) error {
 		if st.Status == project.StageSucceeded {
 			continue
 		}
-		if err := runStage(ctx, p, h, &save, i, input); err != nil {
+		if err := runStage(ctx, p, h, &save, i, input, task.Stages[i].Retry); err != nil {
 			return err
 		}
 	}
@@ -127,18 +127,54 @@ func RunTask(opts TaskOptions, stdout io.Writer) error {
 	return writeJSON(stdout, last.Output)
 }
 
-// {"責務":{"runStage":"保存の i 番目の段階を1回実行し、実行記録を残して保存を書き換える"},
+// {"責務":{"runStage":"保存の i 番目の段階を実行し、失敗したら再試行の回数まで実行し直して、保存を書き換える"},
 //
-//	"処理":["入力を {input, stages（成功済みの出力）} にする","入口を読んで実行する（制限時間はタスク全体）",
-//	  "実行記録を残す（task・stage を入れる）","成功なら succeeded と出力を、失敗なら failed と理由を保存する"],
-//	"引数":{"ctx":"タスク全体の文脈","p":"Project","h":"Coreのhost","save":"保存（段階を書き換える）","i":"段階の位置","input":"タスクの最初の入力"},
-//	"エラー":{"error":"段階の失敗（段階の名前を含む）"},"副作用":"runs/ に記録を1件作り、saves/ を書き換える"}
-func runStage(ctx context.Context, p *project.Project, h *host.Host, save *project.Save, i int, input map[string]any) error {
+//	"処理":["入力を {input, stages（成功済みの出力）} にする","試行ごとに入口を実行して実行記録を残す（task・stage を入れる）",
+//	  "成功したら succeeded と出力を保存して終わる","失敗したら、再試行が残っていて制限時間内なら同じ入口を実行し直す",
+//	  "全て失敗したら failed と最後の理由を保存する"],
+//	"引数":{"ctx":"タスク全体の文脈","p":"Project","h":"Coreのhost","save":"保存（段階を書き換える）","i":"段階の位置",
+//	  "input":"タスクの最初の入力","retry":"失敗後に追加で実行する回数（0〜MaxStageRetry）"},
+//	"エラー":{"error":"段階の失敗（段階の名前と試行の回数を含む）"},
+//	"副作用":"runs/ に試行ごとに記録を作り、saves/ を書き換える"}
+func runStage(ctx context.Context, p *project.Project, h *host.Host, save *project.Save, i int, input map[string]any, retry int) error {
 	st := &save.Stages[i]
 	stageInput := map[string]any{"input": input, "stages": succeededOutputs(save)}
-	started := time.Now().UTC()
-	st.StartedAt = started
+	st.StartedAt = time.Now().UTC()
 
+	var lastErr error
+	for attempt := 1; attempt <= 1+retry; attempt++ {
+		st.Attempts = attempt
+		res, err := attemptStage(ctx, p, h, save, st, stageInput)
+		if err == nil {
+			st.Status = project.StageSucceeded
+			st.Output = res.Output
+			st.Error = ""
+			return p.WriteSave(*save)
+		}
+		lastErr = err
+		// 制限時間を過ぎていたら、残りの再試行は行わない。
+		if ctx.Err() != nil {
+			break
+		}
+	}
+	st.Status = project.StageFailed
+	st.Error = lastErr.Error()
+	if werr := p.WriteSave(*save); werr != nil {
+		return errors.Join(lastErr, werr)
+	}
+	return fmt.Errorf("段階 %q が失敗しました（%d 回実行）: %w", st.ID, st.Attempts, lastErr)
+}
+
+// {"責務":{"attemptStage":"段階の入口を1回実行し、その試行の実行記録を残す"},
+//
+//	"処理":["入口を読んで実行する","試行の結果を実行記録（task・stage を入れる）に残し、記録の RunID を段階に入れる",
+//	  "記録を残せなかった場合は失敗として返す"],
+//	"引数":{"ctx":"タスク全体の文脈","p":"Project","h":"Coreのhost","save":"保存（タスクの識別子を使う）","st":"この段階の状態",
+//	  "stageInput":"段階の入力"},
+//	"戻り値":{"res":"Flowの結果（失敗時も入る）","err":"試行の失敗（nil なら成功）"},
+//	"副作用":"runs/ に記録を1件作る"}
+func attemptStage(ctx context.Context, p *project.Project, h *host.Host, save *project.Save, st *project.StageState, stageInput map[string]any) (flow.Result, error) {
+	started := time.Now().UTC()
 	f, err := p.LoadFlow(st.Entry)
 	var res flow.Result
 	runErr := err
@@ -156,21 +192,10 @@ func runStage(ctx context.Context, p *project.Project, h *host.Host, save *proje
 	st.RunID = strings.TrimSuffix(filepath.Base(path), ".json")
 	st.FinishedAt = rec.FinishedAt
 	if runErr == nil && recErr != nil {
+		// 実行記録の保存に失敗した試行も失敗として扱う（保存と記録が食い違わないため）。
 		runErr = fmt.Errorf("実行記録を残せませんでした: %w", recErr)
 	}
-	// 実行記録の保存に失敗した段階も失敗として止める（保存と記録が食い違わないため）。
-	if runErr != nil {
-		st.Status = project.StageFailed
-		st.Error = runErr.Error()
-		if werr := p.WriteSave(*save); werr != nil {
-			return errors.Join(runErr, werr)
-		}
-		return fmt.Errorf("段階 %q が失敗しました: %w", st.ID, runErr)
-	}
-	st.Status = project.StageSucceeded
-	st.Output = res.Output
-	st.Error = ""
-	return p.WriteSave(*save)
+	return res, runErr
 }
 
 // {"責務":{"succeededOutputs":"保存のうち成功済みの段階の出力を、段階の名前をキーにして返す"},

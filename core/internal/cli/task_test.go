@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -167,5 +168,50 @@ func TestResetTaskAllowsNewRunAfterChange(t *testing.T) {
 	}
 	if n := len(mustListRuns(t, dir)); n != before+2 {
 		t.Fatalf("実行記録が残っていません: 前%d件・後%d件", before, n)
+	}
+}
+
+// {"責務":{"TestStageRetryRunsAgainThenFails":"再試行の回数が残っている限り失敗した段階を実行し直し、全部失敗したら試行の回数を残して止まることを確かめる"},
+//
+//	"処理":["retry 2 の段階 b（常に失敗する）を持つタスクを実行する","段階 a の記録1件と段階 b の3件、計4件になることを見る",
+//	  "保存に attempts 3 と failed が残ることを見る","retry が範囲外のタスクは拒否されることを見る"]}
+func TestStageRetryRunsAgainThenFails(t *testing.T) {
+	failB := `{"format":"open-llm-learner.flow","format_version":"1",
+		"nodes":[{"id":"start","type":"start"},{"id":"g","type":"get","key":"missing"},{"id":"end","type":"end"}],
+		"edges":[{"from":"g.value","to":"end.v"}]}`
+	dir := makeTaskProject(t, failB)
+	task := `{"format":"open-llm-learner.task","format_version":"1","id":"retry",
+		"stages":[{"id":"first","entry":"a"},{"id":"second","entry":"b","retry":2}]}`
+	if err := os.WriteFile(filepath.Join(dir, "tasks", "retry.task.json"), []byte(task), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	err := RunTask(TaskOptions{ProjectDir: dir, TaskID: "retry", Input: map[string]any{}, Timeout: time.Minute}, &bytes.Buffer{})
+	if err == nil || !strings.Contains(err.Error(), "3 回実行") {
+		t.Fatalf("再試行の後の失敗が報告されません: %v", err)
+	}
+	if n := len(mustListRuns(t, dir)); n != 4 {
+		t.Fatalf("実行記録は 段階 a の1件と段階 b の3件、計4件のはずです: %d件", n)
+	}
+	p, err := project.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	save, ok, err := p.LoadSave("retry")
+	if err != nil || !ok {
+		t.Fatalf("保存がありません: %v", err)
+	}
+	if save.Stages[1].Status != project.StageFailed || save.Stages[1].Attempts != 3 {
+		t.Fatalf("試行の回数と状態が違います: %+v", save.Stages[1])
+	}
+
+	bad := strings.Replace(task, `"retry":2`, `"retry":9`, 1)
+	if err := os.WriteFile(filepath.Join(dir, "tasks", "retry.task.json"), []byte(bad), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := ResetTask(dir, "retry", &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := RunTask(TaskOptions{ProjectDir: dir, TaskID: "retry", Input: map[string]any{}, Timeout: time.Minute}, &bytes.Buffer{}); !errors.Is(err, project.ErrInvalid) {
+		t.Fatalf("範囲外の再試行が拒否されません: %v", err)
 	}
 }

@@ -37,7 +37,11 @@ var validTaskID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 type Stage struct {
 	ID    string `json:"id"`
 	Entry string `json:"entry"`
+	Retry int    `json:"retry,omitempty"`
 }
+
+// MaxStageRetry は、段階の再試行回数（失敗後に追加で実行する回数）の上限。
+const MaxStageRetry = 5
 
 // {"責務":{"Task":"タスク定義（tasks/<id>.task.json）を表す"},
 //
@@ -60,6 +64,7 @@ type StageState struct {
 	ID         string         `json:"id"`
 	Entry      string         `json:"entry"`
 	Status     string         `json:"status"`
+	Attempts   int            `json:"attempts,omitempty"`
 	RunID      string         `json:"run_id,omitempty"`
 	Output     map[string]any `json:"output,omitempty"`
 	Error      string         `json:"error,omitempty"`
@@ -131,6 +136,9 @@ func (p *Project) checkTask(t Task, id string) error {
 			return fmt.Errorf("%w: 段階の id %q が空か重複しています", ErrInvalid, s.ID)
 		}
 		seen[s.ID] = true
+		if s.Retry < 0 || s.Retry > MaxStageRetry {
+			return fmt.Errorf("%w: 段階 %q の再試行は 0〜%d の範囲で指定してください", ErrInvalid, s.ID, MaxStageRetry)
+		}
 		if _, ok := p.Entrypoints[s.Entry]; !ok {
 			return fmt.Errorf("%w: 段階 %q の入口 %q がありません", ErrInvalid, s.ID, s.Entry)
 		}
