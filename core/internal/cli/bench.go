@@ -29,6 +29,9 @@ type BenchOptions struct {
 	ResumePath   string
 	// judge の採点に使う能力名（既定 llm.judge）。定義に judge の問題が無ければ使わない
 	JudgeCapability string
+	// 成果物（基底モデル）のプリセット（任意）と、同時に解く問題の数（1以上）
+	PresetPath string
+	Parallel   int
 }
 
 // {"責務":{"ParseBenchArgs":"oll bench の引数を読み取り、指定にする"},
@@ -60,6 +63,8 @@ func ParseBenchArgs(args []string, stderr io.Writer) (BenchOptions, error) {
 	timeout := fs.Duration("timeout", 30*time.Minute, "全体の制限時間")
 	judgeCapability := fs.String("judge-capability", "llm.judge", "judge の採点に使う判定の能力名（定義に judge の問題がある時だけ使う）")
 	resume := fs.String("resume", "", "制限時間で止まった途中結果（results/benchmarks/partial の JSON）。続きから解く。--suite は1つだけ")
+	preset := fs.String("preset", "", "成果物（基底モデル）のプリセット（*.model-preset.json）。結果に id と sha256 を記録する（任意）")
+	parallel := fs.Int("parallel", 1, "同時に解く問題の数（1〜16）。呼出し先のMODが同時の呼出しに対応している時だけ 2 以上にする")
 	if err := fs.Parse(args); err != nil {
 		return BenchOptions{}, err
 	}
@@ -72,9 +77,12 @@ func ParseBenchArgs(args []string, stderr io.Writer) (BenchOptions, error) {
 	if *resume != "" && len(suites) != 1 {
 		return BenchOptions{}, fmt.Errorf("--resume は --suite を1つだけ指定して使います")
 	}
+	if *parallel < 1 || *parallel > 16 {
+		return BenchOptions{}, fmt.Errorf("--parallel は 1 から 16 の数で指定してください")
+	}
 	return BenchOptions{ProjectDir: fs.Arg(0), SuitePaths: suites, Capability: *capability,
 		UserMods: *userMods, OfficialMods: *officialMods, Timeout: *timeout, ResumePath: *resume,
-		JudgeCapability: *judgeCapability}, nil
+		JudgeCapability: *judgeCapability, PresetPath: *preset, Parallel: *parallel}, nil
 }
 
 // {"責務":{"RunBench":"定義の問題を能力で解かせて採点し、結果を results/benchmarks に保存して概要を表示する"},
@@ -127,6 +135,17 @@ func RunBench(opts BenchOptions, stdout io.Writer) error {
 		judgeMod = jb.Mod
 	}
 	// 途中結果から再開する時は、その結果を読んで定義と能力を確かめる（定義は1つだけ）。
+	if opts.ResumePath != "" && len(suites) != 1 {
+		return fmt.Errorf("--resume は --suite を1つだけ指定して使います")
+	}
+	// 成果物のプリセットがあれば、id と要約を読む（結果への記録と、再開の確認に使う）
+	artifactID, artifactDigest := "", ""
+	if opts.PresetPath != "" {
+		artifactID, artifactDigest, err = loadArtifact(opts.PresetPath)
+		if err != nil {
+			return err
+		}
+	}
 	var prior *bench.Report
 	if opts.ResumePath != "" {
 		r, err := LoadBenchReport(opts.ResumePath)
@@ -137,7 +156,9 @@ func RunBench(opts BenchOptions, stdout io.Writer) error {
 			return err
 		}
 		// 途中結果と今の MOD（id と digest）が違えば、混ざった結果になるので止まる
-		if err := checkResumeMods(r, modsForRun(p, bind.Mod, judgeMod, hasJudgeCase(suites[0]))); err != nil {
+		want := modsForRun(p, bind.Mod, judgeMod, hasJudgeCase(suites[0]))
+		want.ArtifactDigest = artifactDigest
+		if err := checkResumeMods(r, want); err != nil {
 			return err
 		}
 		prior = &r
@@ -154,7 +175,9 @@ func RunBench(opts BenchOptions, stdout io.Writer) error {
 		if err := ctx.Err(); err != nil {
 			return fmt.Errorf("制限時間を過ぎたため、定義 %s 以降を実行しませんでした: %w", s.ID, err)
 		}
-		r := bench.RunWith(ctx, hostInvoker{h}, s, opts.Capability, judgeCapabilityFor(s, opts.JudgeCapability), prior)
+		r := bench.RunOpts(ctx, hostInvoker{h}, s, opts.Capability, bench.RunOptions{
+			Judge: judgeCapabilityFor(s, opts.JudgeCapability), Prior: prior, Parallel: opts.Parallel})
+		r.Artifact, r.ArtifactDigest = artifactID, artifactDigest
 		// 結果に、答えを出したMODと判定に使ったMODを記録する（後で結果どうしを比べる時の確認に使う）
 		recordMods(&r, p, bind.Mod, judgeMod, hasJudgeCase(s))
 		// 期限切れで途中で止まった結果は、完全な結果としては保存せず、途中結果（partial）として残す。残りの定義も解かせない。
@@ -176,6 +199,7 @@ func RunBench(opts BenchOptions, stdout io.Writer) error {
 		} else {
 			fmt.Fprintf(stdout, "合格 %d / %d\n", r.Passed, r.Total)
 		}
+		fmt.Fprintf(stdout, "  平均応答 %d ms\n", r.AverageDurationMS())
 		for _, c := range r.Cases {
 			if !c.Passed {
 				fmt.Fprintf(stdout, "  不合格: %s（%s）\n", c.ID, c.Reason)

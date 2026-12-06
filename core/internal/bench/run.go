@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sync"
 	"time"
 
 	"github.com/tomiya7688/open-llm-learner/core/internal/event"
@@ -31,6 +32,8 @@ type CaseResult struct {
 	// 能力の呼出しの間にMODが送ったイベント（届いた順）と、上限を超えて捨てた件数
 	Events        []event.Event `json:"events,omitempty"`
 	EventsDropped int           `json:"events_dropped,omitempty"`
+	// 1問に掛かった時間（ミリ秒。判定を含む）
+	DurationMS int64 `json:"duration_ms,omitempty"`
 }
 
 // 1問で保存するイベントの上限（件数）。
@@ -53,10 +56,13 @@ type Report struct {
 	Mod      string `json:"mod,omitempty"`
 	JudgeMod string `json:"judge_mod,omitempty"`
 	// そのMODの版と要約（project.json の記録）。版は参考情報（比べる・再開の判定は要約で行う）
-	ModVersion  string       `json:"mod_version,omitempty"`
-	ModDigest   string       `json:"mod_digest,omitempty"`
-	JudgeDigest string       `json:"judge_digest,omitempty"`
-	Cases       []CaseResult `json:"cases"`
+	ModVersion  string `json:"mod_version,omitempty"`
+	ModDigest   string `json:"mod_digest,omitempty"`
+	JudgeDigest string `json:"judge_digest,omitempty"`
+	// 成果物（学習の成果物の基底モデル）の id と要約（モデルのプリセットの sha256）。プリセットを指定した時だけ
+	Artifact       string       `json:"artifact,omitempty"`
+	ArtifactDigest string       `json:"artifact_digest,omitempty"`
+	Cases          []CaseResult `json:"cases"`
 }
 
 // {"責務":{"CheckResume":"途中で止まった結果が、この定義と能力の続きとして使えるかを確かめる"},
@@ -101,11 +107,33 @@ func Run(ctx context.Context, inv flow.Invoker, s Suite, capability string) Repo
 //	"戻り値":{"r":"結果（期限切れで止まった時は Cases が Total より少ない）"},
 //	"副作用":"prior の問題は解き直さない（呼出し先のMODは残りの問題だけを受ける）"}
 func RunWith(ctx context.Context, inv flow.Invoker, s Suite, capability, judge string, prior *Report) Report {
+	return RunOpts(ctx, inv, s, capability, RunOptions{Judge: judge, Prior: prior, Parallel: 1})
+}
+
+// {"責務":{"RunOptions":"定義の問題を解かせる時の任意の設定（判定の能力・途中結果・同時に解く数）"},
+//
+//	"フィールド":{"Judge":"判定の能力名（judge の問題がある時だけ使う）","Prior":"途中で止まった結果（無ければ nil）",
+//	  "Parallel":"同時に解く問題の数（1以下は1）。結果は問題の順に並べる"}}
+type RunOptions struct {
+	Judge    string
+	Prior    *Report
+	Parallel int
+}
+
+// {"責務":{"RunOpts":"定義の問題を、設定どおりに解かせる（同時に解く数を指定できる）"},
+//
+//	"処理":["prior が無ければ、全問題を解く対象にする。prior があれば、その問題の結果と開始時刻を引き継ぎ、残りを対象にする",
+//	  "対象の問題を、同時に解く数まで並べて解く（runCases）","問題の順に結果を並べ、結果が無い問題（期限切れ・取消し）の手前で止まる"],
+//	"引数":{"ctx":"期限と取消し","inv":"呼出し口（同時に呼ぶので、並列の時は呼出し先が同時の呼出しに対応している必要がある）",
+//	  "s":"検査済みの定義","capability":"能力名","o":"実行の設定"},
+//	"戻り値":{"r":"結果（期限切れで止まった時は Cases が Total より少ない）"},
+//	"副作用":"prior の問題は解き直さない。同時に解く時は、途中で止まる前に終わった問題の結果も、順番が揃う所までしか残さない"}
+func RunOpts(ctx context.Context, inv flow.Invoker, s Suite, capability string, o RunOptions) Report {
 	r := Report{Suite: s.ID, Capability: capability, StartedAt: time.Now().UTC(), Total: len(s.Cases)}
 	done := map[string]bool{}
-	if prior != nil {
-		r.StartedAt = prior.StartedAt
-		for _, c := range prior.Cases {
+	if o.Prior != nil {
+		r.StartedAt = o.Prior.StartedAt
+		for _, c := range o.Prior.Cases {
 			done[c.ID] = true
 			if c.Passed {
 				r.Passed++
@@ -113,26 +141,78 @@ func RunWith(ctx context.Context, inv flow.Invoker, s Suite, capability, judge s
 			r.Cases = append(r.Cases, c)
 		}
 	}
+	var todo []Case
 	for _, c := range s.Cases {
-		if done[c.ID] {
-			continue
+		if !done[c.ID] {
+			todo = append(todo, c)
 		}
-		// 期限切れ・取消しの後は、残りの問題を解かせず、不合格としても記録しない（結果が不完全になるため）。
-		if ctx.Err() != nil {
-			break
-		}
-		cr := runCase(ctx, inv, s, capability, judge, c)
-		// 呼出しの途中で期限が切れた問題は、答えが無いので結果に入れない（不合格として残すと、再開時に解き直されず誤った結果になる）。
-		if ctx.Err() != nil {
+	}
+	for _, cr := range runCases(ctx, inv, s, capability, o.Judge, todo, o.Parallel) {
+		// 期限切れ・取消しで答えが無い問題の手前で止める（不合格として残すと、再開時に解き直されず誤った結果になる）
+		if cr == nil {
 			break
 		}
 		if cr.Passed {
 			r.Passed++
 		}
-		r.Cases = append(r.Cases, cr)
+		r.Cases = append(r.Cases, *cr)
 	}
 	r.FinishedAt = time.Now().UTC()
 	return r
+}
+
+// {"責務":{"runCases":"問題を、同時に解く数まで並べて解き、問題の順に結果を返す（期限切れ・取消しの後の問題は nil）"},
+//
+//	"処理":["同時に解く数の枠を作る","問題ごとに、枠が空けば解く（期限切れなら解かない）","全て終わるまで待ち、問題の順に結果を入れる"],
+//	"引数":{"ctx":"期限と取消し","inv":"呼出し口","s":"定義","capability":"能力名","judge":"判定の能力名","todo":"解く問題（順番どおり）","parallel":"同時に解く数（1以下は1）"},
+//	"戻り値":{"out":"問題の順の結果（答えが無い問題は nil）"},
+//	"補足":"期限切れの後に始まらなかった問題と、呼出しの途中で期限が切れた問題は nil になる"}
+func runCases(ctx context.Context, inv flow.Invoker, s Suite, capability, judge string, todo []Case, parallel int) []*CaseResult {
+	if parallel < 1 {
+		parallel = 1
+	}
+	out := make([]*CaseResult, len(todo))
+	slots := make(chan struct{}, parallel)
+	var wg sync.WaitGroup
+	for i, c := range todo {
+		if ctx.Err() != nil {
+			break
+		}
+		slots <- struct{}{}
+		wg.Add(1)
+		go func(i int, c Case) {
+			defer wg.Done()
+			defer func() { <-slots }()
+			if ctx.Err() != nil {
+				return
+			}
+			cr := runCase(ctx, inv, s, capability, judge, c)
+			// 呼出しの途中で期限が切れた問題は、答えが無いので結果に入れない
+			if ctx.Err() != nil {
+				return
+			}
+			out[i] = &cr
+		}(i, c)
+	}
+	wg.Wait()
+	return out
+}
+
+// {"責務":{"AverageDurationMS":"結果の問題の平均所要時間（ミリ秒）を返す（所要時間が記録された問題だけを数える）"},
+//
+//	"戻り値":{"ms":"平均（記録が無ければ0）"}}
+func (r Report) AverageDurationMS() int64 {
+	var sum, n int64
+	for _, c := range r.Cases {
+		if c.DurationMS > 0 {
+			sum += c.DurationMS
+			n++
+		}
+	}
+	if n == 0 {
+		return 0
+	}
+	return sum / n
 }
 
 // {"責務":{"runCase":"1問を実行して採点する"},
@@ -148,7 +228,9 @@ func RunWith(ctx context.Context, inv flow.Invoker, s Suite, capability, judge s
 //	"戻り値":{"res":"1問の結果（イベントを含む）"}}
 func runCase(ctx context.Context, inv flow.Invoker, s Suite, capability, judge string, c Case) CaseResult {
 	col := event.NewCollector(maxCaseEvents)
+	start := time.Now()
 	res := runCaseWith(event.WithSink(ctx, col.Sink()), inv, s, capability, judge, c)
+	res.DurationMS = time.Since(start).Milliseconds()
 	res.Events, res.EventsDropped = col.Snapshot()
 	return res
 }

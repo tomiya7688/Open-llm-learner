@@ -48,27 +48,36 @@ func ModWarnings(a, b bench.Report) []string {
 	if a.JudgeMod == b.JudgeMod && a.JudgeDigest != "" && b.JudgeDigest != "" && a.JudgeDigest != b.JudgeDigest {
 		lines = append(lines, "注意: 判定のMODの中身（digest）が違います（id は同じ）")
 	}
+	if a.ArtifactDigest != "" && b.ArtifactDigest != "" && a.ArtifactDigest != b.ArtifactDigest {
+		lines = append(lines, "注意: 成果物（基底モデル）が違います（"+a.Artifact+" と "+b.Artifact+"）")
+	}
 	return lines
 }
 
 // {"責務":{"resumeMods":"再開の確認に使う、今の MOD と判定の MOD（id と digest）をまとめる"},
 //
-//	"フィールド":{"Mod":"今の MOD の id","Digest":"今の MOD の要約","JudgeMod":"今の判定の MOD の id","JudgeDigest":"今の判定の MOD の要約","UsesJudge":"判定を使うか"}}
+//	"フィールド":{"Mod":"今の MOD の id","Digest":"今の MOD の要約","JudgeMod":"今の判定の MOD の id","JudgeDigest":"今の判定の MOD の要約","UsesJudge":"判定を使うか",
+//	  "ArtifactDigest":"今の成果物（プリセットの sha256）。プリセットを使わない時は空"}}
 type resumeMods struct {
-	Mod         string
-	Digest      string
-	JudgeMod    string
-	JudgeDigest string
-	UsesJudge   bool
+	Mod            string
+	Digest         string
+	JudgeMod       string
+	JudgeDigest    string
+	UsesJudge      bool
+	ArtifactDigest string
 }
 
 // {"責務":{"checkResumeMods":"途中結果と今の MOD（id と digest）が一致するかを確かめ、違えば再開を止める"},
 //
-//	"処理":["答えたMOD の id が記録と違えば止める","答えたMOD の digest が記録と違えば止める（記録が無い途中結果は、今 digest があれば止める）","判定を使う定義では、判定のMOD の id と digest を同じように確かめる"],
-//	"引数":{"r":"途中結果","bindMod":"今の答えたMOD の id","modDigest":"今の答えたMOD の digest","judgeMod":"今の判定のMOD の id","judgeDigest":"今の判定のMOD の digest","usesJudge":"定義に judge の問題があるか"},
+//	"処理":["答えたMOD の id が記録と違えば止める","答えたMOD の digest が記録と違えば止める（記録が無い途中結果は、今 digest があれば止める）","成果物（プリセットの sha256）が記録と違えば止める","判定を使う定義では、判定のMOD の id と digest を同じように確かめる"],
+//	"引数":{"r":"途中結果","want":"今の MOD・判定の MOD・成果物（resumeMods。判定の値は UsesJudge が真の時だけ見る）"},
 //	"エラー":{"error":"id または digest が違う、または記録が無い時"}}
 func checkResumeMods(r bench.Report, want resumeMods) error {
 	bindMod, modDigest, judgeMod, judgeDigest, usesJudge := want.Mod, want.Digest, want.JudgeMod, want.JudgeDigest, want.UsesJudge
+	// 成果物（基底モデル）が違えば、別のモデルの答えが混ざるので止める（どちらも無い時は一致）
+	if r.ArtifactDigest != want.ArtifactDigest {
+		return fmt.Errorf("途中結果の成果物（基底モデル）の要約が、今の成果物と違うので再開しません")
+	}
 	if r.Mod != "" && r.Mod != bindMod {
 		return fmt.Errorf("途中結果は MOD %s の答えです。今の MOD %s と違うので再開しません", r.Mod, bindMod)
 	}

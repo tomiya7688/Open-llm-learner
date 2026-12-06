@@ -87,6 +87,9 @@ Status: **draft**
 
 実行は、実行記録（`runs/`、`kind: bench`）にも残ります（`oll runs` で一覧に出る）。`--suite` を繰り返すと定義を順に実行し、定義ごとに結果と実行記録を残して、最後に全体の合計を出します。どれか1つでも読めない時は、1つも解かせずに止まります。制限時間（`--timeout`）は全定義で共有します。過ぎた時点で解かせるのを止め、途中で止まった定義の結果は `results/benchmarks/partial/` に途中結果として残し、残りの定義も解かせません。途中結果は `results/benchmarks/` の結果と混ぜません（`oll bench-compare --latest` や `oll bench-table` の対象にならない）。問題ごとの合否と理由、イベントもそこに入ります（形式は project-format-v1 の「実行記録」を参照）。
 
+各問題には `duration_ms`（所要時間・判定を含む）を記録し、結果の概要に「平均応答 N ms」を出します。
+プリセットを指定した時は、結果に `artifact`（プリセットの id）と `artifact_digest`（基底モデルの sha256。配列の時は + でつないだもの）を記録します。成果物の違う途中結果は、再開を止めます。
+
 各問題の `events`（届いた順）と `events_dropped`（上限200件を超えて捨てた件数）には、その問題の呼出しの間に MOD が送ったイベントが入ります。`official.llm` は、要求の前後に `status` イベント（`phase` が `request` と `response`）を送ります。
 
 ## 5. 利用方法
@@ -94,6 +97,7 @@ Status: **draft**
 ```text
 oll bench --suite 定義.json [--suite 別の定義.json ...] [--capability llm.chat] [--judge-capability llm.judge] [--user-mods DIR] [--official-mods DIR] [--timeout 30m] <projectフォルダ>
 oll bench --resume <途中結果.json> --suite 定義.json [--timeout 30m] <projectフォルダ>
+oll bench ... [--preset 基底モデルのプリセット.model-preset.json] [--parallel N]（N は 1〜16、既定 1）
 oll bench-compare <基準の結果ファイル> <比べる結果ファイル>
 oll bench-compare --latest <projectフォルダ> <問題集id>
 oll bench-table <結果ファイル> <結果ファイル> [...]
@@ -119,9 +123,11 @@ oll bench-table <結果ファイル> <結果ファイル> [...]
 - 実モデルでの確認（2026-12-05、6問）: 加算・首都・12×12・りんご・英訳・富士山の標高。うち富士山の問題は、期待値を意図して「3000」（誤り）にしてある。結果は 5/6 合格。不合格の `fuji-wrong` は、モデルの答え「3776」が正しいことを、採点の失敗経路（`基準の語句 "3000" を含みません`）として確かめるためのもの。全体は約12分50秒。全6問に status イベント（request・response）が残った。英訳の問題は、長い説明文でも「おはよう」を含むため合格になる（採点は含むかどうか）。
 - 途中結果の再開は、答えたMOD・判定のMODが今の束縛と違えば止まる（混ざった結果を作らないため）。
 - 結果に、答えたMODの版と要約（`mod_version`・`mod_digest`）と判定のMODの要約（`judge_digest`）を記録する。同じ id でも要約が違えば、比べる時に注意を出し、途中結果の再開は止まる（中身が変わったMODで続けないため）。要約は project.json の `digest` の値を使う。比べる時は、両方に要約がある時だけ判定する。途中結果の再開は、要約が違う・project.json から消えた・途中結果の時点では要約が無かったのに今は有る、のいずれでも止まる（中身を確かめられないまま続けないため）。ただし、MOD の project.json に要約を宣言していない場合は、記録も今も空のため一致と扱い、中身の変化は確かめられない。この時は実行の前に「要約（digest）が宣言されていない」注意を出す（既存の定義を壊さないため、止めはしない。要約の宣言を推奨する）。project.json の mods に無い MOD は、要約の注意ではなく「mods に登録してください」の注意を出す。
+- 成果物（基底モデル）との対応づけ: `oll bench --preset <*.model-preset.json>` で、結果に成果物の id と sha256 を記録する。成果物の違う途中結果は再開を止め、比べる時は注意を出す。
+- 並列実行: `oll bench --parallel N`（1〜16、既定 1）。問題を同時に N 件まで解き、結果は定義の順に並べる。期限切れの時は、順番が揃う所までを途中結果に残す。N を 2 以上にするのは、呼出し先の MOD が同時の呼出しに対応している時だけにする。
+- 所要時間: 問題ごとに `duration_ms` を記録し、概要に平均応答を出す。
+- 試験: 並列の順番・同じ結果になること・期限切れで飛び番にならないこと（`internal/bench/parallel_test.go`）。成果物の読込み・再開の拒否・RunBench を通した記録（`cli/bench_artifact*_test.go`）。
 
 ## 7. 未実装（後の単位）
 
-- 結果と学習の成果物（Model）の対応づけ。今は結果の `mod` に、能力を束縛したMOD の id を記録するだけ（学習の成果物の識別子までは書かない）。
-- 並列実行。
-- 評価の指標（正答率以外）。
+- 評価の指標（正答率・平均応答時間以外。例: 出力の長さ、トークン数）。
