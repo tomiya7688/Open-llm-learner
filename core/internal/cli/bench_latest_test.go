@@ -36,10 +36,10 @@ func writeBenchReportForTest(t *testing.T, dir, name string, r bench.Report) str
 func TestLatestBenchPairPicksNewestTwoOfSameSuite(t *testing.T) {
 	dir := t.TempDir()
 	base := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-	writeBenchReportForTest(t, dir, "old.json", bench.Report{Suite: "s", StartedAt: base})
-	writeBenchReportForTest(t, dir, "mid.json", bench.Report{Suite: "s", StartedAt: base.Add(time.Hour)})
-	writeBenchReportForTest(t, dir, "other.json", bench.Report{Suite: "t", StartedAt: base.Add(2 * time.Hour)})
-	writeBenchReportForTest(t, dir, "new.json", bench.Report{Suite: "s", StartedAt: base.Add(3 * time.Hour)})
+	writeBenchReportForTest(t, dir, "old.json", bench.Report{Suite: "s", StartedAt: base, FinishedAt: base})
+	writeBenchReportForTest(t, dir, "mid.json", bench.Report{Suite: "s", StartedAt: base.Add(time.Hour), FinishedAt: base.Add(time.Hour)})
+	writeBenchReportForTest(t, dir, "other.json", bench.Report{Suite: "t", StartedAt: base.Add(2 * time.Hour), FinishedAt: base.Add(2 * time.Hour)})
+	writeBenchReportForTest(t, dir, "new.json", bench.Report{Suite: "s", StartedAt: base.Add(3 * time.Hour), FinishedAt: base.Add(3 * time.Hour)})
 	older, newer, err := LatestBenchPair(dir, "s")
 	if err != nil {
 		t.Fatal(err)
@@ -74,8 +74,8 @@ func TestCompareLatestBenchPrintsWithoutFolders(t *testing.T) {
 		t.Fatal(err)
 	}
 	base := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-	writeBenchReportForTest(t, dir, "a.json", bench.Report{Suite: "s", Passed: 0, Total: 1, StartedAt: base, Cases: []bench.CaseResult{{ID: "q1", Passed: false}}})
-	writeBenchReportForTest(t, dir, "b.json", bench.Report{Suite: "s", Passed: 1, Total: 1, StartedAt: base.Add(time.Hour), Cases: []bench.CaseResult{{ID: "q1", Passed: true}}})
+	writeBenchReportForTest(t, dir, "a.json", bench.Report{Suite: "s", Passed: 0, Total: 1, StartedAt: base, FinishedAt: base, Cases: []bench.CaseResult{{ID: "q1", Passed: false}}})
+	writeBenchReportForTest(t, dir, "b.json", bench.Report{Suite: "s", Passed: 1, Total: 1, StartedAt: base.Add(time.Hour), FinishedAt: base.Add(time.Hour), Cases: []bench.CaseResult{{ID: "q1", Passed: true}}})
 	var out bytes.Buffer
 	if err := CompareLatestBench(project, "s", &out); err != nil {
 		t.Fatal(err)
@@ -86,5 +86,39 @@ func TestCompareLatestBenchPrintsWithoutFolders(t *testing.T) {
 	}
 	if strings.Contains(got, project) {
 		t.Fatalf("表示に絶対パスが出ています:\n%s", got)
+	}
+}
+
+// {"責務":{"TestLatestBenchPairOrdersByFinishedAfterResume":"再開して後に完成した結果は、完了時刻の順で新しい側に並ぶことを確かめる"},
+//
+//	"引数":{"t":"テストの状態"}}
+func TestLatestBenchPairOrdersByFinishedAfterResume(t *testing.T) {
+	dir := t.TempDir()
+	base := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	// A は10:00に始まり、再開して12:00に完成した。B は11:00に始まり、11:30に完成した。
+	writeBenchReportForTest(t, dir, "a.json", bench.Report{Suite: "s", StartedAt: base, FinishedAt: base.Add(2 * time.Hour)})
+	writeBenchReportForTest(t, dir, "b.json", bench.Report{Suite: "s", StartedAt: base.Add(time.Hour), FinishedAt: base.Add(90 * time.Minute)})
+	older, newer, err := LatestBenchPair(dir, "s")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Base(older) != "b.json" || filepath.Base(newer) != "a.json" {
+		t.Fatalf("完了時刻の順になっていません: %s, %s", filepath.Base(older), filepath.Base(newer))
+	}
+}
+
+// {"責務":{"TestLatestBenchPairIgnoresNonResultJSON":"結果として読めないJSONは、問題集の比較を止めないことを確かめる"},
+//
+//	"引数":{"t":"テストの状態"}}
+func TestLatestBenchPairIgnoresNonResultJSON(t *testing.T) {
+	dir := t.TempDir()
+	base := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	if err := os.WriteFile(filepath.Join(dir, "memo.json"), []byte("{not json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	writeBenchReportForTest(t, dir, "a.json", bench.Report{Suite: "s", StartedAt: base, FinishedAt: base})
+	writeBenchReportForTest(t, dir, "b.json", bench.Report{Suite: "s", StartedAt: base, FinishedAt: base.Add(time.Hour)})
+	if _, _, err := LatestBenchPair(dir, "s"); err != nil {
+		t.Fatalf("結果でないJSONで止まっています: %v", err)
 	}
 }

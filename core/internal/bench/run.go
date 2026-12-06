@@ -39,7 +39,8 @@ const maxCaseEvents = 200
 // {"責務":{"Report":"1回のベンチマーク実行の結果を表す（results/benchmarks に記録する内容）"},
 //
 //	"フィールド":{"Suite":"定義のid","Capability":"呼んだ能力名","StartedAt・FinishedAt":"開始と終了（UTC）",
-//	  "Total・Passed":"問題数と合格数","Cases":"問題ごとの結果"}}
+//	  "Total・Passed":"問題数と合格数","Mod":"答えを出したMODの id","JudgeMod":"判定に使ったMODの id（judge を使った時だけ）",
+//	  "Cases":"問題ごとの結果"}}
 type Report struct {
 	Suite      string    `json:"suite"`
 	Capability string    `json:"capability"`
@@ -116,6 +117,10 @@ func RunWith(ctx context.Context, inv flow.Invoker, s Suite, capability, judge s
 			break
 		}
 		cr := runCase(ctx, inv, s, capability, judge, c)
+		// 呼出しの途中で期限が切れた問題は、答えが無いので結果に入れない（不合格として残すと、再開時に解き直されず誤った結果になる）。
+		if ctx.Err() != nil {
+			break
+		}
 		if cr.Passed {
 			r.Passed++
 		}
@@ -134,7 +139,7 @@ func RunWith(ctx context.Context, inv flow.Invoker, s Suite, capability, judge s
 // {"責務":{"runCase":"1問を解かせて採点し、その間にMODが送ったイベントを結果に載せる"},
 //
 //	"処理":["イベントの集め器を作り、文脈に載せる","問題を解く（runCaseWith）","集めたイベントを結果に写す"],
-//	"引数":{"ctx":"文脈","inv":"呼出し口","s":"問題集","capability":"能力名","c":"問題"},
+//	"引数":{"ctx":"文脈","inv":"呼出し口","s":"問題集","capability":"能力名","judge":"判定の能力名（judge の問題がある時だけ使う）","c":"問題"},
 //	"戻り値":{"res":"1問の結果（イベントを含む）"}}
 func runCase(ctx context.Context, inv flow.Invoker, s Suite, capability, judge string, c Case) CaseResult {
 	col := event.NewCollector(maxCaseEvents)
@@ -145,7 +150,7 @@ func runCase(ctx context.Context, inv flow.Invoker, s Suite, capability, judge s
 
 // {"責務":{"runCaseWith":"1問を解かせて採点する（イベントの集めは runCase が行う）"},
 //
-//	"引数":{"ctx":"文脈（イベントの受け口を含む）","inv":"呼出し口","s":"問題集","capability":"能力名","c":"問題"},
+//	"引数":{"ctx":"文脈（イベントの受け口を含む）","inv":"呼出し口","s":"問題集","capability":"能力名","judge":"判定の能力名","c":"問題"},
 //	"戻り値":{"res":"1問の結果"}}
 func runCaseWith(ctx context.Context, inv flow.Invoker, s Suite, capability, judge string, c Case) CaseResult {
 	input, err := buildInput(s.Params, c.Messages)

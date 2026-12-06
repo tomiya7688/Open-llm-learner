@@ -311,6 +311,8 @@ func TestParseJudgeVerdict(t *testing.T) {
 		{"  判定: 合格  \n理由: 基準を満たす", true, true},
 		{"説明だけで印がありません", false, false},
 		{"判定: たぶん", false, false},
+		{"判定: 合格とは言えません", false, false},
+		{"判定: 合格。", true, true},
 	}
 	for _, c := range cases {
 		passed, ok, _ := ParseJudgeVerdict(c.text)

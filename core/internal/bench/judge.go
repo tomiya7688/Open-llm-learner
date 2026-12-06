@@ -41,11 +41,12 @@ func ParseJudgeVerdict(text string) (passed bool, ok bool, reason string) {
 		if !strings.HasPrefix(line, judgePrefix) {
 			continue
 		}
-		verdict := strings.TrimSpace(strings.TrimPrefix(line, judgePrefix))
-		switch {
-		case strings.HasPrefix(verdict, "不合格"):
+		// 印の後ろは、空白と句点を除いて「合格」か「不合格」と完全に一致する時だけ判定とする（「合格とは言えません」は判定しない）
+		verdict := strings.Trim(strings.TrimPrefix(line, judgePrefix), " \t。.")
+		switch verdict {
+		case "不合格":
 			return false, true, "判定用のモデルは不合格と判定しました"
-		case strings.HasPrefix(verdict, "合格"):
+		case "合格":
 			return true, true, "判定用のモデルは合格と判定しました"
 		}
 		break

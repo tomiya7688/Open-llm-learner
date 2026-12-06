@@ -12,7 +12,7 @@ import (
 
 // {"責務":{"LatestBenchPair":"結果フォルダから、同じ問題集の結果のうち新しい2件を選ぶ（前回との比較用）"},
 //
-//	"処理":["フォルダの *.json を読み、問題集の id が一致するものだけ残す","開始時刻（同じ時刻なら名前）の順に並べる","末尾の2件を、古い（基準）と新しい（比べる）として返す"],
+//	"処理":["フォルダの *.json を読み、問題集の id が一致するものだけ残す（読めないファイルは別の用途のものとして飛ばす）","完了時刻（同じ時刻なら名前）の順に並べる","末尾の2件を、古い（基準）と新しい（比べる）として返す"],
 //	"引数":{"dir":"結果フォルダ（例 results/benchmarks）","suite":"問題集の id"},
 //	"戻り値":{"older":"基準にする古い結果ファイル","newer":"比べる新しい結果ファイル"},
 //	"エラー":{"error":"読めないファイルがある・同じ問題集の結果が2件未満",
@@ -30,7 +30,8 @@ func LatestBenchPair(dir, suite string) (older, newer string, err error) {
 	for _, p := range paths {
 		r, err := LoadBenchReport(p)
 		if err != nil {
-			return "", "", fmt.Errorf("結果ファイル %s を読めません: %w", filepath.Base(p), err)
+			// 結果として読めないJSON（メモなど）は、この問題集の結果ではないので飛ばす
+			continue
 		}
 		if r.Suite == suite {
 			found = append(found, entry{path: p, r: r})
@@ -40,8 +41,9 @@ func LatestBenchPair(dir, suite string) (older, newer string, err error) {
 		return "", "", fmt.Errorf("問題集 %s の結果が %d 件です。比べるには2件以上必要です（%s）", suite, len(found), filepath.Base(dir))
 	}
 	sort.Slice(found, func(i, j int) bool {
-		if !found[i].r.StartedAt.Equal(found[j].r.StartedAt) {
-			return found[i].r.StartedAt.Before(found[j].r.StartedAt)
+		// 再開した結果は開始時刻が古いままなので、完了時刻で並べる
+		if !found[i].r.FinishedAt.Equal(found[j].r.FinishedAt) {
+			return found[i].r.FinishedAt.Before(found[j].r.FinishedAt)
 		}
 		return found[i].path < found[j].path
 	})

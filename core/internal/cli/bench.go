@@ -134,6 +134,13 @@ func RunBench(opts BenchOptions, stdout io.Writer) error {
 		if err := bench.CheckResume(suites[0], opts.Capability, r); err != nil {
 			return err
 		}
+		// 前の回と今回で、答えたMOD・判定のMODが違えば、混ざった結果になるので止まる
+		if r.Mod != "" && r.Mod != bind.Mod {
+			return fmt.Errorf("途中結果は MOD %s の答えです。今の MOD %s と違うので再開しません", r.Mod, bind.Mod)
+		}
+		if r.JudgeMod != "" && hasJudgeCase(suites[0]) && r.JudgeMod != judgeMod {
+			return fmt.Errorf("途中結果は判定の MOD %s です。今の判定の MOD %s と違うので再開しません", r.JudgeMod, judgeMod)
+		}
 		prior = &r
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), opts.Timeout)
