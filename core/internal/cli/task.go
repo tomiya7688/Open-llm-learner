@@ -549,3 +549,26 @@ func TaskPlan(projectDir, id string, stdout io.Writer) error {
 	}
 	return nil
 }
+
+// {"責務":{"TaskRestore":"タスクの履歴の保存を現在の保存へ戻す（oll task restore）"},
+//
+//	"処理":["Projectを開く","RestoreSave で履歴の保存を戻す（現在の保存は履歴へ移る）","戻した名前と、移した先を表示する"],
+//	"引数":{"projectDir":"Projectのフォルダ","id":"タスクの識別子","name":"履歴のファイル名（oll task history の表示）","stdout":"出力先"},
+//	"エラー":{"error":"Projectを開けない・名前がこのタスクの履歴に無い・保存の形式が違う"},
+//	"副作用":"saves/ を書き換える（現在の保存が履歴へ移る）"}
+func TaskRestore(projectDir, id, name string, stdout io.Writer) error {
+	p, err := project.Open(projectDir)
+	if err != nil {
+		return err
+	}
+	archived, err := p.RestoreSave(id, name)
+	if err != nil {
+		return err
+	}
+	if archived == "" {
+		fmt.Fprintf(stdout, "タスク %s の保存を %s から戻しました（戻す前の保存は無かった）\n", id, name)
+		return nil
+	}
+	fmt.Fprintf(stdout, "タスク %s の保存を %s から戻しました（戻す前の保存は %s へ移しました）\n", id, name, filepath.Base(archived))
+	return nil
+}

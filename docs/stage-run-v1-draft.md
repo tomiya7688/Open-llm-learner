@@ -98,8 +98,10 @@
 oll task run    [--input JSON] [--resume] [--parallel N] [--user-mods DIR] [--official-mods DIR] [--timeout 30m] <projectフォルダ> <タスクid>
 oll task reset  <projectフォルダ> <タスクid>
 oll task status <projectフォルダ> <タスクid>
+oll task restore <projectフォルダ> <タスクid> <履歴のファイル名>
 ```
 
+- `restore` は、履歴の保存を現在の保存へ戻す（現在の保存は先に履歴へ移すので失わない。履歴のファイルは残す）。履歴の名前は `oll task history` で確かめる。MCP には出していない（保存を書き換えるため）。
 - `status` は保存の内容を JSON で表示する（保存が無ければ「保存はありません」）。
 - MCP: `oll_task`（`project`・`task`・`input`・`resume`・`parallel`）。結果は保存の内容（JSON）。`oll_task_list`（`project`）は定義の一覧と保存の進み、`oll_task_plan`（`project`・`task`）は実行せずに段階の波を返す。
 
@@ -112,4 +114,3 @@ oll task status <projectフォルダ> <タスクid>
 
 ## 9. 未実装（後の単位）
 
-- 履歴からの復元（元の保存へ戻す操作）。一覧は `oll task history` で出せる。
