@@ -178,7 +178,14 @@ func runCases(ctx context.Context, inv flow.Invoker, s Suite, capability, judge 
 		if ctx.Err() != nil {
 			break
 		}
-		slots <- struct{}{}
+		// 枠が空くのを待つ間も、期限切れを見逃さない
+		select {
+		case slots <- struct{}{}:
+		case <-ctx.Done():
+		}
+		if ctx.Err() != nil {
+			break
+		}
 		wg.Add(1)
 		go func(i int, c Case) {
 			defer wg.Done()

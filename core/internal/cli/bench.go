@@ -80,6 +80,10 @@ func ParseBenchArgs(args []string, stderr io.Writer) (BenchOptions, error) {
 	if *parallel < 1 || *parallel > 16 {
 		return BenchOptions{}, fmt.Errorf("--parallel は 1 から 16 の数で指定してください")
 	}
+	if *parallel > 1 {
+		// 今の MOD は呼出しを直列にするので、並列にしても速くならない。所要時間は待ち時間を含む
+		fmt.Fprintln(stderr, "注意: 今のMODは呼出しを直列にするため、--parallel は速度を上げません（所要時間は待ち時間を含みます）")
+	}
 	return BenchOptions{ProjectDir: fs.Arg(0), SuitePaths: suites, Capability: *capability,
 		UserMods: *userMods, OfficialMods: *officialMods, Timeout: *timeout, ResumePath: *resume,
 		JudgeCapability: *judgeCapability, PresetPath: *preset, Parallel: *parallel}, nil
@@ -134,7 +138,7 @@ func RunBench(opts BenchOptions, stdout io.Writer) error {
 		}
 		judgeMod = jb.Mod
 	}
-	// 途中結果から再開する時は、その結果を読んで定義と能力を確かめる（定義は1つだけ）。
+	// 途中結果から再開する時は、定義は1つだけにする（CLI を通らない呼出しでも同じ検査にする）
 	if opts.ResumePath != "" && len(suites) != 1 {
 		return fmt.Errorf("--resume は --suite を1つだけ指定して使います")
 	}
@@ -146,6 +150,7 @@ func RunBench(opts BenchOptions, stdout io.Writer) error {
 			return err
 		}
 	}
+	// 途中結果から再開する時は、その結果を読んで定義と能力を確かめる
 	var prior *bench.Report
 	if opts.ResumePath != "" {
 		r, err := LoadBenchReport(opts.ResumePath)
@@ -157,7 +162,7 @@ func RunBench(opts BenchOptions, stdout io.Writer) error {
 		}
 		// 途中結果と今の MOD（id と digest）が違えば、混ざった結果になるので止まる
 		want := modsForRun(p, bind.Mod, judgeMod, hasJudgeCase(suites[0]))
-		want.ArtifactDigest = artifactDigest
+		want.Artifact, want.ArtifactDigest = artifactID, artifactDigest
 		if err := checkResumeMods(r, want); err != nil {
 			return err
 		}
@@ -199,7 +204,9 @@ func RunBench(opts BenchOptions, stdout io.Writer) error {
 		} else {
 			fmt.Fprintf(stdout, "合格 %d / %d\n", r.Passed, r.Total)
 		}
-		fmt.Fprintf(stdout, "  平均応答 %d ms\n", r.AverageDurationMS())
+		if ms := r.AverageDurationMS(); ms > 0 {
+			fmt.Fprintf(stdout, "  平均応答 %d ms\n", ms)
+		}
 		for _, c := range r.Cases {
 			if !c.Passed {
 				fmt.Fprintf(stdout, "  不合格: %s（%s）\n", c.ID, c.Reason)
