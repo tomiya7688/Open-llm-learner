@@ -14,9 +14,11 @@ import (
 func usage() {
 	fmt.Fprintln(os.Stderr, "使い方:")
 	fmt.Fprintln(os.Stderr, "  oll run [--entry 名前] [--input JSON] [--user-mods DIR] [--official-mods DIR] <projectフォルダ>")
-	fmt.Fprintln(os.Stderr, "  oll bench --suite 定義.json [--suite 別の定義.json ...] [--capability llm.chat] [--user-mods DIR] [--official-mods DIR] <projectフォルダ>")
+	fmt.Fprintln(os.Stderr, "  oll bench --suite 定義.json [--suite 別の定義.json ...] [--capability llm.chat] [--judge-capability llm.judge] [--user-mods DIR] [--official-mods DIR] [--timeout 30m] <projectフォルダ>")
+	fmt.Fprintln(os.Stderr, "  oll bench --resume <途中結果.json> --suite 定義.json [--timeout 30m] <projectフォルダ>   （制限時間で止まった続きを解く）")
 	fmt.Fprintln(os.Stderr, "  oll check <projectフォルダ>   （全ての入口の Flow を検査する）")
 	fmt.Fprintln(os.Stderr, "  oll bench-compare <基準の結果ファイル> <比べる結果ファイル>   （2回のベンチの合否の差）")
+	fmt.Fprintln(os.Stderr, "  oll bench-compare --latest <projectフォルダ> <問題集id>      （同じ問題集の直近2回の差）")
 	fmt.Fprintln(os.Stderr, "  oll bench-table <結果ファイル> <結果ファイル> [...]   （複数のベンチの合否を1つの表にする）")
 	fmt.Fprintln(os.Stderr, "  oll mod-digest <MODパッケージのフォルダ>   （project.json の digest に書く要約を表示）")
 	fmt.Fprintln(os.Stderr, "  oll runs [--task ID] [--stage 名前] [--limit N] <projectフォルダ> [実行の識別子]   （実行記録の一覧、または1件のJSON）")
@@ -104,6 +106,13 @@ func main() {
 			os.Exit(1)
 		}
 	case "bench-compare":
+		if len(os.Args) == 5 && os.Args[2] == "--latest" {
+			if err := cli.CompareLatestBench(os.Args[3], os.Args[4], os.Stdout); err != nil {
+				fmt.Fprintln(os.Stderr, "エラー:", err)
+				os.Exit(1)
+			}
+			return
+		}
 		if len(os.Args) != 4 {
 			fmt.Fprintln(os.Stderr, "使い方: oll bench-compare <基準の結果ファイル> <比べる結果ファイル>")
 			os.Exit(2)

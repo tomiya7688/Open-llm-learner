@@ -52,6 +52,8 @@ Status: **draft**
 | type | 合格の条件 |
 | --- | --- |
 | `contains` | 答えが `value` を部分文字列として含む |
+| `not_contains` | 答えが `value` を部分文字列として含まない（禁止語句の確認に使う） |
+| `judge` | 判定用のモデル（判定の能力、既定 `llm.judge`）に、答えが `value`（採点の基準の文）を満たすかを判定させる。判定の出力の1行目が「判定: 合格」なら合格、「判定: 不合格」なら不合格。どちらでもなければ不合格（理由に「読めませんでした」と残す） |
 | `equals` | 答えの前後の空白を除いたものが `value` と一致する |
 | `regex` | 答えが `value` の正規表現に一致する（成り立たない正規表現は検査で拒否） |
 
@@ -83,21 +85,30 @@ Status: **draft**
 
 呼出しに失敗した問題は、`error` 欄に理由を入れ、`passed` は false にします。
 
-実行は、実行記録（`runs/`、`kind: bench`）にも残ります（`oll runs` で一覧に出る）。`--suite` を繰り返すと定義を順に実行し、定義ごとに結果と実行記録を残して、最後に全体の合計を出します。どれか1つでも読めない時は、1つも解かせずに止まります。制限時間（`--timeout`）は全定義で共有し、過ぎた後は残りの定義を解かせずに止まります（その定義の結果は残りません）。問題ごとの合否と理由、イベントもそこに入ります（形式は project-format-v1 の「実行記録」を参照）。
+実行は、実行記録（`runs/`、`kind: bench`）にも残ります（`oll runs` で一覧に出る）。`--suite` を繰り返すと定義を順に実行し、定義ごとに結果と実行記録を残して、最後に全体の合計を出します。どれか1つでも読めない時は、1つも解かせずに止まります。制限時間（`--timeout`）は全定義で共有します。過ぎた時点で解かせるのを止め、途中で止まった定義の結果は `results/benchmarks/partial/` に途中結果として残し、残りの定義も解かせません。途中結果は `results/benchmarks/` の結果と混ぜません（`oll bench-compare --latest` や `oll bench-table` の対象にならない）。問題ごとの合否と理由、イベントもそこに入ります（形式は project-format-v1 の「実行記録」を参照）。
 
 各問題の `events`（届いた順）と `events_dropped`（上限200件を超えて捨てた件数）には、その問題の呼出しの間に MOD が送ったイベントが入ります。`official.llm` は、要求の前後に `status` イベント（`phase` が `request` と `response`）を送ります。
 
 ## 5. 利用方法
 
 ```text
-oll bench --suite 定義.json [--suite 別の定義.json ...] [--capability llm.chat] [--user-mods DIR] [--official-mods DIR] [--timeout 30m] <projectフォルダ>
+oll bench --suite 定義.json [--suite 別の定義.json ...] [--capability llm.chat] [--judge-capability llm.judge] [--user-mods DIR] [--official-mods DIR] [--timeout 30m] <projectフォルダ>
+oll bench --resume <途中結果.json> --suite 定義.json [--timeout 30m] <projectフォルダ>
 oll bench-compare <基準の結果ファイル> <比べる結果ファイル>
+oll bench-compare --latest <projectフォルダ> <問題集id>
 oll bench-table <結果ファイル> <結果ファイル> [...]
 ```
 
 `oll bench-table` は、結果ファイルを2つ以上並べ、問題ごとの合否（○合格・×不合格・-その結果に無い）と合計を Markdown の表にして出します。列の名前は結果ファイルの名前です。同じ名前の結果ファイルが並ぶ時は、指定の順に #1・#2 を付けて区別します。フォルダの名前や絶対パスは出しません。同じ結果ファイルを2回指定すると、エラーで止まります。MCP（`oll_bench_compare`）には、比較表は入れていません（CLI のみ）。
 
 ## 6. 実装状況（2026-12-06）
+
+- `judge` 採点: 判定の能力（`--judge-capability`、既定 `llm.judge`）を project.json に束縛する必要がある。束縛が無い時は、解かせる前に止まる。判定の出力は結果の `judge` 欄に残す。判定の依頼文は、問題・答え・基準の順に並べ、判定の書式を指定する（`JudgePrompt`）。
+- 結果に、答えたMOD（`mod`）と判定のMOD（`judge_mod`）を記録する。`oll bench-compare` と `oll bench-table` は、両方に記録があって MOD が違う時、注意を出す。
+
+- `oll bench --resume <途中結果.json> --suite 定義.json <projectフォルダ>`: 途中結果の問題は解き直さず、残りの問題だけを解いて完成した結果を `results/benchmarks/` に保存する（開始時刻は途中結果のものを引き継ぐ）。途中結果の問題集・能力・問題が定義と違う時は、解かせる前に止まる。`--resume` は `--suite` を1つだけ指定する。途中結果は、その回の終わりの時刻を名前にして作るので、再開しても名前が重ならない。
+
+- `oll bench-compare --latest <projectフォルダ> <問題集id>`: `results/benchmarks` の中から同じ問題集の結果を完了時刻で並べ、直近2件を基準（古い方）と比べる（前回との差分）。読めないJSON（結果でないもの）は飛ばし、飛ばしたファイル名を注意として出す。2件未満ならエラーで止まる。表示は絶対パスを出さず、ファイル名だけを出す。
 
 - `core/internal/bench`: 定義の読込・検査（`Parse`・`Load`・`Validate`）、採点（`Evaluate`）、実行（`Run`）、結果の保存（`WriteReport`）。
 - `core/internal/cli`: `oll bench` の引数（`ParseBenchArgs`）と実行（`RunBench`）。MOD の準備は `openHost` を `oll run` と共有する。
@@ -109,8 +120,7 @@ oll bench-table <結果ファイル> <結果ファイル> [...]
 
 ## 7. 未実装（後の単位）
 
-- 前回との差分の自動選択（今は `oll bench-compare <基準> <比べる>` で2つの結果ファイルを指定する）。
-- 採点に使う評価器（判定用のモデル）。
-- 結果の Model 記録への紐付け（学習の成果物との対応）。
-- 並列実行、問題の途中再開。
+- 途中結果の再開は、答えたMOD・判定のMODが今の束縛と違えば止まる（混ざった結果を作らないため）。
+- 結果と学習の成果物（Model）の対応づけ。今は結果の `mod` に、能力を束縛したMOD の id を記録するだけ（学習の成果物の識別子までは書かない）。
+- 並列実行。
 - 評価の指標（正答率以外）。

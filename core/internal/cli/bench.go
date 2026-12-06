@@ -26,6 +26,9 @@ type BenchOptions struct {
 	UserMods     string
 	OfficialMods string
 	Timeout      time.Duration
+	ResumePath   string
+	// judge の採点に使う能力名（既定 llm.judge）。定義に judge の問題が無ければ使わない
+	JudgeCapability string
 }
 
 // {"責務":{"ParseBenchArgs":"oll bench の引数を読み取り、指定にする"},
@@ -55,6 +58,8 @@ func ParseBenchArgs(args []string, stderr io.Writer) (BenchOptions, error) {
 	userMods := fs.String("user-mods", "", "利用者のMOD置き場")
 	officialMods := fs.String("official-mods", "", "公式MODの場所")
 	timeout := fs.Duration("timeout", 30*time.Minute, "全体の制限時間")
+	judgeCapability := fs.String("judge-capability", "llm.judge", "judge の採点に使う判定の能力名（定義に judge の問題がある時だけ使う）")
+	resume := fs.String("resume", "", "制限時間で止まった途中結果（results/benchmarks/partial の JSON）。続きから解く。--suite は1つだけ")
 	if err := fs.Parse(args); err != nil {
 		return BenchOptions{}, err
 	}
@@ -64,8 +69,12 @@ func ParseBenchArgs(args []string, stderr io.Writer) (BenchOptions, error) {
 	if len(suites) == 0 {
 		return BenchOptions{}, fmt.Errorf("--suite でベンチマーク定義のファイルを指定してください")
 	}
+	if *resume != "" && len(suites) != 1 {
+		return BenchOptions{}, fmt.Errorf("--resume は --suite を1つだけ指定して使います")
+	}
 	return BenchOptions{ProjectDir: fs.Arg(0), SuitePaths: suites, Capability: *capability,
-		UserMods: *userMods, OfficialMods: *officialMods, Timeout: *timeout}, nil
+		UserMods: *userMods, OfficialMods: *officialMods, Timeout: *timeout, ResumePath: *resume,
+		JudgeCapability: *judgeCapability}, nil
 }
 
 // {"責務":{"RunBench":"定義の問題を能力で解かせて採点し、結果を results/benchmarks に保存して概要を表示する"},
@@ -99,8 +108,40 @@ func RunBench(opts BenchOptions, stdout io.Writer) error {
 		return err
 	}
 	defer h.Shutdown()
-	if _, ok := p.Capabilities[opts.Capability]; !ok {
+	bind, ok := p.Capabilities[opts.Capability]
+	if !ok {
 		return fmt.Errorf("能力 %q が project.json に束縛されていません", opts.Capability)
+	}
+	// judge の問題がある定義は、判定の能力も束縛されている必要がある（解かせる前に確かめる）。
+	judgeMod := ""
+	for _, s := range suites {
+		if !hasJudgeCase(s) {
+			continue
+		}
+		jb, ok := p.Capabilities[opts.JudgeCapability]
+		if !ok {
+			return fmt.Errorf("判定の能力 %q が project.json に束縛されていません（定義 %s は judge の問題を含みます）", opts.JudgeCapability, s.ID)
+		}
+		judgeMod = jb.Mod
+	}
+	// 途中結果から再開する時は、その結果を読んで定義と能力を確かめる（定義は1つだけ）。
+	var prior *bench.Report
+	if opts.ResumePath != "" {
+		r, err := LoadBenchReport(opts.ResumePath)
+		if err != nil {
+			return err
+		}
+		if err := bench.CheckResume(suites[0], opts.Capability, r); err != nil {
+			return err
+		}
+		// 前の回と今回で、答えたMOD・判定のMODが違えば、混ざった結果になるので止まる
+		if r.Mod != "" && r.Mod != bind.Mod {
+			return fmt.Errorf("途中結果は MOD %s の答えです。今の MOD %s と違うので再開しません", r.Mod, bind.Mod)
+		}
+		if r.JudgeMod != "" && hasJudgeCase(suites[0]) && r.JudgeMod != judgeMod {
+			return fmt.Errorf("途中結果は判定の MOD %s です。今の判定の MOD %s と違うので再開しません", r.JudgeMod, judgeMod)
+		}
+		prior = &r
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), opts.Timeout)
 	defer cancel()
@@ -110,7 +151,22 @@ func RunBench(opts BenchOptions, stdout io.Writer) error {
 		if err := ctx.Err(); err != nil {
 			return fmt.Errorf("制限時間を過ぎたため、定義 %s 以降を実行しませんでした: %w", s.ID, err)
 		}
-		r := bench.Run(ctx, hostInvoker{h}, s, opts.Capability)
+		r := bench.RunWith(ctx, hostInvoker{h}, s, opts.Capability, judgeCapabilityFor(s, opts.JudgeCapability), prior)
+		// 結果に、答えを出したMODと判定に使ったMODを記録する（後で結果どうしを比べる時の確認に使う）
+		r.Mod = bind.Mod
+		if hasJudgeCase(s) {
+			r.JudgeMod = judgeMod
+		}
+		// 期限切れで途中で止まった結果は、完全な結果としては保存せず、途中結果（partial）として残す。残りの定義も解かせない。
+		if len(r.Cases) < r.Total {
+			partialPath, err := bench.WritePartial(filepath.Join(p.Dir, "results", "benchmarks", "partial"), r)
+			if err != nil {
+				return err
+			}
+			rel, _ := filepath.Rel(p.Dir, partialPath)
+			return fmt.Errorf("制限時間を過ぎたため、定義 %s は %d / %d 問で止まりました。途中結果: %s（続きは oll bench --resume %s --suite <定義ファイル> <projectフォルダ> で解けます）: %w", s.ID, len(r.Cases), r.Total, filepath.ToSlash(rel), filepath.ToSlash(rel), ctx.Err())
+		}
+		prior = nil
 		path, err := bench.WriteReport(filepath.Join(p.Dir, "results", "benchmarks"), r)
 		if err != nil {
 			return err

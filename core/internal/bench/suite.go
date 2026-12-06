@@ -21,6 +21,10 @@ const (
 	ExpectContains = "contains"
 	ExpectEquals   = "equals"
 	ExpectRegex    = "regex"
+	// not_contains は、答えが基準の語句を含まないことを求める（禁止語句の確認）。
+	ExpectNotContains = "not_contains"
+	// judge は、判定用のモデル（判定の能力）に答えが基準を満たすかを判定させる。value は採点の基準（日本語の文）。
+	ExpectJudge = "judge"
 )
 
 // {"責務":{"Suite":"ベンチマークの定義（問題の一覧と採点の方法）を表す"},
@@ -51,7 +55,7 @@ type Message struct {
 	Content string `json:"content"`
 }
 
-// {"責務":{"Expect":"採点の方法と基準の値を表す"},"フィールド":{"Type":"contains・equals・regex","Value":"基準の値"}}
+// {"責務":{"Expect":"採点の方法と基準の値を表す"},"フィールド":{"Type":"contains・not_contains・equals・regex・judge","Value":"基準の値"}}
 type Expect struct {
 	Type  string `json:"type"`
 	Value string `json:"value"`
@@ -112,7 +116,7 @@ func (s Suite) Validate() error {
 			return fmt.Errorf("問題 %q: messages が必要です", c.ID)
 		}
 		switch c.Expect.Type {
-		case ExpectContains, ExpectEquals:
+		case ExpectContains, ExpectEquals, ExpectNotContains, ExpectJudge:
 		case ExpectRegex:
 			if _, err := regexp.Compile(c.Expect.Value); err != nil {
 				return fmt.Errorf("問題 %q: 正規表現が不正です: %w", c.ID, err)
@@ -129,7 +133,7 @@ func (s Suite) Validate() error {
 
 // {"責務":{"Evaluate":"答えが採点の基準を満たすかを判定する"},
 //
-//	"処理":["contains は部分一致、equals は前後の空白を除いて完全一致、regex は正規表現で判定する"],
+//	"処理":["contains は部分一致、not_contains は部分一致しないこと、equals は前後の空白を除いて完全一致、regex は正規表現で判定する"],
 //	"引数":{"e":"採点の方法","output":"モデルの答え"},"戻り値":{"passed":"合格か","reason":"判定の理由（短い説明）"}}
 func Evaluate(e Expect, output string) (bool, string) {
 	switch e.Type {
@@ -138,6 +142,11 @@ func Evaluate(e Expect, output string) (bool, string) {
 			return true, "基準の語句を含みます"
 		}
 		return false, fmt.Sprintf("基準の語句 %q を含みません", e.Value)
+	case ExpectNotContains:
+		if !strings.Contains(output, e.Value) {
+			return true, "基準の語句を含みません"
+		}
+		return false, fmt.Sprintf("基準の語句 %q を含みます", e.Value)
 	case ExpectEquals:
 		if strings.TrimSpace(output) == e.Value {
 			return true, "基準と一致します"

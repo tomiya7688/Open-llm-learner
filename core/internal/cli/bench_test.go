@@ -217,3 +217,13 @@ func TestParseBenchArgsRejectsEmptyAndDuplicateSuite(t *testing.T) {
 		t.Fatal("同じ --suite の重複を拒否していません")
 	}
 }
+
+// {"責務":{"TestParseBenchArgsResumeNeedsOneSuite":"--resume は --suite を2つ指定した時に拒否することを確かめる"},
+//
+//	"引数":{"t":"テストの状態"}}
+func TestParseBenchArgsResumeNeedsOneSuite(t *testing.T) {
+	_, err := ParseBenchArgs([]string{"--resume", "p.json", "--suite", "a.json", "--suite", "b.json", "proj"}, &bytes.Buffer{})
+	if err == nil {
+		t.Fatal("--resume と --suite の2つ指定を拒否していません")
+	}
+}
