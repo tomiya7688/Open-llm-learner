@@ -46,6 +46,7 @@ VS Code の `.vscode/mcp.json`（ワークスペースの設定）に次のよ�
 | --- | --- | --- |
 | `oll_run` | `project`（必須）・`entry`・`input`（JSONのオブジェクト） | 入口の Flow を実行し、結果を返す。制限時間は10分 |
 | `oll_bench` | `project`・`suite`（必須）・`capability`（既定 `llm.chat`） | ベンチマークを実行し、概要と保存先を返す。結果は `results/benchmarks` に保存。制限時間は30分 |
+| `oll_bench_compare` | `base`・`compare`（必須） | 2回のベンチの結果ファイルを比べ、合格数の差と改善・悪化・変化なし・片方だけの問題を返す。読むだけ |
 | `oll_check` | `project`（必須） | 全ての入口を読み、検査の結果（外部参照の解決を含む）を返す |
 | `oll_runs` | `project`（必須）・`id`（任意）・`task`・`stage`・`limit`（一覧の時だけ） | `id` を省くと実行記録の一覧（識別子・状態・入口・開始）。指定すると1件をJSONで返す。ノードごとの状態・時刻・エラー・MODのイベントを含む |
 | `oll_task` | `project`・`task`（必須）・`input`（新規のみ）・`resume`（任意） | タスクの段階を実行し、保存（段階ごとの状態・出力・エラー）をJSONで返す。`input` と `resume` は同時に使えない。`parallel` は同時に実行する段階の数（1以上、省くと1）。段階が失敗しても保存を返し、ツールの結果は失敗になる。制限時間は30分
@@ -69,7 +70,7 @@ VS Code の `.vscode/mcp.json`（ワークスペースの設定）に次のよ�
 
 ## 6. 実装状況（2026-12-05）
 
-- `core/internal/mcpserver`: stdio の JSON-RPC、8 つのツール、誤りの扱い。試験では、初期化・ツール一覧（8 つ）・実行と検査・実行記録の一覧と1件・失敗と誤りの応答を確かめています。
+- `core/internal/mcpserver`: stdio の JSON-RPC、9 つのツール、誤りの扱い。試験では、初期化・ツール一覧（9 つ）・実行と検査・実行記録の一覧と1件・失敗と誤りの応答を確かめています。
 - `core/cmd/oll`: `oll mcp` の副命令。
 
 ## 7. 未実装（後の単位）
