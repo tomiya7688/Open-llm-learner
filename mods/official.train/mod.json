@@ -1,0 +1,17 @@
+{
+  "format": "open-llm-learner.mod",
+  "format_version": "1",
+  "id": "official.train",
+  "name": "Official Language Model Training MOD",
+  "version": "0.1.0",
+  "protocol": "1.0",
+  "entry": { "command": "bin/train-mod", "args": [] },
+  "concurrency": "serial",
+  "permissions": ["host.filesystem.read", "host.filesystem.write"],
+  "provides": {
+    "train": { "capability": "model.language.train", "title": "テキストから小さな言語モデルを学習する" },
+    "generate": { "capability": "model.language.generate", "title": "学習した言語モデルで続きを書く" },
+    "evaluate": { "capability": "model.language.evaluate", "title": "学習した言語モデルを評価する" }
+  },
+  "dependencies": []
+}

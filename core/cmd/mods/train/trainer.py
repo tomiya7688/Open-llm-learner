@@ -1,0 +1,308 @@
+# 参照用学習MOD「official.train」の本体（PyTorch）。Go の MOD から `python3 -c` で呼ばれる。
+# 入力: 引数1つ目の JSON（"op" は train / generate / evaluate）。
+# 出力: 標準出力の "EVENT: " で始まる行は進捗、"RESULT: " で始まる行は最後の結果（JSON）。
+# 語彙は UTF-8 のバイト（0〜255）。設計: docs/design/first-language-model-training.md
+import json
+import math
+import os
+import random
+import sys
+
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+VOCAB = 256
+ARCHES = ("transformer", "lstm")
+DEFAULTS = {
+    "arch": "transformer",
+    "d_model": 64,
+    "n_layer": 2,
+    "n_head": 4,
+    "context": 64,
+    "steps": 200,
+    "batch_size": 16,
+    "lr": 3e-3,
+    "seed": 0,
+    "valid_fraction": 0.1,
+    "log_every": 50,
+    "device": "auto",
+}
+
+
+# {"責務":{"emit":"進捗を1行の EVENT として標準出力へ出す（Go の MOD が Core へ送る）"},
+#  "引数":{"name":"進捗の名前","data":"進捗の中身（JSON にできる値）"}}
+def emit(name, data):
+    print("EVENT: " + json.dumps({"name": name, "data": data}, ensure_ascii=False), flush=True)
+
+
+# {"責務":{"fail":"入力や学習の誤りを、理由付きの例外にする"},"引数":{"message":"利用者に示す理由"}}
+def fail(message):
+    raise ValueError(message)
+
+
+# {"責務":{"settings":"入力の値を既定値と合わせ、型と範囲を検査する"},
+#  "引数":{"req":"入力の JSON（辞書）"},"戻り値":{"cfg":"検査済みの設定（辞書）"}}
+def settings(req):
+    cfg = dict(DEFAULTS)
+    for key in DEFAULTS:
+        if key in req:
+            cfg[key] = req[key]
+    if cfg["arch"] not in ARCHES:
+        fail("arch は transformer か lstm を指定してください")
+    for key in ("d_model", "n_layer", "n_head", "context", "steps", "batch_size", "log_every"):
+        if not isinstance(cfg[key], int) or isinstance(cfg[key], bool) or cfg[key] < 1:
+            fail(f"{key} は 1 以上の整数で指定してください")
+    if cfg["context"] > 1024:
+        fail("context は 1024 以下にしてください")
+    if cfg["steps"] > 1000000:
+        fail("steps は 1000000 以下にしてください")
+    if cfg["arch"] == "transformer" and cfg["d_model"] % cfg["n_head"] != 0:
+        fail("d_model は n_head で割り切れる値にしてください")
+    if not (0.0 < float(cfg["lr"]) < 1.0):
+        fail("lr は 0 より大きく 1 未満にしてください")
+    if not (0.0 <= float(cfg["valid_fraction"]) < 0.5):
+        fail("valid_fraction は 0 以上 0.5 未満にしてください")
+    if cfg["device"] not in ("auto", "cpu", "cuda"):
+        fail("device は auto、cpu、cuda のどれかにしてください")
+    return cfg
+
+
+# {"責務":{"pick_device":"使う計算装置を決める（auto は GPU があれば cuda、無ければ cpu）"},
+#  "引数":{"name":"指定（auto・cpu・cuda）"},"戻り値":{"device":"torch.device"}}
+def pick_device(name):
+    if name == "cpu":
+        return torch.device("cpu")
+    if name == "cuda":
+        if not torch.cuda.is_available():
+            fail("cuda が指定されましたが、GPU から使えません")
+        return torch.device("cuda")
+    return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+
+# {"責務":{"load_tokens":"テキストのファイルを読み、バイト列を語彙の番号の列にする"},
+#  "引数":{"path":"UTF-8 のテキストファイル"},"戻り値":{"tokens":"語彙の番号（long）の1次元テンソル"}}
+def load_tokens(path):
+    with open(path, "rb") as f:
+        raw = f.read()
+    if not raw:
+        fail("学習データが空です")
+    return torch.tensor(list(raw), dtype=torch.long)
+
+
+# {"責務":{"split":"語彙の列を学習用と検証用に分ける"},
+#  "引数":{"tokens":"語彙の列","valid_fraction":"検証用の割合"},"戻り値":{"train":"学習用","valid":"検証用"}}
+def split(tokens, valid_fraction, context):
+    n_valid = int(len(tokens) * valid_fraction)
+    train, valid = tokens[: len(tokens) - n_valid], tokens[len(tokens) - n_valid :]
+    if len(train) <= context + 1:
+        fail("学習データが短すぎます（context より長いデータにしてください）")
+    return train, valid
+
+
+# {"責務":{"TransformerLM":"decoder-only の Transformer の言語モデル（因果マスク付き）"},
+#  "フィールド":{"tok":"語彙の埋め込み","pos":"位置の埋め込み","blocks":"Transformer の層","head":"次の語彙の予測"}}
+class TransformerLM(nn.Module):
+    # {"責務":{"__init__":"層を作る"},"引数":{"d":"埋め込みの次元","layers":"層の数","heads":"注意の頭の数","ctx":"最大の文脈長"}}
+    def __init__(self, d, layers, heads, ctx):
+        super().__init__()
+        self.tok = nn.Embedding(VOCAB, d)
+        self.pos = nn.Embedding(ctx, d)
+        layer = nn.TransformerEncoderLayer(
+            d, heads, dim_feedforward=4 * d, dropout=0.0,
+            activation="gelu", batch_first=True, norm_first=True,
+        )
+        self.blocks = nn.TransformerEncoder(layer, layers, enable_nested_tensor=False)
+        self.norm = nn.LayerNorm(d)
+        self.head = nn.Linear(d, VOCAB)
+        self.register_buffer("mask", nn.Transformer.generate_square_subsequent_mask(ctx), persistent=False)
+
+    # {"責務":{"forward":"語彙の列から、各位置の次の語彙の予測（ロジット）を出す"},"引数":{"x":"語彙の番号（batch, T）"},"戻り値":{"logits":"（batch, T, VOCAB）"}}
+    def forward(self, x):
+        t = x.size(1)
+        h = self.tok(x) + self.pos(torch.arange(t, device=x.device))
+        h = self.blocks(h, mask=self.mask[:t, :t], is_causal=True)
+        return self.head(self.norm(h))
+
+
+# {"責務":{"LSTMLM":"LSTM の言語モデル（比較用の、Transformer 以外の古典的な系列モデル）"}}
+class LSTMLM(nn.Module):
+    # {"責務":{"__init__":"層を作る"},"引数":{"d":"埋め込みと隠れ層の次元","layers":"LSTM の層の数"}}
+    def __init__(self, d, layers):
+        super().__init__()
+        self.tok = nn.Embedding(VOCAB, d)
+        self.rnn = nn.LSTM(d, d, num_layers=layers, batch_first=True)
+        self.head = nn.Linear(d, VOCAB)
+
+    # {"責務":{"forward":"語彙の列から、各位置の次の語彙の予測（ロジット）を出す"},"引数":{"x":"語彙の番号（batch, T）"},"戻り値":{"logits":"（batch, T, VOCAB）"}}
+    def forward(self, x):
+        h, _ = self.rnn(self.tok(x))
+        return self.head(h)
+
+
+# {"責務":{"make_model":"設定から言語モデルを作る"},"引数":{"cfg":"検査済みの設定"},"戻り値":{"model":"nn.Module"}}
+def make_model(cfg):
+    if cfg["arch"] == "lstm":
+        return LSTMLM(cfg["d_model"], cfg["n_layer"])
+    return TransformerLM(cfg["d_model"], cfg["n_layer"], cfg["n_head"], cfg["context"])
+
+
+# {"責務":{"batch":"学習用の窓を、ランダムに batch 個取る"},
+#  "引数":{"tokens":"語彙の列","ctx":"窓の長さ","size":"件数","gen":"乱数の生成器"},"戻り値":{"x":"入力","y":"1つずらした正解"}}
+def batch(tokens, ctx, size, gen):
+    starts = torch.randint(0, len(tokens) - ctx - 1, (size,), generator=gen)
+    x = torch.stack([tokens[i : i + ctx] for i in starts.tolist()])
+    y = torch.stack([tokens[i + 1 : i + ctx + 1] for i in starts.tolist()])
+    return x, y
+
+
+# {"責務":{"evaluate_loss":"検証用の語彙の列を重ならない窓に切り、平均の損失を出す"},
+#  "引数":{"model":"言語モデル","tokens":"語彙の列","ctx":"窓の長さ","size":"一度に計算する件数","device":"計算装置"},
+#  "戻り値":{"loss":"1語彙あたりの平均の損失（自然対数）"}}
+def evaluate_loss(model, tokens, ctx, size, device):
+    starts = list(range(0, len(tokens) - ctx - 1, ctx))
+    if not starts:
+        fail("検証データが短すぎます（context より長いデータにしてください）")
+    total, count = 0.0, 0
+    model.eval()
+    with torch.no_grad():
+        for k in range(0, len(starts), size):
+            part = starts[k : k + size]
+            x = torch.stack([tokens[i : i + ctx] for i in part]).to(device)
+            y = torch.stack([tokens[i + 1 : i + ctx + 1] for i in part]).to(device)
+            logits = model(x)
+            total += F.cross_entropy(logits.reshape(-1, VOCAB), y.reshape(-1), reduction="sum").item()
+            count += y.numel()
+    model.train()
+    return total / count
+
+
+# {"責務":{"train":"テキストから言語モデルを学習し、成果物のフォルダ（設定・重み・学習の記録）を作る"},
+#  "引数":{"req":"入力（dataset・out_dir と設定）"},"戻り値":{"result":"学習の結果（検証の損失と複雑さを含む）"}}
+def train(req):
+    cfg = settings(req)
+    dataset, out_dir = req.get("dataset"), req.get("out_dir")
+    if not dataset or not out_dir:
+        fail("dataset と out_dir が必要です")
+    torch.manual_seed(cfg["seed"])
+    random.seed(cfg["seed"])
+    gen = torch.Generator().manual_seed(cfg["seed"])
+    device = pick_device(cfg["device"])
+    tokens = load_tokens(dataset)
+    train_tokens, valid_tokens = split(tokens, cfg["valid_fraction"], cfg["context"])
+    if len(valid_tokens) <= cfg["context"] + 1:
+        fail("検証データが短すぎます（valid_fraction を大きくするか、データを増やしてください）")
+    train_tokens = train_tokens.to(device)
+    model = make_model(cfg).to(device)
+    n_params = sum(p.numel() for p in model.parameters())
+    emit("model", {"arch": cfg["arch"], "parameters": n_params, "device": str(device)})
+    opt = torch.optim.AdamW(model.parameters(), lr=cfg["lr"], weight_decay=0.01)
+    curve = []
+    for step in range(1, cfg["steps"] + 1):
+        x, y = batch(train_tokens, cfg["context"], cfg["batch_size"], gen)
+        logits = model(x.to(device))
+        loss = F.cross_entropy(logits.reshape(-1, VOCAB), y.to(device).reshape(-1))
+        if not math.isfinite(loss.item()):
+            fail(f"損失が有限になりません（step {step}）。lr を下げてください")
+        opt.zero_grad(set_to_none=True)
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        opt.step()
+        if step % cfg["log_every"] == 0 or step == cfg["steps"]:
+            curve.append({"step": step, "loss": round(loss.item(), 6)})
+            emit("progress", {"step": step, "steps": cfg["steps"], "loss": round(loss.item(), 6)})
+    valid_loss = evaluate_loss(model, valid_tokens, cfg["context"], cfg["batch_size"], device)
+    os.makedirs(out_dir, exist_ok=True)
+    torch.save(model.state_dict(), os.path.join(out_dir, "model.pt"))
+    meta = {"format": "open-llm-learner.language-model", "format_version": "1", "tokenizer": "byte",
+            "vocab_size": VOCAB, **cfg}
+    with open(os.path.join(out_dir, "config.json"), "w", encoding="utf-8") as f:
+        json.dump(meta, f, ensure_ascii=False, indent=2)
+    log = {"curve": curve, "valid_loss": valid_loss, "torch": torch.__version__,
+           "train_bytes": len(train_tokens), "valid_bytes": len(valid_tokens), "parameters": n_params}
+    with open(os.path.join(out_dir, "train_log.json"), "w", encoding="utf-8") as f:
+        json.dump(log, f, ensure_ascii=False, indent=2)
+    return {"out_dir": out_dir, "arch": cfg["arch"], "parameters": n_params, "steps": cfg["steps"],
+            "device": str(device), "final_train_loss": curve[-1]["loss"] if curve else None,
+            "valid_loss": valid_loss, "valid_perplexity": math.exp(valid_loss), "torch": torch.__version__}
+
+
+# {"責務":{"load_model":"成果物のフォルダから、設定と重みを読んで言語モデルを作る"},
+#  "引数":{"model_dir":"成果物のフォルダ","device":"計算装置"},"戻り値":{"model":"重みを読んだモデル","cfg":"設定"}}
+def load_model(model_dir, device):
+    with open(os.path.join(model_dir, "config.json"), encoding="utf-8") as f:
+        cfg = json.load(f)
+    model = make_model(cfg)
+    state = torch.load(os.path.join(model_dir, "model.pt"), map_location=device, weights_only=True)
+    model.load_state_dict(state)
+    return model.to(device).eval(), cfg
+
+
+# {"責務":{"generate":"成果物の言語モデルで、与えた文の続きを作る"},
+#  "引数":{"req":"入力（model_dir・prompt・max_new_tokens・temperature・seed・device）"},"戻り値":{"result":"続きの文（生成した部分と全体）"}}
+def generate(req):
+    model_dir, prompt = req.get("model_dir"), req.get("prompt")
+    if not model_dir or not prompt:
+        fail("model_dir と prompt が必要です")
+    max_new = int(req.get("max_new_tokens", 100))
+    if not (1 <= max_new <= 4096):
+        fail("max_new_tokens は 1 から 4096 の整数にしてください")
+    temperature = float(req.get("temperature", 0.8))
+    if temperature < 0:
+        fail("temperature は 0 以上にしてください")
+    device = pick_device(req.get("device", "auto"))
+    model, cfg = load_model(model_dir, device)
+    ctx = cfg["context"]
+    gen = torch.Generator().manual_seed(int(req.get("seed", 0)))
+    ids = list(prompt.encode("utf-8"))
+    with torch.no_grad():
+        for _ in range(max_new):
+            x = torch.tensor([ids[-ctx:]], dtype=torch.long, device=device)
+            logits = model(x)[0, -1]
+            if temperature == 0:
+                nxt = int(torch.argmax(logits).item())
+            else:
+                probs = F.softmax(logits / temperature, dim=-1)
+                nxt = int(torch.multinomial(probs.cpu(), 1, generator=gen).item())
+            ids.append(nxt)
+    prompt_len = len(prompt.encode("utf-8"))
+    return {"text": bytes(ids).decode("utf-8", errors="replace"),
+            "continuation": bytes(ids[prompt_len:]).decode("utf-8", errors="replace"),
+            "new_tokens": max_new}
+
+
+# {"責務":{"evaluate":"成果物の言語モデルを、与えたテキストで評価する（損失と複雑さ）"},
+#  "引数":{"req":"入力（model_dir・dataset）"},"戻り値":{"result":"損失と複雑さ"}}
+def evaluate(req):
+    model_dir, dataset = req.get("model_dir"), req.get("dataset")
+    if not model_dir or not dataset:
+        fail("model_dir と dataset が必要です")
+    device = pick_device(req.get("device", "auto"))
+    model, cfg = load_model(model_dir, device)
+    tokens = load_tokens(dataset)
+    if len(tokens) <= cfg["context"] + 1:
+        fail("評価データが短すぎます（context より長いデータにしてください）")
+    loss = evaluate_loss(model, tokens, cfg["context"], cfg["batch_size"], device)
+    return {"loss": loss, "perplexity": math.exp(loss), "bytes": len(tokens), "device": str(device)}
+
+
+OPS = {"train": train, "generate": generate, "evaluate": evaluate}
+
+
+# {"責務":{"main":"入力の JSON を読み、op の処理を行い、結果を RESULT 行で出す"},
+#  "処理":["引数の JSON を読む","op に対応する処理を行う","結果を RESULT: の1行で出す。誤りは標準エラーへ出して終了する"]}
+def main():
+    try:
+        req = json.loads(sys.argv[1])
+        op = req.get("op")
+        if op not in OPS:
+            fail("op は train、generate、evaluate のどれかにしてください")
+        result = OPS[op](req)
+    except Exception as exc:  # 誤りは利用者へ分かる形で返す（Go の MOD が CodedError にする）
+        print(f"{type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
+        sys.exit(1)
+    print("RESULT: " + json.dumps(result, ensure_ascii=False), flush=True)
+
+
+if __name__ == "__main__":
+    main()

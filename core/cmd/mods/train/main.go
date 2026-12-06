@@ -1,0 +1,136 @@
+// 参照用学習MOD「official.train」。小さな言語モデル（Transformer・LSTM）を、テキストから学習・生成・評価する。
+// 計算は同梱の trainer.py（PyTorch）に任せ、この MOD は進捗の中継と誤りの符号づけを行う。
+// 権限: host.filesystem.read（学習データ）、host.filesystem.write（成果物のフォルダ）。
+// 設計: docs/design/first-language-model-training.md
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"os"
+	"os/exec"
+	"strings"
+
+	_ "embed"
+
+	"github.com/tomiya7688/open-llm-learner/core/internal/modsdk"
+)
+
+// trainerSource は学習の本体（PyTorch）。MOD の実行ファイルに埋め込み、配布先で別ファイルを要らなくする。
+//
+//go:embed trainer.py
+var trainerSource string
+
+// {"責務":{"main":"official.train を起動し、train・generate・evaluate の動作を登録する"},
+//
+//	"処理":["各動作を、同じ中継（runTrainer）へ対応づける","標準入出力で MOD プロトコルを話す"]}
+func main() {
+	modsdk.Serve("official.train", "0.1.0", map[string]modsdk.Handler{
+		"train":    handler("train"),
+		"generate": handler("generate"),
+		"evaluate": handler("evaluate"),
+	})
+}
+
+// {"責務":{"handler":"動作名に対応する、MOD の処理を作る"},
+//
+//	"引数":{"op":"動作名（train・generate・evaluate）"},"戻り値":{"h":"MOD の処理"}}
+func handler(op string) modsdk.Handler {
+	return func(ctx context.Context, input json.RawMessage) (json.RawMessage, error) {
+		return runTrainer(ctx, op, input)
+	}
+}
+
+// {"責務":{"pythonCommand":"Python の実行ファイル名を決める（環境変数 OLL_PYTHON が優先）"},"戻り値":{"name":"実行ファイル名"}}
+func pythonCommand() string {
+	if p := os.Getenv("OLL_PYTHON"); p != "" {
+		return p
+	}
+	return "python3"
+}
+
+// {"責務":{"runTrainer":"学習の本体を Python で動かし、進捗を Core へ送って結果を返す"},
+//
+//	"処理":["入力の JSON に op を足して、Python の引数にする","標準出力の EVENT 行は進捗として送り、RESULT 行を結果にする",
+//	  "終了の誤りは、入力の誤り（ValueError）と、それ以外の失敗に分けて返す"],
+//	"引数":{"ctx":"期限と取消し","op":"動作名","input":"入力の JSON（オブジェクト）"},
+//	"戻り値":{"output":"Python の結果（JSON）"},
+//	"エラー":{"*modsdk.CodedError":"入力の誤り（INVALID_INPUT）・Python が無い（PYTHON_UNAVAILABLE）・学習の失敗（TRAIN_FAILED）"}}
+func runTrainer(ctx context.Context, op string, input json.RawMessage) (json.RawMessage, error) {
+	var req map[string]any
+	if err := json.Unmarshal(input, &req); err != nil || req == nil {
+		return nil, &modsdk.CodedError{Code: "INVALID_INPUT", Message: "入力は JSON のオブジェクトで渡してください"}
+	}
+	req["op"] = op
+	payload, err := json.Marshal(req)
+	if err != nil {
+		return nil, &modsdk.CodedError{Code: "INVALID_INPUT", Message: "入力を JSON にできません"}
+	}
+	cmd := exec.CommandContext(ctx, pythonCommand(), "-c", trainerSource, string(payload))
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, err
+	}
+	if err := cmd.Start(); err != nil {
+		return nil, &modsdk.CodedError{Code: "PYTHON_UNAVAILABLE",
+			Message: "Python を起動できません（tools/setup_train_env.sh で PyTorch を入れてください）: " + err.Error()}
+	}
+	result := relayLines(ctx, stdout)
+	waitErr := cmd.Wait()
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	if waitErr != nil {
+		msg := lastLine(stderr.String())
+		if strings.HasPrefix(msg, "ValueError:") {
+			return nil, &modsdk.CodedError{Code: "INVALID_INPUT", Message: strings.TrimSpace(strings.TrimPrefix(msg, "ValueError:"))}
+		}
+		if msg == "" {
+			msg = waitErr.Error()
+		}
+		return nil, &modsdk.CodedError{Code: "TRAIN_FAILED", Message: msg}
+	}
+	if result == "" {
+		return nil, &modsdk.CodedError{Code: "TRAIN_FAILED", Message: "学習の結果が出ませんでした"}
+	}
+	return json.RawMessage(result), nil
+}
+
+// {"責務":{"relayLines":"Python の標準出力を読み、EVENT 行は進捗として送り、RESULT 行を返す"},
+//
+//	"処理":["EVENT: の行は name と data に分けて Core へ送る（送れなくても続ける）","RESULT: の行を結果として覚える"],
+//	"引数":{"ctx":"期限と取消し","r":"Python の標準出力"},"戻り値":{"result":"RESULT 行の JSON（無ければ空）"}}
+func relayLines(ctx context.Context, r io.Reader) string {
+	var result string
+	sc := bufio.NewScanner(r)
+	sc.Buffer(make([]byte, 64*1024), 16*1024*1024)
+	for sc.Scan() {
+		line := sc.Text()
+		switch {
+		case strings.HasPrefix(line, "EVENT: "):
+			var ev struct {
+				Name string          `json:"name"`
+				Data json.RawMessage `json:"data"`
+			}
+			if err := json.Unmarshal([]byte(strings.TrimPrefix(line, "EVENT: ")), &ev); err == nil && ev.Name != "" {
+				_ = modsdk.Emit(ctx, ev.Name, ev.Data)
+			}
+		case strings.HasPrefix(line, "RESULT: "):
+			result = strings.TrimPrefix(line, "RESULT: ")
+		}
+	}
+	return result
+}
+
+// {"責務":{"lastLine":"標準エラーの最後の行（誤りの理由）を取り出す"},
+//
+//	"引数":{"s":"標準エラーの全文"},"戻り値":{"line":"空でない最後の行（無ければ空）"}}
+func lastLine(s string) string {
+	lines := strings.Split(strings.TrimSpace(s), "\n")
+	return strings.TrimSpace(lines[len(lines)-1])
+}

@@ -1,0 +1,54 @@
+# 最初の言語モデル学習（Transformer・LSTM）
+
+> 目的: テキストから小さな言語モデルを学習し、成果物を作り、続きを生成・評価できる最初の経路を定める。
+> 状態: 実装済み（v0.1.0 の参照MOD。GPU の実機は未確認）
+> 最終確認日: 2026-12-06
+
+## 要約
+
+公式の学習MOD `official.train` を追加した。テキスト（UTF-8）から、decoder-only の Transformer または LSTM を学習し、設定・重み・学習の記録を1つのフォルダに残す。同じ成果物から続きを生成し、検証データの損失と複雑さ（perplexity）を出せる。計算は PyTorch（`trainer.py`）が行い、MOD は進捗の中継と誤りの符号づけを行う。GPU があれば cuda、無ければ cpu で動く。
+
+## 範囲
+
+- 含む: 文字（バイト）単位の語彙、Transformer（因果マスク付き）、LSTM、AdamW による学習、検証データでの評価、生成（温度・乱数の種）。
+- 含まない: BPE などの語彙の学習、LoRA、微調整、大規模な事前学習、GGUF などへの書き出し、評価の指標の拡張（トークン数）。これらは後の単位。
+
+## 決めたこと
+
+- 語彙はバイト（0〜255）にする。語彙の学習を要らなくし、どの言語のテキストも扱えるようにするため。
+- 計算は PyTorch に任せ、MOD は Go のまま残す。Go の MOD は `trainer.py` を実行ファイルに埋め込み、配布先で別ファイルを要らなくする。
+- Python は `OLL_PYTHON` で指定でき、既定は `python3`。
+- 学習の損失が有限にならない時は、学習を止めて `lr` を下げるよう知らせる。
+- 乱数は種（`seed`）で固定し、同じ入力から同じ重みが出るようにする（同じ計算装置の範囲）。
+
+## 動作と入出力
+
+| 動作（capability） | 入力 | 出力 |
+| --- | --- | --- |
+| `train`（`model.language.train`） | `dataset`（テキストのパス）、`out_dir`、設定（`arch`・`d_model`・`n_layer`・`n_head`・`context`・`steps`・`batch_size`・`lr`・`seed`・`valid_fraction`・`log_every`・`device`） | 検証の損失・perplexity・学習の記録 |
+| `generate`（`model.language.generate`） | `model_dir`、`prompt`、`max_new_tokens`、`temperature`、`seed`、`device` | `text`（プロンプトを含む全体）、`continuation` |
+| `evaluate`（`model.language.evaluate`） | `model_dir`、`dataset`、`device` | `loss`、`perplexity`、`bytes` |
+
+進捗は `progress` の Core イベントとして届く（学習の step と損失）。
+
+## 成果物のフォルダ
+
+- `config.json`: 形式（`open-llm-learner.language-model` 版 1）、語彙（`byte`・256）、設定。
+- `model.pt`: 重み（`state_dict`。読込みは `weights_only`）。
+- `train_log.json`: 損失の推移、検証の損失、PyTorch の版、データの大きさ、パラメータ数。
+
+## 権限
+
+`host.filesystem.read`（学習データ）と `host.filesystem.write`（成果物のフォルダ）を宣言する。
+
+## 試験
+
+- Go（`core/cmd/mods/train/main_test.go`）: Transformer と LSTM の学習と成果物、生成の続き、入力の誤り（INVALID_INPUT）、オブジェクトでない入力の拒否。PyTorch が無い環境では飛ばす。
+- 手動: 小さなテキストで両方の構造を学習し、損失が下がること、生成と評価が通ることを確かめた（CPU）。
+
+## 制限と残件
+
+- GPU での動作は、この環境（GPU なし）では確かめていない。`tools/setup_train_env.sh` が GPU の有無で版を選ぶ。
+- 語彙はバイトのため、系列は文字より長くなる。大きなモデルや長い文脈には向かない。
+- 学習の再開（途中のチェックポイント）は未実装。
+- 公式の Model Recipe や Dataset Contract との接続は後の単位（この単位では、設定を直接渡す）。
