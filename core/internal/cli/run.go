@@ -196,15 +196,25 @@ func ListRunsFiltered(projectDir, id string, f RunFilter, stdout io.Writer) erro
 		fmt.Fprintln(stdout, "記録はありません")
 		return nil
 	}
-	fmt.Fprintf(stdout, "%-22s %-6s %-10s %-12s %s\n", "識別子", "種類", "状態", "入口", "開始（UTC）")
+	fmt.Fprintf(stdout, "%-22s %-6s %-10s %-12s %-10s %-10s %s\n", "識別子", "種類", "状態", "入口", "タスク", "段階", "開始（UTC）")
 	for _, r := range shown {
 		kind := r.Kind
 		if kind == "" {
 			kind = project.KindFlow
 		}
-		fmt.Fprintf(stdout, "%-22s %-6s %-10s %-12s %s\n", r.ID, kind, r.Status, r.Entry, r.StartedAt.Format("2006-01-02 15:04:05"))
+		fmt.Fprintf(stdout, "%-22s %-6s %-10s %-12s %-10s %-10s %s\n", r.ID, kind, r.Status, r.Entry, dashIfEmpty(r.Task), dashIfEmpty(r.Stage), r.StartedAt.Format("2006-01-02 15:04:05"))
 	}
 	return nil
+}
+
+// {"責務":{"dashIfEmpty":"表の空の欄を「-」で示す"},
+//
+//	"引数":{"s":"表に出す語（空可）"},"戻り値":{"text":"空なら「-」、そうでなければ語そのもの"}}
+func dashIfEmpty(s string) string {
+	if s == "" {
+		return "-"
+	}
+	return s
 }
 
 // {"責務":{"ParseRunsArgs":"oll runs の引数を読み、Projectのフォルダ・識別子・絞り込み条件にする"},
