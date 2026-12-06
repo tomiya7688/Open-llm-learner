@@ -52,4 +52,4 @@ PR は、次の4つがそろった時だけ作成し、main へマージしま�
 ## 関連
 
 - [設計書ルール](../.claude/cloud-rules/DESIGN_DOCS_RULES.md)
-- [ベンチマーク（v1 ドラフト）](benchmark-v1-draft.md)（`oll bench-table` は、この手順で PR にした）
+- [ベンチマーク（v1 ドラフト）](benchmark-v1-draft.md)（`oll bench-table` の仕様）

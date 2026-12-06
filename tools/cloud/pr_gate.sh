@@ -74,7 +74,7 @@ RES=$(gh api --paginate "repos/$REPO/commits/$SHA/check-runs" --jq '.check_runs[
 echo "check: $RES"
 
 # 7. CodeRabbit の結果を確認する。今の SHA に対するレビュー（reviews の commit_id）だけを数える。
-#    10分を上限に待ち、来なければ「未着」と記録する。未着では、利用者が OLL_ALLOW_CODERABBIT_MISSING=1 を付けない限りマージしない。
+#    10分を上限に待ち、来なければ「未着」と記録して進める（cloud-review の手順）。
 CR="未着"
 for _ in $(seq 1 60); do
   N=$(gh api --paginate "repos/$REPO/pulls/$PR/reviews" --jq '.[] | select(.user.login=="coderabbitai[bot]" and .commit_id=="'"$SHA"'") | .id' | wc -l)
