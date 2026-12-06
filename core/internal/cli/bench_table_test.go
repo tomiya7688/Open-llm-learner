@@ -97,3 +97,13 @@ func TestDisambiguateHeadersDeepSameNames(t *testing.T) {
 		t.Fatalf("列名が重なっています: %v", got)
 	}
 }
+
+// {"責務":{"TestBenchTableRejectsSameFileTwice":"同じ結果ファイルを2回指定すると、絶対パスを出す前に拒否することを確かめる"},
+//
+//	"引数":{"t":"テストの状態"}}
+func TestBenchTableRejectsSameFileTwice(t *testing.T) {
+	err := BenchTable([]string{"/work/runs/a.json", "/work/runs/a.json"}, &bytes.Buffer{})
+	if err == nil || strings.Contains(err.Error(), "/work") {
+		t.Fatalf("同じファイルの2回指定を拒否していません、または絶対パスが出ています: %v", err)
+	}
+}

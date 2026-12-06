@@ -57,6 +57,14 @@ func BenchTable(paths []string, stdout io.Writer) error {
 	if len(paths) < 2 {
 		return fmt.Errorf("比べる結果ファイルを2つ以上指定してください")
 	}
+	seen := map[string]bool{}
+	for _, p := range paths {
+		key := filepath.Clean(p)
+		if seen[key] {
+			return fmt.Errorf("同じ結果ファイルを2回指定しています（%s）", filepath.Base(p))
+		}
+		seen[key] = true
+	}
 	reports := make([]bench.Report, 0, len(paths))
 	headers := []string{"問題"}
 	for _, p := range paths {
@@ -130,7 +138,12 @@ func disambiguateHeaders(headers []string, paths []string) []string {
 //	"引数":{"p":"結果ファイルのパス","depth":"ファイル名を含めた段数（1ならファイル名だけ）"},
 //	"戻り値":{"string":"末尾の名前（区切りは /）"}}
 func relativeSuffix(p string, depth int) string {
-	parts := strings.Split(filepath.ToSlash(filepath.Clean(p)), "/")
+	parts := []string{}
+	for _, part := range strings.Split(filepath.ToSlash(filepath.Clean(p)), "/") {
+		if part != "" {
+			parts = append(parts, part)
+		}
+	}
 	if depth > len(parts) {
 		depth = len(parts)
 	}
