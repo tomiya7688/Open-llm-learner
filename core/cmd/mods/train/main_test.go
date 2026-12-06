@@ -225,3 +225,42 @@ func TestResumeRejectsOtherStructure(t *testing.T) {
 		t.Fatalf("INVALID_INPUT が返るはず: %v", err)
 	}
 }
+
+// 学習条件（lr）が違うチェックポイントからは再開しないことを確かめる
+func TestResumeRejectsOtherLearningRate(t *testing.T) {
+	requireTorch(t)
+	data := writeCorpus(t)
+	dir := filepath.Join(t.TempDir(), "model")
+	first, _ := json.Marshal(map[string]any{"dataset": data, "out_dir": dir, "d_model": 16, "n_head": 2,
+		"n_layer": 1, "context": 16, "batch_size": 4, "steps": 20, "checkpoint_every": 10, "lr": 0.003, "device": "cpu"})
+	if _, err := runTrainer(context.Background(), "train", first); err != nil {
+		t.Fatalf("学習に失敗: %v", err)
+	}
+	other, _ := json.Marshal(map[string]any{"dataset": data, "out_dir": dir, "d_model": 16, "n_head": 2,
+		"n_layer": 1, "context": 16, "batch_size": 4, "steps": 40, "resume": true, "lr": 0.001, "device": "cpu"})
+	_, err := runTrainer(context.Background(), "train", other)
+	var coded *modsdk.CodedError
+	if !errors.As(err, &coded) || coded.Code != "INVALID_INPUT" {
+		t.Fatalf("lr の違うチェックポイントは INVALID_INPUT になるはず: %v", err)
+	}
+}
+
+// 新しく学習した時は前のチェックポイントが消え、再開しても混ざらないことを確かめる
+func TestFreshRunRemovesStaleCheckpoint(t *testing.T) {
+	requireTorch(t)
+	data := writeCorpus(t)
+	dir := filepath.Join(t.TempDir(), "model")
+	first, _ := json.Marshal(map[string]any{"dataset": data, "out_dir": dir, "d_model": 16, "n_head": 2,
+		"n_layer": 1, "context": 16, "batch_size": 4, "steps": 20, "checkpoint_every": 10, "device": "cpu"})
+	if _, err := runTrainer(context.Background(), "train", first); err != nil {
+		t.Fatalf("学習に失敗: %v", err)
+	}
+	fresh, _ := json.Marshal(map[string]any{"dataset": data, "out_dir": dir, "d_model": 16, "n_head": 2,
+		"n_layer": 1, "context": 16, "batch_size": 4, "steps": 5, "device": "cpu"})
+	if _, err := runTrainer(context.Background(), "train", fresh); err != nil {
+		t.Fatalf("新規の学習に失敗: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "checkpoint.pt")); !os.IsNotExist(err) {
+		t.Fatalf("新規の学習で checkpoint.pt が消えるはず: %v", err)
+	}
+}

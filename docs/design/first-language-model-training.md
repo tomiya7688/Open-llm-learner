@@ -23,7 +23,7 @@
 - 誤りの符号: 利用者が直せる入力の誤りは `INVALID_INPUT`、Python が起動できない時と PyTorch が無い時は `PYTHON_UNAVAILABLE`（セットアップの案内つき）、学習中の失敗は `TRAIN_FAILED`。
 - 乱数は種（`seed`）で固定し、同じ入力から同じ重みが出るようにする（同じ計算装置の範囲）。
 - 学習の窓は、正解の末尾が最後の語彙まで届くように取る（末尾の1バイトを捨てない）。
-- 再開（`resume: true`）は、同じ out_dir の `checkpoint.pt` から続ける。構造（arch・次元・層・頭・文脈・学習データの大きさ）が違えば入力の誤りとして止める。乱数とオプティマイザの状態も戻すため、一度に学習した結果と一致する（CPU で確かめた）。
+- 再開（`resume: true`）は、同じ out_dir の `checkpoint.pt` から続ける。構造（arch・次元・層・頭・文脈）と学習条件（seed・lr・batch_size）、学習データの大きさが違えば入力の誤りとして止める。steps は延ばして再開できる。チェックポイントが無ければ、最初から学習し、その旨を `resume` の出来事で知らせる。新しく学習（`resume: false`）する時は、前の `checkpoint.pt` を消し、古い状態が混ざらないようにする。乱数とオプティマイザの状態も戻すため、一度に学習した結果と一致する（CPU で確かめた）。
 
 ## 動作と入出力
 
@@ -48,7 +48,7 @@
 
 ## 試験
 
-- Go（`core/cmd/mods/train/main_test.go`）: Transformer と LSTM の学習と成果物、生成の続き、長い prompt（300KB）、入力の誤り（INVALID_INPUT・型の誤りを含む）、オブジェクトでない入力の拒否、Python が無い時の PYTHON_UNAVAILABLE、再開が一度の学習と一致すること、構造の違う再開の拒否。学習の試験は PyTorch が無い環境では飛ばす（PYTHON_UNAVAILABLE の試験は飛ばさない）。
+- Go（`core/cmd/mods/train/main_test.go`）: Transformer と LSTM の学習と成果物、生成の続き、長い prompt（300KB）、入力の誤り（INVALID_INPUT・型の誤りを含む）、オブジェクトでない入力の拒否、Python が無い時の PYTHON_UNAVAILABLE、再開が一度の学習と一致すること、構造の違う再開の拒否、lr の違う再開の拒否、新規の学習で古い checkpoint.pt が消えること。学習の試験は PyTorch が無い環境では飛ばす（PYTHON_UNAVAILABLE の試験は飛ばさない）。
 - 手動: 小さなテキストで両方の構造を学習し、損失が下がること、生成と評価が通ることを確かめた（CPU）。
 
 ## 制限と残件

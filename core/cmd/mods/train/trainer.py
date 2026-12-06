@@ -224,11 +224,14 @@ def evaluate_loss(model, tokens, ctx, size, device):
     return total / count
 
 
-# {"責務":{"arch_signature":"チェックポイントが同じ構造の学習のものか確かめる為の、構造の要約を作る"},
-#  "引数":{"cfg":"設定","train_bytes":"学習データの大きさ"},"戻り値":{"sig":"構造の要約（辞書）"}}
+# {"責務":{"arch_signature":"チェックポイントが同じ学習の途中のものか確かめる為の、構造と学習条件の要約を作る"},
+#  "処理":["構造（arch・次元・層・頭・文脈）と、結果を変える学習条件（seed・lr・batch_size）・データの大きさを入れる",
+#    "steps は入れない（途中で延ばして再開できるようにする）"],
+#  "引数":{"cfg":"設定","train_bytes":"学習データの大きさ"},"戻り値":{"sig":"要約（辞書）"}}
 def arch_signature(cfg, train_bytes):
     return {"arch": cfg["arch"], "d_model": cfg["d_model"], "n_layer": cfg["n_layer"],
-            "n_head": cfg["n_head"], "context": cfg["context"], "train_bytes": train_bytes}
+            "n_head": cfg["n_head"], "context": cfg["context"], "seed": cfg["seed"], "lr": cfg["lr"],
+            "batch_size": cfg["batch_size"], "train_bytes": train_bytes}
 
 
 # {"責務":{"save_checkpoint":"学習の途中の状態を一時ファイル経由で保存する（途中で壊れないように置き換える）"},
@@ -265,6 +268,11 @@ def train(req):
     os.makedirs(out_dir, exist_ok=True)
     ckpt_path = os.path.join(out_dir, "checkpoint.pt")
     sig = arch_signature(cfg, len(train_tokens))
+    if not cfg["resume"] and os.path.exists(ckpt_path):
+        # 新しく学習する時は、前の学習の途中の状態を残さない（後で再開した時に混ざらないように）
+        os.remove(ckpt_path)
+    if cfg["resume"] and not os.path.exists(ckpt_path):
+        emit("resume", {"from_step": 0, "steps": cfg["steps"], "note": "チェックポイントが無いため、最初から学習します"})
     if cfg["resume"] and os.path.exists(ckpt_path):
         ckpt = torch.load(ckpt_path, map_location=device, weights_only=True)
         if ckpt.get("signature") != sig:
