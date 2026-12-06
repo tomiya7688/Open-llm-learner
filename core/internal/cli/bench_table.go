@@ -114,7 +114,7 @@ func disambiguateHeaders(headers []string, paths []string) []string {
 			continue
 		}
 		seen[name]++
-		out[i+1] = mdEscape(name) + "#" + strconv.Itoa(seen[name])
+		out[i+1] = name + "#" + strconv.Itoa(seen[name])
 	}
 	return out
 }

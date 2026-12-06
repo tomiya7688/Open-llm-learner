@@ -95,3 +95,14 @@ func TestBenchTableRejectsSameFileTwice(t *testing.T) {
 		t.Fatalf("同じファイルの2回指定を拒否していません、または絶対パスが出ています: %v", err)
 	}
 }
+
+// {"責務":{"TestDisambiguateHeadersKeepsEscapeOnce":"| を含む同名の列を、エスケープを二重にせず区別することを確かめる"},
+//
+//	"引数":{"t":"テストの状態"}}
+func TestDisambiguateHeadersKeepsEscapeOnce(t *testing.T) {
+	headers := []string{"問題", `a\|b.json`, `a\|b.json`}
+	got := disambiguateHeaders(headers, []string{"x/a|b.json", "y/a|b.json"})
+	if got[1] != `a\|b.json#1` || got[2] != `a\|b.json#2` {
+		t.Fatalf("エスケープの扱いが違います: %v", got)
+	}
+}
