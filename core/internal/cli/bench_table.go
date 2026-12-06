@@ -65,14 +65,28 @@ func BenchTable(paths []string, stdout io.Writer) error {
 			return err
 		}
 		reports = append(reports, r)
-		headers = append(headers, filepath.Base(p))
+		headers = append(headers, mdEscape(filepath.Base(p)))
+	}
+	// 問題集が違う結果は、同じ表に並べても比べられないので注意を出す（bench-compare と同じ扱い）
+	for _, r := range reports[1:] {
+		if r.Suite != reports[0].Suite {
+			fmt.Fprintf(stdout, "注意: 問題集が違います（%s と %s）\n\n", reports[0].Suite, r.Suite)
+			break
+		}
 	}
 	ids, cells, totals := BenchTableRows(reports)
 	fmt.Fprintf(stdout, "| %s |\n", strings.Join(headers, " | "))
 	fmt.Fprintf(stdout, "|%s|\n", strings.Repeat(" --- |", len(headers)))
 	fmt.Fprintf(stdout, "| 合計 | %s |\n", strings.Join(totals, " | "))
 	for _, id := range ids {
-		fmt.Fprintf(stdout, "| %s | %s |\n", id, strings.Join(cells[id], " | "))
+		fmt.Fprintf(stdout, "| %s | %s |\n", mdEscape(id), strings.Join(cells[id], " | "))
 	}
 	return nil
+}
+
+// {"責務":{"mdEscape":"Markdown の表の区切りになる | を、表が崩れないように逃がす"},
+//
+//	"引数":{"s":"表に入れる文字列"},"戻り値":{"string":"| を \\| に置いた文字列"}}
+func mdEscape(s string) string {
+	return strings.ReplaceAll(s, "|", "\\|")
 }
