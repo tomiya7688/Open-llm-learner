@@ -39,6 +39,15 @@ func ParseBenchArgs(args []string, stderr io.Writer) (BenchOptions, error) {
 	fs.SetOutput(stderr)
 	var suites []string
 	fs.Func("suite", "ベンチマーク定義のファイル（必須。繰り返して複数指定すると、順に実行する）", func(v string) error {
+		// 空の指定や同じ定義の重複は、実行前に拒否する。
+		if v == "" {
+			return fmt.Errorf("--suite には定義ファイルの場所を指定してください")
+		}
+		for _, s := range suites {
+			if s == v {
+				return fmt.Errorf("--suite %s が重複しています", v)
+			}
+		}
 		suites = append(suites, v)
 		return nil
 	})
@@ -61,11 +70,12 @@ func ParseBenchArgs(args []string, stderr io.Writer) (BenchOptions, error) {
 
 // {"責務":{"RunBench":"定義の問題を能力で解かせて採点し、結果を results/benchmarks に保存して概要を表示する"},
 //
-//	"処理":["定義を読んで検査する","Projectを開き、MODを準備する","能力が束縛されているかを確かめる",
-//	  "全問題を実行して採点する（不合格は結果として記録し、失敗にはしない）","結果を保存し、合格数と保存先を表示する"],
+//	"処理":["全定義を読んで検査する","Projectを開き、MODを準備する","能力が束縛されているかを確かめる",
+//	  "定義を順に実行する（制限時間を過ぎていれば、次の定義を実行せずに止まる）",
+//	  "定義ごとに採点し、結果を保存して合格数と保存先を表示する","定義が複数なら全体の合計を表示する"],
 //	"引数":{"opts":"指定","stdout":"概要の出力先"},
-//	"戻り値":{"err":"定義・Project・束縛・保存の失敗（個々の問題の不合格は含まない）"},
-//	"副作用":"results/benchmarks に JSON を1つ作る"}
+//	"戻り値":{"err":"定義・Project・束縛・保存・制限時間切れの失敗（個々の問題の不合格は含まない）"},
+//	"副作用":"定義の数だけ results/benchmarks に JSON を作り、それぞれ runs/ に実行記録を残す"}
 func RunBench(opts BenchOptions, stdout io.Writer) error {
 	// 先に全ての定義を読んで検査する（1つでも誤りがあれば、何も解かせずに止まる）。
 	suites := make([]bench.Suite, 0, len(opts.SuitePaths))
@@ -75,6 +85,14 @@ func RunBench(opts BenchOptions, stdout io.Writer) error {
 			return fmt.Errorf("%s: %w", path, err)
 		}
 		suites = append(suites, s)
+	}
+	// 同じ id の定義は結果ファイルの名前が重なるため、実行前に拒否する。
+	seenIDs := map[string]bool{}
+	for _, s := range suites {
+		if seenIDs[s.ID] {
+			return fmt.Errorf("定義 id %q が重複しています（同じ定義を2回指定していないか確かめてください）", s.ID)
+		}
+		seenIDs[s.ID] = true
 	}
 	p, h, err := openHost(opts.ProjectDir, opts.UserMods, opts.OfficialMods)
 	if err != nil {
@@ -88,12 +106,20 @@ func RunBench(opts BenchOptions, stdout io.Writer) error {
 	defer cancel()
 	totalPassed, totalCount := 0, 0
 	for _, s := range suites {
+		// 制限時間は全定義で共有する。過ぎていれば、残りの定義は解かせずに止まる（不合格として記録しない）。
+		if err := ctx.Err(); err != nil {
+			return fmt.Errorf("制限時間を過ぎたため、定義 %s 以降を実行しませんでした: %w", s.ID, err)
+		}
 		r := bench.Run(ctx, hostInvoker{h}, s, opts.Capability)
 		path, err := bench.WriteReport(filepath.Join(p.Dir, "results", "benchmarks"), r)
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(stdout, "%s: 合格 %d / %d\n", s.ID, r.Passed, r.Total)
+		if len(suites) > 1 {
+			fmt.Fprintf(stdout, "%s: 合格 %d / %d\n", s.ID, r.Passed, r.Total)
+		} else {
+			fmt.Fprintf(stdout, "合格 %d / %d\n", r.Passed, r.Total)
+		}
 		for _, c := range r.Cases {
 			if !c.Passed {
 				fmt.Fprintf(stdout, "  不合格: %s（%s）\n", c.ID, c.Reason)

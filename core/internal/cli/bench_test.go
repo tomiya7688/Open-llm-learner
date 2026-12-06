@@ -204,3 +204,16 @@ func TestRunBenchRunsSeveralSuites(t *testing.T) {
 		t.Fatalf("表示が違います:\n%s", out.String())
 	}
 }
+
+// {"責務":{"TestParseBenchArgsRejectsEmptyAndDuplicateSuite":"空の --suite と同じ定義の重複を実行前に拒否することを確かめる"},
+//
+//	"引数":{"t":"テストの状態"},
+//	"補足":"空の指定と重複は、読込みより前にエラーにする"}
+func TestParseBenchArgsRejectsEmptyAndDuplicateSuite(t *testing.T) {
+	if _, err := ParseBenchArgs([]string{"--suite", "", "./proj"}, &bytes.Buffer{}); err == nil {
+		t.Fatal("空の --suite を拒否していません")
+	}
+	if _, err := ParseBenchArgs([]string{"--suite", "a.json", "--suite", "a.json", "./proj"}, &bytes.Buffer{}); err == nil {
+		t.Fatal("同じ --suite の重複を拒否していません")
+	}
+}
