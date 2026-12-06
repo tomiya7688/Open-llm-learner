@@ -43,7 +43,12 @@ func recordMods(r *bench.Report, p *project.Project, bindMod, judgeMod string, u
 //	"補足":"要約が無い MOD は、途中結果の再開でも中身の変化を確かめられない（設計書 ベンチ v1 草案 を参照）"}
 func digestNotices(p *project.Project, m resumeMods) []string {
 	var lines []string
-	lines = append(lines, modNotice(p, "MOD", m.Mod, m.Digest)...)
+	label := "MOD"
+	if m.UsesJudge && m.JudgeMod == m.Mod {
+		// 答えと判定が同じ MOD なら、1行で両方に使われることを示す
+		label = "MOD（答えと判定）"
+	}
+	lines = append(lines, modNotice(p, label, m.Mod, m.Digest)...)
 	if m.UsesJudge && m.JudgeMod != m.Mod {
 		lines = append(lines, modNotice(p, "判定の MOD", m.JudgeMod, m.JudgeDigest)...)
 	}

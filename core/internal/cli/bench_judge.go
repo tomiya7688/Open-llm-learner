@@ -53,7 +53,7 @@ func ModWarnings(a, b bench.Report) []string {
 
 // {"責務":{"resumeMods":"再開の確認に使う、今の MOD と判定の MOD（id と digest）をまとめる"},
 //
-//	"引数":{"Mod":"今の MOD の id","Digest":"今の MOD の要約","JudgeMod":"今の判定の MOD の id","JudgeDigest":"今の判定の MOD の要約","UsesJudge":"判定を使うか"}}
+//	"フィールド":{"Mod":"今の MOD の id","Digest":"今の MOD の要約","JudgeMod":"今の判定の MOD の id","JudgeDigest":"今の判定の MOD の要約","UsesJudge":"判定を使うか"}}
 type resumeMods struct {
 	Mod         string
 	Digest      string

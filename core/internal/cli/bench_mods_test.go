@@ -1,8 +1,12 @@
 package cli
 
 import (
+	"bytes"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/tomiya7688/open-llm-learner/core/internal/bench"
 	"github.com/tomiya7688/open-llm-learner/core/internal/project"
@@ -108,8 +112,8 @@ func TestDigestNoticeForUnregisteredMod(t *testing.T) {
 	}
 	// 答えと判定が同じ MOD なら、注意は1行だけ
 	same := digestNotices(p, resumeMods{Mod: "ans", Digest: "", UsesJudge: true, JudgeMod: "ans", JudgeDigest: ""})
-	if len(same) != 1 {
-		t.Fatalf("同じ MOD の注意が重複しています: %v", same)
+	if len(same) != 1 || !strings.Contains(same[0], "MOD（答えと判定） ans") || !strings.Contains(same[0], "要約（digest）が宣言されていない") {
+		t.Fatalf("同じ MOD の注意が重複しているか、表示が違います: %v", same)
 	}
 }
 
@@ -124,5 +128,91 @@ func TestAnyHasJudgeCase(t *testing.T) {
 	}
 	if !anyHasJudgeCase([]bench.Suite{plain, judged}) {
 		t.Fatal("judge の問題を含む定義を見落としています")
+	}
+}
+
+// {"責務":{"TestRunBenchRecordsModDigestAndNotice":"実際に RunBench を動かし、要約が無い時は注意を出し、要約を宣言すると注意が消えて結果に要約が入ることを確かめる"},
+//
+//	"処理":["要約の無い MOD で1回実行し、注意が出て結果の要約が空であることを見る","project.json に要約を宣言して再度実行し、注意が無く結果に要約が入ることを見る"],
+//	"引数":{"t":"テストの状態"}}
+func TestRunBenchRecordsModDigestAndNotice(t *testing.T) {
+	if testing.Short() {
+		t.Skip("MODのビルドを伴うため -short では飛ばす")
+	}
+	srv := fakeChat(t, "答えは2です")
+	p, err := project.Create(filepath.Join(t.TempDir(), "proj"), "bench-digest", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	modsDir := filepath.Join(p.Dir, "packages", "mods")
+	if err := os.MkdirAll(modsDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	buildMod(t, modsDir, "official.llm", "llm", "llm-mod")
+	p.Capabilities = map[string]project.Binding{"llm.chat": {Mod: "official.llm", Action: "chat",
+		Defaults: map[string]any{"endpoint": srv.URL}}}
+	p.Mods = []project.ModRef{{ID: "official.llm", Version: "0.1.0", Permissions: []string{"host.network"}}}
+	if err := p.Save(); err != nil {
+		t.Fatal(err)
+	}
+	suite := filepath.Join(t.TempDir(), "suite.json")
+	if err := os.WriteFile(suite, []byte(cliSuite), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	opts := BenchOptions{ProjectDir: p.Dir, SuitePaths: []string{suite}, Capability: "llm.chat", Timeout: time.Minute}
+
+	// 1回目: 要約を宣言していないので注意が出て、結果の要約は空
+	var first bytes.Buffer
+	if err := RunBench(opts, &first); err != nil {
+		t.Fatalf("RunBench（要約なし）: %v", err)
+	}
+	if !strings.Contains(first.String(), "要約（digest）が宣言されていない") {
+		t.Fatalf("要約が無いのに注意が出ていません: %s", first.String())
+	}
+	saved1, err := filepath.Glob(filepath.Join(p.Dir, "results", "benchmarks", "smoke-*.json"))
+	if err != nil || len(saved1) != 1 {
+		t.Fatalf("1回目の保存結果 = %v (%v)", saved1, err)
+	}
+	r1, err := LoadBenchReport(saved1[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r1.Mod != "official.llm" || r1.ModVersion != "0.1.0" || r1.ModDigest != "" {
+		t.Fatalf("1回目の記録が違います: mod=%q version=%q digest=%q", r1.Mod, r1.ModVersion, r1.ModDigest)
+	}
+
+	// 2回目: 要約を宣言すると、注意は出ず、結果に要約が入る
+	// 宣言する要約は、MOD のフォルダの実際の要約と一致している必要がある
+	want, err := project.PackageDigest(filepath.Join(modsDir, "official.llm"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Mods[0].Digest = want
+	if err := p.Save(); err != nil {
+		t.Fatal(err)
+	}
+	var second bytes.Buffer
+	if err := RunBench(opts, &second); err != nil {
+		t.Fatalf("RunBench（要約あり）: %v", err)
+	}
+	if strings.Contains(second.String(), "注意:") {
+		t.Fatalf("要約を宣言したのに注意が出ています: %s", second.String())
+	}
+	all, err := filepath.Glob(filepath.Join(p.Dir, "results", "benchmarks", "smoke-*.json"))
+	if err != nil || len(all) != 2 {
+		t.Fatalf("2回目の後の保存結果 = %v (%v)", all, err)
+	}
+	found := false
+	for _, f := range all {
+		r, err := LoadBenchReport(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r.ModDigest == want {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("要約を宣言した後の結果に、要約 %s が入っていません", want)
 	}
 }
