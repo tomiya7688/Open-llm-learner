@@ -127,3 +127,31 @@ func TestListRunsLimitKeepsNewest(t *testing.T) {
 		t.Fatalf("limit 無しで全部出ません: %v\n%s", err, out.String())
 	}
 }
+
+// {"責務":{"TestRunsTableShowsTaskAndStage":"oll runs の表に タスク・段階 の列が出て、空の欄は「-」になることを確かめる"},
+//
+//	"処理":["タスクと段階の付いた記録と、付かない記録を作り、表の見出しと欄を見る"]}
+func TestRunsTableShowsTaskAndStage(t *testing.T) {
+	p, err := project.Create(filepath.Join(t.TempDir(), "proj"), "demo", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	if _, err := project.SaveRun(p, project.RunRecord{Kind: project.KindFlow, Entry: "a", Task: "two", Stage: "first", Status: "succeeded", StartedAt: now, FinishedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := project.SaveRun(p, project.RunRecord{Kind: project.KindFlow, Entry: "b", Status: "succeeded", StartedAt: now.Add(time.Second), FinishedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := ListRunsFiltered(p.Dir, "", RunFilter{}, &out); err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if !strings.Contains(lines[0], "タスク") || !strings.Contains(lines[0], "段階") {
+		t.Fatalf("見出しに タスク・段階 がありません: %q", lines[0])
+	}
+	if !strings.Contains(out.String(), "two") || !strings.Contains(out.String(), " - ") {
+		t.Fatalf("タスクと段階の欄が出ていません（空の欄は - のはず）:\n%s", out.String())
+	}
+}
