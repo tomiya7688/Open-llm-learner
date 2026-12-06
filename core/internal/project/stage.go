@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -28,6 +29,9 @@ const (
 	StageSucceeded = "succeeded"
 	StageFailed    = "failed"
 )
+
+// 履歴の名前の後ろ（時刻と番号の部分）の形。ArchiveSave が作る名前に合わせる。
+var historyNamePattern = regexp.MustCompile(`^[0-9]{8}-[0-9]{6}\.[0-9]{3}(-[0-9]+)?\.json$`)
 
 // タスクの識別子に使える文字（ファイル名と保存名になるため、記号は限る）。
 var validTaskID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
@@ -217,6 +221,31 @@ func NewSave(t Task, input map[string]any) Save {
 	return s
 }
 
+// {"責務":{"ListTasks":"タスクの定義（tasks/<id>.task.json）の識別子を並べる"},
+//
+//	"処理":["tasks/ の .task.json を拾う（フォルダは無視）","識別子の名前順に並べる"],
+//	"戻り値":{"ids":"識別子（名前順。フォルダが無ければ空）"},"エラー":{"error":"フォルダを読めない"}}
+func (p *Project) ListTasks() ([]string, error) {
+	entries, err := os.ReadDir(filepath.Join(p.Dir, tasksDir))
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	const suffix = ".task.json"
+	var ids []string
+	for _, e := range entries {
+		name := e.Name()
+		if e.IsDir() || len(name) <= len(suffix) || name[len(name)-len(suffix):] != suffix {
+			continue
+		}
+		ids = append(ids, name[:len(name)-len(suffix)])
+	}
+	sort.Strings(ids)
+	return ids, nil
+}
+
 // {"責務":{"ListSaves":"保存のあるタスクの識別子を並べる"},"戻り値":{"ids":"識別子（名前順）"},"エラー":{"error":"フォルダを読めない"}}
 func (p *Project) ListSaves() ([]string, error) {
 	entries, err := os.ReadDir(filepath.Join(p.Dir, savesDir))
@@ -275,6 +304,39 @@ func (p *Project) ArchiveSave(id string) (string, bool, error) {
 			return "", false, err
 		}
 	}
+}
+
+// {"責務":{"ListSaveHistory":"タスクの前の保存（saves/history/）の名前を、新しい順に並べる"},
+//
+//	"処理":["saves/history/ の <id>-<時刻>.json を拾う（別のタスクの名前は除く）","新しい順（名前の時刻の降順）に並べる"],
+//	"引数":{"id":"タスクの識別子"},"戻り値":{"names":"履歴のファイル名（新しい順。無ければ空）"},
+//	"エラー":{"ErrInvalid":"識別子の形が違う","error":"フォルダを読めない"}}
+func (p *Project) ListSaveHistory(id string) ([]string, error) {
+	if !ValidTaskID(id) {
+		return nil, fmt.Errorf("%w: タスクの識別子 %q は使えません", ErrInvalid, id)
+	}
+	entries, err := os.ReadDir(filepath.Join(p.Dir, savesDir, historyDir))
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	prefix := id + "-"
+	var names []string
+	for _, e := range entries {
+		name := e.Name()
+		if e.IsDir() || !strings.HasPrefix(name, prefix) {
+			continue
+		}
+		// 後ろが「時刻（と番号）.json」の形の時だけ、このタスクの履歴とみなす（別のタスク名との混同を防ぐ）。
+		if !historyNamePattern.MatchString(name[len(prefix):]) {
+			continue
+		}
+		names = append(names, name)
+	}
+	sort.Sort(sort.Reverse(sort.StringSlice(names)))
+	return names, nil
 }
 
 // {"責務":{"DeleteSave":"タスクの保存を消す（再度の実行は新しい保存から始まる）"},

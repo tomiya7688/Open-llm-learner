@@ -427,3 +427,125 @@ func ResetTask(projectDir, id string, stdout io.Writer) error {
 	fmt.Fprintf(stdout, "タスク %s の保存を履歴へ移しました（%s。実行記録は runs/ に残ります）\n", id, filepath.Base(dst))
 	return nil
 }
+
+// {"責務":{"TaskList":"タスクの定義の一覧を表に出す（段階数と、保存の進み具合）"},
+//
+//	"処理":["tasks/ の識別子を並べる（無ければ「タスクはありません」）",
+//	  "定義を読めたら段階数と保存の状態（無し・成功 k/n・失敗あり）を出す。読めなければその誤りを出す"],
+//	"引数":{"projectDir":"Projectのフォルダ","stdout":"出力先"},"エラー":{"error":"Projectを開けない・一覧を読めない"}}
+func TaskList(projectDir string, stdout io.Writer) error {
+	p, err := project.Open(projectDir)
+	if err != nil {
+		return err
+	}
+	ids, err := p.ListTasks()
+	if err != nil {
+		return err
+	}
+	if len(ids) == 0 {
+		fmt.Fprintln(stdout, "タスクはありません")
+		return nil
+	}
+	fmt.Fprintf(stdout, "%-24s %-6s %s\n", "識別子", "段階", "保存")
+	for _, id := range ids {
+		task, err := p.LoadTask(id)
+		if err != nil {
+			fmt.Fprintf(stdout, "%-24s %-6s %s\n", id, "-", "定義の誤り: "+err.Error())
+			continue
+		}
+		save, ok, err := p.LoadSave(id)
+		state := "なし"
+		if err != nil {
+			state = "読めません: " + err.Error()
+		} else if ok {
+			state = saveProgress(save)
+		}
+		fmt.Fprintf(stdout, "%-24s %-6d %s\n", id, len(task.Stages), state)
+	}
+	return nil
+}
+
+// {"責務":{"saveProgress":"保存の進み具合を1行で表す（失敗があれば失敗、無ければ成功の数）"},
+//
+//	"引数":{"save":"保存"},"戻り値":{"text":"表示用の文字列"}}
+func saveProgress(save project.Save) string {
+	succeeded, failed := 0, 0
+	for _, st := range save.Stages {
+		switch st.Status {
+		case project.StageSucceeded:
+			succeeded++
+		case project.StageFailed:
+			failed++
+		}
+	}
+	if failed > 0 {
+		return fmt.Sprintf("失敗あり（成功 %d/%d）", succeeded, len(save.Stages))
+	}
+	return fmt.Sprintf("成功 %d/%d", succeeded, len(save.Stages))
+}
+
+// {"責務":{"TaskHistory":"タスクの前の保存（履歴）の名前を新しい順に表示する（無ければその旨を表示する）"},
+//
+//	"引数":{"projectDir":"Projectのフォルダ","id":"タスクの識別子","stdout":"出力先"},
+//	"エラー":{"error":"Projectを開けない・識別子の形が違う・フォルダを読めない"}}
+func TaskHistory(projectDir, id string, stdout io.Writer) error {
+	p, err := project.Open(projectDir)
+	if err != nil {
+		return err
+	}
+	names, err := p.ListSaveHistory(id)
+	if err != nil {
+		return err
+	}
+	if len(names) == 0 {
+		fmt.Fprintln(stdout, "履歴はありません")
+		return nil
+	}
+	for _, n := range names {
+		fmt.Fprintf(stdout, "saves/history/%s\n", n)
+	}
+	return nil
+}
+
+// {"責務":{"TaskPlan":"タスクを実行した場合の段階の並び（同時に動く段階の組＝波）を、実行せずに表示する"},
+//
+//	"処理":["タスクを読み、保存があればその状態から、無ければ全段階 pending から始める",
+//	  "実行できる段階を波として表示し、その波が全て成功したものとして次の波を求める（実行はしない）",
+//	  "残りが無ければ「実行する段階はありません」と表示する"],
+//	"引数":{"projectDir":"Projectのフォルダ","id":"タスクの識別子","stdout":"出力先"},
+//	"エラー":{"error":"Projectを開けない・定義が読めない・保存が読めない"}}
+func TaskPlan(projectDir, id string, stdout io.Writer) error {
+	p, err := project.Open(projectDir)
+	if err != nil {
+		return err
+	}
+	task, err := p.LoadTask(id)
+	if err != nil {
+		return err
+	}
+	sim, exists, err := p.LoadSave(id)
+	if err != nil {
+		return err
+	}
+	if !exists {
+		sim = project.NewSave(task, map[string]any{})
+	}
+	wave := 0
+	for {
+		batch := readyStages(sim, task)
+		if len(batch) == 0 {
+			break
+		}
+		wave++
+		names := make([]string, 0, len(batch))
+		for _, i := range batch {
+			names = append(names, sim.Stages[i].ID)
+			sim.Stages[i].Status = project.StageSucceeded
+		}
+		fmt.Fprintf(stdout, "波 %d: %s\n", wave, strings.Join(names, ", "))
+	}
+	if wave == 0 {
+		fmt.Fprintln(stdout, "実行する段階はありません（全て成功済み）")
+	}
+	return nil
+}

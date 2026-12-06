@@ -17,6 +17,9 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  oll bench --suite 定義.json [--capability llm.chat] [--user-mods DIR] [--official-mods DIR] <projectフォルダ>")
 	fmt.Fprintln(os.Stderr, "  oll check <projectフォルダ>   （全ての入口の Flow を検査する）")
 	fmt.Fprintln(os.Stderr, "  oll runs [--task ID] [--stage 名前] <projectフォルダ> [実行の識別子]   （実行記録の一覧、または1件のJSON）")
+	fmt.Fprintln(os.Stderr, "  oll task list <projectフォルダ>")
+	fmt.Fprintln(os.Stderr, "  oll task plan <projectフォルダ> <タスクID>   （実行せずに、同時に動く段階の波を表示）")
+	fmt.Fprintln(os.Stderr, "  oll task history <projectフォルダ> <タスクID>   （reset で移した前の保存を新しい順に）")
 	fmt.Fprintln(os.Stderr, "  oll task run [--input JSON | --resume] [--parallel N] [--user-mods DIR] [--official-mods DIR] <projectフォルダ> <タスクID>")
 	fmt.Fprintln(os.Stderr, "  oll task status <projectフォルダ> <タスクID>   （段階の保存をJSONで表示）")
 	fmt.Fprintln(os.Stderr, "  oll task reset <projectフォルダ> <タスクID>   （保存を消し、次の実行を新しく始める）")
@@ -90,7 +93,7 @@ func main() {
 //	"引数":{"args":"task の後ろの引数"}}
 func runTaskCommand(args []string) {
 	if len(args) < 1 {
-		fmt.Fprintln(os.Stderr, "使い方: oll task run|status ...")
+		fmt.Fprintln(os.Stderr, "使い方: oll task run|status|reset|list|history|plan ...")
 		os.Exit(2)
 	}
 	switch args[0] {
@@ -122,8 +125,35 @@ func runTaskCommand(args []string) {
 			fmt.Fprintln(os.Stderr, "エラー:", err)
 			os.Exit(1)
 		}
+	case "history":
+		if len(args) != 3 {
+			fmt.Fprintln(os.Stderr, "使い方: oll task history <projectフォルダ> <タスクID>")
+			os.Exit(2)
+		}
+		if err := cli.TaskHistory(args[1], args[2], os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "エラー:", err)
+			os.Exit(1)
+		}
+	case "plan":
+		if len(args) != 3 {
+			fmt.Fprintln(os.Stderr, "使い方: oll task plan <projectフォルダ> <タスクID>")
+			os.Exit(2)
+		}
+		if err := cli.TaskPlan(args[1], args[2], os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "エラー:", err)
+			os.Exit(1)
+		}
+	case "list":
+		if len(args) != 2 {
+			fmt.Fprintln(os.Stderr, "使い方: oll task list <projectフォルダ>")
+			os.Exit(2)
+		}
+		if err := cli.TaskList(args[1], os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "エラー:", err)
+			os.Exit(1)
+		}
 	default:
-		fmt.Fprintln(os.Stderr, "使い方: oll task run|status ...")
+		fmt.Fprintln(os.Stderr, "使い方: oll task run|status|reset|list|history|plan ...")
 		os.Exit(2)
 	}
 }
