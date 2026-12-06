@@ -6,6 +6,7 @@ set -euo pipefail
 OUT=$1
 BASE=${2:-origin/main}
 mkdir -p "$OUT"
+OUT=$(cd "$OUT" && pwd)
 git diff "$BASE"...HEAD > "$OUT/diff.patch"
 git diff --stat "$BASE"...HEAD > "$OUT/stat.txt"
 {

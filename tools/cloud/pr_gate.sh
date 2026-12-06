@@ -12,7 +12,9 @@ ROOT=$(git rev-parse --show-toplevel)
 cd "$ROOT"
 
 # 1. 作業ツリーが clean（新規ファイルを含む）で、既定ブランチ以外にいること。その後、HEAD を push する
+[ -n "$TITLE" ] && [ -f "$BODY" ] && [ -d "$EVIDENCE" ] || { echo "使い方: pr_gate.sh <タイトル> <本文ファイル> <証跡ディレクトリ>"; exit 1; }
 BRANCH=$(git rev-parse --abbrev-ref HEAD)
+[ "$BRANCH" != "HEAD" ] || { echo "detached HEAD では実行しません（作業ブランチに移ってください）"; exit 1; }
 [ "$BRANCH" != "main" ] || { echo "main 上では実行しません（作業ブランチに移ってください）"; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "未コミットまたは未追加の変更があります"; exit 1; }
 SHA=$(git rev-parse HEAD)
@@ -23,17 +25,15 @@ DOCS=$(python3 tools/check_docs.py) || { echo "文書検査に失敗"; exit 1; }
 case "$DOCS" in *"結果: 問題なし"*) ;; *) echo "文書検査に失敗"; exit 1 ;; esac
 find docs -name '*.md' -print0 | xargs -0 python3 tools/check_links.py > /dev/null || { echo "リンク検査に失敗"; exit 1; }
 
-# 検査を通った HEAD だけを push する（検査に落ちた変更をリモートに残さない）
-git push -q -u origin HEAD
-
-# 3. レビュー証跡が両方そろっていること（省略は許さない）
+# 3. レビュー証跡が両方そろっていること（省略は許さない）。検査と証跡が揃った HEAD だけを push する
 for f in code-review.md code-reviewer.md; do
   test -s "$EVIDENCE/$f" || { echo "レビュー証跡がありません: $EVIDENCE/$f（/code-review と code-reviewer を実施してから再実行）"; exit 1; }
 done
 # 証跡は今の HEAD 用のものでなければならない（古い証跡の流用を防ぐ）
 [ "$(tr -d '[:space:]' < "$EVIDENCE/reviewed_sha.txt" 2>/dev/null)" = "$SHA" ] || { echo "reviewed_sha.txt が現在の HEAD（$SHA）と一致しません。今の HEAD をレビューしてから再実行"; exit 1; }
+git push -q -u origin HEAD
 NOW=$(date -u +%Y-%m-%dT%H:%MZ)
-summary() { python3 -c 'import sys; print(open(sys.argv[1], encoding="utf-8").read().replace("\n", " ")[:300])' "$1"; }
+summary() { python3 -c 'import sys; print(open(sys.argv[1], encoding="utf-8").read().replace("\n", " ").replace("|", "\\|")[:300])' "$1"; }
 EVID_TABLE=$(cat <<TABLE
 ## レビュー証跡（PRコメントに投稿）
 | 項目 | 実施日時(UTC) | 対象HEADのSHA | 結果 | 備考 |
@@ -72,13 +72,14 @@ fi
 # 5. CI（check）が全て成功したらマージする。失敗・未完了ならマージしない
 for _ in $(seq 1 120); do
   STATE=$(gh api "repos/$REPO/commits/$SHA/check-runs" --jq '[.check_runs[] | select(.name=="check")] | map(.status) | join(",")')
-  case "$STATE" in *in_progress*|*queued*|"") sleep 10 ;; *) break ;; esac
+  case "$STATE" in ""|*in_progress*|*queued*|*waiting*|*pending*|*requested*) sleep 10 ;; *) break ;; esac
 done
 RES=$(gh api "repos/$REPO/commits/$SHA/check-runs" --jq '[.check_runs[] | select(.name=="check")] | map(.conclusion) | join(",")')
 echo "check: $RES"
 # 1件ずつ判定する。全件が success で、1件以上あるときだけマージする
 if [ -n "$RES" ] && [ "$(echo "$RES" | tr ',' '\n' | grep -cvx success)" = "0" ]; then
-  gh api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method=merge -f commit_title="$TITLE (#$PR)" --jq '"マージ: " + (.merged|tostring)'
+  [ "$(git rev-parse HEAD)" = "$SHA" ] || { echo "検査後に HEAD が変わったため、マージしません"; exit 2; }
+  gh api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method=merge -f sha="$SHA" -f commit_title="$TITLE (#$PR)" --jq '"マージ: " + (.merged|tostring)'
   git fetch -q origin main && echo "main: $(git log --oneline -1 origin/main)"
 else
   echo "マージしません（check: $RES）"; exit 2
