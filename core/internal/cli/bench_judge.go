@@ -31,7 +31,7 @@ func judgeCapabilityFor(s bench.Suite, capability string) string {
 
 // {"責務":{"ModWarnings":"2つの結果で答えたMOD（または判定のMOD）が違う時、比べ方に注意する行を全て返す"},
 //
-//	"処理":["判定のMOD（id）の違いを見る","答えたMODの中身（digest）の違いを見る（id が同じ時）","判定のMODの中身（digest）の違いを見る（id が同じ時）","記録が両方に無い項目は見ない"],
+//	"処理":["答えたMOD（id）の違いを見る","判定のMOD（id）の違いを見る","id が同じ時だけ、答えたMODと判定のMODの中身（digest）の違いを見る","記録が両方に無い項目は見ない"],
 //	"引数":{"a":"1つ目の結果","b":"2つ目の結果"},"戻り値":{"lines":"注意の文の一覧（無ければ空）"}}
 func ModWarnings(a, b bench.Report) []string {
 	var lines []string
@@ -41,10 +41,11 @@ func ModWarnings(a, b bench.Report) []string {
 	if a.JudgeMod != "" && b.JudgeMod != "" && a.JudgeMod != b.JudgeMod {
 		lines = append(lines, "注意: 判定のMODが違います（"+a.JudgeMod+" と "+b.JudgeMod+"）")
 	}
-	if a.ModDigest != "" && b.ModDigest != "" && a.ModDigest != b.ModDigest {
+	// 中身の違いは、id が同じ時だけ言う（別の MOD 同士の違いは、上の id の注意で足りる）
+	if a.Mod == b.Mod && a.ModDigest != "" && b.ModDigest != "" && a.ModDigest != b.ModDigest {
 		lines = append(lines, "注意: 答えたMODの中身（digest）が違います（id は同じ）")
 	}
-	if a.JudgeDigest != "" && b.JudgeDigest != "" && a.JudgeDigest != b.JudgeDigest {
+	if a.JudgeMod == b.JudgeMod && a.JudgeDigest != "" && b.JudgeDigest != "" && a.JudgeDigest != b.JudgeDigest {
 		lines = append(lines, "注意: 判定のMODの中身（digest）が違います（id は同じ）")
 	}
 	return lines
@@ -59,8 +60,8 @@ func checkResumeMods(r bench.Report, bindMod, modDigest, judgeMod, judgeDigest s
 	if r.Mod != "" && r.Mod != bindMod {
 		return fmt.Errorf("途中結果は MOD %s の答えです。今の MOD %s と違うので再開しません", r.Mod, bindMod)
 	}
-	if r.ModDigest != modDigest && (r.ModDigest != "" || modDigest != "") {
-		return fmt.Errorf("途中結果の MOD %s は、中身（digest）が今と違う、または記録が無いため、再開しません", bindMod)
+	if err := digestMismatch(r.ModDigest, modDigest); err != nil {
+		return fmt.Errorf("途中結果の MOD %s は、%w のため再開しません", bindMod, err)
 	}
 	if !usesJudge {
 		return nil
@@ -68,10 +69,27 @@ func checkResumeMods(r bench.Report, bindMod, modDigest, judgeMod, judgeDigest s
 	if r.JudgeMod != "" && r.JudgeMod != judgeMod {
 		return fmt.Errorf("途中結果は判定の MOD %s です。今の判定の MOD %s と違うので再開しません", r.JudgeMod, judgeMod)
 	}
-	if r.JudgeDigest != judgeDigest && (r.JudgeDigest != "" || judgeDigest != "") {
-		return fmt.Errorf("途中結果の判定の MOD %s は、中身（digest）が今と違う、または記録が無いため、再開しません", judgeMod)
+	if err := digestMismatch(r.JudgeDigest, judgeDigest); err != nil {
+		return fmt.Errorf("途中結果の判定の MOD %s は、%w のため再開しません", judgeMod, err)
 	}
 	return nil
+}
+
+// {"責務":{"digestMismatch":"記録の digest と今の digest が一致するかを確かめ、違えば理由を返す（記録が無い・今は無い・中身が違う を区別する）"},
+//
+//	"処理":["両方とも空なら一致とする","記録だけが空なら、記録の無い途中結果だと答える","今だけが空なら、project.json から消えたと答える","両方あって違えば、中身が違うと答える"],
+//	"引数":{"recorded":"途中結果に記録された digest","now":"今の digest"},"戻り値":{"err":"一致しない時の理由（一致すれば nil）"}}
+func digestMismatch(recorded, now string) error {
+	switch {
+	case recorded == now:
+		return nil
+	case recorded == "":
+		return fmt.Errorf("記録の無い途中結果（要約が無かった時の結果）で、今は要約があるため")
+	case now == "":
+		return fmt.Errorf("project.json から要約が消えたため")
+	default:
+		return fmt.Errorf("中身（要約）が違うため")
+	}
 }
 
 // {"責務":{"modRefOf":"Projectに記録されたMODの版と要約を、id で探す（無ければ空）"},

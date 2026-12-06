@@ -48,9 +48,13 @@ func TestModWarningsDigestAndPriority(t *testing.T) {
 		t.Fatalf("digest の違いの注意がありません: %q", w)
 	}
 	// 判定の id が違えば、判定の digest が違っても、id の注意が先に出る
+	// 別の MOD 同士は、id の注意だけを出す（中身の注意は出さない）
 	ws := ModWarnings(bench.Report{JudgeMod: "a", JudgeDigest: "x"}, bench.Report{JudgeMod: "b", JudgeDigest: "y"})
-	if len(ws) != 2 || !strings.Contains(ws[0], "判定のMODが違います") {
-		t.Fatalf("判定の id の注意が先に出ていません: %v", ws)
+	if len(ws) != 1 || !strings.Contains(ws[0], "判定のMODが違います") {
+		t.Fatalf("別の MOD で中身の注意を出しています: %v", ws)
+	}
+	if w := joinWarnings(ModWarnings(bench.Report{Mod: "a", ModDigest: "x"}, bench.Report{Mod: "b", ModDigest: "y"})); strings.Contains(w, "中身") {
+		t.Fatalf("別の MOD 同士で、中身（digest）の注意が出ています: %q", w)
 	}
 	if w := joinWarnings(ModWarnings(bench.Report{JudgeMod: "a", JudgeDigest: "x"}, bench.Report{JudgeMod: "a", JudgeDigest: "y"})); !strings.Contains(w, "判定のMODの中身") {
 		t.Fatalf("判定の digest の注意がありません: %q", w)
@@ -98,5 +102,23 @@ func TestCheckResumeMods(t *testing.T) {
 	// 判定を使わない定義では、判定の記録を見ない
 	if err := checkResumeMods(ok, "m", "d", "other", "other", false); err != nil {
 		t.Fatalf("判定を使わない定義で判定を見ています: %v", err)
+	}
+}
+
+// {"責務":{"TestDigestMismatchReasons":"digest の不一致の理由が、記録なし・消えた・中身の違い で区別されることを確かめる"},
+//
+//	"引数":{"t":"テストの状態"}}
+func TestDigestMismatchReasons(t *testing.T) {
+	if digestMismatch("x", "x") != nil {
+		t.Fatal("同じ digest を不一致としています")
+	}
+	if err := digestMismatch("", "x"); err == nil || !strings.Contains(err.Error(), "記録の無い") {
+		t.Fatalf("記録が無い理由になっていません: %v", err)
+	}
+	if err := digestMismatch("x", ""); err == nil || !strings.Contains(err.Error(), "消えた") {
+		t.Fatalf("消えた理由になっていません: %v", err)
+	}
+	if err := digestMismatch("x", "y"); err == nil || !strings.Contains(err.Error(), "中身") {
+		t.Fatalf("中身の違いの理由になっていません: %v", err)
 	}
 }
