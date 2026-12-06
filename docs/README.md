@@ -34,6 +34,7 @@
 | [判断記録（ADR）](design/decisions/README.md) | 重要な設計判断と却下案 |
 | [Strata連携Runtime MOD（導入機）](design/strata-runtime-adapter.md) | Strataへ接続する導入機の範囲・権限・試験 |
 | [容量軽量化の手法と投入段階](design/footprint-reduction-methods.md) | 学習・配布・実行で使う軽量化手法と投入段階 |
+| [クラウドの PR ゲート（開発手順）](cloud-review-gate.md) | PR を作る前の検査・レビュー証跡・CodeRabbit 確認・マージの手順 |
 
 ## 機能別設計
 

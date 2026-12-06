@@ -91,9 +91,13 @@ Status: **draft**
 
 ```text
 oll bench --suite 定義.json [--suite 別の定義.json ...] [--capability llm.chat] [--user-mods DIR] [--official-mods DIR] [--timeout 30m] <projectフォルダ>
+oll bench-compare <基準の結果ファイル> <比べる結果ファイル>
+oll bench-table <結果ファイル> <結果ファイル> [...]
 ```
 
-## 6. 実装状況（2026-12-05）
+`oll bench-table` は、結果ファイルを2つ以上並べ、問題ごとの合否（○合格・×不合格・-その結果に無い）と合計を Markdown の表にして出します。列の名前は結果ファイルの名前です。同じ名前の結果ファイルが並ぶ時は、指定の順に #1・#2 を付けて区別します。フォルダの名前や絶対パスは出しません。同じ結果ファイルを2回指定すると、エラーで止まります。MCP（`oll_bench_compare`）には、比較表は入れていません（CLI のみ）。
+
+## 6. 実装状況（2026-12-06）
 
 - `core/internal/bench`: 定義の読込・検査（`Parse`・`Load`・`Validate`）、採点（`Evaluate`）、実行（`Run`）、結果の保存（`WriteReport`）。
 - `core/internal/cli`: `oll bench` の引数（`ParseBenchArgs`）と実行（`RunBench`）。MOD の準備は `openHost` を `oll run` と共有する。
@@ -105,7 +109,6 @@ oll bench --suite 定義.json [--suite 別の定義.json ...] [--capability llm.
 
 ## 7. 未実装（後の単位）
 
-- 比較表（複数の結果を1つの表にまとめる）。
 - 前回との差分の自動選択（今は `oll bench-compare <基準> <比べる>` で2つの結果ファイルを指定する）。
 - 採点に使う評価器（判定用のモデル）。
 - 結果の Model 記録への紐付け（学習の成果物との対応）。
