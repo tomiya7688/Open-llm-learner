@@ -1,0 +1,78 @@
+package cli
+
+import (
+	"fmt"
+	"io"
+	"path/filepath"
+	"strings"
+
+	"github.com/tomiya7688/open-llm-learner/core/internal/bench"
+)
+
+// {"責務":{"BenchTableRows":"複数の結果から、問題ごとの合否の行と合計の行を作る（表示の前段）"},
+//
+//	"処理":["問題の id を、最初に現れた順に並べる","各結果で、その問題の合否を ○（合格）・×（不合格）・-（その結果に無い）にする","合計の行を、各結果の合格数/問題数で作る"],
+//	"引数":{"reports":"比べる結果（指定の順に列になる）"},
+//	"戻り値":{"ids":"問題の id の順","cells":"問題 id ごとの、各結果の記号","totals":"各結果の合格数/問題数"},
+//	"補足":"問題集が違う結果も並べられるよう、id の和集合を使う"}
+func BenchTableRows(reports []bench.Report) (ids []string, cells map[string][]string, totals []string) {
+	cells = map[string][]string{}
+	seen := map[string]bool{}
+	for _, r := range reports {
+		for _, c := range r.Cases {
+			if !seen[c.ID] {
+				seen[c.ID] = true
+				ids = append(ids, c.ID)
+			}
+		}
+	}
+	for _, id := range ids {
+		row := make([]string, len(reports))
+		for i, r := range reports {
+			row[i] = "-"
+			for _, c := range r.Cases {
+				if c.ID == id {
+					row[i] = "×"
+					if c.Passed {
+						row[i] = "○"
+					}
+				}
+			}
+		}
+		cells[id] = row
+	}
+	for _, r := range reports {
+		totals = append(totals, fmt.Sprintf("%d/%d", r.Passed, r.Total))
+	}
+	return ids, cells, totals
+}
+
+// {"責務":{"BenchTable":"複数の結果ファイルを読み、問題ごとの合否を1つの Markdown の表にして出す（oll bench-table）"},
+//
+//	"処理":["全ての結果ファイルを読む","列の名前は結果ファイルの名前（フォルダを除く）にする","問題ごとの行と合計の行を表にする"],
+//	"引数":{"paths":"結果ファイルの場所（2つ以上）","stdout":"出力先"},
+//	"エラー":{"error":"2つ未満・どれかを読めない"},
+//	"補足":"出力の列名にフォルダを含めないため、利用者の絶対パスは表に出ない"}
+func BenchTable(paths []string, stdout io.Writer) error {
+	if len(paths) < 2 {
+		return fmt.Errorf("比べる結果ファイルを2つ以上指定してください")
+	}
+	reports := make([]bench.Report, 0, len(paths))
+	headers := []string{"問題"}
+	for _, p := range paths {
+		r, err := LoadBenchReport(p)
+		if err != nil {
+			return err
+		}
+		reports = append(reports, r)
+		headers = append(headers, filepath.Base(p))
+	}
+	ids, cells, totals := BenchTableRows(reports)
+	fmt.Fprintf(stdout, "| %s |\n", strings.Join(headers, " | "))
+	fmt.Fprintf(stdout, "|%s|\n", strings.Repeat(" --- |", len(headers)))
+	fmt.Fprintf(stdout, "| 合計 | %s |\n", strings.Join(totals, " | "))
+	for _, id := range ids {
+		fmt.Fprintf(stdout, "| %s | %s |\n", id, strings.Join(cells[id], " | "))
+	}
+	return nil
+}
