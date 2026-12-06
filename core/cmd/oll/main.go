@@ -22,6 +22,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  oll task list <projectフォルダ>")
 	fmt.Fprintln(os.Stderr, "  oll task plan <projectフォルダ> <タスクID>   （実行せずに、同時に動く段階の波を表示）")
 	fmt.Fprintln(os.Stderr, "  oll task history <projectフォルダ> <タスクID>   （reset で移した前の保存を新しい順に）")
+	fmt.Fprintln(os.Stderr, "  oll task restore <projectフォルダ> <タスクID> <履歴のファイル名>   （履歴の保存を現在の保存へ戻す。現在の保存は履歴へ移す）")
 	fmt.Fprintln(os.Stderr, "  oll task run [--input JSON | --resume] [--parallel N] [--user-mods DIR] [--official-mods DIR] <projectフォルダ> <タスクID>")
 	fmt.Fprintln(os.Stderr, "  oll task status <projectフォルダ> <タスクID>   （段階の保存をJSONで表示）")
 	fmt.Fprintln(os.Stderr, "  oll task reset <projectフォルダ> <タスクID>   （保存を消し、次の実行を新しく始める）")
@@ -142,6 +143,15 @@ func runTaskCommand(args []string) {
 			os.Exit(2)
 		}
 		if err := cli.TaskStatus(args[1], args[2], os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "エラー:", err)
+			os.Exit(1)
+		}
+	case "restore":
+		if len(args) != 4 {
+			fmt.Fprintln(os.Stderr, "使い方: oll task restore <projectフォルダ> <タスクID> <履歴のファイル名>")
+			os.Exit(2)
+		}
+		if err := cli.TaskRestore(args[1], args[2], args[3], os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, "エラー:", err)
 			os.Exit(1)
 		}
