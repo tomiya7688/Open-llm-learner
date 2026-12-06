@@ -29,6 +29,8 @@ DEFAULTS = {
     "valid_fraction": 0.1,
     "log_every": 50,
     "device": "auto",
+    "checkpoint_every": 0,
+    "resume": False,
 }
 
 
@@ -98,6 +100,10 @@ def settings(req):
         fail("lr は 0 より大きく 1 未満の数にしてください")
     if not is_number(cfg["valid_fraction"]) or not (0.0 <= cfg["valid_fraction"] < 0.5):
         fail("valid_fraction は 0 以上 0.5 未満にしてください")
+    if not is_int(cfg["checkpoint_every"]) or cfg["checkpoint_every"] < 0:
+        fail("checkpoint_every は 0 以上の整数で指定してください（0 は保存しない）")
+    if not isinstance(cfg["resume"], bool):
+        fail("resume は true か false で指定してください")
     if cfg["device"] not in ("auto", "cpu", "cuda"):
         fail("device は auto、cpu、cuda のどれかにしてください")
     return cfg
@@ -218,6 +224,24 @@ def evaluate_loss(model, tokens, ctx, size, device):
     return total / count
 
 
+# {"責務":{"arch_signature":"チェックポイントが同じ構造の学習のものか確かめる為の、構造の要約を作る"},
+#  "引数":{"cfg":"設定","train_bytes":"学習データの大きさ"},"戻り値":{"sig":"構造の要約（辞書）"}}
+def arch_signature(cfg, train_bytes):
+    return {"arch": cfg["arch"], "d_model": cfg["d_model"], "n_layer": cfg["n_layer"],
+            "n_head": cfg["n_head"], "context": cfg["context"], "train_bytes": train_bytes}
+
+
+# {"責務":{"save_checkpoint":"学習の途中の状態を一時ファイル経由で保存する（途中で壊れないように置き換える）"},
+#  "引数":{"path":"保存先","model":"モデル","opt":"オプティマイザ","step":"完了した step","curve":"損失の推移",
+#    "gen":"データの乱数の生成器","sig":"構造の要約"}}
+def save_checkpoint(path, model, opt, step, curve, gen, sig):
+    state = {"model": model.state_dict(), "optim": opt.state_dict(), "step": step, "curve": curve,
+             "gen_state": gen.get_state(), "cpu_rng": torch.get_rng_state(), "signature": sig}
+    tmp = path + ".tmp"
+    torch.save(state, tmp)
+    os.replace(tmp, path)
+
+
 # {"責務":{"train":"テキストから言語モデルを学習し、成果物のフォルダ（設定・重み・学習の記録）を作る"},
 #  "引数":{"req":"入力（dataset・out_dir と設定）"},"戻り値":{"result":"学習の結果（検証の損失と複雑さを含む）"}}
 def train(req):
@@ -237,7 +261,24 @@ def train(req):
     emit("model", {"arch": cfg["arch"], "parameters": n_params, "device": str(device)})
     opt = torch.optim.AdamW(model.parameters(), lr=cfg["lr"], weight_decay=0.01)
     curve = []
-    for step in range(1, cfg["steps"] + 1):
+    start = 1
+    os.makedirs(out_dir, exist_ok=True)
+    ckpt_path = os.path.join(out_dir, "checkpoint.pt")
+    sig = arch_signature(cfg, len(train_tokens))
+    if cfg["resume"] and os.path.exists(ckpt_path):
+        ckpt = torch.load(ckpt_path, map_location=device, weights_only=True)
+        if ckpt.get("signature") != sig:
+            fail("チェックポイントの構造（arch・次元・層・頭・文脈・データの大きさ）が、今の設定と違います")
+        if ckpt["step"] > cfg["steps"]:
+            fail(f"steps は、チェックポイントの step（{ckpt['step']}）以上にしてください")
+        model.load_state_dict(ckpt["model"])
+        opt.load_state_dict(ckpt["optim"])
+        gen.set_state(ckpt["gen_state"])
+        torch.set_rng_state(ckpt["cpu_rng"])
+        curve = ckpt["curve"]
+        start = ckpt["step"] + 1
+        emit("resume", {"from_step": ckpt["step"], "steps": cfg["steps"]})
+    for step in range(start, cfg["steps"] + 1):
         x, y = batch(train_tokens, cfg["context"], cfg["batch_size"], gen)
         logits = model(x.to(device))
         loss = F.cross_entropy(logits.reshape(-1, VOCAB), y.to(device).reshape(-1))
@@ -250,11 +291,12 @@ def train(req):
         if step % cfg["log_every"] == 0 or step == cfg["steps"]:
             curve.append({"step": step, "loss": round(loss.item(), 6)})
             emit("progress", {"step": step, "steps": cfg["steps"], "loss": round(loss.item(), 6)})
+        if cfg["checkpoint_every"] and step % cfg["checkpoint_every"] == 0 and step < cfg["steps"]:
+            save_checkpoint(ckpt_path, model, opt, step, curve, gen, sig)
     valid_loss = evaluate_loss(model, valid_tokens, cfg["context"], cfg["batch_size"], device)
     if not math.isfinite(valid_loss):
         fail("検証の損失が有限になりません。lr を下げてください")
     valid_ppl = safe_exp(valid_loss)  # 保存の前に確かめ、溢れる時は成果物を残さない
-    os.makedirs(out_dir, exist_ok=True)
     torch.save(model.state_dict(), os.path.join(out_dir, "model.pt"))
     meta = {"format": "open-llm-learner.language-model", "format_version": "1", "tokenizer": "byte",
             "vocab_size": VOCAB, **cfg}

@@ -167,3 +167,61 @@ func TestWrongTypeIsInvalidInput(t *testing.T) {
 		})
 	}
 }
+
+// {"責務":{"TestResumeMatchesFreshRun":"途中から再開した学習が、一度に学習した結果と一致することを確かめる（チェックポイントの状態が完全に戻ることの確認）"}}
+func TestResumeMatchesFreshRun(t *testing.T) {
+	requireTorch(t)
+	data := writeCorpus(t)
+	base := map[string]any{"dataset": data, "d_model": 16, "n_head": 2, "n_layer": 1, "context": 16,
+		"batch_size": 4, "log_every": 10, "device": "cpu", "seed": 3}
+	with := func(extra map[string]any, out string) json.RawMessage {
+		req := map[string]any{"out_dir": out}
+		for k, v := range base {
+			req[k] = v
+		}
+		for k, v := range extra {
+			req[k] = v
+		}
+		in, _ := json.Marshal(req)
+		raw, err := runTrainer(context.Background(), "train", in)
+		if err != nil {
+			t.Fatalf("学習に失敗: %v", err)
+		}
+		return raw
+	}
+	valid := func(raw json.RawMessage) float64 {
+		var r struct {
+			ValidLoss float64 `json:"valid_loss"`
+		}
+		if err := json.Unmarshal(raw, &r); err != nil {
+			t.Fatal(err)
+		}
+		return r.ValidLoss
+	}
+	fresh := valid(with(map[string]any{"steps": 40}, filepath.Join(t.TempDir(), "fresh")))
+	dir := filepath.Join(t.TempDir(), "resumed")
+	with(map[string]any{"steps": 20, "checkpoint_every": 10}, dir)
+	resumed := valid(with(map[string]any{"steps": 40, "resume": true, "checkpoint_every": 10}, dir))
+	if math.Abs(fresh-resumed) > 1e-6 {
+		t.Fatalf("再開の結果が一度の学習と違う: fresh=%v resumed=%v", fresh, resumed)
+	}
+}
+
+// {"責務":{"TestResumeRejectsOtherStructure":"構造の違うチェックポイントからの再開は、INVALID_INPUT で止まることを確かめる"}}
+func TestResumeRejectsOtherStructure(t *testing.T) {
+	requireTorch(t)
+	data := writeCorpus(t)
+	dir := filepath.Join(t.TempDir(), "model")
+	first, _ := json.Marshal(map[string]any{"dataset": data, "out_dir": dir, "d_model": 16, "n_head": 2,
+		"n_layer": 1, "context": 16, "batch_size": 4, "steps": 20, "checkpoint_every": 10, "device": "cpu"})
+	if _, err := runTrainer(context.Background(), "train", first); err != nil {
+		t.Fatalf("学習に失敗: %v", err)
+	}
+	other, _ := json.Marshal(map[string]any{"dataset": data, "out_dir": dir, "d_model": 32, "n_head": 2,
+		"n_layer": 1, "context": 16, "batch_size": 4, "steps": 40, "resume": true, "device": "cpu"})
+	_, err := runTrainer(context.Background(), "train", other)
+	var coded *modsdk.CodedError
+	if !errors.As(err, &coded) || coded.Code != "INVALID_INPUT" {
+		t.Fatalf("INVALID_INPUT が返るはず: %v", err)
+	}
+}

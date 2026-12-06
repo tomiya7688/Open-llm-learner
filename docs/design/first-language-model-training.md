@@ -23,12 +23,13 @@
 - 誤りの符号: 利用者が直せる入力の誤りは `INVALID_INPUT`、Python が起動できない時と PyTorch が無い時は `PYTHON_UNAVAILABLE`（セットアップの案内つき）、学習中の失敗は `TRAIN_FAILED`。
 - 乱数は種（`seed`）で固定し、同じ入力から同じ重みが出るようにする（同じ計算装置の範囲）。
 - 学習の窓は、正解の末尾が最後の語彙まで届くように取る（末尾の1バイトを捨てない）。
+- 再開（`resume: true`）は、同じ out_dir の `checkpoint.pt` から続ける。構造（arch・次元・層・頭・文脈・学習データの大きさ）が違えば入力の誤りとして止める。乱数とオプティマイザの状態も戻すため、一度に学習した結果と一致する（CPU で確かめた）。
 
 ## 動作と入出力
 
 | 動作（capability） | 入力 | 出力 |
 | --- | --- | --- |
-| `train`（`model.language.train`） | `dataset`（テキストのパス）、`out_dir`、設定（`arch`・`d_model`・`n_layer`・`n_head`・`context`・`steps`・`batch_size`・`lr`・`seed`・`valid_fraction`・`log_every`・`device`） | 検証の損失・perplexity・学習の記録 |
+| `train`（`model.language.train`） | `dataset`（テキストのパス）、`out_dir`、設定（`arch`・`d_model`・`n_layer`・`n_head`・`context`・`steps`・`batch_size`・`lr`・`seed`・`valid_fraction`・`log_every`・`device`・`checkpoint_every`・`resume`） | 検証の損失・perplexity・学習の記録 |
 | `generate`（`model.language.generate`） | `model_dir`、`prompt`、`max_new_tokens`、`temperature`、`seed`、`device` | `text`（プロンプトを含む全体）、`continuation` |
 | `evaluate`（`model.language.evaluate`） | `model_dir`、`dataset`、`device` | `loss`、`perplexity`、`bytes` |
 
@@ -39,6 +40,7 @@
 - `config.json`: 形式（`open-llm-learner.language-model` 版 1）、語彙（`byte`・256）、設定。
 - `model.pt`: 重み（`state_dict`。読込みは `weights_only`）。
 - `train_log.json`: 損失の推移、検証の損失、PyTorch の版、データの大きさ、パラメータ数。
+- `checkpoint.pt`（`checkpoint_every` が 1 以上の時）: 途中の重み・オプティマイザ・step・損失の推移・乱数の状態・構造の要約。一時ファイルから置き換えて保存するため、途中で壊れない。
 
 ## 権限
 
@@ -46,12 +48,11 @@
 
 ## 試験
 
-- Go（`core/cmd/mods/train/main_test.go`）: Transformer と LSTM の学習と成果物、生成の続き、長い prompt（300KB）、入力の誤り（INVALID_INPUT・型の誤りを含む）、オブジェクトでない入力の拒否、Python が無い時の PYTHON_UNAVAILABLE。学習の試験は PyTorch が無い環境では飛ばす（PYTHON_UNAVAILABLE の試験は飛ばさない）。
+- Go（`core/cmd/mods/train/main_test.go`）: Transformer と LSTM の学習と成果物、生成の続き、長い prompt（300KB）、入力の誤り（INVALID_INPUT・型の誤りを含む）、オブジェクトでない入力の拒否、Python が無い時の PYTHON_UNAVAILABLE、再開が一度の学習と一致すること、構造の違う再開の拒否。学習の試験は PyTorch が無い環境では飛ばす（PYTHON_UNAVAILABLE の試験は飛ばさない）。
 - 手動: 小さなテキストで両方の構造を学習し、損失が下がること、生成と評価が通ることを確かめた（CPU）。
 
 ## 制限と残件
 
 - GPU での動作は、この環境（GPU なし）では確かめていない。`tools/setup_train_env.sh` が GPU の有無で版を選ぶ。
 - 語彙はバイトのため、系列は文字より長くなる。大きなモデルや長い文脈には向かない。
-- 学習の再開（途中のチェックポイント）は未実装。
 - 公式の Model Recipe や Dataset Contract との接続は後の単位（この単位では、設定を直接渡す）。
