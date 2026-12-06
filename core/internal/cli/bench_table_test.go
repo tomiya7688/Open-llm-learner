@@ -69,3 +69,16 @@ func TestBenchTableNeedsTwoFiles(t *testing.T) {
 		t.Fatal("1つだけの指定を拒否していません")
 	}
 }
+
+// {"責務":{"TestDisambiguateHeadersSplitsSameNames":"同じ名前の結果ファイルの列を親フォルダの名前で区別し、違う名前の列は変えないことを確かめる"},
+//
+//	"引数":{"t":"テストの状態"}}
+func TestDisambiguateHeadersSplitsSameNames(t *testing.T) {
+	headers := []string{"問題", "r.json", "r.json", "other.json"}
+	paths := []string{"runA/r.json", "runB/r.json", "runC/other.json"}
+	got := disambiguateHeaders(headers, paths)
+	want := []string{"問題", "runA/r.json", "runB/r.json", "other.json"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("列名が違います: %v", got)
+	}
+}

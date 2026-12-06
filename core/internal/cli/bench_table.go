@@ -67,6 +67,8 @@ func BenchTable(paths []string, stdout io.Writer) error {
 		reports = append(reports, r)
 		headers = append(headers, mdEscape(filepath.Base(p)))
 	}
+	// 同じ名前のファイルが並ぶ時は、親フォルダの名前も付けて列を区別する（絶対パスは出さない）
+	headers = disambiguateHeaders(headers, paths)
 	// 問題集が違う結果は、同じ表に並べても比べられないので注意を出す（bench-compare と同じ扱い）
 	for _, r := range reports[1:] {
 		if r.Suite != reports[0].Suite {
@@ -82,6 +84,32 @@ func BenchTable(paths []string, stdout io.Writer) error {
 		fmt.Fprintf(stdout, "| %s | %s |\n", mdEscape(id), strings.Join(cells[id], " | "))
 	}
 	return nil
+}
+
+// {"責務":{"disambiguateHeaders":"同じ名前の結果ファイルの列名に、親フォルダの名前を付けて区別する"},
+//
+//	"処理":["列名の出現数を数える","2回以上ある名前は、親フォルダの名前と「/」で結んだ名前にする（親が無ければそのまま）"],
+//	"引数":{"headers":"先頭の「問題」を含む列名","paths":"結果ファイルの指定（headers[1:] と同じ順）"},
+//	"戻り値":{"[]string":"区別できる列名"},
+//	"補足":"親フォルダの名前は指定のとおりの相対名で、絶対パスは出さない"}
+func disambiguateHeaders(headers []string, paths []string) []string {
+	count := map[string]int{}
+	for _, h := range headers[1:] {
+		count[h]++
+	}
+	out := append([]string(nil), headers...)
+	for i, p := range paths {
+		name := headers[i+1]
+		if count[name] < 2 {
+			continue
+		}
+		parent := filepath.Base(filepath.Dir(p))
+		if parent == "." || parent == "/" || parent == "" {
+			continue
+		}
+		out[i+1] = mdEscape(parent + "/" + filepath.Base(p))
+	}
+	return out
 }
 
 // {"責務":{"mdEscape":"Markdown の表の区切りになる | を、表が崩れないように逃がす"},
