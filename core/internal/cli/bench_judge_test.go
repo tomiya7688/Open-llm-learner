@@ -79,32 +79,32 @@ func TestModWarningsReturnsAllLines(t *testing.T) {
 //	"引数":{"t":"テストの状態"}}
 func TestCheckResumeMods(t *testing.T) {
 	ok := bench.Report{Mod: "m", ModDigest: "d", JudgeMod: "j", JudgeDigest: "jd"}
-	if err := checkResumeMods(ok, "m", "d", "j", "jd", true); err != nil {
+	if err := checkResumeMods(ok, resumeMods{Mod: "m", Digest: "d", JudgeMod: "j", JudgeDigest: "jd", UsesJudge: true}); err != nil {
 		t.Fatalf("一致しているのに止めています: %v", err)
 	}
-	if err := checkResumeMods(ok, "other", "d", "j", "jd", true); err == nil {
+	if err := checkResumeMods(ok, resumeMods{Mod: "other", Digest: "d", JudgeMod: "j", JudgeDigest: "jd", UsesJudge: true}); err == nil {
 		t.Fatal("MOD の id の違いを止めていません")
 	}
-	if err := checkResumeMods(ok, "m", "changed", "j", "jd", true); err == nil {
+	if err := checkResumeMods(ok, resumeMods{Mod: "m", Digest: "changed", JudgeMod: "j", JudgeDigest: "jd", UsesJudge: true}); err == nil {
 		t.Fatal("MOD の digest の違いを止めていません")
 	}
-	if err := checkResumeMods(ok, "m", "", "j", "jd", true); err == nil {
+	if err := checkResumeMods(ok, resumeMods{Mod: "m", Digest: "", JudgeMod: "j", JudgeDigest: "jd", UsesJudge: true}); err == nil {
 		t.Fatal("project.json から digest が消えたのに止めていません")
 	}
-	if err := checkResumeMods(ok, "m", "d", "j", "changed", true); err == nil {
+	if err := checkResumeMods(ok, resumeMods{Mod: "m", Digest: "d", JudgeMod: "j", JudgeDigest: "changed", UsesJudge: true}); err == nil {
 		t.Fatal("判定の digest の違いを止めていません")
 	}
 	// 記録の無い途中結果（digest 導入前）は、今 digest があれば止める
 	old := bench.Report{Mod: "m"}
-	if err := checkResumeMods(old, "m", "d", "", "", false); err == nil {
+	if err := checkResumeMods(old, resumeMods{Mod: "m", Digest: "d", JudgeMod: "", JudgeDigest: "", UsesJudge: false}); err == nil {
 		t.Fatal("digest の無い途中結果を、今の digest があるのに通しています")
 	}
 	// 判定を使わない定義では、判定の記録を見ない
 	// 判定の MOD の id が違えば、判定の digest が同じでも止める
-	if err := checkResumeMods(ok, "m", "d", "other", "jd", true); err == nil {
+	if err := checkResumeMods(ok, resumeMods{Mod: "m", Digest: "d", JudgeMod: "other", JudgeDigest: "jd", UsesJudge: true}); err == nil {
 		t.Fatal("判定の MOD の id の違いを止めていません")
 	}
-	if err := checkResumeMods(ok, "m", "d", "other", "other", false); err != nil {
+	if err := checkResumeMods(ok, resumeMods{Mod: "m", Digest: "d", JudgeMod: "other", JudgeDigest: "other", UsesJudge: false}); err != nil {
 		t.Fatalf("判定を使わない定義で判定を見ています: %v", err)
 	}
 }

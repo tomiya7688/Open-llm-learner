@@ -51,12 +51,24 @@ func ModWarnings(a, b bench.Report) []string {
 	return lines
 }
 
+// {"責務":{"resumeMods":"再開の確認に使う、今の MOD と判定の MOD（id と digest）をまとめる"},
+//
+//	"引数":{"Mod":"今の MOD の id","Digest":"今の MOD の要約","JudgeMod":"今の判定の MOD の id","JudgeDigest":"今の判定の MOD の要約","UsesJudge":"判定を使うか"}}
+type resumeMods struct {
+	Mod         string
+	Digest      string
+	JudgeMod    string
+	JudgeDigest string
+	UsesJudge   bool
+}
+
 // {"責務":{"checkResumeMods":"途中結果と今の MOD（id と digest）が一致するかを確かめ、違えば再開を止める"},
 //
 //	"処理":["答えたMOD の id が記録と違えば止める","答えたMOD の digest が記録と違えば止める（記録が無い途中結果は、今 digest があれば止める）","判定を使う定義では、判定のMOD の id と digest を同じように確かめる"],
 //	"引数":{"r":"途中結果","bindMod":"今の答えたMOD の id","modDigest":"今の答えたMOD の digest","judgeMod":"今の判定のMOD の id","judgeDigest":"今の判定のMOD の digest","usesJudge":"定義に judge の問題があるか"},
 //	"エラー":{"error":"id または digest が違う、または記録が無い時"}}
-func checkResumeMods(r bench.Report, bindMod, modDigest, judgeMod, judgeDigest string, usesJudge bool) error {
+func checkResumeMods(r bench.Report, want resumeMods) error {
+	bindMod, modDigest, judgeMod, judgeDigest, usesJudge := want.Mod, want.Digest, want.JudgeMod, want.JudgeDigest, want.UsesJudge
 	if r.Mod != "" && r.Mod != bindMod {
 		return fmt.Errorf("途中結果は MOD %s の答えです。今の MOD %s と違うので再開しません", r.Mod, bindMod)
 	}

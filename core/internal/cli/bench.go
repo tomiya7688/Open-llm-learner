@@ -139,7 +139,8 @@ func RunBench(opts BenchOptions, stdout io.Writer) error {
 		if hasJudgeCase(suites[0]) {
 			judgeDigest = modRefOf(p, judgeMod).Digest
 		}
-		if err := checkResumeMods(r, bind.Mod, modRefOf(p, bind.Mod).Digest, judgeMod, judgeDigest, hasJudgeCase(suites[0])); err != nil {
+		want := resumeMods{Mod: bind.Mod, Digest: modRefOf(p, bind.Mod).Digest, JudgeMod: judgeMod, JudgeDigest: judgeDigest, UsesJudge: hasJudgeCase(suites[0])}
+		if err := checkResumeMods(r, want); err != nil {
 			return err
 		}
 		prior = &r
