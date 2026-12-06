@@ -49,6 +49,7 @@ func ParseJudgeVerdict(text string) (passed bool, ok bool, reason string) {
 		case "合格":
 			return true, true, "判定用のモデルは合格と判定しました"
 		}
+		// 判定の印が付いた最初の行で決める（後の行に別の判定が書かれていても見ない）
 		break
 	}
 	return false, false, "判定用のモデルの出力を読めませんでした"

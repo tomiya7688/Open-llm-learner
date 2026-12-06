@@ -93,8 +93,8 @@ func CompareBenchFiles(pathA, pathB string, stdout io.Writer) error {
 	if a.Suite != b.Suite {
 		fmt.Fprintf(stdout, "注意: 問題集が違います（%s と %s）\n", a.Suite, b.Suite)
 	}
-	if ModWarning(a, b) != "" {
-		fmt.Fprintln(stdout, ModWarning(a, b))
+	if w := ModWarning(a, b); w != "" {
+		fmt.Fprintln(stdout, w)
 	}
 	fmt.Fprintf(stdout, "合格: %d/%d → %d/%d（%+d）\n", d.PassedA, d.TotalA, d.PassedB, d.TotalB, d.PassedB-d.PassedA)
 	fmt.Fprintf(stdout, "改善: %d問 %v\n", len(d.Improved), d.Improved)

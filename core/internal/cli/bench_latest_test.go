@@ -40,7 +40,7 @@ func TestLatestBenchPairPicksNewestTwoOfSameSuite(t *testing.T) {
 	writeBenchReportForTest(t, dir, "mid.json", bench.Report{Suite: "s", StartedAt: base.Add(time.Hour), FinishedAt: base.Add(time.Hour)})
 	writeBenchReportForTest(t, dir, "other.json", bench.Report{Suite: "t", StartedAt: base.Add(2 * time.Hour), FinishedAt: base.Add(2 * time.Hour)})
 	writeBenchReportForTest(t, dir, "new.json", bench.Report{Suite: "s", StartedAt: base.Add(3 * time.Hour), FinishedAt: base.Add(3 * time.Hour)})
-	older, newer, err := LatestBenchPair(dir, "s")
+	older, newer, _, err := LatestBenchPair(dir, "s")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestLatestBenchPairPicksNewestTwoOfSameSuite(t *testing.T) {
 func TestLatestBenchPairNeedsTwo(t *testing.T) {
 	dir := t.TempDir()
 	writeBenchReportForTest(t, dir, "only.json", bench.Report{Suite: "s"})
-	_, _, err := LatestBenchPair(dir, "s")
+	_, _, _, err := LatestBenchPair(dir, "s")
 	if err == nil {
 		t.Fatal("1件だけを比べようとしています")
 	}
@@ -98,7 +98,7 @@ func TestLatestBenchPairOrdersByFinishedAfterResume(t *testing.T) {
 	// A は10:00に始まり、再開して12:00に完成した。B は11:00に始まり、11:30に完成した。
 	writeBenchReportForTest(t, dir, "a.json", bench.Report{Suite: "s", StartedAt: base, FinishedAt: base.Add(2 * time.Hour)})
 	writeBenchReportForTest(t, dir, "b.json", bench.Report{Suite: "s", StartedAt: base.Add(time.Hour), FinishedAt: base.Add(90 * time.Minute)})
-	older, newer, err := LatestBenchPair(dir, "s")
+	older, newer, _, err := LatestBenchPair(dir, "s")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +118,11 @@ func TestLatestBenchPairIgnoresNonResultJSON(t *testing.T) {
 	}
 	writeBenchReportForTest(t, dir, "a.json", bench.Report{Suite: "s", StartedAt: base, FinishedAt: base})
 	writeBenchReportForTest(t, dir, "b.json", bench.Report{Suite: "s", StartedAt: base, FinishedAt: base.Add(time.Hour)})
-	if _, _, err := LatestBenchPair(dir, "s"); err != nil {
+	_, _, skipped, err := LatestBenchPair(dir, "s")
+	if err != nil {
 		t.Fatalf("結果でないJSONで止まっています: %v", err)
+	}
+	if len(skipped) != 1 || skipped[0] != "memo.json" {
+		t.Fatalf("飛ばしたファイルの名前が違います: %v", skipped)
 	}
 }

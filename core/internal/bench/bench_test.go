@@ -330,7 +330,6 @@ func TestRunJudgesAnswerWithJudgeCapability(t *testing.T) {
 	s := Suite{ID: "s", Cases: []Case{
 		{ID: "j", Messages: []Message{{Role: "user", Content: "問い"}}, Expect: Expect{Type: ExpectJudge, Value: "丁寧である"}},
 	}}
-	var judgeCaps []string
 	inv := &fakeInvoker{answer: func(in map[string]any) (string, error) {
 		if strings.Contains(lastUser(in), "採点の基準") {
 			return "判定: 合格", nil
@@ -338,12 +337,12 @@ func TestRunJudgesAnswerWithJudgeCapability(t *testing.T) {
 		return "はい、どうぞ", nil
 	}}
 	r := RunWith(context.Background(), inv, s, "llm.chat", "llm.judge", nil)
-	judgeCaps = append(judgeCaps, inv.gotCap)
 	if r.Passed != 1 || r.Cases[0].Judge != "判定: 合格" || r.Cases[0].Output != "はい、どうぞ" {
 		t.Fatalf("判定の結果が違います: %+v", r.Cases[0])
 	}
-	if len(judgeCaps) != 1 || judgeCaps[0] != "llm.judge" {
-		t.Fatalf("判定の能力が使われていません: %v", judgeCaps)
+	// 判定の呼出しは最後に行われるので、最後に使った能力が判定の能力であることを確かめる
+	if inv.gotCap != "llm.judge" {
+		t.Fatalf("判定の能力が使われていません: %s", inv.gotCap)
 	}
 }
 

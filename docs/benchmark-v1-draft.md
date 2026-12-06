@@ -108,7 +108,7 @@ oll bench-table <結果ファイル> <結果ファイル> [...]
 
 - `oll bench --resume <途中結果.json> --suite 定義.json <projectフォルダ>`: 途中結果の問題は解き直さず、残りの問題だけを解いて完成した結果を `results/benchmarks/` に保存する（開始時刻は途中結果のものを引き継ぐ）。途中結果の問題集・能力・問題が定義と違う時は、解かせる前に止まる。`--resume` は `--suite` を1つだけ指定する。途中結果は、その回の終わりの時刻を名前にして作るので、再開しても名前が重ならない。
 
-- `oll bench-compare --latest <projectフォルダ> <問題集id>`: `results/benchmarks` の中から同じ問題集の結果を開始時刻で並べ、直近2件を基準（古い方）と比べる（前回との差分）。2件未満ならエラーで止まる。表示は絶対パスを出さず、ファイル名だけを出す。
+- `oll bench-compare --latest <projectフォルダ> <問題集id>`: `results/benchmarks` の中から同じ問題集の結果を完了時刻で並べ、直近2件を基準（古い方）と比べる（前回との差分）。読めないJSON（結果でないもの）は飛ばし、飛ばしたファイル名を注意として出す。2件未満ならエラーで止まる。表示は絶対パスを出さず、ファイル名だけを出す。
 
 - `core/internal/bench`: 定義の読込・検査（`Parse`・`Load`・`Validate`）、採点（`Evaluate`）、実行（`Run`）、結果の保存（`WriteReport`）。
 - `core/internal/cli`: `oll bench` の引数（`ParseBenchArgs`）と実行（`RunBench`）。MOD の準備は `openHost` を `oll run` と共有する。
