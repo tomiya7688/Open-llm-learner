@@ -96,3 +96,34 @@ func TestParseRunsArgs(t *testing.T) {
 		t.Fatal("プロジェクトの指定が無いのに通りました")
 	}
 }
+
+// {"責務":{"TestListRunsLimitKeepsNewest":"oll runs --limit が、新しい順に指定の件数だけ残すことを確かめる"},
+//
+//	"処理":["3件の記録を作り、--limit 2 で一覧すると、古い1件が消えること","limit が無い時は全部出ること"]}
+func TestListRunsLimitKeepsNewest(t *testing.T) {
+	p, err := project.Create(filepath.Join(t.TempDir(), "proj"), "demo", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := time.Now().UTC()
+	var ids []string
+	for i, entry := range []string{"old", "mid", "new"} {
+		at := base.Add(time.Duration(i) * time.Second)
+		path, err := project.SaveRun(p, project.RunRecord{Kind: project.KindFlow, Entry: entry, Status: "succeeded", StartedAt: at, FinishedAt: at})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, strings.TrimSuffix(filepath.Base(path), ".json"))
+	}
+	var out bytes.Buffer
+	if err := ListRunsFiltered(p.Dir, "", RunFilter{Limit: 2}, &out); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out.String(), ids[0]) || !strings.Contains(out.String(), ids[2]) {
+		t.Fatalf("--limit 2 は新しい2件を残すはずです:\n%s", out.String())
+	}
+	out.Reset()
+	if err := ListRunsFiltered(p.Dir, "", RunFilter{}, &out); err != nil || !strings.Contains(out.String(), ids[0]) {
+		t.Fatalf("limit 無しで全部出ません: %v\n%s", err, out.String())
+	}
+}
