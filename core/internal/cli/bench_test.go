@@ -46,7 +46,7 @@ func TestParseBenchArgs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if opts.Capability != "llm.chat" || opts.SuitePath != "s.json" || opts.ProjectDir != "./proj" {
+	if opts.Capability != "llm.chat" || len(opts.SuitePaths) != 1 || opts.SuitePaths[0] != "s.json" || opts.ProjectDir != "./proj" {
 		t.Fatalf("opts = %+v", opts)
 	}
 	if _, err := ParseBenchArgs([]string{"./proj"}, &bytes.Buffer{}); err == nil {
@@ -66,7 +66,7 @@ func TestRunBenchRejectsUnboundCapability(t *testing.T) {
 	if err := os.WriteFile(suite, []byte(cliSuite), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	err := RunBench(BenchOptions{ProjectDir: dir, SuitePath: suite, Capability: "llm.chat", Timeout: time.Minute}, &bytes.Buffer{})
+	err := RunBench(BenchOptions{ProjectDir: dir, SuitePaths: []string{suite}, Capability: "llm.chat", Timeout: time.Minute}, &bytes.Buffer{})
 	if err == nil || !strings.Contains(err.Error(), "束縛されていません") {
 		t.Fatalf("err = %v", err)
 	}
@@ -102,7 +102,7 @@ func TestRunBenchScoresThroughLLMMod(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	opts := BenchOptions{ProjectDir: p.Dir, SuitePath: suite, Capability: "llm.chat", Timeout: time.Minute}
+	opts := BenchOptions{ProjectDir: p.Dir, SuitePaths: []string{suite}, Capability: "llm.chat", Timeout: time.Minute}
 	if err := RunBench(opts, &out); err != nil {
 		t.Fatalf("RunBench: %v", err)
 	}
@@ -119,5 +119,88 @@ func TestRunBenchScoresThroughLLMMod(t *testing.T) {
 	saved, err := filepath.Glob(filepath.Join(p.Dir, "results", "benchmarks", "smoke-*.json"))
 	if err != nil || len(saved) != 1 {
 		t.Fatalf("保存結果 = %v (%v)", saved, err)
+	}
+}
+
+// {"責務":{"TestParseBenchArgsRepeatedSuite":"--suite を繰り返すと、その順に定義が並ぶことを確かめる"},
+//
+//	"処理":["--suite を2回指定して読む","順番どおりに2つ入ることを見る"]}
+func TestParseBenchArgsRepeatedSuite(t *testing.T) {
+	opts, err := ParseBenchArgs([]string{"--suite", "a.json", "--suite", "b.json", "./proj"}, &bytes.Buffer{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(opts.SuitePaths) != 2 || opts.SuitePaths[0] != "a.json" || opts.SuitePaths[1] != "b.json" {
+		t.Fatalf("定義の並び = %v", opts.SuitePaths)
+	}
+}
+
+// {"責務":{"TestRunBenchStopsBeforeRunningWhenAnySuiteIsBroken":"複数の定義のどれかが壊れていると、1つも解かせずに止まることを確かめる"},
+//
+//	"処理":["正しい定義と壊れた定義を並べて実行する","誤りになり、Projectが開かれる前に止まることを見る"]}
+func TestRunBenchStopsBeforeRunningWhenAnySuiteIsBroken(t *testing.T) {
+	good := filepath.Join(t.TempDir(), "good.json")
+	if err := os.WriteFile(good, []byte(cliSuite), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	bad := filepath.Join(t.TempDir(), "bad.json")
+	if err := os.WriteFile(bad, []byte("{not json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	err := RunBench(BenchOptions{ProjectDir: t.TempDir(), SuitePaths: []string{good, bad}, Capability: "llm.chat", Timeout: time.Minute}, &bytes.Buffer{})
+	if err == nil || !strings.Contains(err.Error(), "bad.json") {
+		t.Fatalf("壊れた定義の場所が示されるはずです: %v", err)
+	}
+}
+
+// {"責務":{"TestRunBenchRunsSeveralSuites":"複数の定義を1回で実行すると、定義ごとに結果と実行記録ができ、全体の合計も出ることを確かめる"},
+//
+//	"処理":["official.llm を llm.chat に束縛した Project を作る","id の違う定義を2つ、同じ実行で走らせる","定義ごとに結果ファイルと実行記録が1つずつあり、全体の表示が出ることを見る"]}
+func TestRunBenchRunsSeveralSuites(t *testing.T) {
+	if testing.Short() {
+		t.Skip("MODのビルドを伴うため -short では飛ばす")
+	}
+	srv := fakeChat(t, "答えは2です")
+	p, err := project.Create(filepath.Join(t.TempDir(), "proj"), "bench-multi", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	modsDir := filepath.Join(p.Dir, "packages", "mods")
+	if err := os.MkdirAll(modsDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	buildMod(t, modsDir, "official.llm", "llm", "llm-mod")
+	p.Capabilities = map[string]project.Binding{"llm.chat": {Mod: "official.llm", Action: "chat",
+		Defaults: map[string]any{"endpoint": srv.URL}}}
+	p.Mods = []project.ModRef{{ID: "official.llm", Version: "0.1.0", Permissions: []string{"host.network"}}}
+	if err := p.Save(); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	first := filepath.Join(dir, "first.json")
+	second := filepath.Join(dir, "second.json")
+	if err := os.WriteFile(first, []byte(cliSuite), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(second, []byte(strings.Replace(cliSuite, `"id":"smoke"`, `"id":"smoke2"`, 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	opts := BenchOptions{ProjectDir: p.Dir, SuitePaths: []string{first, second}, Capability: "llm.chat", Timeout: time.Minute}
+	if err := RunBench(opts, &out); err != nil {
+		t.Fatalf("RunBench: %v", err)
+	}
+	recs := mustListRuns(t, p.Dir)
+	if len(recs) != 2 {
+		t.Fatalf("定義ごとに実行記録が1つずつのはずです: %d件", len(recs))
+	}
+	for _, id := range []string{"smoke", "smoke2"} {
+		saved, err := filepath.Glob(filepath.Join(p.Dir, "results", "benchmarks", id+"-*.json"))
+		if err != nil || len(saved) != 1 {
+			t.Fatalf("%s の結果ファイルが1つのはずです: %v %v", id, saved, err)
+		}
+	}
+	if !strings.Contains(out.String(), "smoke: 合格 1 / 2") || !strings.Contains(out.String(), "smoke2: 合格 1 / 2") || !strings.Contains(out.String(), "全体: 合格 2 / 4") {
+		t.Fatalf("表示が違います:\n%s", out.String())
 	}
 }
