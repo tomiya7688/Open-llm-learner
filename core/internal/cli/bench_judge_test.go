@@ -25,3 +25,19 @@ func TestModWarningOnlyWhenRecordedAndDifferent(t *testing.T) {
 		t.Fatalf("判定MODの注意がありません: %q", w)
 	}
 }
+
+// {"責務":{"TestModWarningOnDigestDifference":"同じMOD id でも digest（中身）が違えば注意を出し、同じ・記録なしでは出さないことを確かめる"},
+//
+//	"引数":{"t":"テストの状態"}}
+func TestModWarningOnDigestDifference(t *testing.T) {
+	a := bench.Report{Mod: "official.llm", ModDigest: "sha-1"}
+	if ModWarning(a, bench.Report{Mod: "official.llm", ModDigest: "sha-1"}) != "" {
+		t.Fatal("同じ digest で注意を出しています")
+	}
+	if ModWarning(a, bench.Report{Mod: "official.llm"}) != "" {
+		t.Fatal("digest の記録が無い結果で注意を出しています")
+	}
+	if w := ModWarning(a, bench.Report{Mod: "official.llm", ModDigest: "sha-2"}); !strings.Contains(w, "digest") {
+		t.Fatalf("digest の違いの注意がありません: %q", w)
+	}
+}

@@ -138,6 +138,9 @@ func RunBench(opts BenchOptions, stdout io.Writer) error {
 		if r.Mod != "" && r.Mod != bind.Mod {
 			return fmt.Errorf("途中結果は MOD %s の答えです。今の MOD %s と違うので再開しません", r.Mod, bind.Mod)
 		}
+		if r.ModDigest != "" && r.ModDigest != modRefOf(p, bind.Mod).Digest {
+			return fmt.Errorf("途中結果の MOD %s は、中身（digest）が今と違うので再開しません", bind.Mod)
+		}
 		if r.JudgeMod != "" && hasJudgeCase(suites[0]) && r.JudgeMod != judgeMod {
 			return fmt.Errorf("途中結果は判定の MOD %s です。今の判定の MOD %s と違うので再開しません", r.JudgeMod, judgeMod)
 		}
@@ -154,8 +157,11 @@ func RunBench(opts BenchOptions, stdout io.Writer) error {
 		r := bench.RunWith(ctx, hostInvoker{h}, s, opts.Capability, judgeCapabilityFor(s, opts.JudgeCapability), prior)
 		// 結果に、答えを出したMODと判定に使ったMODを記録する（後で結果どうしを比べる時の確認に使う）
 		r.Mod = bind.Mod
+		ref := modRefOf(p, bind.Mod)
+		r.ModVersion, r.ModDigest = ref.Version, ref.Digest
 		if hasJudgeCase(s) {
 			r.JudgeMod = judgeMod
+			r.JudgeDigest = modRefOf(p, judgeMod).Digest
 		}
 		// 期限切れで途中で止まった結果は、完全な結果としては保存せず、途中結果（partial）として残す。残りの定義も解かせない。
 		if len(r.Cases) < r.Total {

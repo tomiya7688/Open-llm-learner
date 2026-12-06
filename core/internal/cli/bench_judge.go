@@ -1,6 +1,9 @@
 package cli
 
-import "github.com/tomiya7688/open-llm-learner/core/internal/bench"
+import (
+	"github.com/tomiya7688/open-llm-learner/core/internal/bench"
+	"github.com/tomiya7688/open-llm-learner/core/internal/project"
+)
 
 // {"責務":{"hasJudgeCase":"定義に、判定用のモデルで採点する問題（judge）があるかを調べる"},
 //
@@ -32,8 +35,27 @@ func ModWarning(a, b bench.Report) string {
 	if a.Mod != "" && b.Mod != "" && a.Mod != b.Mod {
 		return "注意: 答えたMODが違います（" + a.Mod + " と " + b.Mod + "）"
 	}
+	if a.ModDigest != "" && b.ModDigest != "" && a.ModDigest != b.ModDigest {
+		return "注意: 同じMOD（" + a.Mod + "）でも中身（digest）が違います"
+	}
+	if a.JudgeDigest != "" && b.JudgeDigest != "" && a.JudgeDigest != b.JudgeDigest {
+		return "注意: 判定のMODの中身（digest）が違います"
+	}
 	if a.JudgeMod != "" && b.JudgeMod != "" && a.JudgeMod != b.JudgeMod {
 		return "注意: 判定のMODが違います（" + a.JudgeMod + " と " + b.JudgeMod + "）"
 	}
 	return ""
+}
+
+// {"責務":{"modRefOf":"Projectに記録されたMODの版と要約を、id で探す（無ければ空）"},
+//
+//	"処理":["Mods を id で探す","見つかればその記録を返す"],
+//	"引数":{"p":"Project","id":"MODのid"},"戻り値":{"ref":"MODの記録（無ければ空）"}}
+func modRefOf(p *project.Project, id string) project.ModRef {
+	for _, m := range p.Mods {
+		if m.ID == id {
+			return m
+		}
+	}
+	return project.ModRef{}
 }
