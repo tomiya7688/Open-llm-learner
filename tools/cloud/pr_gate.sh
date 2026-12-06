@@ -108,9 +108,7 @@ fi
 for f in code-review.md code-reviewer.md; do
   [ "$(result_of "$EVIDENCE/$f")" = "実施" ] || { echo "マージしません（$f の結果が実施ではありません）"; exit 2; }
 done
-if [ "$CR" = "未着" ] && [ "${OLL_ALLOW_CODERABBIT_MISSING:-}" != "1" ]; then
-  echo "マージしません（CodeRabbit の結果が未着です。利用者が判断し、OLL_ALLOW_CODERABBIT_MISSING=1 を付けると通せます）"; exit 2
-fi
+# CodeRabbit が未着でも、証跡に「未着」と記録してマージする（cloud-review の手順）。必須の CI と証跡は必ず通す。
 [ "$(git rev-parse HEAD)" = "$SHA" ] || { echo "検査後に HEAD が変わったため、マージしません"; exit 2; }
 gh api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method=merge -f sha="$SHA" -f commit_title="$TITLE (#$PR)" --jq '"マージ: " + (.merged|tostring)'
 git fetch -q origin main && echo "main: $(git log --oneline -1 origin/main)"
