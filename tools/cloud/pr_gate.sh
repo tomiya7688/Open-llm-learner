@@ -15,13 +15,16 @@ cd "$ROOT"
 BRANCH=$(git rev-parse --abbrev-ref HEAD)
 [ "$BRANCH" != "main" ] || { echo "main 上では実行しません（作業ブランチに移ってください）"; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "未コミットまたは未追加の変更があります"; exit 1; }
-git push -q -u origin HEAD
 SHA=$(git rev-parse HEAD)
 
 # 2. テストと文書検査（失敗したら止まる）
 (cd core && test -z "$(gofmt -l .)" && go vet ./... && go test -count=1 -race ./...)
-python3 tools/check_docs.py | grep -q '結果: 問題なし' || { echo "文書検査に失敗"; exit 1; }
+DOCS=$(python3 tools/check_docs.py) || { echo "文書検査に失敗"; exit 1; }
+case "$DOCS" in *"結果: 問題なし"*) ;; *) echo "文書検査に失敗"; exit 1 ;; esac
 find docs -name '*.md' -print0 | xargs -0 python3 tools/check_links.py > /dev/null || { echo "リンク検査に失敗"; exit 1; }
+
+# 検査を通った HEAD だけを push する（検査に落ちた変更をリモートに残さない）
+git push -q -u origin HEAD
 
 # 3. レビュー証跡が両方そろっていること（省略は許さない）
 for f in code-review.md code-reviewer.md; do
