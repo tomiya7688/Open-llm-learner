@@ -96,6 +96,7 @@ var tools = map[string]tool{
 			"id":      stringProp("実行の識別子（省くと一覧。一覧では task・stage で絞れる）"),
 			"task":    stringProp("タスクの識別子で絞る（一覧の時だけ）"),
 			"stage":   stringProp("段階の名前で絞る（一覧の時だけ）"),
+			"limit":   map[string]any{"type": "integer", "description": "新しい順に表示する件数（一覧の時だけ。0 または省略は全部）"},
 		}, "project"),
 		run: runRuns,
 	},
@@ -317,8 +318,12 @@ func runRuns(args map[string]any) (string, error) {
 	id, _ := args["id"].(string)
 	task, _ := args["task"].(string)
 	stage, _ := args["stage"].(string)
+	limit := 0
+	if n, ok := args["limit"].(float64); ok && n > 0 {
+		limit = int(n)
+	}
 	var buf bytes.Buffer
-	err = cli.ListRunsFiltered(dir, id, cli.RunFilter{Task: task, Stage: stage}, &buf)
+	err = cli.ListRunsFiltered(dir, id, cli.RunFilter{Task: task, Stage: stage, Limit: limit}, &buf)
 	return buf.String(), err
 }
 
