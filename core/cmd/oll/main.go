@@ -16,7 +16,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  oll run [--entry 名前] [--input JSON] [--user-mods DIR] [--official-mods DIR] <projectフォルダ>")
 	fmt.Fprintln(os.Stderr, "  oll bench --suite 定義.json [--capability llm.chat] [--user-mods DIR] [--official-mods DIR] <projectフォルダ>")
 	fmt.Fprintln(os.Stderr, "  oll check <projectフォルダ>   （全ての入口の Flow を検査する）")
-	fmt.Fprintln(os.Stderr, "  oll runs [--task ID] [--stage 名前] <projectフォルダ> [実行の識別子]   （実行記録の一覧、または1件のJSON）")
+	fmt.Fprintln(os.Stderr, "  oll runs [--task ID] [--stage 名前] [--limit N] <projectフォルダ> [実行の識別子]   （実行記録の一覧、または1件のJSON）")
 	fmt.Fprintln(os.Stderr, "  oll task list <projectフォルダ>")
 	fmt.Fprintln(os.Stderr, "  oll task plan <projectフォルダ> <タスクID>   （実行せずに、同時に動く段階の波を表示）")
 	fmt.Fprintln(os.Stderr, "  oll task history <projectフォルダ> <タスクID>   （reset で移した前の保存を新しい順に）")

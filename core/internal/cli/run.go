@@ -138,12 +138,13 @@ func writeOutput(w io.Writer, res flow.Result) error {
 	return writeJSON(w, res.Output)
 }
 
-// {"責務":{"RunFilter":"実行記録の一覧を絞る条件を表す（空の項目は絞らない）"},
+// {"責務":{"RunFilter":"実行記録の一覧を絞る条件を表す（空・0の項目は絞らない）"},
 //
-//	"フィールド":{"Task":"タスクの識別子で絞る","Stage":"段階の名前で絞る"}}
+//	"フィールド":{"Task":"タスクの識別子で絞る","Stage":"段階の名前で絞る","Limit":"新しい順に表示する件数（0 は全部）"}}
 type RunFilter struct {
 	Task  string
 	Stage string
+	Limit int
 }
 
 // {"責務":{"ListRuns":"Projectの実行記録を一覧（識別子・状態・入口・開始・終了）として出す。識別子を指定すると、その記録をJSONで出す"},
@@ -187,6 +188,10 @@ func ListRunsFiltered(projectDir, id string, f RunFilter, stdout io.Writer) erro
 		}
 		shown = append(shown, r)
 	}
+	if f.Limit > 0 && len(shown) > f.Limit {
+		// 一覧は古い順なので、末尾（新しい方）から件数分を残す。
+		shown = shown[len(shown)-f.Limit:]
+	}
 	if len(shown) == 0 {
 		fmt.Fprintln(stdout, "記録はありません")
 		return nil
@@ -212,17 +217,21 @@ func ParseRunsArgs(args []string, stderr io.Writer) (string, string, RunFilter, 
 	fs.SetOutput(stderr)
 	task := fs.String("task", "", "タスクの識別子で絞る")
 	stage := fs.String("stage", "", "段階の名前で絞る")
+	limit := fs.Int("limit", 0, "新しい順に表示する件数（0 は全部）")
 	if err := fs.Parse(args); err != nil {
 		return "", "", RunFilter{}, err
 	}
+	if *limit < 0 {
+		return "", "", RunFilter{}, fmt.Errorf("--limit は0以上にしてください")
+	}
 	if fs.NArg() < 1 || fs.NArg() > 2 {
-		return "", "", RunFilter{}, fmt.Errorf("使い方: oll runs [--task ID] [--stage 名前] <projectフォルダ> [実行の識別子]")
+		return "", "", RunFilter{}, fmt.Errorf("使い方: oll runs [--task ID] [--stage 名前] [--limit N] <projectフォルダ> [実行の識別子]")
 	}
 	id := ""
 	if fs.NArg() == 2 {
 		id = fs.Arg(1)
 	}
-	return fs.Arg(0), id, RunFilter{Task: *task, Stage: *stage}, nil
+	return fs.Arg(0), id, RunFilter{Task: *task, Stage: *stage, Limit: *limit}, nil
 }
 
 // {"責務":{"writeJSON":"値を整形したJSONとして書く"},"引数":{"w":"出力先","v":"値"},"エラー":{"error":"JSONにできない、書けない"}}
