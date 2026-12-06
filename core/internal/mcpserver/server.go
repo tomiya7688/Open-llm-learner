@@ -102,12 +102,26 @@ var tools = map[string]tool{
 	"oll_task": {
 		description: "Projectのタスク（段階の並び）を実行する。段階ごとに保存し、失敗した段階で止まる。resume が true なら保存から続き（成功済みの段階は飛ばす）。結果は保存（段階ごとの状態・出力・エラー）をJSONで返す。",
 		schema: objectSchema(map[string]any{
-			"project": stringProp("Projectのフォルダ"),
-			"task":    stringProp("タスクの識別子（tasks/<識別子>.task.json）"),
-			"input":   map[string]any{"type": "object", "description": "タスクの最初の入力（新規のみ。resume と同時には使えない）"},
-			"resume":  map[string]any{"type": "boolean", "description": "保存から続きを実行する"},
+			"project":  stringProp("Projectのフォルダ"),
+			"task":     stringProp("タスクの識別子（tasks/<識別子>.task.json）"),
+			"input":    map[string]any{"type": "object", "description": "タスクの最初の入力（新規のみ。resume と同時には使えない）"},
+			"resume":   map[string]any{"type": "boolean", "description": "保存から続きを実行する"},
+			"parallel": map[string]any{"type": "integer", "description": "同時に実行する段階の数（1以上。省くと1）"},
 		}, "project", "task"),
 		run: runTask,
+	},
+	"oll_task_list": {
+		description: "Projectのタスクの一覧を返す（段階数と保存の進み。定義の誤りも表示）。",
+		schema:      objectSchema(map[string]any{"project": stringProp("Projectのフォルダ")}, "project"),
+		run:         runTaskList,
+	},
+	"oll_task_plan": {
+		description: "タスクを実行せずに、同時に動く段階の波（use に従う）を返す。保存も実行記録も作らない。",
+		schema: objectSchema(map[string]any{
+			"project": stringProp("Projectのフォルダ"),
+			"task":    stringProp("タスクの識別子"),
+		}, "project", "task"),
+		run: runTaskPlan,
 	},
 	"oll_check": {
 		description: "Projectの全ての入口を読み、Flowの検査（外部参照の解決を含む）の結果を返す。",
@@ -326,6 +340,9 @@ func runTask(args map[string]any) (string, error) {
 		opts.Input = v
 	}
 	opts.Resume, _ = args["resume"].(bool)
+	if n, ok := args["parallel"].(float64); ok && n >= 1 {
+		opts.Parallel = int(n)
+	}
 	var discard bytes.Buffer
 	runErr := cli.RunTask(opts, &discard)
 	var buf bytes.Buffer
@@ -333,6 +350,36 @@ func runTask(args map[string]any) (string, error) {
 		return "", errors.Join(runErr, err)
 	}
 	return buf.String(), runErr
+}
+
+// {"責務":{"runTaskList":"oll_task_list: タスクの一覧を本文で返す（cli.TaskList と同じ手順）"},
+//
+//	"引数":{"args":"引数"},"戻り値":{"text":"一覧の表"},"エラー":{"error":"Projectを開けない・一覧が読めない"}}
+func runTaskList(args map[string]any) (string, error) {
+	dir, err := requireString(args, "project")
+	if err != nil {
+		return "", err
+	}
+	var buf bytes.Buffer
+	err = cli.TaskList(dir, &buf)
+	return buf.String(), err
+}
+
+// {"責務":{"runTaskPlan":"oll_task_plan: 段階の波を本文で返す（cli.TaskPlan と同じ手順。実行しない）"},
+//
+//	"引数":{"args":"引数"},"戻り値":{"text":"波の表示"},"エラー":{"error":"Projectを開けない・定義が読めない"}}
+func runTaskPlan(args map[string]any) (string, error) {
+	dir, err := requireString(args, "project")
+	if err != nil {
+		return "", err
+	}
+	id, err := requireString(args, "task")
+	if err != nil {
+		return "", err
+	}
+	var buf bytes.Buffer
+	err = cli.TaskPlan(dir, id, &buf)
+	return buf.String(), err
 }
 
 // {"責務":{"checkProject":"oll_check: Projectの全ての入口を検査し、結果の本文を返す（cli.CheckProject と同じ手順）"},
