@@ -116,6 +116,14 @@ var tools = map[string]tool{
 		schema:      objectSchema(map[string]any{"project": stringProp("Projectのフォルダ")}, "project"),
 		run:         runTaskList,
 	},
+	"oll_task_history": {
+		description: "タスクの保存の履歴（reset で移した前の保存）を新しい順に返す。読むだけで、何も変えない。",
+		schema: objectSchema(map[string]any{
+			"project": stringProp("Projectのフォルダ"),
+			"task":    stringProp("タスクの識別子"),
+		}, "project", "task"),
+		run: runTaskHistory,
+	},
 	"oll_task_plan": {
 		description: "タスクを実行せずに、同時に動く段階の波（use に従う）を返す。保存も実行記録も作らない。",
 		schema: objectSchema(map[string]any{
@@ -367,6 +375,23 @@ func runTaskList(args map[string]any) (string, error) {
 	}
 	var buf bytes.Buffer
 	err = cli.TaskList(dir, &buf)
+	return buf.String(), err
+}
+
+// {"責務":{"runTaskHistory":"oll_task_history: タスクの保存の履歴を本文で返す（cli.TaskHistory と同じ手順。読むだけ）"},
+//
+//	"引数":{"args":"引数"},"戻り値":{"text":"履歴の一覧、または「履歴はありません」"},"エラー":{"error":"Projectを開けない・識別子が無い"}}
+func runTaskHistory(args map[string]any) (string, error) {
+	dir, err := requireString(args, "project")
+	if err != nil {
+		return "", err
+	}
+	id, err := requireString(args, "task")
+	if err != nil {
+		return "", err
+	}
+	var buf bytes.Buffer
+	err = cli.TaskHistory(dir, id, &buf)
 	return buf.String(), err
 }
 
