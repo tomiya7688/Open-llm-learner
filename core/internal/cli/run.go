@@ -138,12 +138,30 @@ func writeOutput(w io.Writer, res flow.Result) error {
 	return writeJSON(w, res.Output)
 }
 
+// {"責務":{"RunFilter":"実行記録の一覧を絞る条件を表す（空の項目は絞らない）"},
+//
+//	"フィールド":{"Task":"タスクの識別子で絞る","Stage":"段階の名前で絞る"}}
+type RunFilter struct {
+	Task  string
+	Stage string
+}
+
 // {"責務":{"ListRuns":"Projectの実行記録を一覧（識別子・状態・入口・開始・終了）として出す。識別子を指定すると、その記録をJSONで出す"},
 //
-//	"処理":["識別子が空なら runs/ の一覧を表に出す（無ければ「記録はありません」）","識別子があれば、その1件をJSONで出す"],
+//	"処理":["絞り込み無しで ListRunsFiltered を呼ぶ"],
 //	"引数":{"projectDir":"Projectのフォルダ","id":"実行の識別子（空可）","stdout":"出力先"},
 //	"エラー":{"error":"Projectを開けない、記録が読めない、識別子の記録が無い"}}
 func ListRuns(projectDir, id string, stdout io.Writer) error {
+	return ListRunsFiltered(projectDir, id, RunFilter{}, stdout)
+}
+
+// {"責務":{"ListRunsFiltered":"絞り込み条件に合う実行記録を一覧する。識別子を指定した時は、絞り込みを使わず1件をJSONで出す"},
+//
+//	"処理":["識別子があれば、その1件をJSONで出す（絞り込みは使わない）",
+//	  "識別子が無ければ runs/ の一覧を、task・stage が一致するものだけ表に出す（無ければ「記録はありません」）"],
+//	"引数":{"projectDir":"Projectのフォルダ","id":"実行の識別子（空可）","f":"絞り込み条件","stdout":"出力先"},
+//	"エラー":{"error":"Projectを開けない、記録が読めない、識別子の記録が無い"}}
+func ListRunsFiltered(projectDir, id string, f RunFilter, stdout io.Writer) error {
 	p, err := project.Open(projectDir)
 	if err != nil {
 		return err
@@ -159,12 +177,22 @@ func ListRuns(projectDir, id string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	if len(recs) == 0 {
+	var shown []project.RunRecord
+	for _, r := range recs {
+		if f.Task != "" && r.Task != f.Task {
+			continue
+		}
+		if f.Stage != "" && r.Stage != f.Stage {
+			continue
+		}
+		shown = append(shown, r)
+	}
+	if len(shown) == 0 {
 		fmt.Fprintln(stdout, "記録はありません")
 		return nil
 	}
 	fmt.Fprintf(stdout, "%-22s %-6s %-10s %-12s %s\n", "識別子", "種類", "状態", "入口", "開始（UTC）")
-	for _, r := range recs {
+	for _, r := range shown {
 		kind := r.Kind
 		if kind == "" {
 			kind = project.KindFlow
@@ -172,6 +200,29 @@ func ListRuns(projectDir, id string, stdout io.Writer) error {
 		fmt.Fprintf(stdout, "%-22s %-6s %-10s %-12s %s\n", r.ID, kind, r.Status, r.Entry, r.StartedAt.Format("2006-01-02 15:04:05"))
 	}
 	return nil
+}
+
+// {"責務":{"ParseRunsArgs":"oll runs の引数を読み、Projectのフォルダ・識別子・絞り込み条件にする"},
+//
+//	"処理":["フラグを読む（--task・--stage）","位置引数は Projectのフォルダ（必須）と実行の識別子（任意）"],
+//	"引数":{"args":"runs の後ろの引数","stderr":"使い方の表示先"},
+//	"戻り値":{"projectDir":"Projectのフォルダ","id":"実行の識別子（空可）","f":"絞り込み条件","err":"引数の誤り"}}
+func ParseRunsArgs(args []string, stderr io.Writer) (string, string, RunFilter, error) {
+	fs := flag.NewFlagSet("runs", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	task := fs.String("task", "", "タスクの識別子で絞る")
+	stage := fs.String("stage", "", "段階の名前で絞る")
+	if err := fs.Parse(args); err != nil {
+		return "", "", RunFilter{}, err
+	}
+	if fs.NArg() < 1 || fs.NArg() > 2 {
+		return "", "", RunFilter{}, fmt.Errorf("使い方: oll runs [--task ID] [--stage 名前] <projectフォルダ> [実行の識別子]")
+	}
+	id := ""
+	if fs.NArg() == 2 {
+		id = fs.Arg(1)
+	}
+	return fs.Arg(0), id, RunFilter{Task: *task, Stage: *stage}, nil
 }
 
 // {"責務":{"writeJSON":"値を整形したJSONとして書く"},"引数":{"w":"出力先","v":"値"},"エラー":{"error":"JSONにできない、書けない"}}
