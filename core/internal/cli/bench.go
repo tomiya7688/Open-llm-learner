@@ -80,11 +80,12 @@ func ParseBenchArgs(args []string, stderr io.Writer) (BenchOptions, error) {
 // {"責務":{"RunBench":"定義の問題を能力で解かせて採点し、結果を results/benchmarks に保存して概要を表示する"},
 //
 //	"処理":["全定義を読んで検査する","Projectを開き、MODを準備する","能力が束縛されているかを確かめる",
+//	  "実行の前に、要約（digest）が無い MOD・project.json に無い MOD の注意を出す",
 //	  "定義を順に実行する（制限時間を過ぎていれば、次の定義を実行せずに止まる）",
 //	  "定義ごとに採点し、結果を保存して合格数と保存先を表示する","定義が複数なら全体の合計を表示する"],
 //	"引数":{"opts":"指定","stdout":"概要の出力先"},
 //	"戻り値":{"err":"定義・Project・束縛・保存・制限時間切れの失敗（個々の問題の不合格は含まない）"},
-//	"副作用":"定義の数だけ results/benchmarks に JSON を作り、それぞれ runs/ に実行記録を残す"}
+//	"副作用":"定義の数だけ results/benchmarks に JSON を作り、それぞれ runs/ に実行記録を残す。要約の注意を stdout に出す"}
 func RunBench(opts BenchOptions, stdout io.Writer) error {
 	// 先に全ての定義を読んで検査する（1つでも誤りがあれば、何も解かせずに止まる）。
 	suites := make([]bench.Suite, 0, len(opts.SuitePaths))
@@ -114,6 +115,7 @@ func RunBench(opts BenchOptions, stdout io.Writer) error {
 	}
 	// judge の問題がある定義は、判定の能力も束縛されている必要がある（解かせる前に確かめる）。
 	judgeMod := ""
+	anyJudge := anyHasJudgeCase(suites)
 	for _, s := range suites {
 		if !hasJudgeCase(s) {
 			continue
@@ -134,14 +136,15 @@ func RunBench(opts BenchOptions, stdout io.Writer) error {
 		if err := bench.CheckResume(suites[0], opts.Capability, r); err != nil {
 			return err
 		}
-		// 前の回と今回で、答えたMOD・判定のMODが違えば、混ざった結果になるので止まる
-		if r.Mod != "" && r.Mod != bind.Mod {
-			return fmt.Errorf("途中結果は MOD %s の答えです。今の MOD %s と違うので再開しません", r.Mod, bind.Mod)
-		}
-		if r.JudgeMod != "" && hasJudgeCase(suites[0]) && r.JudgeMod != judgeMod {
-			return fmt.Errorf("途中結果は判定の MOD %s です。今の判定の MOD %s と違うので再開しません", r.JudgeMod, judgeMod)
+		// 途中結果と今の MOD（id と digest）が違えば、混ざった結果になるので止まる
+		if err := checkResumeMods(r, modsForRun(p, bind.Mod, judgeMod, hasJudgeCase(suites[0]))); err != nil {
+			return err
 		}
 		prior = &r
+	}
+	// 要約を宣言していない MOD は、中身の変化を確かめられないことを実行前に知らせる
+	for _, l := range digestNotices(p, modsForRun(p, bind.Mod, judgeMod, anyJudge)) {
+		fmt.Fprintln(stdout, l)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), opts.Timeout)
 	defer cancel()
@@ -153,10 +156,7 @@ func RunBench(opts BenchOptions, stdout io.Writer) error {
 		}
 		r := bench.RunWith(ctx, hostInvoker{h}, s, opts.Capability, judgeCapabilityFor(s, opts.JudgeCapability), prior)
 		// 結果に、答えを出したMODと判定に使ったMODを記録する（後で結果どうしを比べる時の確認に使う）
-		r.Mod = bind.Mod
-		if hasJudgeCase(s) {
-			r.JudgeMod = judgeMod
-		}
+		recordMods(&r, p, bind.Mod, judgeMod, hasJudgeCase(s))
 		// 期限切れで途中で止まった結果は、完全な結果としては保存せず、途中結果（partial）として残す。残りの定義も解かせない。
 		if len(r.Cases) < r.Total {
 			partialPath, err := bench.WritePartial(filepath.Join(p.Dir, "results", "benchmarks", "partial"), r)

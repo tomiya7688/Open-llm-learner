@@ -80,8 +80,11 @@ func BenchTable(paths []string, stdout io.Writer) error {
 	headers = disambiguateHeaders(headers, paths)
 	// 問題集が違う結果は、同じ表に並べても比べられないので注意を出す（bench-compare と同じ扱い）
 	for _, r := range reports[1:] {
-		if w := ModWarning(reports[0], r); w != "" {
-			fmt.Fprintf(stdout, "%s\n\n", w)
+		if ws := ModWarnings(reports[0], r); len(ws) > 0 {
+			for _, w := range ws {
+				fmt.Fprintf(stdout, "%s\n", w)
+			}
+			fmt.Fprintln(stdout)
 		}
 		if r.Suite != reports[0].Suite {
 			fmt.Fprintf(stdout, "注意: 問題集が違います（%s と %s）\n\n", reports[0].Suite, r.Suite)

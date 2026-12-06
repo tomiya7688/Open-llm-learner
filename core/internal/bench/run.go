@@ -40,6 +40,7 @@ const maxCaseEvents = 200
 //
 //	"フィールド":{"Suite":"定義のid","Capability":"呼んだ能力名","StartedAt・FinishedAt":"開始と終了（UTC）",
 //	  "Total・Passed":"問題数と合格数","Mod":"答えを出したMODの id","JudgeMod":"判定に使ったMODの id（judge を使った時だけ）",
+//	  "ModVersion・ModDigest":"答えを出したMODの版と要約","JudgeDigest":"判定に使ったMODの要約",
 //	  "Cases":"問題ごとの結果"}}
 type Report struct {
 	Suite      string    `json:"suite"`
@@ -49,9 +50,13 @@ type Report struct {
 	Total      int       `json:"total"`
 	Passed     int       `json:"passed"`
 	// 答えを出したMOD（能力 capability を束縛したMOD）と、判定に使ったMOD（judge を使った時だけ）
-	Mod      string       `json:"mod,omitempty"`
-	JudgeMod string       `json:"judge_mod,omitempty"`
-	Cases    []CaseResult `json:"cases"`
+	Mod      string `json:"mod,omitempty"`
+	JudgeMod string `json:"judge_mod,omitempty"`
+	// そのMODの版と要約（project.json の記録）。版は参考情報（比べる・再開の判定は要約で行う）
+	ModVersion  string       `json:"mod_version,omitempty"`
+	ModDigest   string       `json:"mod_digest,omitempty"`
+	JudgeDigest string       `json:"judge_digest,omitempty"`
+	Cases       []CaseResult `json:"cases"`
 }
 
 // {"責務":{"CheckResume":"途中で止まった結果が、この定義と能力の続きとして使えるかを確かめる"},
