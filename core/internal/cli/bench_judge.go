@@ -84,11 +84,11 @@ func digestMismatch(recorded, now string) error {
 	case recorded == now:
 		return nil
 	case recorded == "":
-		return fmt.Errorf("記録の無い途中結果（要約が無かった時の結果）で、今は要約があるため")
+		return fmt.Errorf("記録の無い途中結果（要約が無かった時の結果）で、今は要約がある")
 	case now == "":
-		return fmt.Errorf("project.json から要約が消えたため")
+		return fmt.Errorf("project.json から要約が消えている")
 	default:
-		return fmt.Errorf("中身（要約）が違うため")
+		return fmt.Errorf("中身（要約）が違う")
 	}
 }
 

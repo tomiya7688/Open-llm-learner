@@ -33,10 +33,10 @@ func TestModWarningsOnlyWhenRecordedAndDifferent(t *testing.T) {
 	}
 }
 
-// {"責務":{"TestModWarningsDigestAndPriority":"digest の違いを注意として出し、id の違いは digest より先に出ること、一方だけの記録では出さないことを確かめる"},
+// {"責務":{"TestModWarningsDigestAndIDRules":"同じ id の digest の違いを注意として出し、別の id の時は中身の注意を出さず、一方だけの記録では出さないことを確かめる"},
 //
 //	"引数":{"t":"テストの状態"}}
-func TestModWarningsDigestAndPriority(t *testing.T) {
+func TestModWarningsDigestAndIDRules(t *testing.T) {
 	a := bench.Report{Mod: "official.llm", ModDigest: "sha-1"}
 	if len(ModWarnings(a, bench.Report{Mod: "official.llm", ModDigest: "sha-1"})) != 0 {
 		t.Fatal("同じ digest で注意を出しています")
@@ -105,7 +105,7 @@ func TestCheckResumeMods(t *testing.T) {
 	}
 }
 
-// {"責務":{"TestDigestMismatchReasons":"digest の不一致の理由が、記録なし・消えた・中身の違い で区別されることを確かめる"},
+// {"責務":{"TestDigestMismatchReasons":"digest の不一致の理由が、記録の無い・要約が消えている・中身（要約）が違う で区別されることを確かめる"},
 //
 //	"引数":{"t":"テストの状態"}}
 func TestDigestMismatchReasons(t *testing.T) {
@@ -115,10 +115,10 @@ func TestDigestMismatchReasons(t *testing.T) {
 	if err := digestMismatch("", "x"); err == nil || !strings.Contains(err.Error(), "記録の無い") {
 		t.Fatalf("記録が無い理由になっていません: %v", err)
 	}
-	if err := digestMismatch("x", ""); err == nil || !strings.Contains(err.Error(), "消えた") {
+	if err := digestMismatch("x", ""); err == nil || !strings.Contains(err.Error(), "要約が消えている") {
 		t.Fatalf("消えた理由になっていません: %v", err)
 	}
-	if err := digestMismatch("x", "y"); err == nil || !strings.Contains(err.Error(), "中身") {
+	if err := digestMismatch("x", "y"); err == nil || !strings.Contains(err.Error(), "中身（要約）が違う") {
 		t.Fatalf("中身の違いの理由になっていません: %v", err)
 	}
 }

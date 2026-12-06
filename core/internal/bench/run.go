@@ -52,7 +52,7 @@ type Report struct {
 	// 答えを出したMOD（能力 capability を束縛したMOD）と、判定に使ったMOD（judge を使った時だけ）
 	Mod      string `json:"mod,omitempty"`
 	JudgeMod string `json:"judge_mod,omitempty"`
-	// そのMODの版と要約（project.json の記録）。同じ id でも中身が変わったことを見分けるために残す
+	// そのMODの版と要約（project.json の記録）。版は参考情報（比べる・再開の判定は要約で行う）
 	ModVersion  string       `json:"mod_version,omitempty"`
 	ModDigest   string       `json:"mod_digest,omitempty"`
 	JudgeDigest string       `json:"judge_digest,omitempty"`
