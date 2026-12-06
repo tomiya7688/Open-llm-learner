@@ -13,6 +13,8 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 VOCAB = 256
+# 種の上限。JSON の数を Go（float64）で正確に受け取れる範囲に収める
+MAX_SEED = 2**53 - 1
 ARCHES = ("transformer", "lstm")
 DEFAULTS = {
     "arch": "transformer",
@@ -76,8 +78,8 @@ def settings(req):
     for key in ("d_model", "n_layer", "n_head", "context", "steps", "batch_size", "log_every"):
         if not is_int(cfg[key]) or cfg[key] < 1:
             fail(f"{key} は 1 以上の整数で指定してください")
-    if not is_int(cfg["seed"]) or cfg["seed"] < 0:
-        fail("seed は 0 以上の整数で指定してください")
+    if not is_int(cfg["seed"]) or not (0 <= cfg["seed"] <= MAX_SEED):
+        fail(f"seed は 0 から {MAX_SEED} までの整数で指定してください")
     if cfg["context"] > 1024:
         fail("context は 1024 以下にしてください")
     if cfg["steps"] > 1000000:
@@ -189,6 +191,9 @@ def batch(tokens, ctx, size, gen):
 #  "戻り値":{"loss":"1語彙あたりの平均の損失（自然対数）"}}
 def evaluate_loss(model, tokens, ctx, size, device):
     starts = list(range(0, len(tokens) - ctx, ctx))
+    # 末尾の正解（len-1）を必ず含めるため、最後の開始位置を足す（stride の端数の分）
+    if starts and starts[-1] != len(tokens) - ctx - 1:
+        starts.append(len(tokens) - ctx - 1)
     if not starts:
         fail("検証データが短すぎます（context より長いデータにしてください）")
     total, count = 0.0, 0
@@ -274,11 +279,11 @@ def generate(req):
     if not is_int(max_new) or not (1 <= max_new <= 4096):
         fail("max_new_tokens は 1 から 4096 の整数にしてください")
     temperature = req.get("temperature", 0.8)
-    if not is_number(temperature) or temperature < 0:
-        fail("temperature は 0 以上の数にしてください")
+    if not is_number(temperature) or not math.isfinite(temperature) or temperature < 0:
+        fail("temperature は 0 以上の有限な数にしてください")
     seed = req.get("seed", 0)
-    if not is_int(seed) or seed < 0:
-        fail("seed は 0 以上の整数にしてください")
+    if not is_int(seed) or not (0 <= seed <= MAX_SEED):
+        fail(f"seed は 0 から {MAX_SEED} までの整数にしてください")
     device = pick_device(req.get("device", "auto"))
     model, cfg = load_model(model_dir, device)
     ctx = cfg["context"]
@@ -310,6 +315,8 @@ def evaluate(req):
     if len(tokens) <= cfg["context"] + 1:
         fail("評価データが短すぎます（context より長いデータにしてください）")
     loss = evaluate_loss(model, tokens, cfg["context"], cfg["batch_size"], device)
+    if not math.isfinite(loss):
+        fail("評価の損失が有限になりません")
     return {"loss": loss, "perplexity": math.exp(loss), "bytes": len(tokens), "device": str(device)}
 
 
