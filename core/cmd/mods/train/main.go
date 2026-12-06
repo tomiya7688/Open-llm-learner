@@ -69,9 +69,11 @@ func runTrainer(ctx context.Context, op string, input json.RawMessage) (json.Raw
 	if err != nil {
 		return nil, &modsdk.CodedError{Code: "INVALID_INPUT", Message: "入力を JSON にできません"}
 	}
-	cmd := exec.CommandContext(ctx, pythonCommand(), "-c", trainerSource, string(payload))
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
+	// 入力は標準入力で渡す（長い prompt を含みうるため、引数の長さの上限にかからないようにする）
+	cmd := exec.CommandContext(ctx, pythonCommand(), "-c", trainerSource)
+	cmd.Stdin = bytes.NewReader(payload)
+	stderr := &tailBuffer{max: tailMax}
+	cmd.Stderr = stderr
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return nil, err
@@ -87,8 +89,13 @@ func runTrainer(ctx context.Context, op string, input json.RawMessage) (json.Raw
 	}
 	if waitErr != nil {
 		msg := lastLine(stderr.String())
-		if strings.HasPrefix(msg, "ValueError:") {
-			return nil, &modsdk.CodedError{Code: "INVALID_INPUT", Message: strings.TrimSpace(strings.TrimPrefix(msg, "ValueError:"))}
+		// 入力の誤りは利用者が直せる。PyTorch が無いのは、セットアップの案内を返す
+		if strings.HasPrefix(msg, "InputError:") {
+			return nil, &modsdk.CodedError{Code: "INVALID_INPUT", Message: strings.TrimSpace(strings.TrimPrefix(msg, "InputError:"))}
+		}
+		if strings.Contains(stderr.String(), "No module named 'torch'") {
+			return nil, &modsdk.CodedError{Code: "PYTHON_UNAVAILABLE",
+				Message: "PyTorch が入っていません（tools/setup_train_env.sh で入れてください）"}
 		}
 		if msg == "" {
 			msg = waitErr.Error()
@@ -101,14 +108,41 @@ func runTrainer(ctx context.Context, op string, input json.RawMessage) (json.Raw
 	return json.RawMessage(result), nil
 }
 
+// 標準エラーのうち、残しておく末尾の大きさ（誤りの理由を読むため）
+const tailMax = 8 * 1024
+
+// {"責務":{"tailBuffer":"書かれた内容のうち末尾だけを保つ（標準エラーが大きくなりすぎないように）"},
+//
+//	"フィールド":{"buf":"保った末尾","max":"保つ大きさ（バイト）"}}
+type tailBuffer struct {
+	buf []byte
+	max int
+}
+
+// {"責務":{"tailBuffer.Write":"書き込みを受け、末尾 max バイトだけを残す"},"引数":{"p":"書く内容"},"戻り値":{"n":"受け取った長さ","err":"常に nil"}}
+func (t *tailBuffer) Write(p []byte) (int, error) {
+	t.buf = append(t.buf, p...)
+	if len(t.buf) > t.max {
+		t.buf = t.buf[len(t.buf)-t.max:]
+	}
+	return len(p), nil
+}
+
+// {"責務":{"tailBuffer.String":"保っている末尾を文字列で返す"},"戻り値":{"text":"末尾の文字列"}}
+func (t *tailBuffer) String() string {
+	return string(t.buf)
+}
+
 // {"責務":{"relayLines":"Python の標準出力を読み、EVENT 行は進捗として送り、RESULT 行を返す"},
 //
-//	"処理":["EVENT: の行は name と data に分けて Core へ送る（送れなくても続ける）","RESULT: の行を結果として覚える"],
+//	"処理":["EVENT: の行は name と data に分けて Core へ送る（送れなくても続ける）","RESULT: の行を結果として覚える",
+//	  "読み切れなかった残りは捨てる（Python が標準出力で詰まらないようにする）"],
 //	"引数":{"ctx":"期限と取消し","r":"Python の標準出力"},"戻り値":{"result":"RESULT 行の JSON（無ければ空）"}}
 func relayLines(ctx context.Context, r io.Reader) string {
 	var result string
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 64*1024), 16*1024*1024)
+	defer func() { _, _ = io.Copy(io.Discard, r) }()
 	for sc.Scan() {
 		line := sc.Text()
 		switch {

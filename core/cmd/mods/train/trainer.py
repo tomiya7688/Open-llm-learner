@@ -1,5 +1,5 @@
 # 参照用学習MOD「official.train」の本体（PyTorch）。Go の MOD から `python3 -c` で呼ばれる。
-# 入力: 引数1つ目の JSON（"op" は train / generate / evaluate）。
+# 入力: 標準入力の JSON（"op" は train / generate / evaluate）。大きな入力（長い prompt など）を通すため argv は使わない。
 # 出力: 標準出力の "EVENT: " で始まる行は進捗、"RESULT: " で始まる行は最後の結果（JSON）。
 # 語彙は UTF-8 のバイト（0〜255）。設計: docs/design/first-language-model-training.md
 import json
@@ -36,9 +36,32 @@ def emit(name, data):
     print("EVENT: " + json.dumps({"name": name, "data": data}, ensure_ascii=False), flush=True)
 
 
-# {"責務":{"fail":"入力や学習の誤りを、理由付きの例外にする"},"引数":{"message":"利用者に示す理由"}}
+# 入力の誤り（利用者が直せる誤り）を表す。Go の MOD は InputError を INVALID_INPUT として返す。
+class InputError(ValueError):
+    pass
+
+
+# {"責務":{"fail":"入力の誤りを、理由付きの例外にする"},"引数":{"message":"利用者に示す理由"}}
 def fail(message):
-    raise ValueError(message)
+    raise InputError(message)
+
+
+# {"責務":{"is_number":"値が数（整数・小数）か（真偽値は数に数えない）を調べる"},"引数":{"v":"調べる値"},"戻り値":{"ok":"数なら真"}}
+def is_number(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+# {"責務":{"is_int":"値が整数（真偽値は含まない）か調べる"},"引数":{"v":"調べる値"},"戻り値":{"ok":"整数なら真"}}
+def is_int(v):
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+# {"責務":{"need_str":"文字列の入力が空でないことを検査して返す"},"引数":{"req":"入力","key":"項目名"},"戻り値":{"value":"文字列"}}
+def need_str(req, key):
+    value = req.get(key)
+    if not isinstance(value, str) or value == "":
+        fail(f"{key} は空でない文字列で指定してください")
+    return value
 
 
 # {"責務":{"settings":"入力の値を既定値と合わせ、型と範囲を検査する"},
@@ -51,17 +74,19 @@ def settings(req):
     if cfg["arch"] not in ARCHES:
         fail("arch は transformer か lstm を指定してください")
     for key in ("d_model", "n_layer", "n_head", "context", "steps", "batch_size", "log_every"):
-        if not isinstance(cfg[key], int) or isinstance(cfg[key], bool) or cfg[key] < 1:
+        if not is_int(cfg[key]) or cfg[key] < 1:
             fail(f"{key} は 1 以上の整数で指定してください")
+    if not is_int(cfg["seed"]) or cfg["seed"] < 0:
+        fail("seed は 0 以上の整数で指定してください")
     if cfg["context"] > 1024:
         fail("context は 1024 以下にしてください")
     if cfg["steps"] > 1000000:
         fail("steps は 1000000 以下にしてください")
     if cfg["arch"] == "transformer" and cfg["d_model"] % cfg["n_head"] != 0:
         fail("d_model は n_head で割り切れる値にしてください")
-    if not (0.0 < float(cfg["lr"]) < 1.0):
-        fail("lr は 0 より大きく 1 未満にしてください")
-    if not (0.0 <= float(cfg["valid_fraction"]) < 0.5):
+    if not is_number(cfg["lr"]) or not (0.0 < cfg["lr"] < 1.0):
+        fail("lr は 0 より大きく 1 未満の数にしてください")
+    if not is_number(cfg["valid_fraction"]) or not (0.0 <= cfg["valid_fraction"] < 0.5):
         fail("valid_fraction は 0 以上 0.5 未満にしてください")
     if cfg["device"] not in ("auto", "cpu", "cuda"):
         fail("device は auto、cpu、cuda のどれかにしてください")
@@ -71,6 +96,8 @@ def settings(req):
 # {"責務":{"pick_device":"使う計算装置を決める（auto は GPU があれば cuda、無ければ cpu）"},
 #  "引数":{"name":"指定（auto・cpu・cuda）"},"戻り値":{"device":"torch.device"}}
 def pick_device(name):
+    if name not in ("auto", "cpu", "cuda"):
+        fail("device は auto、cpu、cuda のどれかにしてください")
     if name == "cpu":
         return torch.device("cpu")
     if name == "cuda":
@@ -150,7 +177,8 @@ def make_model(cfg):
 # {"責務":{"batch":"学習用の窓を、ランダムに batch 個取る"},
 #  "引数":{"tokens":"語彙の列","ctx":"窓の長さ","size":"件数","gen":"乱数の生成器"},"戻り値":{"x":"入力","y":"1つずらした正解"}}
 def batch(tokens, ctx, size, gen):
-    starts = torch.randint(0, len(tokens) - ctx - 1, (size,), generator=gen)
+    # 開始位置 i は、正解の末尾 i+ctx が最後の語彙（len-1）を含むよう、0 から len-ctx-1 まで取る
+    starts = torch.randint(0, len(tokens) - ctx, (size,), generator=gen)
     x = torch.stack([tokens[i : i + ctx] for i in starts.tolist()])
     y = torch.stack([tokens[i + 1 : i + ctx + 1] for i in starts.tolist()])
     return x, y
@@ -160,7 +188,7 @@ def batch(tokens, ctx, size, gen):
 #  "引数":{"model":"言語モデル","tokens":"語彙の列","ctx":"窓の長さ","size":"一度に計算する件数","device":"計算装置"},
 #  "戻り値":{"loss":"1語彙あたりの平均の損失（自然対数）"}}
 def evaluate_loss(model, tokens, ctx, size, device):
-    starts = list(range(0, len(tokens) - ctx - 1, ctx))
+    starts = list(range(0, len(tokens) - ctx, ctx))
     if not starts:
         fail("検証データが短すぎます（context より長いデータにしてください）")
     total, count = 0.0, 0
@@ -181,9 +209,7 @@ def evaluate_loss(model, tokens, ctx, size, device):
 #  "引数":{"req":"入力（dataset・out_dir と設定）"},"戻り値":{"result":"学習の結果（検証の損失と複雑さを含む）"}}
 def train(req):
     cfg = settings(req)
-    dataset, out_dir = req.get("dataset"), req.get("out_dir")
-    if not dataset or not out_dir:
-        fail("dataset と out_dir が必要です")
+    dataset, out_dir = need_str(req, "dataset"), need_str(req, "out_dir")
     torch.manual_seed(cfg["seed"])
     random.seed(cfg["seed"])
     gen = torch.Generator().manual_seed(cfg["seed"])
@@ -212,6 +238,8 @@ def train(req):
             curve.append({"step": step, "loss": round(loss.item(), 6)})
             emit("progress", {"step": step, "steps": cfg["steps"], "loss": round(loss.item(), 6)})
     valid_loss = evaluate_loss(model, valid_tokens, cfg["context"], cfg["batch_size"], device)
+    if not math.isfinite(valid_loss):
+        fail("検証の損失が有限になりません。lr を下げてください")
     os.makedirs(out_dir, exist_ok=True)
     torch.save(model.state_dict(), os.path.join(out_dir, "model.pt"))
     meta = {"format": "open-llm-learner.language-model", "format_version": "1", "tokenizer": "byte",
@@ -241,19 +269,20 @@ def load_model(model_dir, device):
 # {"責務":{"generate":"成果物の言語モデルで、与えた文の続きを作る"},
 #  "引数":{"req":"入力（model_dir・prompt・max_new_tokens・temperature・seed・device）"},"戻り値":{"result":"続きの文（生成した部分と全体）"}}
 def generate(req):
-    model_dir, prompt = req.get("model_dir"), req.get("prompt")
-    if not model_dir or not prompt:
-        fail("model_dir と prompt が必要です")
-    max_new = int(req.get("max_new_tokens", 100))
-    if not (1 <= max_new <= 4096):
+    model_dir, prompt = need_str(req, "model_dir"), need_str(req, "prompt")
+    max_new = req.get("max_new_tokens", 100)
+    if not is_int(max_new) or not (1 <= max_new <= 4096):
         fail("max_new_tokens は 1 から 4096 の整数にしてください")
-    temperature = float(req.get("temperature", 0.8))
-    if temperature < 0:
-        fail("temperature は 0 以上にしてください")
+    temperature = req.get("temperature", 0.8)
+    if not is_number(temperature) or temperature < 0:
+        fail("temperature は 0 以上の数にしてください")
+    seed = req.get("seed", 0)
+    if not is_int(seed) or seed < 0:
+        fail("seed は 0 以上の整数にしてください")
     device = pick_device(req.get("device", "auto"))
     model, cfg = load_model(model_dir, device)
     ctx = cfg["context"]
-    gen = torch.Generator().manual_seed(int(req.get("seed", 0)))
+    gen = torch.Generator().manual_seed(seed)
     ids = list(prompt.encode("utf-8"))
     with torch.no_grad():
         for _ in range(max_new):
@@ -274,9 +303,7 @@ def generate(req):
 # {"責務":{"evaluate":"成果物の言語モデルを、与えたテキストで評価する（損失と複雑さ）"},
 #  "引数":{"req":"入力（model_dir・dataset）"},"戻り値":{"result":"損失と複雑さ"}}
 def evaluate(req):
-    model_dir, dataset = req.get("model_dir"), req.get("dataset")
-    if not model_dir or not dataset:
-        fail("model_dir と dataset が必要です")
+    model_dir, dataset = need_str(req, "model_dir"), need_str(req, "dataset")
     device = pick_device(req.get("device", "auto"))
     model, cfg = load_model(model_dir, device)
     tokens = load_tokens(dataset)
@@ -293,7 +320,9 @@ OPS = {"train": train, "generate": generate, "evaluate": evaluate}
 #  "処理":["引数の JSON を読む","op に対応する処理を行う","結果を RESULT: の1行で出す。誤りは標準エラーへ出して終了する"]}
 def main():
     try:
-        req = json.loads(sys.argv[1])
+        req = json.loads(sys.stdin.read())
+        if not isinstance(req, dict):
+            fail("入力は JSON のオブジェクトで渡してください")
         op = req.get("op")
         if op not in OPS:
             fail("op は train、generate、evaluate のどれかにしてください")

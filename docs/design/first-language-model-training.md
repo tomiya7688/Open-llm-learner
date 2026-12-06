@@ -18,8 +18,11 @@
 - 語彙はバイト（0〜255）にする。語彙の学習を要らなくし、どの言語のテキストも扱えるようにするため。
 - 計算は PyTorch に任せ、MOD は Go のまま残す。Go の MOD は `trainer.py` を実行ファイルに埋め込み、配布先で別ファイルを要らなくする。
 - Python は `OLL_PYTHON` で指定でき、既定は `python3`。
-- 学習の損失が有限にならない時は、学習を止めて `lr` を下げるよう知らせる。
+- 学習の損失（学習・検証とも）が有限にならない時は、学習を止めて `lr` を下げるよう知らせる。
+- 入力は標準入力の JSON で渡す（長い prompt を、引数の長さの上限に当てないため）。Python は `OLL_PYTHON` で指定でき、既定は `python3`。
+- 誤りの符号: 利用者が直せる入力の誤りは `INVALID_INPUT`、Python が起動できない時と PyTorch が無い時は `PYTHON_UNAVAILABLE`（セットアップの案内つき）、学習中の失敗は `TRAIN_FAILED`。
 - 乱数は種（`seed`）で固定し、同じ入力から同じ重みが出るようにする（同じ計算装置の範囲）。
+- 学習の窓は、正解の末尾が最後の語彙まで届くように取る（末尾の1バイトを捨てない）。
 
 ## 動作と入出力
 
@@ -43,7 +46,7 @@
 
 ## 試験
 
-- Go（`core/cmd/mods/train/main_test.go`）: Transformer と LSTM の学習と成果物、生成の続き、入力の誤り（INVALID_INPUT）、オブジェクトでない入力の拒否。PyTorch が無い環境では飛ばす。
+- Go（`core/cmd/mods/train/main_test.go`）: Transformer と LSTM の学習と成果物、生成の続き、長い prompt（300KB）、入力の誤り（INVALID_INPUT・型の誤りを含む）、オブジェクトでない入力の拒否、Python が無い時の PYTHON_UNAVAILABLE。学習の試験は PyTorch が無い環境では飛ばす（PYTHON_UNAVAILABLE の試験は飛ばさない）。
 - 手動: 小さなテキストで両方の構造を学習し、損失が下がること、生成と評価が通ることを確かめた（CPU）。
 
 ## 制限と残件

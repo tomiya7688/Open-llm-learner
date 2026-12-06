@@ -119,3 +119,51 @@ func TestNonObjectInputIsRejected(t *testing.T) {
 		t.Fatalf("INVALID_INPUT が返るはず: %v", err)
 	}
 }
+
+// {"責務":{"TestMissingPythonIsUnavailable":"Python が起動できない時は PYTHON_UNAVAILABLE を返すことを確かめる（PyTorch を要らない）"}}
+func TestMissingPythonIsUnavailable(t *testing.T) {
+	t.Setenv("OLL_PYTHON", filepath.Join(t.TempDir(), "no-such-python"))
+	_, err := runTrainer(context.Background(), "evaluate", json.RawMessage(`{"model_dir":"a","dataset":"b"}`))
+	var coded *modsdk.CodedError
+	if !errors.As(err, &coded) || coded.Code != "PYTHON_UNAVAILABLE" {
+		t.Fatalf("PYTHON_UNAVAILABLE が返るはず: %v", err)
+	}
+}
+
+// {"責務":{"TestLargePromptIsAccepted":"長い prompt（引数の上限を超える大きさ）でも生成が通ることを確かめる（入力は標準入力で渡す）"}}
+func TestLargePromptIsAccepted(t *testing.T) {
+	requireTorch(t)
+	out := filepath.Join(t.TempDir(), "model")
+	train, _ := json.Marshal(map[string]any{"dataset": writeCorpus(t), "out_dir": out, "d_model": 16, "n_head": 2,
+		"n_layer": 1, "context": 16, "steps": 5, "batch_size": 4, "device": "cpu"})
+	if _, err := runTrainer(context.Background(), "train", train); err != nil {
+		t.Fatalf("学習に失敗: %v", err)
+	}
+	prompt := strings.Repeat("a", 300*1024)
+	gen, _ := json.Marshal(map[string]any{"model_dir": out, "prompt": prompt, "max_new_tokens": 1,
+		"temperature": 0, "device": "cpu"})
+	if _, err := runTrainer(context.Background(), "generate", gen); err != nil {
+		t.Fatalf("長い prompt の生成に失敗: %v", err)
+	}
+}
+
+// {"責務":{"TestWrongTypeIsInvalidInput":"数や文字列であるべき項目が違う型のとき、INVALID_INPUT を返すことを確かめる"}}
+func TestWrongTypeIsInvalidInput(t *testing.T) {
+	requireTorch(t)
+	cases := map[string]map[string]any{
+		"seed は文字列":    {"dataset": writeCorpus(t), "out_dir": t.TempDir(), "seed": "abc", "device": "cpu"},
+		"lr は文字列":      {"dataset": writeCorpus(t), "out_dir": t.TempDir(), "lr": "fast", "device": "cpu"},
+		"dataset は数":   {"dataset": 3, "out_dir": t.TempDir(), "device": "cpu"},
+		"device の綴り違い": {"dataset": writeCorpus(t), "out_dir": t.TempDir(), "device": "gpuu"},
+	}
+	for name, req := range cases {
+		t.Run(name, func(t *testing.T) {
+			in, _ := json.Marshal(req)
+			_, err := runTrainer(context.Background(), "train", in)
+			var coded *modsdk.CodedError
+			if !errors.As(err, &coded) || coded.Code != "INVALID_INPUT" {
+				t.Fatalf("INVALID_INPUT が返るはず: %v", err)
+			}
+		})
+	}
+}
