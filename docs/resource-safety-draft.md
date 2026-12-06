@@ -1,5 +1,9 @@
 # Resource Safety and Emergency Stop draft
 
+> 目的: 緊急停止とRAM・VRAMの枯渇回避という、ローカル実行の安全策を定める。
+> 状態: ドラフト
+> 最終確認日: 2026-12-04
+
 Status: **draft**
 
 Open LLM Learner is a local-first application. Two product guarantees are therefore important:

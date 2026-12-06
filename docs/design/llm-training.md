@@ -1,5 +1,9 @@
 # LLM学習設計
 
+> 目的: LLMをFirst-class Model Recipeとして学習する設計を定める。
+> 状態: ドラフト
+> 最終確認日: 2026-12-04
+
 Status: **draft**
 
 LLMはOpen LLM Learnerの重要なFirst-class Model Recipeです。

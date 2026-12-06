@@ -1,5 +1,9 @@
 # Agent Presets v1 draft
 
+> 目的: AI/Agent Builder向けのプロジェクト雛形（Preset）の形式と方針を定める。
+> 状態: ドラフト
+> 最終確認日: 2026-12-04
+
 Status: **draft**
 
 Agent presets are project templates for the AI/Agent Builder.

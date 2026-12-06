@@ -1,5 +1,9 @@
 # 設計書
 
+> 目的: 製品・モデル作成・学習・実行に関する設計の中心となる索引を示す。
+> 状態: 設計中
+> 最終確認日: 2026-12-04
+
 Status: **設計中**
 
 このディレクトリはOpen LLM Learnerの製品・モデル作成・学習・実行に関する設計の中心です。
@@ -55,6 +59,9 @@ Weight Export / Runtime Export / AI Package
 - [反復Prune / Retrain](iterative-prune-retrain.md)
 - [Capacity Recycling / Structural Reallocation](capacity-recycling.md)
 - [Model Size / Resource Budget](model-size-and-budget.md)
+- [容量軽量化の手法と投入段階](footprint-reduction-methods.md)
+- [Strata連携Runtime MOD（導入機）](strata-runtime-adapter.md)
+- [GGUF量子化の配布設定](gguf-quantization-distribution.md)
 
 ## 2. Model Builder
 

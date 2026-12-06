@@ -1,5 +1,9 @@
 # Official Model Recipe Catalog
 
+> 目的: 最初に公式Referenceとして用意するRecipe候補を整理する。
+> 状態: ドラフト
+> 最終確認日: 2026-12-04
+
 Status: **draft**
 
 この文書は最初に公式Referenceとして用意するRecipe候補を整理します。

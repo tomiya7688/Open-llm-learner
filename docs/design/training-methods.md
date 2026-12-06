@@ -1,5 +1,9 @@
 # 学習方式
 
+> 目的: Train from scratchや微調整など、LLMと用途特化Modelを含む学習方式を整理する。
+> 状態: ドラフト
+> 最終確認日: 2026-12-04
+
 Status: **draft**
 
 この文書はLLMだけでなく、用途特化モデルも含むTraining Methodの設計をまとめます。

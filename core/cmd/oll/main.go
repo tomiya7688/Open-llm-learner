@@ -1,0 +1,132 @@
+// コマンド「oll」。Projectの実行（oll run）、ベンチマーク（oll bench）、エディタ連携のMCPサーバー（oll mcp）。
+// 設計: docs/project-format-v1.md・docs/mod-protocol-v1.md・docs/benchmark-v1-draft.md
+package main
+
+import (
+	"fmt"
+	"os"
+
+	"github.com/tomiya7688/open-llm-learner/core/internal/cli"
+	"github.com/tomiya7688/open-llm-learner/core/internal/mcpserver"
+)
+
+// {"責務":{"usage":"使い方を標準エラーに表示する"},"処理":["利用できる副命令と主な指定を1行ずつ示す"]}
+func usage() {
+	fmt.Fprintln(os.Stderr, "使い方:")
+	fmt.Fprintln(os.Stderr, "  oll run [--entry 名前] [--input JSON] [--user-mods DIR] [--official-mods DIR] <projectフォルダ>")
+	fmt.Fprintln(os.Stderr, "  oll bench --suite 定義.json [--capability llm.chat] [--user-mods DIR] [--official-mods DIR] <projectフォルダ>")
+	fmt.Fprintln(os.Stderr, "  oll check <projectフォルダ>   （全ての入口の Flow を検査する）")
+	fmt.Fprintln(os.Stderr, "  oll runs <projectフォルダ> [実行の識別子]   （実行記録の一覧、または1件のJSON）")
+	fmt.Fprintln(os.Stderr, "  oll task run [--input JSON | --resume] [--user-mods DIR] [--official-mods DIR] <projectフォルダ> <タスクID>")
+	fmt.Fprintln(os.Stderr, "  oll task status <projectフォルダ> <タスクID>   （段階の保存をJSONで表示）")
+	fmt.Fprintln(os.Stderr, "  oll task reset <projectフォルダ> <タスクID>   （保存を消し、次の実行を新しく始める）")
+	fmt.Fprintln(os.Stderr, "  oll mcp   （エディタ連携: MCPサーバーを標準入出力で動かす）")
+}
+
+// {"責務":{"main":"副命令を選び、引数を読んで実行する。失敗は終了コード1、使い方の誤りは2で報告する"},
+//
+//	"処理":["最初の引数で run か bench を選ぶ（それ以外は使い方を出す）","指定を読み、対応する処理を実行する"]}
+func main() {
+	if len(os.Args) < 2 {
+		usage()
+		os.Exit(2)
+	}
+	switch os.Args[1] {
+	case "run":
+		opts, err := cli.ParseRunArgs(os.Args[2:], os.Stderr)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
+		if err := cli.RunProject(opts, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "エラー:", err)
+			os.Exit(1)
+		}
+	case "check":
+		if len(os.Args) != 3 {
+			fmt.Fprintln(os.Stderr, "使い方: oll check <projectフォルダ>")
+			os.Exit(2)
+		}
+		if err := cli.CheckProject(os.Args[2], os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "エラー:", err)
+			os.Exit(1)
+		}
+	case "runs":
+		if len(os.Args) < 3 || len(os.Args) > 4 {
+			fmt.Fprintln(os.Stderr, "使い方: oll runs <projectフォルダ> [実行の識別子]")
+			os.Exit(2)
+		}
+		id := ""
+		if len(os.Args) == 4 {
+			id = os.Args[3]
+		}
+		if err := cli.ListRuns(os.Args[2], id, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "エラー:", err)
+			os.Exit(1)
+		}
+	case "task":
+		runTaskCommand(os.Args[2:])
+	case "mcp":
+		if err := mcpserver.Serve(os.Stdin, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "エラー:", err)
+			os.Exit(1)
+		}
+	case "bench":
+		opts, err := cli.ParseBenchArgs(os.Args[2:], os.Stderr)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
+		if err := cli.RunBench(opts, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "エラー:", err)
+			os.Exit(1)
+		}
+	default:
+		usage()
+		os.Exit(2)
+	}
+}
+
+// {"責務":{"runTaskCommand":"oll task の run・status を読み、対応する処理を実行する"},
+//
+//	"処理":["最初の引数で run・status・reset を選ぶ（それ以外は使い方を出して終了コード2）","run は指定を読んで実行、status は保存を表示、reset は保存を消す"],
+//	"引数":{"args":"task の後ろの引数"}}
+func runTaskCommand(args []string) {
+	if len(args) < 1 {
+		fmt.Fprintln(os.Stderr, "使い方: oll task run|status ...")
+		os.Exit(2)
+	}
+	switch args[0] {
+	case "run":
+		opts, err := cli.ParseTaskRunArgs(args[1:], os.Stderr)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
+		if err := cli.RunTask(opts, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "エラー:", err)
+			os.Exit(1)
+		}
+	case "reset":
+		if len(args) != 3 {
+			fmt.Fprintln(os.Stderr, "使い方: oll task reset <projectフォルダ> <タスクID>")
+			os.Exit(2)
+		}
+		if err := cli.ResetTask(args[1], args[2], os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "エラー:", err)
+			os.Exit(1)
+		}
+	case "status":
+		if len(args) != 3 {
+			fmt.Fprintln(os.Stderr, "使い方: oll task status <projectフォルダ> <タスクID>")
+			os.Exit(2)
+		}
+		if err := cli.TaskStatus(args[1], args[2], os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "エラー:", err)
+			os.Exit(1)
+		}
+	default:
+		fmt.Fprintln(os.Stderr, "使い方: oll task run|status ...")
+		os.Exit(2)
+	}
+}

@@ -1,0 +1,277 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/tomiya7688/open-llm-learner/core/internal/flow"
+	"github.com/tomiya7688/open-llm-learner/core/internal/host"
+	"github.com/tomiya7688/open-llm-learner/core/internal/project"
+)
+
+// {"責務":{"TaskOptions":"oll task run の指定を表す"},
+//
+//	"フィールド":{"ProjectDir":"Projectのフォルダ","TaskID":"タスクの識別子","Input":"タスクの最初の入力（nilなら未指定）",
+//	  "Resume":"保存から続きを実行するか","UserMods":"利用者のMOD置き場（空可）","OfficialMods":"公式MODの場所（空可）",
+//	  "Timeout":"タスク全体の制限時間"}}
+type TaskOptions struct {
+	ProjectDir   string
+	TaskID       string
+	Input        map[string]any
+	Resume       bool
+	UserMods     string
+	OfficialMods string
+	Timeout      time.Duration
+}
+
+// {"責務":{"ParseTaskRunArgs":"oll task run の引数を読み、指定にする"},
+//
+//	"処理":["フラグを読む（--input・--resume・--user-mods・--official-mods・--timeout）","位置引数は Projectのフォルダとタスクの識別子",
+//	  "--resume と --input の同時指定は拒否する"],
+//	"引数":{"args":"run の後ろの引数","stderr":"使い方の表示先"},"戻り値":{"opts":"指定","err":"引数の誤り"}}
+func ParseTaskRunArgs(args []string, stderr io.Writer) (TaskOptions, error) {
+	fs := flag.NewFlagSet("task run", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	input := fs.String("input", "", "タスクの最初の入力（JSONのオブジェクト）")
+	resume := fs.Bool("resume", false, "保存から続きを実行する")
+	userMods := fs.String("user-mods", "", "利用者のMOD置き場")
+	officialMods := fs.String("official-mods", "", "公式MODの場所")
+	timeout := fs.Duration("timeout", 30*time.Minute, "タスク全体の制限時間")
+	if err := fs.Parse(args); err != nil {
+		return TaskOptions{}, err
+	}
+	if fs.NArg() != 2 {
+		return TaskOptions{}, fmt.Errorf("Projectのフォルダとタスクの識別子を指定してください（例: oll task run ./myproject summarize）")
+	}
+	opts := TaskOptions{ProjectDir: fs.Arg(0), TaskID: fs.Arg(1), Resume: *resume,
+		UserMods: *userMods, OfficialMods: *officialMods, Timeout: *timeout}
+	if *input != "" {
+		if err := json.Unmarshal([]byte(*input), &opts.Input); err != nil || opts.Input == nil {
+			return TaskOptions{}, fmt.Errorf("--input はJSONのオブジェクトにしてください")
+		}
+	}
+	if opts.Resume && opts.Input != nil {
+		return TaskOptions{}, fmt.Errorf("--resume と --input は同時に使えません（続きは保存の入力で行います）")
+	}
+	return opts, nil
+}
+
+// {"責務":{"RunTask":"タスクの段階を宣言の順に実行し、段階ごとに保存する（失敗で止まり、再開できる）"},
+//
+//	"処理":["Projectを開きMODを準備する","タスクを読み、保存の有無と --resume の組合せを確かめる",
+//	  "成功済みの段階は飛ばし、残りを順に実行する（入力は {input, stages}）","段階ごとに実行記録を残し、保存を書く",
+//	  "失敗したらその段階を failed にして止まる","全て成功したら最後の段階の出力を表示する"],
+//	"引数":{"opts":"指定","stdout":"結果の出力先"},
+//	"エラー":{"error":"タスクの誤り・保存の組合せの誤り・段階の失敗（段階の名前を含む）"}}
+func RunTask(opts TaskOptions, stdout io.Writer) error {
+	if opts.Resume && opts.Input != nil {
+		return fmt.Errorf("--resume と --input は同時に使えません（続きは保存の入力で行います）")
+	}
+	p, h, err := openHost(opts.ProjectDir, opts.UserMods, opts.OfficialMods)
+	if err != nil {
+		return err
+	}
+	defer h.Shutdown()
+	task, err := p.LoadTask(opts.TaskID)
+	if err != nil {
+		return err
+	}
+	save, exists, err := p.LoadSave(opts.TaskID)
+	if err != nil {
+		return err
+	}
+	input := opts.Input
+	switch {
+	case exists && !opts.Resume:
+		return fmt.Errorf("タスク %q には保存があります。続きから実行するには --resume を付けてください", opts.TaskID)
+	case !exists && opts.Resume:
+		return fmt.Errorf("タスク %q の続きから実行する保存がありません", opts.TaskID)
+	case exists:
+		if err := sameStages(save, task); err != nil {
+			return err
+		}
+		input = save.Input
+	default:
+		if input == nil {
+			input = map[string]any{}
+		}
+		save = project.NewSave(task, input)
+		if err := p.WriteSave(save); err != nil {
+			return err
+		}
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), opts.Timeout)
+	defer cancel()
+	for i := range save.Stages {
+		st := &save.Stages[i]
+		if st.Status == project.StageSucceeded {
+			continue
+		}
+		if err := runStage(ctx, p, h, &save, i, input, task.Stages[i]); err != nil {
+			return err
+		}
+	}
+	last := save.Stages[len(save.Stages)-1]
+	for _, st := range save.Stages {
+		fmt.Fprintf(os.Stderr, "段階 %s（入口 %s）: %s\n", st.ID, st.Entry, st.Status)
+	}
+	return writeJSON(stdout, last.Output)
+}
+
+// {"責務":{"runStage":"保存の i 番目の段階を実行し、失敗したら再試行の回数まで実行し直して、保存を書き換える"},
+//
+//	"処理":["入力を {input, stages（use があればその段階の出力だけ、無ければ成功済みの全部）} にする","試行ごとに入口を実行して実行記録を残す（task・stage を入れる）",
+//	  "成功したら succeeded と出力を保存して終わる","失敗したら、再試行が残っていて制限時間内なら同じ入口を実行し直す",
+//	  "全て失敗したら failed と最後の理由を保存する"],
+//	"引数":{"ctx":"タスク全体の文脈","p":"Project","h":"Coreのhost","save":"保存（段階を書き換える）","i":"段階の位置",
+//	  "input":"タスクの最初の入力","def":"段階の定義（retry と use を使う）"},
+//	"エラー":{"error":"段階の失敗（段階の名前と試行の回数を含む）"},
+//	"副作用":"runs/ に試行ごとに記録を作り、saves/ を書き換える"}
+func runStage(ctx context.Context, p *project.Project, h *host.Host, save *project.Save, i int, input map[string]any, def project.Stage) error {
+	st := &save.Stages[i]
+	stageInput := map[string]any{"input": input, "stages": succeededOutputs(save, def.Use)}
+	st.StartedAt = time.Now().UTC()
+
+	var lastErr error
+	for attempt := 1; attempt <= 1+def.Retry; attempt++ {
+		st.Attempts = attempt
+		res, err := attemptStage(ctx, p, h, save, st, stageInput)
+		if err == nil {
+			st.Status = project.StageSucceeded
+			st.Output = res.Output
+			st.Error = ""
+			return p.WriteSave(*save)
+		}
+		lastErr = err
+		// 制限時間を過ぎていたら、残りの再試行は行わない。
+		if ctx.Err() != nil {
+			break
+		}
+	}
+	st.Status = project.StageFailed
+	st.Error = lastErr.Error()
+	if werr := p.WriteSave(*save); werr != nil {
+		return errors.Join(lastErr, werr)
+	}
+	return fmt.Errorf("段階 %q が失敗しました（%d 回実行）: %w", st.ID, st.Attempts, lastErr)
+}
+
+// {"責務":{"attemptStage":"段階の入口を1回実行し、その試行の実行記録を残す"},
+//
+//	"処理":["入口を読んで実行する","試行の結果を実行記録（task・stage を入れる）に残し、記録の RunID を段階に入れる",
+//	  "記録を残せなかった場合は失敗として返す"],
+//	"引数":{"ctx":"タスク全体の文脈","p":"Project","h":"Coreのhost","save":"保存（タスクの識別子を使う）","st":"この段階の状態",
+//	  "stageInput":"段階の入力"},
+//	"戻り値":{"res":"Flowの結果（失敗時も入る）","err":"試行の失敗（nil なら成功）"},
+//	"副作用":"runs/ に記録を1件作る"}
+func attemptStage(ctx context.Context, p *project.Project, h *host.Host, save *project.Save, st *project.StageState, stageInput map[string]any) (flow.Result, error) {
+	started := time.Now().UTC()
+	f, err := p.LoadFlow(st.Entry)
+	var res flow.Result
+	runErr := err
+	if err == nil {
+		res, runErr = f.RunWith(ctx, hostInvoker{h}, stageInput, 0)
+	}
+	rec := project.RunRecord{Kind: project.KindFlow, Entry: st.Entry, Task: save.Task, Stage: st.ID,
+		Status: runStatus(ctx, runErr), StartedAt: started, FinishedAt: time.Now().UTC(),
+		Nodes: res.Status, NodeTimes: res.Timing, NodeErrors: res.Errors,
+		NodeEvents: res.Events, EventsDropped: res.EventsDropped, Output: res.Output}
+	if runErr != nil {
+		rec.Error = runErr.Error()
+	}
+	path, recErr := project.SaveRun(p, rec)
+	st.RunID = strings.TrimSuffix(filepath.Base(path), ".json")
+	st.FinishedAt = rec.FinishedAt
+	if runErr == nil && recErr != nil {
+		// 実行記録の保存に失敗した試行も失敗として扱う（保存と記録が食い違わないため）。
+		runErr = fmt.Errorf("実行記録を残せませんでした: %w", recErr)
+	}
+	return res, runErr
+}
+
+// {"責務":{"succeededOutputs":"保存のうち成功済みの段階の出力を、段階の名前をキーにして返す（use があれば、その段階だけ）"},
+//
+//	"処理":["use が空なら、成功済みの全段階を入れる","use があれば、その名前の成功済みの段階だけを入れる"],
+//	"引数":{"save":"保存","use":"受け取る段階の名前（空なら全部）"},"戻り値":{"out":"段階の名前 → 出力"}}
+func succeededOutputs(save *project.Save, use []string) map[string]any {
+	want := map[string]bool{}
+	for _, u := range use {
+		want[u] = true
+	}
+	out := map[string]any{}
+	for _, st := range save.Stages {
+		if st.Status != project.StageSucceeded {
+			continue
+		}
+		if len(use) > 0 && !want[st.ID] {
+			continue
+		}
+		out[st.ID] = st.Output
+	}
+	return out
+}
+
+// {"責務":{"sameStages":"保存の段階が、今のタスク定義と同じ並びかを確かめる（定義が変わった後の再開を防ぐ）"},
+//
+//	"引数":{"save":"保存","t":"タスク定義"},"エラー":{"error":"段階の並びが違う"}}
+func sameStages(save project.Save, t project.Task) error {
+	if len(save.Stages) != len(t.Stages) {
+		return fmt.Errorf("保存の段階がタスクの定義と違います（定義を変えたら、保存を消してから実行してください）")
+	}
+	for i, st := range t.Stages {
+		if save.Stages[i].ID != st.ID || save.Stages[i].Entry != st.Entry {
+			return fmt.Errorf("保存の段階 %q がタスクの定義と違います（定義を変えたら、保存を消してから実行してください）", st.ID)
+		}
+	}
+	return nil
+}
+
+// {"責務":{"TaskStatus":"タスクの保存を JSON で表示する（保存が無ければその旨を表示する）"},
+//
+//	"引数":{"projectDir":"Projectのフォルダ","id":"タスクの識別子","stdout":"出力先"},"エラー":{"error":"Projectを開けない・保存が読めない"}}
+func TaskStatus(projectDir, id string, stdout io.Writer) error {
+	p, err := project.Open(projectDir)
+	if err != nil {
+		return err
+	}
+	save, ok, err := p.LoadSave(id)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		fmt.Fprintln(stdout, "保存はありません")
+		return nil
+	}
+	return writeJSON(stdout, save)
+}
+
+// {"責務":{"ResetTask":"タスクの保存を消し、次の実行を新しい保存から始められるようにする（実行記録は残す）"},
+//
+//	"処理":["Projectを開き、保存を消す","保存が無ければその旨を、消せたら実行記録が残ることを表示する"],
+//	"引数":{"projectDir":"Projectのフォルダ","id":"タスクの識別子","stdout":"結果の出力先"},
+//	"エラー":{"error":"Projectを開けない・保存を消せない"},"副作用":"saves/ のファイルを1つ消す"}
+func ResetTask(projectDir, id string, stdout io.Writer) error {
+	p, err := project.Open(projectDir)
+	if err != nil {
+		return err
+	}
+	existed, err := p.DeleteSave(id)
+	if err != nil {
+		return err
+	}
+	if !existed {
+		fmt.Fprintln(stdout, "消す保存はありません")
+		return nil
+	}
+	fmt.Fprintf(stdout, "タスク %s の保存を消しました（実行記録は runs/ に残ります）\n", id)
+	return nil
+}

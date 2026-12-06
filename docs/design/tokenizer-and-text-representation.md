@@ -1,5 +1,9 @@
 # TokenizerとText Representation
 
+> 目的: Tokenizerを Task/Recipeの一部として扱い、必要なText Representationを定める。
+> 状態: ドラフト
+> 最終確認日: 2026-12-04
+
 Status: **draft**
 
 ## 1. TokenizerはTask Recipeの一部

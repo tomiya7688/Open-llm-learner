@@ -50,6 +50,67 @@
     "metadata": {
       "type": "object",
       "additionalProperties": true
+    },
+    "base_model": {
+      "type": "object",
+      "description": "プリセットが前提にする基底モデル。本プロジェクトは再配布せず、取得元（source）から利用者が取得する。license は利用者への表示用。",
+      "required": [
+        "name",
+        "source",
+        "license"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "description": "取得元のURL。分割ファイルの場合は、URLの配列（順番どおりに取得）。",
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          ]
+        },
+        "license": {
+          "type": "string",
+          "minLength": 1,
+          "description": "ライセンス名（例: Apache-2.0、MIT）"
+        },
+        "license_url": {
+          "type": "string",
+          "description": "ライセンス本文のURL"
+        },
+        "sha256": {
+          "description": "取得元ファイルのSHA-256。分割ファイルの場合は、取得元と同じ順の配列。取得後に一致を確かめ、違えば取得を失敗させる。",
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{64}$",
+              "description": "取得元の内容のSHA-256（64桁の16進数）"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "pattern": "^[0-9a-fA-F]{64}$",
+                "description": "取得元の内容のSHA-256（64桁の16進数）"
+              }
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": false

@@ -1,5 +1,9 @@
 # GUI Guide
 
+> 目的: GUIでの操作方法を説明する。
+> 状態: 利用者向けドラフト
+> 最終確認日: 2026-12-04
+
 Status: **user-facing draft**
 
 The Open LLM Learner GUI is a visual control panel for the same operations available through the Shell/CLI. It does not use a separate execution model.

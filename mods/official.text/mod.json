@@ -1,0 +1,15 @@
+{
+  "format": "open-llm-learner.mod",
+  "format_version": "1",
+  "id": "official.text",
+  "name": "Official Text MOD",
+  "version": "0.1.0",
+  "protocol": "1.0",
+  "entry": { "command": "bin/text-mod", "args": [] },
+  "concurrency": "serial",
+  "permissions": [],
+  "provides": {
+    "upper": { "capability": "text.upper", "title": "大文字にする" }
+  },
+  "dependencies": []
+}

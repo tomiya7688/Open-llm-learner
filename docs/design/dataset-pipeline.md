@@ -1,5 +1,9 @@
 # Dataset Pipeline
 
+> 目的: DatasetをTraining前にSource・Import・検査などの段階で処理する流れを定める。
+> 状態: ドラフト
+> 最終確認日: 2026-12-04
+
 Status: **draft**
 
 ## 1. DatasetはTraining前にPipelineを持つ

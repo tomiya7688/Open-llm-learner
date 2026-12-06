@@ -1,5 +1,9 @@
 # Shell / CLI Guide
 
+> 目的: Shell / CLIでの操作方法を説明する。
+> 状態: 利用者向けドラフト
+> 最終確認日: 2026-12-04
+
 Status: **user-facing draft**
 
 This document describes how to operate Open LLM Learner from a Shell. `ollm` is a provisional command name and may change during implementation.

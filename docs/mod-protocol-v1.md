@@ -1,5 +1,9 @@
 # MOD Protocol v1
 
+> 目的: GoのCoreとMODの間の、stdio + NDJSONによる通信仕様を定める。
+> 状態: 基準仕様（baseline）
+> 最終確認日: 2026-12-04
+
 Status: **baseline specification**
 
 MOD Protocol v1 is the local process protocol between the Go Core and MODs.
@@ -209,3 +213,19 @@ Protocol major version changes may be breaking.
 Protocol minor version changes must remain backward compatible within the same major version.
 
 The handshake selects a mutually supported version.
+
+## 実装状況（2026-12-05）
+
+- `core/internal/protocol`: NDJSONの読み書き、メッセージの種別と必須欄の検査。
+- `core/internal/mod`: MODプロセスの起動、hello交換（版と識別子の確認）、invoke・result・error、期限切れと取消し（cancel → cancelled、猶予後は停止、TIMEOUT）、shutdown、MODからのcallの受け口。
+  - MODは専用のプロセスグループで起動する（Unix系）。猶予を過ぎたら、MODの子孫（command.run の子など）を含むグループ全体を強制終了する。Unix以外では本体だけを止める。
+- `core/internal/manifest`: mod.jsonの読み込みと必須欄の検査（concurrencyの既定は serial）。
+- `core/internal/permission`: 権限の付与・取消し。呼出の前に、MODの宣言した権限が全て付与されているかを確かめる（不足は PERMISSION_DENIED）。
+- `core/internal/host`: 登録されたMODの解決、能力名の束縛（プロジェクトの選択）、依存の確認（依存に無い呼出は PERMISSION_DENIED、自己呼出は INVALID_REQUEST）、MOD間のcallの中継。
+- `core/internal/flow`: Flowの検査と実行（start・end・mod・branch、制限時間、取消し）。詳細は [Flow v1 Draft](flow-v1-draft.md) の実装状況を参照。
+- `core/internal/project`: Projectフォルダの作成・開く・保存（project.json の形式名と版の検査、参照先ファイルの存在確認、保存は一時ファイル経由）、MODの探索（project の packages/mods → 利用者 → 公式 mods/ の順、同じidは先を採る）、能力の束縛。詳細は [Project Format v1](project-format-v1.md) の実装状況を参照。
+- 参照用MOD: `core/cmd/mods/file`（official.file、read_text）、`core/cmd/mods/text`（official.text、upper）、`core/cmd/mods/llm`（official.llm、chat：OpenAI互換の `/v1/chat/completions` を呼ぶ。権限 host.network が必要。上限到達で本文が空なら CONTENT_EMPTY）。実モデル（Qwen3.6-35B-A3B Q8_0、llama-server、CPU）で、Flow経由の応答を確認済み（`OLL_LLM_ENDPOINT` を指定した試験）。`mods/` の mod.json と対応する。試験 `core/internal/demo` は、2つのMODをビルドし、権限の有無を確かめた上で、多段のFlowを実行する。
+- イベントの受け取り: `core/internal/event` で、呼出しの文脈に受け口（Sink）を載せる。`mod.Process` は、呼出し番号ごとに受け口を持ち、そのMODのイベントを届いた順に渡す（他の呼出しへは混ざらない）。Flow はmodノードごとに集め（上限は1ノード200件、超えた分は件数だけ数える）、実行記録の `node_events` へ残す。イベントは記録のみで、Flowのデータ値にはならない。
+- MOD側の送り方: Go の MOD は `modsdk.Emit(ctx, 名前, 内容)` で、処理中の呼出しにイベントを送ります（呼出しの文脈の外で使うと誤り）。`official.llm` は要求の前後に `status` を送ります。
+- 未実装: Flowの状態の外への公開（実行中の表示）、mod:// による起動、既定の権限付与の画面、Pythonなど他言語のMOD。
+  - MODが別のMODを呼んだ時（call）の、呼ばれた側のイベントは、呼出し元の記録には入らない。

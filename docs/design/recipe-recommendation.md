@@ -1,5 +1,9 @@
 # Recipe Recommendation
 
+> 目的: Taskから複数のModel Recipeを比較表示・推薦する仕組みを定める。
+> 状態: ドラフト
+> 最終確認日: 2026-12-04
+
 Status: **draft**
 
 ## 1. 推薦はModel Builderの中心機能

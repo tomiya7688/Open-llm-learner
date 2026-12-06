@@ -1,5 +1,9 @@
 # Training Stage / Pipeline設計
 
+> 目的: Model作成を複数Stage（Dataset準備・Base Trainingなど）のPipelineとして定める。
+> 状態: ドラフト
+> 最終確認日: 2026-12-04
+
 Status: **draft**
 
 ## 1. Trainingは一回のNodeに限定しない

@@ -1,5 +1,9 @@
 # Milestones
 
+> 目的: v0.1からv1.0までの到達条件と優先領域を示す。
+> 状態: 計画（目標）
+> 最終確認日: 2026-12-04
+
 ## v0.1 — Core proof
 
 v0.1 is intentionally loose. Its purpose is to prove the architecture, not to be a complete model-building product yet.
@@ -149,3 +153,8 @@ At minimum, acceptance includes:
 Reference specialized candidates include code transformation, classification/judgment, ranking, or extraction.
 
 See `docs/design/`.
+
+## 候補（未決定・2026-12-05 に提案）
+
+- エディタ連携: VS Code の Copilot（Agent 機能）から、Open LLM Learner の Agent を選べるようにする案。MCP サーバーとして Core の機能（Project の操作・Flow の実行など）を公開する形を想定する。最小版（`oll mcp`、ツール3つ、stdio）は [Editor Integration v1 draft](editor-integration-v1-draft.md) に実装済み。VS Code 上の実機確認は未実施。
+- 学習結果のベンチマーク: 学習・評価の後に、ベンチマークを一括で回す案。評価の契約は [Evaluation設計](design/evaluation.md) に従い、結果を Model の記録へ残す。対象のベンチマークと実行方法は未決定。最小の実行（`oll bench`、定義の採点と結果の保存）は [Benchmark v1 draft](benchmark-v1-draft.md) に実装済み。

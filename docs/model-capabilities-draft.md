@@ -1,5 +1,9 @@
 # Model Capabilities draft
 
+> 目的: Modelを Transformerや生成モデルに限定しないためのCapability定義を定める。
+> 状態: ドラフト
+> 最終確認日: 2026-12-04
+
 Status: **draft**
 
 Open LLM Learner must not assume that every model is:

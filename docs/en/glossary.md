@@ -1,5 +1,9 @@
 # User Glossary
 
+> 目的: 利用者向けの用語を、内部実装を知らなくても分かるように説明する。
+> 状態: 利用者向けドラフト
+> 最終確認日: 2026-12-04
+
 Status: **user-facing draft**
 
 ## Project

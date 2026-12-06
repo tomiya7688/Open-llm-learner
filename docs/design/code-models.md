@@ -1,5 +1,9 @@
 # Code Model設計
 
+> 目的: コード向けTaskを生成・補完・変換などに分け、Code Modelの設計を定める。
+> 状態: ドラフト
+> 最終確認日: 2026-12-04
+
 Status: **draft**
 
 ## 1. Code = free-form generationとは限らない

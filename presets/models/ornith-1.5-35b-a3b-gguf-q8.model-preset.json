@@ -1,0 +1,23 @@
+{
+  "format": "open-llm-learner.model-preset",
+  "format_version": 1,
+  "id": "ornith-1.5-35b-a3b-gguf-q8",
+  "name": "Ornith-1.5-35B-A3B（GGUF・Q8_0）",
+  "description": "外部ランタイム（Strata等）で読み込むための基底モデル。学習は含まない。",
+  "recipe": "runtime-reference",
+  "task": null,
+  "defaults": {},
+  "resource_hints": {
+    "note": "Q8_0は大きいファイルです。取得前に保存容量を確認してください。"
+  },
+  "metadata": {
+    "status": "取得元と基底モデルのライセンスを、2026-12-04にHugging Faceの公開APIで確認（ライセンス表記はリポジトリのタグ: mit）"
+  },
+  "base_model": {
+    "name": "Ornith-1.5-35B-A3B（ornith-ai GGUF、Q8_0）",
+    "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF/resolve/main/Ornith-1.5-35B-Q8_0.gguf",
+    "license": "MIT",
+    "license_url": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
+    "sha256": "de46c4baf4b4dd85ea438bb0f757f21c38841a353506579979bba114311658c3"
+  }
+}

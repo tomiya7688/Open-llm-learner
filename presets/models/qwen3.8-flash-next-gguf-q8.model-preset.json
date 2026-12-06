@@ -1,0 +1,37 @@
+{
+  "format": "open-llm-learner.model-preset",
+  "format_version": 1,
+  "id": "qwen3.8-flash-next-gguf-q8",
+  "name": "Qwen3.8-Flash-Next（GGUF・Q8_0）",
+  "description": "外部ランタイム（Strata等）で読み込むための基底モデル。学習は含まない。",
+  "recipe": "runtime-reference",
+  "task": null,
+  "defaults": {},
+  "resource_hints": {
+    "note": "125BモデルのQ8_0で、6つのファイルに分かれ、合計の容量は非常に大きいです。取得前に保存容量を確認してください。"
+  },
+  "metadata": {
+    "status": "取得元と基底モデルのライセンスを、2026-12-04にHugging Faceの公開APIで確認（ライセンスの種類: qwen-community-1.0。内容は利用者が確認する）"
+  },
+  "base_model": {
+    "name": "Qwen3.8-Flash-Next（unsloth GGUF、Q8_0）",
+    "source": [
+      "https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF/resolve/main/Q8_0/Qwen3.8-Flash-Next-Q8_0-00001-of-00006.gguf",
+      "https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF/resolve/main/Q8_0/Qwen3.8-Flash-Next-Q8_0-00002-of-00006.gguf",
+      "https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF/resolve/main/Q8_0/Qwen3.8-Flash-Next-Q8_0-00003-of-00006.gguf",
+      "https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF/resolve/main/Q8_0/Qwen3.8-Flash-Next-Q8_0-00004-of-00006.gguf",
+      "https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF/resolve/main/Q8_0/Qwen3.8-Flash-Next-Q8_0-00005-of-00006.gguf",
+      "https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF/resolve/main/Q8_0/Qwen3.8-Flash-Next-Q8_0-00006-of-00006.gguf"
+    ],
+    "license": "qwen-community-1.0",
+    "license_url": "https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF",
+    "sha256": [
+      "2dabcbb53ca537a7947bc7d20414fd464eeaf4d66d43021b5b2556cc87544ad2",
+      "494ca4ed3dbf97bc28da88af3890b8877b9032f909812d00c0526a9ca5e91d2e",
+      "34efd79a80a1ce540a517a5d56171924b66ce1c38b04c904f17ad6d8ef17cf20",
+      "bfa634025fabbd2658bf7694bc80b90e571699c768723f844c934c7ef06c691a",
+      "232a8f14cc0fa4262e7efe8593774b136fe40909e39c7a020342ddaa27259a97",
+      "538a93bca918064983409a41187ad4c68640f9aced6f29564da8f551bf86d7a5"
+    ]
+  }
+}

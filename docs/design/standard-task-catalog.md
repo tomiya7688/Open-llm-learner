@@ -1,5 +1,9 @@
 # Standard Task Catalog
 
+> 目的: 製品が最初から理解する代表Taskの意味と入出力を定義する。
+> 状態: ドラフト
+> 最終確認日: 2026-12-04
+
 Status: **draft**
 
 この文書はOpen LLM Learnerが最初から理解できる代表Taskの意味を定義します。

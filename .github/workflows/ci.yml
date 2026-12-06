@@ -42,3 +42,21 @@ jobs:
               print("\n".join(failures), file=sys.stderr)
               sys.exit(1)
           PY
+      - name: Check documentation and links
+        run: |
+          python3 tools/check_docs.py
+          find docs -name '*.md' -print0 | xargs -0 python3 tools/check_links.py tools/strata_adapter/README.md
+      - name: Validate presets against their schemas
+        run: |
+          python3 -m pip install --quiet jsonschema
+          python3 tools/validate_presets.py
+          python3 -m unittest discover -s tools -p "test_validate_presets.py"
+      - name: Run Strata adapter tests
+        run: python3 -m unittest discover -s tools/strata_adapter
+
+      - name: Go core tests
+        working-directory: core
+        run: |
+          gofmt -l . | tee /dev/stderr | (! grep .)
+          go vet ./...
+          go test -race ./...

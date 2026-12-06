@@ -1,0 +1,23 @@
+{
+  "format": "open-llm-learner.model-preset",
+  "format_version": 1,
+  "id": "qwen3.6-35b-a3b-gguf-q8",
+  "name": "Qwen3.6-35B-A3B（GGUF・Q8_0）",
+  "description": "外部ランタイム（Strata等）で読み込むための基底モデル。学習は含まない。",
+  "recipe": "runtime-reference",
+  "task": null,
+  "defaults": {},
+  "resource_hints": {
+    "note": "Q8_0は大きいファイルです。取得前に保存容量を確認してください。"
+  },
+  "metadata": {
+    "status": "取得元と基底モデルのライセンスを、2026-12-04にHugging Faceの公開APIで確認"
+  },
+  "base_model": {
+    "name": "Qwen3.6-35B-A3B（unsloth GGUF、Q8_0）",
+    "source": "https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF/resolve/main/Qwen3.6-35B-A3B-Q8_0.gguf",
+    "license": "Apache-2.0",
+    "license_url": "https://www.apache.org/licenses/LICENSE-2.0",
+    "sha256": "d1a395809f65a43a13ad119eb4e7acdef1ac6d68120f39902c8ab96e72794a59"
+  }
+}
