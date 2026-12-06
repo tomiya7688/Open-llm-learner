@@ -164,3 +164,20 @@ The first exact compatible match is used.
 Project-local packages intentionally have highest priority so a project can carry a pinned/private MOD without changing the global installation.
 
 A project may record a package digest. If a digest is present, the resolved package must match it or the Core must report a reproducibility/integrity error rather than silently substituting another package.
+
+## パッケージの要約（digest）
+
+Project の `mods[].digest` に書いた値と、実際の MOD パッケージの内容が一致するかを確かめます。違えば、そのMODの権限を付与せず、起動を止めます（別のパッケージへの差し替えを検出するため）。
+
+計算規則（`project.PackageDigest`）は次のとおりです。
+
+1. パッケージのフォルダの中の、通常のファイルを全て集める（フォルダは数えない）。
+2. 相対パスを `/` の区切りにし、その順に並べる。
+3. 各ファイルについて「相対パス＋NUL（`\x00`）＋内容の sha256 の16進＋改行」の1行を作る。
+4. 行を並べた順につなぎ、その sha256 の16進の前に `sha256:` を付けた文字列が要約です。
+
+- シンボリックリンクや特殊ファイルを含むと、要約は作らず誤りにします（指す先が変わると要約が変わるため）。
+- `digest` が `sha256:` で始まらない時は、対応していない算出方法として拒否します。
+- `digest` が空の時は照合しません。
+- 要約の値は `oll mod-digest <MODパッケージのフォルダ>` で表示できます。表示された値を `project.json` の `mods[].digest` に書きます。
+- 照合は、MOD を付与する時（`ApplyGrants`）に行います。試験は `project/digest_test.go`（同じ内容で一致、内容・名前の変更で不一致、シンボリックリンクの拒否、照合の規則、内容を変えたMODの拒否）と `cli/mod_digest_test.go`（表示の値で照合が通ること）です。
