@@ -16,6 +16,9 @@ func TestTaskToolsRequireArguments(t *testing.T) {
 	if _, err := runTaskList(map[string]any{}); err == nil || !strings.Contains(err.Error(), "project") {
 		t.Fatalf("project が無いのに一覧が通りました: %v", err)
 	}
+	if _, err := runTaskHistory(map[string]any{"project": "."}); err == nil || !strings.Contains(err.Error(), "task") {
+		t.Fatalf("task が無いのに履歴が通りました: %v", err)
+	}
 	if _, err := runTaskPlan(map[string]any{"project": "."}); err == nil || !strings.Contains(err.Error(), "task") {
 		t.Fatalf("task が無いのに波が通りました: %v", err)
 	}
