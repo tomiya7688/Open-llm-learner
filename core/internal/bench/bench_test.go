@@ -224,3 +224,17 @@ func TestRunRecordsEventsPerCase(t *testing.T) {
 		}
 	}
 }
+
+// {"責務":{"TestRunStopsWhenContextEnds":"期限切れの後は問題を解かず、不合格の記録も作らないことを確かめる"},
+//
+//	"引数":{"t":"テストの状態"},
+//	"補足":"呼出し口を使う前に止まるので、nil のままでよい"}
+func TestRunStopsWhenContextEnds(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	s := Suite{ID: "s", Cases: []Case{{ID: "a"}, {ID: "b"}}}
+	r := Run(ctx, nil, s, "llm.chat")
+	if r.Total != 2 || len(r.Cases) != 0 {
+		t.Fatalf("期限切れ後に問題を記録しています: total=%d cases=%d", r.Total, len(r.Cases))
+	}
+}

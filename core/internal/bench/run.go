@@ -57,6 +57,10 @@ type Report struct {
 func Run(ctx context.Context, inv flow.Invoker, s Suite, capability string) Report {
 	r := Report{Suite: s.ID, Capability: capability, StartedAt: time.Now().UTC(), Total: len(s.Cases)}
 	for _, c := range s.Cases {
+		// 期限切れ・取消しの後は、残りの問題を解かせず、不合格としても記録しない（結果が不完全になるため）。
+		if ctx.Err() != nil {
+			break
+		}
 		cr := runCase(ctx, inv, s, capability, c)
 		if cr.Passed {
 			r.Passed++

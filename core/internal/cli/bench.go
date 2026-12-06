@@ -111,6 +111,10 @@ func RunBench(opts BenchOptions, stdout io.Writer) error {
 			return fmt.Errorf("制限時間を過ぎたため、定義 %s 以降を実行しませんでした: %w", s.ID, err)
 		}
 		r := bench.Run(ctx, hostInvoker{h}, s, opts.Capability)
+		// 期限切れで途中で止まった結果は、不完全なので保存せず、残りの定義も解かせない。
+		if len(r.Cases) < r.Total {
+			return fmt.Errorf("制限時間を過ぎたため、定義 %s は %d / %d 問で止まりました（結果は保存しません）: %w", s.ID, len(r.Cases), r.Total, ctx.Err())
+		}
 		path, err := bench.WriteReport(filepath.Join(p.Dir, "results", "benchmarks"), r)
 		if err != nil {
 			return err
