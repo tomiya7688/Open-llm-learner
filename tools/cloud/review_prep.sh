@@ -3,7 +3,7 @@
 # 使い方: tools/cloud/review_prep.sh <出力ディレクトリ> [base（既定 origin/main）]
 set -euo pipefail
 
-OUT=$1
+OUT=${1:?使い方: review_prep.sh <出力ディレクトリ> [base]}
 BASE=${2:-origin/main}
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)

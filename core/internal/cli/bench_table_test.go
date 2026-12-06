@@ -56,7 +56,7 @@ func TestBenchTablePrintsMarkdownWithoutFolders(t *testing.T) {
 	if !strings.Contains(got, "| 問題 | base.json | after.json |") || !strings.Contains(got, "| q1 | ○ | × |") || !strings.Contains(got, "| 合計 | 1/1 | 0/1 |") {
 		t.Fatalf("表が違います:\n%s", got)
 	}
-	if !strings.Contains(got, "|---") && !strings.Contains(got, "| --- | --- | --- |") {
+	if !strings.Contains(got, "\n| --- | --- | --- |\n") {
 		t.Fatalf("区切り行が表の列数と合っていません:\n%s", got)
 	}
 	if strings.Contains(got, dir) {

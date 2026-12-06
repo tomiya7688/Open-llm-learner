@@ -40,8 +40,8 @@ find docs -name '*.md' -print0 | xargs -0 python3 tools/check_links.py tools/str
 
 echo "== プリセットの検査"
 python3 -m pip install --quiet jsonschema
-python3 -m unittest discover -s tools -p "test_validate_presets.py"
 python3 tools/validate_presets.py
+python3 -m unittest discover -s tools -p "test_validate_presets.py"
 
 echo "== strata_adapter の試験"
 python3 -m unittest discover -s tools/strata_adapter

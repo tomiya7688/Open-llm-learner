@@ -10,12 +10,13 @@ REPO=tomiya7688/Open-llm-learner
 ROOT=$(git rev-parse --show-toplevel)
 # 相対パスは cd の前に絶対パスにする
 TITLE=${1:-}
-BODY=$(realpath -m "${2:-}")
-EVIDENCE=$(realpath -m "${3:-}")
+[ -n "$TITLE" ] && [ -n "${2:-}" ] && [ -n "${3:-}" ] || { echo "使い方: pr_gate.sh <タイトル> <本文ファイル> <証跡ディレクトリ>"; exit 1; }
+BODY=$(realpath -m "$2")
+EVIDENCE=$(realpath -m "$3")
 cd "$ROOT"
 
-# 1. 引数・作業ブランチ・作業ツリーの確認（push の前に行う）
-[ -n "$TITLE" ] && [ -f "$BODY" ] && [ -d "$EVIDENCE" ] || { echo "使い方: pr_gate.sh <タイトル> <本文ファイル> <証跡ディレクトリ>"; exit 1; }
+# 1. 本文ファイルと証跡ディレクトリ・作業ブランチ・作業ツリーの確認（push の前に行う）
+[ -f "$BODY" ] && [ -d "$EVIDENCE" ] || { echo "本文ファイルか証跡ディレクトリがありません"; exit 1; }
 BRANCH=$(git rev-parse --abbrev-ref HEAD)
 [ "$BRANCH" != "HEAD" ] || { echo "detached HEAD では実行しません（作業ブランチに移ってください）"; exit 1; }
 [ "$BRANCH" != "main" ] || { echo "main 上では実行しません（作業ブランチに移ってください）"; exit 1; }
@@ -72,12 +73,12 @@ done
 RES=$(gh api --paginate "repos/$REPO/commits/$SHA/check-runs" --jq '.check_runs[] | select(.name=="check") | .conclusion' | paste -sd, -)
 echo "check: $RES"
 
-# 7. CodeRabbit の結果を確認する（PR後の確認。10分を上限に待ち、未着なら「未着」と記録する）
+# 7. CodeRabbit の結果を確認する。今の SHA に対するレビュー（reviews の commit_id）だけを数える。
+#    10分を上限に待ち、来なければ「未着」と記録する。未着では、利用者が OLL_ALLOW_CODERABBIT_MISSING=1 を付けない限りマージしない。
 CR="未着"
 for _ in $(seq 1 60); do
-  N=$(gh api "repos/$REPO/pulls/$PR/comments" --jq '[.[] | select(.user.login=="coderabbitai[bot]")] | length')
-  M=$(gh api "repos/$REPO/issues/$PR/comments" --jq '[.[] | select(.user.login=="coderabbitai[bot]" and (.body | test("Actionable|Walkthrough|指摘")))] | length')
-  if [ "$N" -gt 0 ] || [ "$M" -gt 0 ]; then CR="確認済（行コメント $N 件・概要 $M 件）"; break; fi
+  N=$(gh api --paginate "repos/$REPO/pulls/$PR/reviews" --jq '.[] | select(.user.login=="coderabbitai[bot]" and .commit_id=="'"$SHA"'") | .id' | wc -l)
+  if [ "$N" -gt 0 ]; then CR="確認済（今の HEAD へのレビュー $N 件）"; break; fi
   sleep 10
 done
 echo "CodeRabbit: $CR"
@@ -107,6 +108,9 @@ fi
 for f in code-review.md code-reviewer.md; do
   [ "$(result_of "$EVIDENCE/$f")" = "実施" ] || { echo "マージしません（$f の結果が実施ではありません）"; exit 2; }
 done
+if [ "$CR" = "未着" ] && [ "${OLL_ALLOW_CODERABBIT_MISSING:-}" != "1" ]; then
+  echo "マージしません（CodeRabbit の結果が未着です。利用者が判断し、OLL_ALLOW_CODERABBIT_MISSING=1 を付けると通せます）"; exit 2
+fi
 [ "$(git rev-parse HEAD)" = "$SHA" ] || { echo "検査後に HEAD が変わったため、マージしません"; exit 2; }
 gh api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method=merge -f sha="$SHA" -f commit_title="$TITLE (#$PR)" --jq '"マージ: " + (.merged|tostring)'
 git fetch -q origin main && echo "main: $(git log --oneline -1 origin/main)"
