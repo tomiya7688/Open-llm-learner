@@ -1,6 +1,6 @@
 # 設計書 目次
 
-> 状態: 設計中 / 最終確認日: 2026-12-04 / 正本: このディレクトリ（日本語）
+> 状態: 設計中 / 最終確認日: 2026-12-06 / 正本: このディレクトリ（日本語）
 
 ## 目的
 
@@ -50,6 +50,7 @@
 | Model Builderの流れ | 作成手順の画面・処理の流れ | [Model Builder Flow](design/model-builder-flow.md) | 設計中 | 2026-12-04 |
 | Model Recipe | 学習・構造の雛形の定義 | [Model Recipe](design/model-recipes.md) | 設計中 | 2026-12-04 |
 | Recipe推薦 | Taskや予算からRecipeを提案する方法 | [Recipe Recommendation](design/recipe-recommendation.md) | 設計中 | 2026-12-04 |
+| 最初の言語モデル学習 | テキストから小さな Transformer・LSTM を学習する経路 | [最初の言語モデル学習](design/first-language-model-training.md) | 実装済み | 2026-12-06 |
 | 公式Recipe | 公式に用意するRecipeの一覧 | [Official Model Recipe Catalog](design/official-recipe-catalog.md) | 設計中 | 2026-12-04 |
 | 非Transformer | Transformer以外のRecipe | [非Transformer Model Recipe](design/non-transformer-recipes.md) | 設計中 | 2026-12-04 |
 | Preset・テンプレート | 初期設定の雛形 | [Model Preset / Template](design/presets-and-templates.md) | 設計中 | 2026-12-04 |
