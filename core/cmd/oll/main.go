@@ -16,6 +16,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  oll run [--entry 名前] [--input JSON] [--user-mods DIR] [--official-mods DIR] <projectフォルダ>")
 	fmt.Fprintln(os.Stderr, "  oll bench --suite 定義.json [--capability llm.chat] [--user-mods DIR] [--official-mods DIR] <projectフォルダ>")
 	fmt.Fprintln(os.Stderr, "  oll check <projectフォルダ>   （全ての入口の Flow を検査する）")
+	fmt.Fprintln(os.Stderr, "  oll bench-compare <基準の結果ファイル> <比べる結果ファイル>   （2回のベンチの合否の差）")
 	fmt.Fprintln(os.Stderr, "  oll runs [--task ID] [--stage 名前] [--limit N] <projectフォルダ> [実行の識別子]   （実行記録の一覧、または1件のJSON）")
 	fmt.Fprintln(os.Stderr, "  oll task list <projectフォルダ>")
 	fmt.Fprintln(os.Stderr, "  oll task plan <projectフォルダ> <タスクID>   （実行せずに、同時に動く段階の波を表示）")
@@ -78,6 +79,15 @@ func main() {
 			os.Exit(2)
 		}
 		if err := cli.RunBench(opts, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "エラー:", err)
+			os.Exit(1)
+		}
+	case "bench-compare":
+		if len(os.Args) != 4 {
+			fmt.Fprintln(os.Stderr, "使い方: oll bench-compare <基準の結果ファイル> <比べる結果ファイル>")
+			os.Exit(2)
+		}
+		if err := cli.CompareBenchFiles(os.Args[2], os.Args[3], os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, "エラー:", err)
 			os.Exit(1)
 		}
