@@ -17,7 +17,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  oll bench --suite 定義.json [--capability llm.chat] [--user-mods DIR] [--official-mods DIR] <projectフォルダ>")
 	fmt.Fprintln(os.Stderr, "  oll check <projectフォルダ>   （全ての入口の Flow を検査する）")
 	fmt.Fprintln(os.Stderr, "  oll runs <projectフォルダ> [実行の識別子]   （実行記録の一覧、または1件のJSON）")
-	fmt.Fprintln(os.Stderr, "  oll task run [--input JSON | --resume] [--user-mods DIR] [--official-mods DIR] <projectフォルダ> <タスクID>")
+	fmt.Fprintln(os.Stderr, "  oll task run [--input JSON | --resume] [--parallel N] [--user-mods DIR] [--official-mods DIR] <projectフォルダ> <タスクID>")
 	fmt.Fprintln(os.Stderr, "  oll task status <projectフォルダ> <タスクID>   （段階の保存をJSONで表示）")
 	fmt.Fprintln(os.Stderr, "  oll task reset <projectフォルダ> <タスクID>   （保存を消し、次の実行を新しく始める）")
 	fmt.Fprintln(os.Stderr, "  oll mcp   （エディタ連携: MCPサーバーを標準入出力で動かす）")

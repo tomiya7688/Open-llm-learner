@@ -19,6 +19,7 @@ const (
 	SaveFormatVersion = "1"
 	tasksDir          = "tasks"
 	savesDir          = "saves"
+	historyDir        = "history"
 )
 
 // 段階の状態。Flow の実行状態と語をそろえ、未実行は pending とする。
@@ -234,6 +235,46 @@ func (p *Project) ListSaves() ([]string, error) {
 	}
 	sort.Strings(ids)
 	return ids, nil
+}
+
+// {"責務":{"ArchiveSave":"タスクの保存を saves/history/ へ移す（前の保存を残し、再度の実行は新しい保存から始まる）"},
+//
+//	"処理":["識別子の形を確かめる","保存が無ければ何もしない","saves/history/<id>-<時刻>.json へ移す（同じ名前があれば番号を足す）"],
+//	"引数":{"id":"タスクの識別子"},"戻り値":{"dst":"移した先のパス（無ければ空）","existed":"移す前に保存があったか"},
+//	"エラー":{"ErrInvalid":"識別子の形が違う","error":"移せない"},"副作用":"saves/ の保存を履歴へ移す"}
+func (p *Project) ArchiveSave(id string) (string, bool, error) {
+	if !ValidTaskID(id) {
+		return "", false, fmt.Errorf("%w: タスクの識別子 %q は使えません", ErrInvalid, id)
+	}
+	src := p.savePath(id)
+	if _, err := os.Stat(src); errors.Is(err, os.ErrNotExist) {
+		return "", false, nil
+	} else if err != nil {
+		return "", false, err
+	}
+	dir := filepath.Join(p.Dir, savesDir, historyDir)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", false, err
+	}
+	// 同じ時刻に移した保存と名前が重ならないよう、番号を足しながら空きを探す。
+	stamp := time.Now().UTC().Format("20060102-150405.000")
+	for n := 1; ; n++ {
+		name := fmt.Sprintf("%s-%s.json", id, stamp)
+		if n > 1 {
+			name = fmt.Sprintf("%s-%s-%d.json", id, stamp, n)
+		}
+		dst := filepath.Join(dir, name)
+		_, err := os.Stat(dst)
+		if errors.Is(err, os.ErrNotExist) {
+			if err := os.Rename(src, dst); err != nil {
+				return "", false, err
+			}
+			return dst, true, nil
+		}
+		if err != nil {
+			return "", false, err
+		}
+	}
 }
 
 // {"責務":{"DeleteSave":"タスクの保存を消す（再度の実行は新しい保存から始まる）"},
