@@ -14,17 +14,23 @@ import (
 //	"補足":"宣言に無い権限は付与しない（仕様: マニフェストが要求し、プロジェクトが付与を決める）"}
 func (p *Project) ApplyGrants(policy *permission.Policy, found []Found) error {
 	declared := map[string]map[string]bool{}
+	dirs := map[string]string{}
 	for _, f := range found {
 		set := map[string]bool{}
 		for _, perm := range f.Manifest.Permissions {
 			set[perm] = true
 		}
 		declared[f.Manifest.ID] = set
+		dirs[f.Manifest.ID] = f.Dir
 	}
 	for _, ref := range p.Mods {
 		set, ok := declared[ref.ID]
 		if !ok {
 			return fmt.Errorf("権限を付与する MOD %q が見つかりません", ref.ID)
+		}
+		// 宣言された要約と実際のパッケージが違えば、起動させない（差し替えの検出）。
+		if err := CheckDigest(ref.ID, ref.Digest, dirs[ref.ID]); err != nil {
+			return err
 		}
 		for _, perm := range ref.Permissions {
 			if !set[perm] {
