@@ -116,6 +116,14 @@ var tools = map[string]tool{
 		schema:      objectSchema(map[string]any{"project": stringProp("Projectのフォルダ")}, "project"),
 		run:         runTaskList,
 	},
+	"oll_bench_compare": {
+		description: "2回のベンチの結果ファイルを比べ、合格数の差・改善・悪化・変化なし・片方だけにある問題を返す。読むだけで、何も変えない。",
+		schema: objectSchema(map[string]any{
+			"base":    stringProp("基準の結果ファイル（JSON）"),
+			"compare": stringProp("比べる結果ファイル（JSON）"),
+		}, "base", "compare"),
+		run: runBenchCompare,
+	},
 	"oll_task_history": {
 		description: "タスクの保存の履歴（reset で移した前の保存）を新しい順に返す。読むだけで、何も変えない。",
 		schema: objectSchema(map[string]any{
@@ -375,6 +383,23 @@ func runTaskList(args map[string]any) (string, error) {
 	}
 	var buf bytes.Buffer
 	err = cli.TaskList(dir, &buf)
+	return buf.String(), err
+}
+
+// {"責務":{"runBenchCompare":"oll_bench_compare: 2つのベンチの結果ファイルの差を本文で返す（cli.CompareBenchFiles と同じ手順。読むだけ）"},
+//
+//	"引数":{"args":"引数（base・compare のファイル）"},"戻り値":{"text":"合格数の差と分類"},"エラー":{"error":"引数が無い・ファイルが読めない・JSONが壊れている"}}
+func runBenchCompare(args map[string]any) (string, error) {
+	base, err := requireString(args, "base")
+	if err != nil {
+		return "", err
+	}
+	compare, err := requireString(args, "compare")
+	if err != nil {
+		return "", err
+	}
+	var buf bytes.Buffer
+	err = cli.CompareBenchFiles(base, compare, &buf)
 	return buf.String(), err
 }
 

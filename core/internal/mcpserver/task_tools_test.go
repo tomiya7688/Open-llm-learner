@@ -50,3 +50,12 @@ func TestRunsToolAcceptsLimit(t *testing.T) {
 		t.Fatalf("limit 2 で新しい2件を残すはずです:\n%s", out)
 	}
 }
+
+// {"責務":{"TestBenchCompareToolRequiresArguments":"oll_bench_compare が、基準・比べる側のどちらかが無い時に誤りを返すことを確かめる"},
+//
+//	"処理":["compare を渡さずに呼び、誤りになること"]}
+func TestBenchCompareToolRequiresArguments(t *testing.T) {
+	if _, err := runBenchCompare(map[string]any{"base": "a.json"}); err == nil || !strings.Contains(err.Error(), "compare") {
+		t.Fatalf("compare が無いのに比較が通りました: %v", err)
+	}
+}
