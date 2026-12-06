@@ -238,3 +238,16 @@ func TestRunStopsWhenContextEnds(t *testing.T) {
 		t.Fatalf("期限切れ後に問題を記録しています: total=%d cases=%d", r.Total, len(r.Cases))
 	}
 }
+
+// {"責務":{"TestEvaluateNotContains":"not_contains は、基準の語句を含まない答えを合格にし、含む答えを不合格にすることを確かめる"},
+//
+//	"引数":{"t":"テストの状態"}}
+func TestEvaluateNotContains(t *testing.T) {
+	e := Expect{Type: ExpectNotContains, Value: "禁止"}
+	if ok, _ := Evaluate(e, "問題ありません"); !ok {
+		t.Fatal("含まない答えを不合格にしています")
+	}
+	if ok, _ := Evaluate(e, "これは禁止です"); ok {
+		t.Fatal("含む答えを合格にしています")
+	}
+}
