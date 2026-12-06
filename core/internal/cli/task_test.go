@@ -266,3 +266,42 @@ func TestStageUseSelectsEarlierOutputs(t *testing.T) {
 		t.Fatalf("自分を指す use が拒否されません: %v", err)
 	}
 }
+
+// {"責務":{"TestResumeRejectsChangedUse":"保存の後に use を変えたタスクは、--resume でも拒否されることを確かめる"},
+//
+//	"処理":["use 付きのタスクを実行して保存を作る","use を外したタスクに直して --resume で実行し、段階の定義の違いで拒否されることを見る"]}
+func TestResumeRejectsChangedUse(t *testing.T) {
+	dir := makeTaskProject(t, `{"format":"open-llm-learner.flow","format_version":"1",
+		"nodes":[{"id":"start","type":"start"},{"id":"end","type":"end"}],
+		"edges":[{"from":"start.input","to":"end.v"}]}`)
+	withUse := `{"format":"open-llm-learner.task","format_version":"1","id":"two",
+		"stages":[{"id":"first","entry":"a"},{"id":"second","entry":"b","use":["first"]}]}`
+	if err := os.WriteFile(filepath.Join(dir, "tasks", "two.task.json"), []byte(withUse), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	in := map[string]any{"text": "hi"}
+	if err := RunTask(TaskOptions{ProjectDir: dir, TaskID: "two", Input: in, Timeout: time.Minute}, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	withoutUse := `{"format":"open-llm-learner.task","format_version":"1","id":"two",
+		"stages":[{"id":"first","entry":"a"},{"id":"second","entry":"b"}]}`
+	if err := os.WriteFile(filepath.Join(dir, "tasks", "two.task.json"), []byte(withoutUse), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	err := RunTask(TaskOptions{ProjectDir: dir, TaskID: "two", Resume: true, Timeout: time.Minute}, &bytes.Buffer{})
+	if err == nil || !strings.Contains(err.Error(), "定義と違います") {
+		t.Fatalf("use の変更後の再開が拒否されません: %v", err)
+	}
+}
+
+// {"責務":{"TestDefaultTimeoutWhenUnset":"制限時間が0の指定でも即座に期限切れにならず、タスクが実行できることを確かめる"},
+//
+//	"処理":["Timeout を 0 にして段階を1つ実行し、失敗せず完了することを見る"]}
+func TestDefaultTimeoutWhenUnset(t *testing.T) {
+	dir := makeTaskProject(t, `{"format":"open-llm-learner.flow","format_version":"1",
+		"nodes":[{"id":"start","type":"start"},{"id":"end","type":"end"}],
+		"edges":[{"from":"start.input","to":"end.v"}]}`)
+	if err := RunTask(TaskOptions{ProjectDir: dir, TaskID: "two", Input: map[string]any{}}, &bytes.Buffer{}); err != nil {
+		t.Fatalf("制限時間0で失敗しました: %v", err)
+	}
+}

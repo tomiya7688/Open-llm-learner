@@ -66,6 +66,7 @@ type StageState struct {
 	Entry      string         `json:"entry"`
 	Status     string         `json:"status"`
 	Attempts   int            `json:"attempts,omitempty"`
+	Use        []string       `json:"use,omitempty"`
 	RunID      string         `json:"run_id,omitempty"`
 	Output     map[string]any `json:"output,omitempty"`
 	Error      string         `json:"error,omitempty"`
@@ -210,7 +211,7 @@ func (p *Project) savePath(id string) string {
 func NewSave(t Task, input map[string]any) Save {
 	s := Save{Task: t.ID, Input: input}
 	for _, st := range t.Stages {
-		s.Stages = append(s.Stages, StageState{ID: st.ID, Entry: st.Entry, Status: StagePending})
+		s.Stages = append(s.Stages, StageState{ID: st.ID, Entry: st.Entry, Use: st.Use, Status: StagePending})
 	}
 	return s
 }

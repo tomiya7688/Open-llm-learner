@@ -17,6 +17,9 @@ import (
 	"github.com/tomiya7688/open-llm-learner/core/internal/project"
 )
 
+// defaultTaskTimeout は、タスク全体の既定の制限時間。
+const defaultTaskTimeout = 30 * time.Minute
+
 // {"責務":{"TaskOptions":"oll task run の指定を表す"},
 //
 //	"フィールド":{"ProjectDir":"Projectのフォルダ","TaskID":"タスクの識別子","Input":"タスクの最初の入力（nilなら未指定）",
@@ -44,7 +47,7 @@ func ParseTaskRunArgs(args []string, stderr io.Writer) (TaskOptions, error) {
 	resume := fs.Bool("resume", false, "保存から続きを実行する")
 	userMods := fs.String("user-mods", "", "利用者のMOD置き場")
 	officialMods := fs.String("official-mods", "", "公式MODの場所")
-	timeout := fs.Duration("timeout", 30*time.Minute, "タスク全体の制限時間")
+	timeout := fs.Duration("timeout", defaultTaskTimeout, "タスク全体の制限時間")
 	if err := fs.Parse(args); err != nil {
 		return TaskOptions{}, err
 	}
@@ -109,7 +112,12 @@ func RunTask(opts TaskOptions, stdout io.Writer) error {
 		}
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), opts.Timeout)
+	timeout := opts.Timeout
+	if timeout <= 0 {
+		// 0 以下の指定で即座に期限切れにならないよう、既定の制限時間を使う。
+		timeout = defaultTaskTimeout
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	for i := range save.Stages {
 		st := &save.Stages[i]
@@ -143,7 +151,8 @@ func runStage(ctx context.Context, p *project.Project, h *host.Host, save *proje
 
 	var lastErr error
 	for attempt := 1; attempt <= 1+def.Retry; attempt++ {
-		st.Attempts = attempt
+		// 試行回数は再開をまたいで累計する（保存に残っている回数に足す）。
+		st.Attempts++
 		res, err := attemptStage(ctx, p, h, save, st, stageInput)
 		if err == nil {
 			st.Status = project.StageSucceeded
@@ -152,6 +161,11 @@ func runStage(ctx context.Context, p *project.Project, h *host.Host, save *proje
 			return p.WriteSave(*save)
 		}
 		lastErr = err
+		// 実行記録を残せなかった試行は再試行しない（同じ入口を再実行すると副作用が重なるため）。
+		var rerr *recordError
+		if errors.As(err, &rerr) {
+			break
+		}
 		// 制限時間を過ぎていたら、残りの再試行は行わない。
 		if ctx.Err() != nil {
 			break
@@ -162,7 +176,7 @@ func runStage(ctx context.Context, p *project.Project, h *host.Host, save *proje
 	if werr := p.WriteSave(*save); werr != nil {
 		return errors.Join(lastErr, werr)
 	}
-	return fmt.Errorf("段階 %q が失敗しました（%d 回実行）: %w", st.ID, st.Attempts, lastErr)
+	return fmt.Errorf("段階 %q が失敗しました（累計 %d 回実行）: %w", st.ID, st.Attempts, lastErr)
 }
 
 // {"責務":{"attemptStage":"段階の入口を1回実行し、その試行の実行記録を残す"},
@@ -189,13 +203,34 @@ func attemptStage(ctx context.Context, p *project.Project, h *host.Host, save *p
 		rec.Error = runErr.Error()
 	}
 	path, recErr := project.SaveRun(p, rec)
-	st.RunID = strings.TrimSuffix(filepath.Base(path), ".json")
 	st.FinishedAt = rec.FinishedAt
-	if runErr == nil && recErr != nil {
+	if recErr != nil {
 		// 実行記録の保存に失敗した試行も失敗として扱う（保存と記録が食い違わないため）。
-		runErr = fmt.Errorf("実行記録を残せませんでした: %w", recErr)
+		// 記録の番号は残っていないので、段階には入れない。
+		if runErr == nil {
+			runErr = &recordError{err: fmt.Errorf("実行記録を残せませんでした: %w", recErr)}
+		}
+		return res, runErr
 	}
+	st.RunID = strings.TrimSuffix(filepath.Base(path), ".json")
 	return res, runErr
+}
+
+// {"責務":{"recordError":"実行記録を残せなかったことを表す（この種の失敗は再試行しない）"},
+//
+//	"フィールド":{"err":"元の失敗"}}
+type recordError struct {
+	err error
+}
+
+// {"責務":{"Error":"失敗の内容を返す"},"戻り値":{"msg":"失敗の内容"}}
+func (e *recordError) Error() string {
+	return e.err.Error()
+}
+
+// {"責務":{"Unwrap":"元の失敗を返す（errors.Is・errors.As で辿れるようにする）"},"戻り値":{"err":"元の失敗"}}
+func (e *recordError) Unwrap() error {
+	return e.err
 }
 
 // {"責務":{"succeededOutputs":"保存のうち成功済みの段階の出力を、段階の名前をキーにして返す（use があれば、その段階だけ）"},
@@ -228,11 +263,26 @@ func sameStages(save project.Save, t project.Task) error {
 		return fmt.Errorf("保存の段階がタスクの定義と違います（定義を変えたら、保存を消してから実行してください）")
 	}
 	for i, st := range t.Stages {
-		if save.Stages[i].ID != st.ID || save.Stages[i].Entry != st.Entry {
+		if save.Stages[i].ID != st.ID || save.Stages[i].Entry != st.Entry || !equalStrings(save.Stages[i].Use, st.Use) {
 			return fmt.Errorf("保存の段階 %q がタスクの定義と違います（定義を変えたら、保存を消してから実行してください）", st.ID)
 		}
 	}
 	return nil
+}
+
+// {"責務":{"equalStrings":"2つの文字列の並びが同じかを確かめる（順序も含む）"},
+//
+//	"引数":{"a":"1つ目","b":"2つ目"},"戻り値":{"same":"長さも中身も同じならtrue"}}
+func equalStrings(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }
 
 // {"責務":{"TaskStatus":"タスクの保存を JSON で表示する（保存が無ければその旨を表示する）"},
