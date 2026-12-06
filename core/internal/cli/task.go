@@ -116,7 +116,7 @@ func RunTask(opts TaskOptions, stdout io.Writer) error {
 		if st.Status == project.StageSucceeded {
 			continue
 		}
-		if err := runStage(ctx, p, h, &save, i, input, task.Stages[i].Retry); err != nil {
+		if err := runStage(ctx, p, h, &save, i, input, task.Stages[i]); err != nil {
 			return err
 		}
 	}
@@ -129,20 +129,20 @@ func RunTask(opts TaskOptions, stdout io.Writer) error {
 
 // {"責務":{"runStage":"保存の i 番目の段階を実行し、失敗したら再試行の回数まで実行し直して、保存を書き換える"},
 //
-//	"処理":["入力を {input, stages（成功済みの出力）} にする","試行ごとに入口を実行して実行記録を残す（task・stage を入れる）",
+//	"処理":["入力を {input, stages（use があればその段階の出力だけ、無ければ成功済みの全部）} にする","試行ごとに入口を実行して実行記録を残す（task・stage を入れる）",
 //	  "成功したら succeeded と出力を保存して終わる","失敗したら、再試行が残っていて制限時間内なら同じ入口を実行し直す",
 //	  "全て失敗したら failed と最後の理由を保存する"],
 //	"引数":{"ctx":"タスク全体の文脈","p":"Project","h":"Coreのhost","save":"保存（段階を書き換える）","i":"段階の位置",
-//	  "input":"タスクの最初の入力","retry":"失敗後に追加で実行する回数（0〜MaxStageRetry）"},
+//	  "input":"タスクの最初の入力","def":"段階の定義（retry と use を使う）"},
 //	"エラー":{"error":"段階の失敗（段階の名前と試行の回数を含む）"},
 //	"副作用":"runs/ に試行ごとに記録を作り、saves/ を書き換える"}
-func runStage(ctx context.Context, p *project.Project, h *host.Host, save *project.Save, i int, input map[string]any, retry int) error {
+func runStage(ctx context.Context, p *project.Project, h *host.Host, save *project.Save, i int, input map[string]any, def project.Stage) error {
 	st := &save.Stages[i]
-	stageInput := map[string]any{"input": input, "stages": succeededOutputs(save)}
+	stageInput := map[string]any{"input": input, "stages": succeededOutputs(save, def.Use)}
 	st.StartedAt = time.Now().UTC()
 
 	var lastErr error
-	for attempt := 1; attempt <= 1+retry; attempt++ {
+	for attempt := 1; attempt <= 1+def.Retry; attempt++ {
 		st.Attempts = attempt
 		res, err := attemptStage(ctx, p, h, save, st, stageInput)
 		if err == nil {
@@ -198,15 +198,24 @@ func attemptStage(ctx context.Context, p *project.Project, h *host.Host, save *p
 	return res, runErr
 }
 
-// {"責務":{"succeededOutputs":"保存のうち成功済みの段階の出力を、段階の名前をキーにして返す"},
+// {"責務":{"succeededOutputs":"保存のうち成功済みの段階の出力を、段階の名前をキーにして返す（use があれば、その段階だけ）"},
 //
-//	"引数":{"save":"保存"},"戻り値":{"out":"段階の名前 → 出力"}}
-func succeededOutputs(save *project.Save) map[string]any {
+//	"処理":["use が空なら、成功済みの全段階を入れる","use があれば、その名前の成功済みの段階だけを入れる"],
+//	"引数":{"save":"保存","use":"受け取る段階の名前（空なら全部）"},"戻り値":{"out":"段階の名前 → 出力"}}
+func succeededOutputs(save *project.Save, use []string) map[string]any {
+	want := map[string]bool{}
+	for _, u := range use {
+		want[u] = true
+	}
 	out := map[string]any{}
 	for _, st := range save.Stages {
-		if st.Status == project.StageSucceeded {
-			out[st.ID] = st.Output
+		if st.Status != project.StageSucceeded {
+			continue
 		}
+		if len(use) > 0 && !want[st.ID] {
+			continue
+		}
+		out[st.ID] = st.Output
 	}
 	return out
 }

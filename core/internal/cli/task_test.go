@@ -215,3 +215,54 @@ func TestStageRetryRunsAgainThenFails(t *testing.T) {
 		t.Fatalf("範囲外の再試行が拒否されません: %v", err)
 	}
 }
+
+// {"責務":{"TestStageUseSelectsEarlierOutputs":"use で指定した前の段階の出力だけが次の段階に渡り、後や自分の段階を指す use は拒否されることを確かめる"},
+//
+//	"処理":["段階 one の出力を、段階 two だけが use で受け取る（stages の中身を end に出す）","use に後の段階を書いたタスクは読込で拒否される"]}
+func TestStageUseSelectsEarlierOutputs(t *testing.T) {
+	dir := makeTaskProject(t, `{"format":"open-llm-learner.flow","format_version":"1",
+		"nodes":[{"id":"start","type":"start"},{"id":"end","type":"end"}],
+		"edges":[{"from":"start.input","to":"end.v"}]}`)
+	p, err := project.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// stages をそのまま返す Flow（段階 two の入口）
+	if err := os.WriteFile(filepath.Join(dir, "flows", "c.flow.json"), []byte(`{"format":"open-llm-learner.flow","format_version":"1",
+		"nodes":[{"id":"start","type":"start"},{"id":"end","type":"end"}],
+		"edges":[{"from":"start.stages","to":"end.v"}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	p.Entrypoints["c"] = "flows/c.flow.json"
+	if err := p.Save(); err != nil {
+		t.Fatal(err)
+	}
+	task := `{"format":"open-llm-learner.task","format_version":"1","id":"use",
+		"stages":[{"id":"one","entry":"a"},{"id":"two","entry":"c","use":["one"]}]}`
+	if err := os.WriteFile(filepath.Join(dir, "tasks", "use.task.json"), []byte(task), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := RunTask(TaskOptions{ProjectDir: dir, TaskID: "use", Input: map[string]any{"text": "hi"}, Timeout: time.Minute}, &out); err != nil {
+		t.Fatalf("use のあるタスクが失敗: %v", err)
+	}
+	if !strings.Contains(out.String(), `"one"`) {
+		t.Fatalf("段階 one の出力が渡っていません: %s", out.String())
+	}
+
+	later := `{"format":"open-llm-learner.task","format_version":"1","id":"bad",
+		"stages":[{"id":"one","entry":"a","use":["two"]},{"id":"two","entry":"a"}]}`
+	if err := os.WriteFile(filepath.Join(dir, "tasks", "bad.task.json"), []byte(later), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.LoadTask("bad"); !errors.Is(err, project.ErrInvalid) {
+		t.Fatalf("後の段階を指す use が拒否されません: %v", err)
+	}
+	self := strings.Replace(later, `"use":["two"]`, `"use":["one"]`, 1)
+	if err := os.WriteFile(filepath.Join(dir, "tasks", "bad.task.json"), []byte(self), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.LoadTask("bad"); !errors.Is(err, project.ErrInvalid) {
+		t.Fatalf("自分を指す use が拒否されません: %v", err)
+	}
+}
