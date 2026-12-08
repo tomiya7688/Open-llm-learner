@@ -1,6 +1,12 @@
 U04	4	1200	Model Recipe に接続し、学習の設定を Recipe から受け取る	docs/design/first-language-model-training.md
 U06	6	800	学習手法を MOD で差し替えられる境界（学習の手順を別 MOD に分ける契約）を設計書に書き、最小の実装を足す	docs/design/first-language-model-training.md
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U14	8	700	unit_eval.sh の表示と検査を改良する: 各項目の時間を記録し、失敗の行を先頭へ出す（証跡の読みやすさ）	.claude/skills/unit-delivery/SKILL.md
 U18	11	250	pick_units.py の試験を足す（候補が足りない時の exit 2、TSV の列の検査）	.claude/cloud-rules/UNIT_BACKLOG.tsv
 U19	11	500	単位の証跡を残す: unit_eval.sh の結果と unit_gate.sh の判定を、単位の基点ごとに .git/unit 配下へ保存する	.claude/skills/unit-delivery/SKILL.md
+U26	12	250	unit_gate.sh の試験を足す（偽の unit_size と候補表で、exit 0・2・3 と証跡の追記を確かめる）	.claude/skills/unit-delivery/SKILL.md
+U27	12	300	候補表の検査を足す（tools/cloud/check_backlog.py: id の重複、見積もりが数字か、設計書が実在するか）し、ci_steps から呼ぶ	.claude/cloud-rules/UNIT_BACKLOG.tsv
+U28	13	400	単位の作り方（ゲート・候補・証跡・評価の関係）を設計書 docs/design/cloud-unit-workflow.md に書き、docs/README.md に載せる	docs/design/cloud-unit-workflow.md
+U29	13	250	unit_size.sh の試験を足す（追加と削除の合計、生成物を数えない、基点が無い時の扱い）	.claude/cloud-rules/WORKFLOW.md
+U30	14	200	学習MODの試験の重複を整理する（小さな学習設定を共通の関数にまとめ、試験の本体を短くする）	docs/design/first-language-model-training.md
+U31	14	300	学習MODの生成の境界試験を足す（max_new_tokens 0、温度 0 の再現、空の prompt）	docs/design/first-language-model-training.md
+U32	15	300	学習MODの評価の境界試験を足す（空のデータ、存在しないパス、成果物の無い評価）	docs/design/first-language-model-training.md
