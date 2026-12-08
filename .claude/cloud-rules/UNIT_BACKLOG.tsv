@@ -8,4 +8,3 @@ U18	11	250	pick_units.py の試験を足す（候補が足りない時の exit 2
 U19	11	500	単位の証跡を残す: unit_eval.sh の結果と unit_gate.sh の判定を、単位の基点ごとに .git/unit 配下へ保存する	.claude/skills/unit-delivery/SKILL.md
 U21	12	120	unit_eval.sh の CI 行の記録欄を直す（ci_steps.sh の最後の意味のある行を取り、空欄にしない）	.claude/skills/unit-delivery/SKILL.md
 U22	12	200	LSTM で lora_rank を指定した時の扱いを決め、設計書に書いて試験で確かめる（対象外なら入力の誤りにする）	docs/design/first-language-model-training.md
-U23	12	150	generate の入力を検査する（max_new_tokens の上限、prompt の空、temperature の範囲）と、その誤りの試験を足す	docs/design/first-language-model-training.md
