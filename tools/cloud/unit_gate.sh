@@ -4,10 +4,13 @@
 # 終了コード: 0 = 報告してよい / 2 = まだ足りない（次の候補を同じ単位で進める） / 3 = 候補の合計が足りない（候補を追加する）
 set -uo pipefail
 
-BASE=${1:-origin/main}
-TARGET=${2:-5000}
 ROOT=$(git rev-parse --show-toplevel)
 cd "$ROOT"
+# 基点: unit_start.sh が記録した単位の基点があれば、それを使う（無ければ引数か origin/main）
+STATE=$(git rev-parse --git-dir)/unit
+if [ -f "$STATE/base" ]; then BASE_DEFAULT=$(cat "$STATE/base"); else BASE_DEFAULT=origin/main; fi
+BASE=${1:-$BASE_DEFAULT}
+TARGET=${2:-5000}
 
 # 実測（生成物などは数えない。unit_size.sh と同じ数え方）
 MEASURED=$(tools/cloud/unit_size.sh "$BASE" "$TARGET" 2>/dev/null | awk -F'合計: ' '/合計/ { split($2, a, " "); print a[1] }')

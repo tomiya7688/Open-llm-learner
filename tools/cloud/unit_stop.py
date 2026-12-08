@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+# 停止フック: 単位が開始されていて量のゲートが通っていない間は、止まらせずに続けさせる。
+# {"責務":{"main":"ゲートが exit 0 になるまで停止を止め、通ったら単位を終える"},
+#  "処理":["単位が無効なら何もしない","unit_gate.sh を実行して結果を見る","exit 0 なら単位を終えて止まる",
+#    "exit 2・3 なら、続けるよう理由を返す（ループ上限 60 回を超えたら止める）"],
+#  "引数":[],"戻り値":[],"副作用":{"stdout":"停止を止める判断（JSON）","ファイル":"単位の状態（.git/unit）"}}
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+LIMIT = 60
+
+
+def git_dir(root):
+    out = subprocess.run(["git", "-C", root, "rev-parse", "--git-dir"], capture_output=True, text=True)
+    return Path(root, out.stdout.strip())
+
+
+def main():
+    root = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip()
+    if not root:
+        return
+    state = git_dir(root) / "unit"
+    if not (state / "active").exists():
+        return
+    gate = subprocess.run([f"{root}/tools/cloud/unit_gate.sh"], capture_output=True, text=True, cwd=root)
+    if gate.returncode == 0:
+        (state / "active").unlink(missing_ok=True)
+        return
+    loops = int((state / "loops").read_text().strip() or 0) + 1
+    (state / "loops").write_text(str(loops))
+    if loops > LIMIT:
+        (state / "active").unlink(missing_ok=True)
+        return
+    reason = ("量のゲートが通っていません（unit_gate.sh の結果を見て続けてください）。\n"
+              + gate.stdout[-1500:])
+    print(json.dumps({"decision": "block", "reason": reason}, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
