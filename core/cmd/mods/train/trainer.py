@@ -246,6 +246,25 @@ def save_checkpoint(path, model, opt, step, curve, gen, sig):
     os.replace(tmp, path)
 
 
+# {"責務":{"check_contract":"データ契約（dataset_contract）を検査し、成果物へ記録する形にする"},
+#  "処理":["無ければ None（契約なしの学習）","オブジェクトで、id が空でない文字列、inputs.text が type string の時だけ通す",
+#    "言語モデルは文章（text）だけを使うため、他の入力は受け付けない"],
+#  "引数":{"req":"入力（dataset_contract は任意）"},"戻り値":{"contract":"記録する要約（id と入力の名前）か None"}}
+def check_contract(req):
+    contract = req.get("dataset_contract")
+    if contract is None:
+        return None
+    if not isinstance(contract, dict):
+        fail("dataset_contract はオブジェクトで指定してください")
+    inputs = contract.get("inputs")
+    text = inputs.get("text") if isinstance(inputs, dict) else None
+    if not isinstance(text, dict) or text.get("type") != "string":
+        fail("dataset_contract は inputs.text（type: string）を持つ必要があります（言語モデルは文章だけを使います）")
+    if not isinstance(contract.get("id"), str) or not contract["id"].strip():
+        fail("dataset_contract.id は空でない文字列にしてください")
+    return {"id": contract["id"], "inputs": ["text"]}
+
+
 # {"責務":{"load_initial_weights":"既存の成果物の重みを、微調整の出発点として読み込む（構造が合う時だけ）"},
 #  "処理":["config.json の構造（arch・次元・層・頭・文脈）が今の設定と一致するか確かめる","一致する時だけ model.pt を読む"],
 #  "引数":{"model":"読み込み先のモデル","model_dir":"既存の成果物のフォルダ","cfg":"今の設定","device":"置く場所"}}
@@ -262,6 +281,7 @@ def load_initial_weights(model, model_dir, cfg, device):
 #  "引数":{"req":"入力（dataset・out_dir と設定）"},"戻り値":{"result":"学習の結果（検証の損失と複雑さを含む）"}}
 def train(req):
     cfg = settings(req)
+    contract = check_contract(req)
     dataset, out_dir = need_str(req, "dataset"), need_str(req, "out_dir")
     torch.manual_seed(cfg["seed"])
     random.seed(cfg["seed"])
@@ -323,9 +343,11 @@ def train(req):
     torch.save(model.state_dict(), os.path.join(out_dir, "model.pt"))
     meta = {"format": "open-llm-learner.language-model", "format_version": "1", "tokenizer": "byte",
             "vocab_size": VOCAB, **cfg}
+    if contract is not None:
+        meta["dataset_contract"] = contract
     with open(os.path.join(out_dir, "config.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=2)
-    log = {"curve": curve, "valid_loss": valid_loss, "torch": torch.__version__,
+    log = {"curve": curve, "valid_loss": valid_loss, "torch": torch.__version__, "dataset_contract": contract,
            "train_bytes": len(train_tokens), "valid_bytes": len(valid_tokens), "parameters": n_params}
     with open(os.path.join(out_dir, "train_log.json"), "w", encoding="utf-8") as f:
         json.dump(log, f, ensure_ascii=False, indent=2)
