@@ -37,6 +37,7 @@ description: 「次」1回分の作業単位を、設計・実装・評価まで
    - 変更量（`unit_size.sh`）
    - 学習MODの試験（`go test -race ./cmd/mods/train/`）
    - 停止フックの試験（`tools/cloud/test_unit_stop.py`）と候補表の試験（`tools/cloud/test_pick_units.py`）
+   - 量のゲートの試験（`tools/cloud/test_unit_gate.py`。exit 0・2・3 と証跡）
 3. 表は失敗を先頭に並べ、各項目の時間（秒）を書く。項目ごとの結果は証跡ディレクトリの `unit_eval_rows.tsv` に残る。
 3. スクリプトが失敗したら直して再実行する。未実行の項目は理由を書く（成功扱いにしない）。
 
