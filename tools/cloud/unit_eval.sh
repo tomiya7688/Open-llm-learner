@@ -49,6 +49,8 @@ run_item "単位の開始の試験" python3 tools/cloud/test_unit_start.py
 run_item "「次」の合図の試験" python3 tools/cloud/test_prompt_hook.py
 run_item "保存の形式（safetensors）の試験" python3 core/cmd/mods/train/test_safetensors.py
 run_item "学習の記録の試験" python3 core/cmd/mods/train/test_train_log.py
+run_item "設計書の試験名の検査の試験" python3 tools/cloud/test_check_design_tests.py
+run_item "設計書の試験名の検査" python3 tools/cloud/check_design_tests.py
 
 # 変更量は判定だけを表に書く（届かなくても失敗にはしない。届かない理由は報告で書く）
 SIZE=$(tools/cloud/unit_size.sh "$BASE" 2>&1 | tail -n 2 | tr '\n' ' ')

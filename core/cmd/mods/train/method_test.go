@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"math"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -53,4 +55,23 @@ func TestResumeRejectsOtherMethod(t *testing.T) {
 	}
 	_, err := runTrainer(context.Background(), "train", lstmTrainInput(data, dir, map[string]any{"steps": 40, "resume": true, "method": "sgd"}))
 	requireCode(t, err, "INVALID_INPUT")
+}
+
+// {"責務":{"TestModelCardNamesMethod":"学習手法を変えた成果物の model_card.md に、その手法の名前が書かれることを確かめる"},
+//
+//	"処理":["sgd で学習し、model_card.md に「学習手法: sgd」の行があることを確かめる"]}
+func TestModelCardNamesMethod(t *testing.T) {
+	requireTorch(t)
+	data := writeCorpus(t)
+	dir := filepath.Join(t.TempDir(), "card")
+	if _, err := runTrainer(context.Background(), "train", lstmTrainInput(data, dir, map[string]any{"steps": 5, "method": "sgd"})); err != nil {
+		t.Fatalf("学習に失敗: %v", err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "model_card.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), "- 学習手法: sgd") {
+		t.Fatalf("model_card.md に学習手法が無い: %s", raw)
+	}
 }

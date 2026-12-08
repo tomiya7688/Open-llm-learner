@@ -311,6 +311,7 @@ def write_model_card(out_dir, meta, log):
         f"- 構造: {meta['arch']}（d_model {meta['d_model']}・層 {meta['n_layer']}・頭 {meta['n_head']}・文脈 {meta['context']}）",
         f"- パラメータ数: {log['parameters']}（学習する数: {log.get('trainable_parameters', '不明')}）",
         f"- 語彙: バイト（{meta['vocab_size']}）",
+        f"- 学習手法: {meta.get('method', 'adamw')}",
         f"- 学習データ: {log['train_bytes']} バイト・検証データ: {log['valid_bytes']} バイト",
         f"- 検証の損失: {log['valid_loss']:.4f}・複雑さ（perplexity）: {ppl:.2f}",
         f"- 学習の時間: {log.get('seconds', '不明')} 秒（device: {log.get('device', '不明')}）",

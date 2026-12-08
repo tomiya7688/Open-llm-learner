@@ -34,6 +34,8 @@ if failures:
     sys.exit(1)
 PY
 
+echo "== 設計書の試験名の検査"
+python3 tools/cloud/check_design_tests.py
 echo "== 作業候補表の検査"
 python3 tools/cloud/check_backlog.py
 

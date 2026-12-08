@@ -94,6 +94,8 @@
 
 ### 仕様と試験の対応
 
+表に書いた試験の名前は `tools/cloud/check_design_tests.py` で、試験のファイルに実在するかを検査する（CI と評価で実行する）。
+
 | 仕様 | 確かめる試験（`core/cmd/mods/train/`） |
 | --- | --- |
 | 学習・生成・評価・書き出しの基本 | `TestTrainWritesArtifactForEachArch`・`TestGenerateContinuesPrompt`・`TestExportWritesSafetensors` |

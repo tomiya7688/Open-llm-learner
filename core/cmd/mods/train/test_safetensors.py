@@ -82,6 +82,17 @@ class SafetensorsReadTest(unittest.TestCase):
         self.assertEqual(got["values"]["v"], [7.0])
 
 
+    def test_state_dict_round_trip(self):
+        # {"責務":{"test_state_dict_round_trip":"実際の state_dict を書き出して読み戻し、全テンソルの値が元と一致することを確かめる（書き出しの往復）"}}
+        torch.manual_seed(0)
+        layer = torch.nn.Linear(3, 2)
+        state = layer.state_dict()
+        got = read_safetensors(self.write(state))
+        for name, tensor in state.items():
+            self.assertEqual(got["values"][name], tensor.reshape(-1).tolist(), name)
+            self.assertEqual(got["header"][name]["shape"], list(tensor.shape), name)
+
+
 def _product(shape):
     # {"責務":{"_product":"形の要素数を求める（空の形は1）"},"引数":{"shape":"形（list）"},"戻り値":"要素数（int）"}
     n = 1
