@@ -1,6 +1,7 @@
 # 作業の進め方（「次」1回＝作業単位1つ）
 
 単独の「次」は、現在の目標に沿う作業単位を1つ、確認なしで最後まで進める指示です。この文書は、その1回の流れと完了条件を定めます。
+実行の手順は skill `unit-delivery`（`.claude/skills/unit-delivery/SKILL.md`）にあり、評価は `tools/cloud/unit_eval.sh` で一度に行います。
 
 ## 1. 単位を決める（作者＝Claude が決め、確認で止まらない）
 
