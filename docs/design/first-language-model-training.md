@@ -12,7 +12,7 @@
 
 - 含む: 文字（バイト）単位の語彙、Transformer（因果マスク付き）、LSTM、AdamW による学習、既存の成果物からの微調整、検証データでの評価、生成（温度・乱数の種）。
 - 重みの書き出し（`export`）: float32 の重みを safetensors 形式（ヘッダーの長さ・JSON のヘッダー・生データ）で書く。外部の読み込みは別の単位。
-- 含まない: BPE などの語彙の学習、LoRA、大規模な事前学習、GGUF への書き出し、評価の指標の拡張（トークン数）。これらは後の単位。
+- 含まない: LoRA の対象の拡張、大規模な事前学習、GGUF への書き出し、評価の指標の拡張（トークン数）。これらは後の単位。
 
 ## 決めたこと
 
@@ -30,9 +30,9 @@
 
 | 動作（capability） | 入力 | 出力 |
 | --- | --- | --- |
-| `train`（`model.language.train`） | `dataset`（テキストのパス）、`out_dir`、設定（`arch`・`d_model`・`n_layer`・`n_head`・`context`・`steps`・`batch_size`・`lr`・`seed`・`valid_fraction`・`log_every`・`device`・`checkpoint_every`・`resume`）、任意の `init_model_dir`（微調整の出発点にする既存の成果物のフォルダ）、任意の `dataset_contract`（データ契約）、任意の `lora_rank`（0 は LoRA を使わない） | 検証の損失・perplexity・学習の記録 |
+| `train`（`model.language.train`） | `dataset`（テキストのパス）、`out_dir`、設定（`arch`・`d_model`・`n_layer`・`n_head`・`context`・`steps`・`batch_size`・`lr`・`seed`・`valid_fraction`・`log_every`・`device`・`checkpoint_every`・`resume`・`vocab_merges`（0 から 2000。0 はバイト語彙）・`method`（`adamw` か `sgd`））、任意の `init_model_dir`（微調整の出発点にする既存の成果物のフォルダ）、任意の `dataset_contract`（データ契約）、任意の `lora_rank`（0 は LoRA を使わない） | 検証の損失・perplexity・学習の記録 |
 | `generate`（`model.language.generate`） | `model_dir`、`prompt`、`max_new_tokens`、`temperature`、`seed`、`device` | `text`（プロンプトを含む全体）、`continuation` |
-| `evaluate`（`model.language.evaluate`） | `model_dir`、`dataset`、`device` | `loss`、`perplexity`、`bytes`（バイト数）、`chars`（UTF-8 の文字数） |
+| `evaluate`（`model.language.evaluate`） | `model_dir`、`dataset`、`device` | `loss`、`perplexity`、`bytes`（バイト数）、`tokens`（統合後の語彙の数）、`chars`（UTF-8 の文字数） |
 | `export`（`model.language.export`） | `model_dir`、`out_path`（書き出す `.safetensors` のパス） | `out_path`、`tensors`（テンソル数）、`parameters`、`bytes` |
 
 進捗は `progress` の Core イベントとして届く（学習の step と損失）。
@@ -64,7 +64,8 @@
 
 ## 成果物のフォルダ
 
-- `config.json`: 形式（`open-llm-learner.language-model` 版 1）、語彙（`byte`・256）、設定。
+- `config.json`: 形式（`open-llm-learner.language-model` 版 1）、語彙（`byte`・256。`vocab_merges` が 1 以上なら `bpe` と `256 + vocab_merges`）、設定。
+- `tokenizer.json`: 形式（`open-llm-learner.tokenizer` 版 1）、語彙の種類（`byte` か `bpe`）、統合の規則（`[a, b]` の列）。バイト語彙では空の列を書く。生成と評価は、ここに書いた規則で符号化・復号する。
 - `model.pt`: 重み（`state_dict`。読込みは `weights_only`）。
 - `train_log.json`: 損失の推移、検証の損失、PyTorch の版、データの大きさ、パラメータ数。
 - `model_card.md`: 人が読める説明書。構造・パラメータ数（学習する数）・語彙・データの大きさ・検証の損失と複雑さ（perplexity）・学習の時間と device・データ契約・使い方を日本語で書く。学習の最後に一時ファイル経由で書く。
@@ -113,6 +114,7 @@
 | 書き出しの整合（ヘッダーとの一致・成果物の無い書き出し） | `TestExportHeaderMatchesResult`・`TestExportWithoutWeightsIsInvalid` |
 | 学習の記録（device・時間） | `TestTrainLogRecordsTiming` |
 | 長い prompt と境界値 | `TestLargePromptIsAccepted`・`TestWrongTypeIsInvalidInput` |
+| バイトペア符号化（0 はバイト語彙・統合で語彙が増える・生成の往復・評価の単位・再開の拒否・作れない数の拒否） | `TestBPEZeroMergesIsByteVocab`・`TestBPEMergesAddVocab`・`TestBPEGenerateKeepsPrompt`・`TestBPEEvaluateCountsTokens`・`TestBPEResumeRejectsOtherMerges`・`TestBPEImpossibleMergesIsInvalid`・`test_bpe.py` |
 
 ## 学習手法の境界（method）
 
@@ -125,10 +127,25 @@
 - 手法は `arch_signature` に入れる。途中の状態（`checkpoint.pt`）と手法が違う再開は、学習条件の違いとして INVALID_INPUT で止める。
 - MOD（Go）は手法の名前を素通しする。手法の意味は Python 側にだけ持つ。
 
+## BPE 語彙（バイトペア符号化）
+
+バイトの語彙は系列が長くなるため、文脈の長さで覚えられる文字数が少ない。そこで、学習データの一部の隣り合う対を統合する（BPE）語彙を選べるようにする。既定は今までどおりのバイト語彙（0〜255）である。
+
+- 入力の `vocab_merges`（0 から 2000 の整数）で統合の数を決める。0 はバイト語彙である。
+- 語彙の番号: 0〜255 は今までどおりバイト、`256 + i` は `i` 番目の統合の結果である。語彙の大きさは `256 + vocab_merges`。
+- 統合の規則は**学習データの学習用の部分（検証用を除く）だけ**から、頻度の高い対から順に決める。検証データの情報が規則に入らないようにするため。同じデータと同じ数から、同じ規則が出る（決定的）。
+- 規則は成果物の `tokenizer.json`（形式・統合の一覧）に保存する。生成と評価は同じ規則で符号化・復号する。
+- `arch_signature` に統合の数を入れる。途中の状態（checkpoint）と統合の数が違う再開は、学習条件の違いとして INVALID_INPUT で止める。
+- 評価の損失と複雑さ（perplexity）は**統合後の語彙の単位**で数える。バイトあたりの値ではないことを、評価の結果の `tokens` と合わせて示す。
+- データから作れる統合の数が `vocab_merges` に届かない時（繰り返しの対が足りない時）は、成果物を残さず INVALID_INPUT で止める。
+- 制限: 規則の学習は貪欲法で、大きなデータには向かない（学習に使う量を 200,000 バイトまでに絞る）。学習と符号化は、統合の数だけ列を走査するため、統合を増やすと時間が伸びる。語彙の大きさが大きいほど、小さなデータでは統合が疎になる。
+
+試験: `bpe_test.go`（統合の数 0 は従来と同じ語彙、統合の数を増やすと系列が短くなる、統合の数の違う再開は INVALID_INPUT、生成の文字列が符号化と復号で元に戻る）と `test_bpe.py`（規則の決定性、符号化と復号の往復、対の頻度の順）。
+
 ## 制限と残件
 
 - GPU での動作は、この環境（GPU なし）では確かめていない。`tools/setup_train_env.sh` が GPU の有無で版を選ぶ。
-- 語彙はバイトのため、系列は文字より長くなる。大きなモデルや長い文脈には向かない。
+- 既定の語彙はバイトのため、系列は文字より長くなる。`vocab_merges` で BPE 語彙を選べるが、規則の学習は貪欲法で小さなデータ向けである。
 - Model Recipe との接続は最小限にとどめた。学習の入力に `recipe`（`id` と `settings`）を渡すと、`settings` の値を既定として使い、要求に書いた値が優先する。`settings` の未知のキーと、`id` の無い形は INVALID_INPUT になる。公式カタログとの照合と、成果物への Recipe の記録は後の単位。
   成果物（`config.json`・`train_log.json`）には使った Recipe の `recipe_id` を残す。利用者が直接の要求で `recipe_id` を書いても記録は変わらない。公式カタログ（`official-recipe-catalog.md`）との照合は、カタログに言語モデルの id と版が無いため、まだ行っていない。
 - Dataset Contract の全体（Mapping・Preflight・Split）は Dataset MOD の単位であり、ここでは学習の入り口の検査だけを行う。

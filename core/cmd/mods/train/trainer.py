@@ -4,6 +4,7 @@
 # 語彙は UTF-8 のバイト（0〜255）。設計: docs/design/first-language-model-training.md
 import array
 import json
+from collections import Counter
 import math
 import os
 import random
@@ -15,6 +16,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 VOCAB = 256
+BPE_SAMPLE_BYTES = 200000  # 統合の規則を学習に使う、学習データ先頭のバイト数
 # 種の上限。JSON の数を Go（float64）で正確に受け取れる範囲に収める
 MAX_SEED = 2**53 - 1
 ARCHES = ("transformer", "lstm")
@@ -23,6 +25,7 @@ METHODS = ("adamw", "sgd")
 DEFAULTS = {
     "arch": "transformer",
     "method": "adamw",
+    "vocab_merges": 0,
     "d_model": 64,
     "n_layer": 2,
     "n_head": 4,
@@ -116,6 +119,8 @@ def settings(req):
     cfg["recipe_id"] = recipe_id
     if cfg["arch"] not in ARCHES:
         fail("arch は transformer か lstm を指定してください")
+    if not is_int(cfg["vocab_merges"]) or not (0 <= cfg["vocab_merges"] <= 2000):
+        fail("vocab_merges は 0 から 2000 の整数で指定してください（0 はバイト語彙）")
     if cfg["method"] not in METHODS:
         fail("method は adamw か sgd を指定してください")
     for key in ("d_model", "n_layer", "n_head", "context", "steps", "batch_size", "log_every"):
@@ -171,6 +176,77 @@ def load_tokens(path):
     return torch.tensor(list(raw), dtype=torch.long)
 
 
+# {"責務":{"learn_merges":"学習データのバイト列から、頻度の高い隣り合う対を順に統合する規則を決める（BPE）"},
+#  "処理":["先頭の最大 200,000 バイトを使う","最も多い対を、同数なら番号の小さい対を選び、新しい番号（256 以降）に統合する","2 回未満しか出ない対で止める"],
+#  "引数":{"raw":"学習用のバイトの列（list of int）","n":"統合の数"},"戻り値":{"merges":"統合の規則（[a, b] の列。i 番目は 256+i の番号になる）"}}
+def learn_merges(raw, n):
+    seq = list(raw[:BPE_SAMPLE_BYTES])
+    merges = []
+    for i in range(n):
+        counts = Counter(zip(seq, seq[1:]))
+        if not counts:
+            break
+        pair, count = max(counts.items(), key=lambda kv: (kv[1], -kv[0][0], -kv[0][1]))
+        if count < 2:
+            break
+        merges.append([pair[0], pair[1]])
+        seq = merge_pair(seq, pair, VOCAB + i)
+    return merges
+
+
+# {"責務":{"merge_pair":"列の中の対を、一つの番号に置き換える"},
+#  "処理":["左から見て、対と一致したら二つを新しい番号一つにする"],
+#  "引数":{"seq":"番号の列","pair":"置き換える対（a, b）","new":"新しい番号"},"戻り値":{"seq":"置き換えた列（list of int）"}}
+def merge_pair(seq, pair, new):
+    out, i = [], 0
+    while i < len(seq):
+        if i + 1 < len(seq) and seq[i] == pair[0] and seq[i + 1] == pair[1]:
+            out.append(new)
+            i += 2
+        else:
+            out.append(seq[i])
+            i += 1
+    return out
+
+
+# {"責務":{"encode_bpe":"バイト列を、統合の規則で語彙の番号の列にする"},
+#  "処理":["バイトの番号の列から始め、規則を順に適用する"],
+#  "引数":{"raw":"バイトの列（long のテンソル）","merges":"統合の規則"},"戻り値":{"tokens":"語彙の番号（long）の1次元テンソル"}}
+def encode_bpe(raw, merges):
+    seq = raw.tolist()
+    for i, pair in enumerate(merges):
+        seq = merge_pair(seq, (pair[0], pair[1]), VOCAB + i)
+    return torch.tensor(seq, dtype=torch.long)
+
+
+# {"責務":{"decode_bpe":"語彙の番号の列を、元のバイト列に戻す"},
+#  "処理":["各番号の中身（バイト列）を、統合の規則の順に作る","番号の列を並べてバイト列にする"],
+#  "引数":{"ids":"語彙の番号の列","merges":"統合の規則"},"戻り値":{"raw":"バイト列（bytes）"}}
+def decode_bpe(ids, merges):
+    table = [bytes([i]) for i in range(VOCAB)]
+    for pair in merges:
+        table.append(table[pair[0]] + table[pair[1]])
+    return b"".join(table[i] for i in ids)
+
+
+# {"責務":{"load_merges":"成果物の統合の規則を読む（バイト語彙なら空）"},
+#  "処理":["統合の数が 0 なら空を返す","tokenizer.json を読み、統合の数と合うか確かめる"],
+#  "引数":{"model_dir":"成果物のフォルダ","cfg":"config.json の設定"},"戻り値":{"merges":"統合の規則の list"},
+#  "エラー":"tokenizer.json が無い・合わない時は INVALID_INPUT"}
+def load_merges(model_dir, cfg):
+    n = cfg.get("vocab_merges", 0)
+    if n == 0:
+        return []
+    path = os.path.join(model_dir, "tokenizer.json")
+    if not os.path.isfile(path):
+        fail("成果物のフォルダに tokenizer.json がありません（BPE の成果物には必要です）")
+    with open(path, encoding="utf-8") as f:
+        merges = json.load(f).get("merges", [])
+    if len(merges) != n:
+        fail("tokenizer.json の統合の数が config.json と合いません")
+    return merges
+
+
 # {"責務":{"split":"語彙の列を学習用と検証用に分ける"},
 #  "引数":{"tokens":"語彙の列","valid_fraction":"検証用の割合"},"戻り値":{"train":"学習用","valid":"検証用"}}
 def split(tokens, valid_fraction, context):
@@ -185,9 +261,9 @@ def split(tokens, valid_fraction, context):
 #  "フィールド":{"tok":"語彙の埋め込み","pos":"位置の埋め込み","blocks":"Transformer の層","head":"次の語彙の予測"}}
 class TransformerLM(nn.Module):
     # {"責務":{"__init__":"層を作る"},"引数":{"d":"埋め込みの次元","layers":"層の数","heads":"注意の頭の数","ctx":"最大の文脈長"}}
-    def __init__(self, d, layers, heads, ctx):
+    def __init__(self, d, layers, heads, ctx, vocab=VOCAB):
         super().__init__()
-        self.tok = nn.Embedding(VOCAB, d)
+        self.tok = nn.Embedding(vocab, d)
         self.pos = nn.Embedding(ctx, d)
         layer = nn.TransformerEncoderLayer(
             d, heads, dim_feedforward=4 * d, dropout=0.0,
@@ -195,7 +271,7 @@ class TransformerLM(nn.Module):
         )
         self.blocks = nn.TransformerEncoder(layer, layers, enable_nested_tensor=False)
         self.norm = nn.LayerNorm(d)
-        self.head = nn.Linear(d, VOCAB)
+        self.head = nn.Linear(d, vocab)
         self.register_buffer("mask", nn.Transformer.generate_square_subsequent_mask(ctx), persistent=False)
 
     # {"責務":{"forward":"語彙の列から、各位置の次の語彙の予測（ロジット）を出す"},"引数":{"x":"語彙の番号（batch, T）"},"戻り値":{"logits":"（batch, T, VOCAB）"}}
@@ -209,11 +285,11 @@ class TransformerLM(nn.Module):
 # {"責務":{"LSTMLM":"LSTM の言語モデル（比較用の、Transformer 以外の古典的な系列モデル）"}}
 class LSTMLM(nn.Module):
     # {"責務":{"__init__":"層を作る"},"引数":{"d":"埋め込みと隠れ層の次元","layers":"LSTM の層の数"}}
-    def __init__(self, d, layers):
+    def __init__(self, d, layers, vocab=VOCAB):
         super().__init__()
-        self.tok = nn.Embedding(VOCAB, d)
+        self.tok = nn.Embedding(vocab, d)
         self.rnn = nn.LSTM(d, d, num_layers=layers, batch_first=True)
-        self.head = nn.Linear(d, VOCAB)
+        self.head = nn.Linear(d, vocab)
 
     # {"責務":{"forward":"語彙の列から、各位置の次の語彙の予測（ロジット）を出す"},"引数":{"x":"語彙の番号（batch, T）"},"戻り値":{"logits":"（batch, T, VOCAB）"}}
     def forward(self, x):
@@ -223,9 +299,10 @@ class LSTMLM(nn.Module):
 
 # {"責務":{"make_model":"設定から言語モデルを作る"},"引数":{"cfg":"検査済みの設定"},"戻り値":{"model":"nn.Module"}}
 def make_model(cfg):
+    vocab = VOCAB + cfg["vocab_merges"]
     if cfg["arch"] == "lstm":
-        return LSTMLM(cfg["d_model"], cfg["n_layer"])
-    return TransformerLM(cfg["d_model"], cfg["n_layer"], cfg["n_head"], cfg["context"])
+        return LSTMLM(cfg["d_model"], cfg["n_layer"], vocab)
+    return TransformerLM(cfg["d_model"], cfg["n_layer"], cfg["n_head"], cfg["context"], vocab)
 
 
 # {"責務":{"batch":"学習用の窓を、ランダムに batch 個取る"},
@@ -264,7 +341,7 @@ def evaluate_loss_counted(model, tokens, ctx, size, device):
             x = torch.stack([tokens[i : i + ctx] for i in part]).to(device)
             y = torch.stack([tokens[i + 1 : i + ctx + 1] for i in part]).to(device)
             logits = model(x)
-            total += F.cross_entropy(logits.reshape(-1, VOCAB), y.reshape(-1), reduction="sum").item()
+            total += F.cross_entropy(logits.reshape(-1, logits.shape[-1]), y.reshape(-1), reduction="sum").item()
             count += y.numel()
     model.train()
     return total / count, count
@@ -287,7 +364,7 @@ def make_optimizer(params, cfg):
 #    "steps は入れない（途中で延ばして再開できるようにする）"],
 #  "引数":{"cfg":"設定","train_bytes":"学習データの大きさ"},"戻り値":{"sig":"要約（辞書）"}}
 def arch_signature(cfg, train_bytes):
-    return {"arch": cfg["arch"], "method": cfg["method"], "d_model": cfg["d_model"], "n_layer": cfg["n_layer"],
+    return {"arch": cfg["arch"], "method": cfg["method"], "vocab_merges": cfg["vocab_merges"], "d_model": cfg["d_model"], "n_layer": cfg["n_layer"],
             "n_head": cfg["n_head"], "context": cfg["context"], "seed": cfg["seed"], "lr": cfg["lr"],
             "lora_rank": cfg["lora_rank"],
             "batch_size": cfg["batch_size"], "train_bytes": train_bytes}
@@ -320,7 +397,8 @@ def write_model_card(out_dir, meta, log):
         "",
         f"- 構造: {meta['arch']}（d_model {meta['d_model']}・層 {meta['n_layer']}・頭 {meta['n_head']}・文脈 {meta['context']}）",
         f"- パラメータ数: {log['parameters']}（学習する数: {log.get('trainable_parameters', '不明')}）",
-        f"- 語彙: バイト（{meta['vocab_size']}）",
+        (f"- 語彙: バイト（{meta['vocab_size']}）" if not meta.get("vocab_merges")
+         else f"- 語彙: バイトペア符号化（統合 {meta['vocab_merges']} 回、語彙 {meta['vocab_size']}）"),
         f"- 学習手法: {meta.get('method', 'adamw')}",
         f"- 学習データ: {log['train_bytes']} バイト・検証データ: {log['valid_bytes']} バイト",
         f"- 検証の損失: {log['valid_loss']:.4f}・複雑さ（perplexity）: {ppl:.2f}",
@@ -432,8 +510,15 @@ def train(req):
     random.seed(cfg["seed"])
     gen = torch.Generator().manual_seed(cfg["seed"])
     device = pick_device(cfg["device"])
-    tokens = load_tokens(dataset)
-    train_tokens, valid_tokens = split(tokens, cfg["valid_fraction"], cfg["context"])
+    raw = load_tokens(dataset)
+    raw_train, raw_valid = split(raw, cfg["valid_fraction"], cfg["context"])
+    # 統合の規則は学習用の部分だけから決める（検証用の情報を使わないため）
+    merges = learn_merges(raw_train[:BPE_SAMPLE_BYTES].tolist(), cfg["vocab_merges"])
+    if len(merges) != cfg["vocab_merges"]:
+        fail(f"学習データから統合の規則を {cfg['vocab_merges']} 個作れません（vocab_merges を小さくするか、データを増やしてください）")
+    train_tokens, valid_tokens = encode_bpe(raw_train, merges), encode_bpe(raw_valid, merges)
+    if len(train_tokens) <= cfg["context"] + 1:
+        fail("学習データが短すぎます（統合の後で context より長いデータにしてください）")
     if len(valid_tokens) <= cfg["context"] + 1:
         fail("検証データが短すぎます（valid_fraction を大きくするか、データを増やしてください）")
     train_tokens = train_tokens.to(device)
@@ -472,7 +557,7 @@ def train(req):
     for step in range(start, cfg["steps"] + 1):
         x, y = batch(train_tokens, cfg["context"], cfg["batch_size"], gen)
         logits = model(x.to(device))
-        loss = F.cross_entropy(logits.reshape(-1, VOCAB), y.to(device).reshape(-1))
+        loss = F.cross_entropy(logits.reshape(-1, logits.shape[-1]), y.to(device).reshape(-1))
         if not math.isfinite(loss.item()):
             fail(f"損失が有限になりません（step {step}）。lr を下げてください")
         opt.zero_grad(set_to_none=True)
@@ -494,8 +579,11 @@ def train(req):
     if cfg["lora_rank"] > 0:
         model = merge_lora(model)  # 成果物は通常の重みにしてから書く（読み込み側を変えないため）
     torch.save(model.state_dict(), os.path.join(out_dir, "model.pt"))
-    meta = {"format": "open-llm-learner.language-model", "format_version": "1", "tokenizer": "byte",
-            "vocab_size": VOCAB, **cfg}
+    with open(os.path.join(out_dir, "tokenizer.json"), "w", encoding="utf-8") as f:
+        json.dump({"format": "open-llm-learner.tokenizer", "format_version": 1,
+                   "type": "bpe" if merges else "byte", "merges": merges}, f, ensure_ascii=False, indent=2)
+    meta = {"format": "open-llm-learner.language-model", "format_version": "1",
+            "tokenizer": "bpe" if merges else "byte", "vocab_size": VOCAB + len(merges), **cfg}
     if contract is not None:
         meta["dataset_contract"] = contract
     with open(os.path.join(out_dir, "config.json"), "w", encoding="utf-8") as f:
@@ -504,7 +592,8 @@ def train(req):
     log = {"curve": curve, "valid_loss": valid_loss, "torch": torch.__version__, "dataset_contract": contract,
            "device": str(device), "seconds": seconds, "trainable_parameters": trainable,
            "steps_per_second": round(cfg["steps"] / seconds, 3) if seconds > 0 else None,
-           "train_bytes": len(train_tokens), "valid_bytes": len(valid_tokens), "parameters": n_params,
+           "train_bytes": len(raw_train), "valid_bytes": len(raw_valid), "train_tokens": len(train_tokens),
+           "parameters": n_params,
            "recipe_id": cfg.get("recipe_id")}
     with open(os.path.join(out_dir, "train_log.json"), "w", encoding="utf-8") as f:
         json.dump(log, f, ensure_ascii=False, indent=2)
@@ -523,8 +612,12 @@ def load_model(model_dir, device):
         fail("成果物のフォルダに config.json と model.pt がありません（train で作った out_dir を指定してください）")
     with open(config_path, encoding="utf-8") as f:
         cfg = json.load(f)
-    if cfg.get("format") != "open-llm-learner.language-model" or cfg.get("vocab_size") != VOCAB:
+    # 統合の数が無い古い成果物はバイト語彙として扱う
+    n_merges = cfg.get("vocab_merges", 0)
+    if (cfg.get("format") != "open-llm-learner.language-model" or not is_int(n_merges) or n_merges < 0
+            or cfg.get("vocab_size") != VOCAB + n_merges):
         fail("config.json の形式が、この MOD の言語モデルの成果物と違います")
+    cfg["vocab_merges"] = n_merges
     for key in ("arch", "d_model", "n_layer", "n_head", "context"):
         if key not in cfg:
             fail(f"config.json に {key} がありません")
@@ -534,7 +627,7 @@ def load_model(model_dir, device):
         model.load_state_dict(state)
     except RuntimeError:
         fail("model.pt の重みと config.json の構造が合いません（成果物が別の設定で作られた可能性があります）")
-    return model.to(device).eval(), cfg
+    return model.to(device).eval(), cfg, load_merges(model_dir, cfg)
 
 
 # {"責務":{"generate":"成果物の言語モデルで、与えた文の続きを作る"},
@@ -557,10 +650,11 @@ def generate(req):
     if not is_int(seed) or not (0 <= seed <= MAX_SEED):
         fail(f"seed は 0 から {MAX_SEED} までの整数にしてください")
     device = pick_device(req.get("device", "auto"))
-    model, cfg = load_model(model_dir, device)
+    model, cfg, merges = load_model(model_dir, device)
     ctx = cfg["context"]
     gen = torch.Generator().manual_seed(seed)
-    ids = list(prompt.encode("utf-8"))
+    prompt_ids = encode_bpe(torch.tensor(list(prompt.encode("utf-8")), dtype=torch.long), merges)
+    ids, prompt_len = prompt_ids.tolist(), len(prompt_ids)
     with torch.no_grad():
         for _ in range(max_new):
             x = torch.tensor([ids[-ctx:]], dtype=torch.long, device=device)
@@ -571,9 +665,8 @@ def generate(req):
                 probs = F.softmax(logits / temperature, dim=-1)
                 nxt = int(torch.multinomial(probs.cpu(), 1, generator=gen).item())
             ids.append(nxt)
-    prompt_len = len(prompt.encode("utf-8"))
-    return {"text": bytes(ids).decode("utf-8", errors="replace"),
-            "continuation": bytes(ids[prompt_len:]).decode("utf-8", errors="replace"),
+    return {"text": decode_bpe(ids, merges).decode("utf-8", errors="replace"),
+            "continuation": decode_bpe(ids[prompt_len:], merges).decode("utf-8", errors="replace"),
             "new_tokens": max_new}
 
 
@@ -595,14 +688,15 @@ def count_chars(path):
 def evaluate(req):
     model_dir, dataset = need_str(req, "model_dir"), need_str(req, "dataset")
     device = pick_device(req.get("device", "auto"))
-    model, cfg = load_model(model_dir, device)
-    tokens = load_tokens(dataset)
+    model, cfg, merges = load_model(model_dir, device)
+    raw = load_tokens(dataset)
+    tokens = encode_bpe(raw, merges)
     if len(tokens) <= cfg["context"] + 1:
         fail("評価データが短すぎます（context より長いデータにしてください）")
     loss, predicted = evaluate_loss_counted(model, tokens, cfg["context"], cfg["batch_size"], device)
     if not math.isfinite(loss):
         fail("評価の損失が有限になりません")
-    return {"loss": loss, "perplexity": safe_exp(loss), "bytes": len(tokens),
+    return {"loss": loss, "perplexity": safe_exp(loss), "bytes": len(raw), "tokens": len(tokens),
             "chars": count_chars(dataset), "predicted_tokens": predicted, "device": str(device)}
 
 
