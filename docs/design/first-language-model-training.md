@@ -87,6 +87,7 @@
 - LoRA の境界（`lora_boundary_test.go`）: `lora_rank` が負・d_model 超えの時は INVALID_INPUT になる。LoRA で学習した成果物は、補正を重みに足し込んだ後も評価（損失が正）と生成ができる。
 - export の試験（`export_header_test.go`）: 書き出した safetensors のヘッダーのテンソル数と、形から数えたパラメータ数が結果と一致する。成果物（config.json・model.pt）が無い書き出しは INVALID_INPUT になる（以前は PyTorch の例外で TRAIN_FAILED だったものを、読込みの前の確かめで直した）。
 - チェックポイントの境界（`checkpoint_boundary_test.go`）: `checkpoint_every` が 0 の時は `checkpoint.pt` を作らない。途中の状態が無いフォルダで `resume` を true にすると、最初からの学習と同じ結果になる。
+- Go 側の誤りの変換（`error_mapping_test.go`）: 偽の Python（`OLL_PYTHON`）で、InputError の行は INVALID_INPUT（案内の文つき）、torch が無いのは PYTHON_UNAVAILABLE（セットアップの案内つき）、想定外の失敗は TRAIN_FAILED（最後の行を理由に）、結果の無い成功は TRAIN_FAILED になることを確かめる。PyTorch が無い環境でも動く。
 - 手動: 小さなテキストで両方の構造を学習し、損失が下がること、生成と評価が通ることを確かめた（CPU）。
 
 ## 制限と残件
