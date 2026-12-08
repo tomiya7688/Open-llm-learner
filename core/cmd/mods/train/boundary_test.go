@@ -90,10 +90,7 @@ func TestGreedyGenerationIsSeedFree(t *testing.T) {
 func TestEvaluateBoundaries(t *testing.T) {
 	requireTorch(t)
 	model := trainTinyModel(t, writeCorpus(t))
-	empty := filepath.Join(t.TempDir(), "empty.txt")
-	if err := os.WriteFile(empty, nil, 0o644); err != nil {
-		t.Fatal(err)
-	}
+	empty := writeFileBytes(t, nil)
 	in, _ := json.Marshal(map[string]any{"model_dir": model, "dataset": empty, "device": "cpu"})
 	_, err := runTrainer(context.Background(), "evaluate", in)
 	requireCode(t, err, "INVALID_INPUT")
@@ -144,11 +141,7 @@ func TestEvaluateOutputMatchesDataset(t *testing.T) {
 func TestEvaluateReportsChars(t *testing.T) {
 	requireTorch(t)
 	model := trainTinyModel(t, writeCorpus(t))
-	data := filepath.Join(t.TempDir(), "ja.txt")
-	line := "あいうえお\n"
-	if err := os.WriteFile(data, []byte(strings.Repeat(line, 20)), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	data := writeFileBytes(t, []byte(strings.Repeat("あいうえお\n", 20)))
 	in, _ := json.Marshal(map[string]any{"model_dir": model, "dataset": data, "device": "cpu"})
 	raw, err := runTrainer(context.Background(), "evaluate", in)
 	if err != nil {

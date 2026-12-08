@@ -42,10 +42,7 @@ func TestNonUTF8CorpusTrains(t *testing.T) {
 	for i := range raw {
 		raw[i] = byte(0x80 + i%64)
 	}
-	data := filepath.Join(t.TempDir(), "binary.txt")
-	if err := os.WriteFile(data, raw, 0o644); err != nil {
-		t.Fatal(err)
-	}
+	data := writeFileBytes(t, raw)
 	out := filepath.Join(t.TempDir(), "m")
 	in, _ := json.Marshal(map[string]any{"dataset": data, "out_dir": out,
 		"d_model": 16, "n_head": 2, "n_layer": 1, "context": 16, "batch_size": 4, "steps": 3, "device": "cpu"})

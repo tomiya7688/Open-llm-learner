@@ -30,9 +30,17 @@ func requireTorch(t *testing.T) {
 // {"責務":{"writeCorpus":"試験用の小さな学習データを作る"},"引数":{"t":"試験の枠"},"戻り値":{"path":"データのパス"}}
 func writeCorpus(t *testing.T) string {
 	t.Helper()
+	return writeFileBytes(t, []byte(strings.Repeat("the quick brown fox jumps over the lazy dog. 猫が好き。\n", 60)))
+}
+
+// {"責務":{"writeFileBytes":"任意の内容の学習データを一時フォルダに書き、そのパスを返す（試験の共通の補助）"},
+//
+//	"処理":["一時フォルダに data.txt を作り、内容を書く"],
+//	"引数":{"t":"試験","raw":"書く内容（nil なら空のファイル）"},"戻り値":{"path":"書いたファイルのパス"}}
+func writeFileBytes(t *testing.T, raw []byte) string {
+	t.Helper()
 	path := filepath.Join(t.TempDir(), "data.txt")
-	text := strings.Repeat("the quick brown fox jumps over the lazy dog. 猫が好き。\n", 60)
-	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+	if err := os.WriteFile(path, raw, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return path

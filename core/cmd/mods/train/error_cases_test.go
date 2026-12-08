@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
 	"path/filepath"
 	"testing"
 
@@ -16,10 +15,7 @@ import (
 //	"処理":["空のデータセットを拒否する","batch_size が 0 の設定を拒否する","steps が上限を超える設定を拒否する","存在しない out_dir の generate を拒否する"]}
 func TestErrorCasesAreInvalidInput(t *testing.T) {
 	requireTorch(t)
-	empty := filepath.Join(t.TempDir(), "empty.txt")
-	if err := os.WriteFile(empty, nil, 0o644); err != nil {
-		t.Fatal(err)
-	}
+	empty := writeFileBytes(t, nil)
 	cases := map[string]map[string]any{
 		"空のデータ": {"dataset": empty, "out_dir": filepath.Join(t.TempDir(), "m"), "device": "cpu"},
 		"batch_size が 0": {"dataset": writeCorpus(t), "out_dir": filepath.Join(t.TempDir(), "m"),
