@@ -30,6 +30,7 @@ tools/cloud/unit_size.sh origin/main
 
 - `check_docs.py` の既存文書の警告は、今回の単位が増やしたものでなければ、残件として報告する。
 - `unit_size.sh` が exit 2 の時は、第1節の方法で足してから完了を報告する。
+- 変更量の数え方（追加と削除の合計・生成物の除外・バイナリの扱い）は `tools/cloud/test_unit_size.py` で確かめる。
 
 ## 4. コミットと push
 
