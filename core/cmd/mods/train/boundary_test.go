@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/tomiya7688/open-llm-learner/core/internal/modsdk"
@@ -134,5 +135,33 @@ func TestEvaluateOutputMatchesDataset(t *testing.T) {
 	}
 	if r.Predicted <= 0 {
 		t.Fatalf("予測の数が 0 以下: %d", r.Predicted)
+	}
+}
+
+// {"責務":{"TestEvaluateReportsChars":"評価の結果に文字数が入り、バイト数と違うことを確かめる（日本語の文字は3バイト）"},
+//
+//	"処理":["日本語の行を繰り返したデータで評価し、chars が文字数、bytes がバイト数になることを確かめる"]}
+func TestEvaluateReportsChars(t *testing.T) {
+	requireTorch(t)
+	model := trainTinyModel(t, writeCorpus(t))
+	data := filepath.Join(t.TempDir(), "ja.txt")
+	line := "あいうえお\n"
+	if err := os.WriteFile(data, []byte(strings.Repeat(line, 20)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	in, _ := json.Marshal(map[string]any{"model_dir": model, "dataset": data, "device": "cpu"})
+	raw, err := runTrainer(context.Background(), "evaluate", in)
+	if err != nil {
+		t.Fatalf("評価に失敗: %v", err)
+	}
+	var r struct {
+		Bytes int64 `json:"bytes"`
+		Chars int64 `json:"chars"`
+	}
+	if err := json.Unmarshal(raw, &r); err != nil {
+		t.Fatal(err)
+	}
+	if r.Chars != 120 || r.Bytes != 320 {
+		t.Fatalf("文字数とバイト数が違う: chars=%d bytes=%d（120 と 320 のはず）", r.Chars, r.Bytes)
 	}
 }

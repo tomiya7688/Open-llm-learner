@@ -565,6 +565,19 @@ def generate(req):
             "new_tokens": max_new}
 
 
+# {"責務":{"count_chars":"評価データの文字数（UTF-8 として数えた文字数）を返す。バイト数との違いを出すため"},
+#  "処理":["ファイルを UTF-8 として読み、文字の数を数える"],
+#  "引数":{"path":"データのパス"},"戻り値":{"chars":"文字数（int）"},
+#  "エラー":"UTF-8 として読めなければ INVALID_INPUT にする"}
+def count_chars(path):
+    with open(path, "rb") as f:
+        raw = f.read()
+    try:
+        return len(raw.decode("utf-8"))
+    except UnicodeDecodeError:
+        fail("データは UTF-8 で書いてください")
+
+
 # {"責務":{"evaluate":"成果物の言語モデルを、与えたテキストで評価する（損失と複雑さ）"},
 #  "引数":{"req":"入力（model_dir・dataset）"},"戻り値":{"result":"損失と複雑さ"}}
 def evaluate(req):
@@ -578,7 +591,7 @@ def evaluate(req):
     if not math.isfinite(loss):
         fail("評価の損失が有限になりません")
     return {"loss": loss, "perplexity": safe_exp(loss), "bytes": len(tokens),
-            "predicted_tokens": predicted, "device": str(device)}
+            "chars": count_chars(dataset), "predicted_tokens": predicted, "device": str(device)}
 
 
 # {"責務":{"write_safetensors":"重みを safetensors 形式（ヘッダーの長さ・JSON のヘッダー・float32 の生データ）で書く"},

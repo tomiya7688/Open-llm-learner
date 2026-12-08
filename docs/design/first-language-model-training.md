@@ -32,7 +32,7 @@
 | --- | --- | --- |
 | `train`（`model.language.train`） | `dataset`（テキストのパス）、`out_dir`、設定（`arch`・`d_model`・`n_layer`・`n_head`・`context`・`steps`・`batch_size`・`lr`・`seed`・`valid_fraction`・`log_every`・`device`・`checkpoint_every`・`resume`）、任意の `init_model_dir`（微調整の出発点にする既存の成果物のフォルダ）、任意の `dataset_contract`（データ契約）、任意の `lora_rank`（0 は LoRA を使わない） | 検証の損失・perplexity・学習の記録 |
 | `generate`（`model.language.generate`） | `model_dir`、`prompt`、`max_new_tokens`、`temperature`、`seed`、`device` | `text`（プロンプトを含む全体）、`continuation` |
-| `evaluate`（`model.language.evaluate`） | `model_dir`、`dataset`、`device` | `loss`、`perplexity`、`bytes` |
+| `evaluate`（`model.language.evaluate`） | `model_dir`、`dataset`、`device` | `loss`、`perplexity`、`bytes`（バイト数）、`chars`（UTF-8 の文字数） |
 | `export`（`model.language.export`） | `model_dir`、`out_path`（書き出す `.safetensors` のパス） | `out_path`、`tensors`（テンソル数）、`parameters`、`bytes` |
 
 進捗は `progress` の Core イベントとして届く（学習の step と損失）。
