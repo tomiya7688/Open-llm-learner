@@ -91,6 +91,26 @@
 - LSTM の生成と評価（`lstm_generate_test.go`）: LSTM の生成は指定の数（new_tokens）だけ続き、文の先頭にプロンプトを残す。評価の bytes はデータの大きさと一致する。
 - 手動: 小さなテキストで両方の構造を学習し、損失が下がること、生成と評価が通ることを確かめた（CPU）。
 
+### 仕様と試験の対応
+
+| 仕様 | 確かめる試験（`core/cmd/mods/train/`） |
+| --- | --- |
+| 学習・生成・評価・書き出しの基本 | `TestTrainWritesArtifactForEachArch`・`TestGenerateContinuesPrompt`・`TestExportWritesSafetensors` |
+| 誤りの符号（INVALID_INPUT・PYTHON_UNAVAILABLE・TRAIN_FAILED） | `TestInvalidSettingIsInvalidInput`・`TestMissingPythonIsUnavailable`・`error_mapping_test.go`・`error_cases_test.go` |
+| 再開（一度の学習と一致・構造と学習条件の拒否・古い checkpoint の削除） | `TestResumeMatchesFreshRun`・`TestResumeRejectsOtherStructure`・`TestResumeRejectsOtherLearningRate`・`TestFreshRunRemovesStaleCheckpoint` |
+| 再開（LSTM 側） | `lstm_resume_test.go` |
+| チェックポイントの境界 | `checkpoint_boundary_test.go` |
+| 微調整（構造の拒否） | `TestFineTuneStartsFromModel`・`TestLSTMFineTuneRejectsOtherArch` |
+| データ契約の記録と拒否 | `TestDatasetContractIsRecorded` |
+| 成果物の整合 | `TestArtifactMismatchIsInvalidInput` |
+| LoRA（学習する数・LSTM・範囲外の拒否・評価と生成） | `TestLoRATrainsOnlyAdapters`・`TestLSTMWithLoRA`・`lora_boundary_test.go` |
+| 生成の再現と入力の検査 | `TestGenerateIsReproducible`・`TestGenerateInputIsChecked`・`TestGenerateBoundaries`・`TestGreedyGenerationIsSeedFree` |
+| 評価（予測数・bytes と生成の境界） | `TestEvaluateCountsPredictedTokens`・`TestEvaluateBoundaries`・`TestEvaluateOutputMatchesDataset` |
+| LSTM の生成と評価 | `TestLSTMGenerateAndEvaluate` |
+| 書き出しの整合（ヘッダーとの一致・成果物の無い書き出し） | `TestExportHeaderMatchesResult`・`TestExportWithoutWeightsIsInvalid` |
+| 学習の記録（device・時間） | `TestTrainLogRecordsTiming` |
+| 長い prompt と境界値 | `TestLargePromptIsAccepted`・`TestWrongTypeIsInvalidInput` |
+
 ## 制限と残件
 
 - GPU での動作は、この環境（GPU なし）では確かめていない。`tools/setup_train_env.sh` が GPU の有無で版を選ぶ。
