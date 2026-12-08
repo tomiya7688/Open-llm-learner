@@ -300,7 +300,13 @@ def save_checkpoint(path, model, opt, step, curve, gen, sig):
     state = {"model": model.state_dict(), "optim": opt.state_dict(), "step": step, "curve": curve,
              "gen_state": gen.get_state(), "cpu_rng": torch.get_rng_state(), "signature": sig}
     tmp = path + ".tmp"
-    torch.save(state, tmp)
+    try:
+        torch.save(state, tmp)
+    except BaseException:
+        # 書けなかった一時ファイルは消し、既存の checkpoint は触らない
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
     os.replace(tmp, path)
 
 

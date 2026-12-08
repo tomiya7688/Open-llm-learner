@@ -120,6 +120,7 @@
 
 - 入力の `method` で手法を選ぶ。既定は `adamw`（これまでどおり）。もう一つは `sgd`（運動量 0.9 の確率的勾配降下）。
 - 境界は Python の `make_optimizer(params, cfg)` の一か所にする。`adamw` と `sgd` の二つを作り、それ以外の名前は `settings` の検査で INVALID_INPUT にする（`make_optimizer` でも同じ誤りを返す）。
+- 試験（追加）: 保存の失敗時に既存の checkpoint と一時ファイルを守る（`test_checkpoint_atomic.py`）、評価の正解の数（`test_eval_count.py`）、GPU が無いのに cuda を指定した時の INVALID_INPUT（`TestCudaWithoutGPUIsInvalid`）、書き出しの結果とファイルの一致（`TestExportResultMatchesFile`）。
 - 試験: `TestSGDTrainsAndIsFinite`（sgd で学習が有限の損失で終わる）、`TestUnknownMethodIsInvalid`（未知の名前は INVALID_INPUT）、`TestResumeRejectsOtherMethod`（手法の違う再開は INVALID_INPUT）。
 - 手法は `arch_signature` に入れる。途中の状態（`checkpoint.pt`）と手法が違う再開は、学習条件の違いとして INVALID_INPUT で止める。
 - MOD（Go）は手法の名前を素通しする。手法の意味は Python 側にだけ持つ。

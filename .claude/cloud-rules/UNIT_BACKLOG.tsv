@@ -1,9 +1,4 @@
 U04	4	150	Recipe を公式カタログと照合する（カタログに言語モデルの id と版を先に定め、照合の試験を書く。定義が決まるまでは残件）	docs/design/first-language-model-training.md
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U30	14	200	学習MODの試験の重複を整理する（小さな学習設定を共通の関数にまとめ、試験の本体を短くする）	docs/design/first-language-model-training.md
 U35	15	150	学習MODの試験で重複している小さなコーパスの作成を共通の補助にまとめる（writeCorpus の使い方を揃える）	docs/design/first-language-model-training.md
-U72	28	200	学習の評価の損失（検証の末尾の位置・歩幅の端数）を試験し、評価した token 数が期待どおりになることを確かめる	docs/design/first-language-model-training.md
-U73	29	200	checkpoint の保存が途中で失敗しても、一時ファイルが残らず既存の checkpoint が壊れないことを試験する	docs/design/first-language-model-training.md
-U74	30	150	device の指定（auto・cpu・cuda の無い環境の cuda）の扱いを試験し、誤りの符号を確かめる	docs/design/first-language-model-training.md
-U75	31	250	export の結果（テンソル数・パラメータ数・大きさ）が safetensors の実際の内容と一致することを Go 側の試験で確かめる	docs/design/first-language-model-training.md
 U79	35	200	評価の表の並べ方（失敗を先頭）と履歴の一行を、試験で確かめる（unit_eval.sh の表の作り方の試験）	docs/design/cloud-unit-workflow.md

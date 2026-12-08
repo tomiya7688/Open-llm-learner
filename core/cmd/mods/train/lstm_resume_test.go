@@ -11,6 +11,21 @@ import (
 	"github.com/tomiya7688/open-llm-learner/core/internal/modsdk"
 )
 
+// {"責務":{"validLossOf":"学習の結果（JSON）から検証の損失を取り出す補助（再開の試験で使う）"},
+//
+//	"処理":["JSON を解き、valid_loss を返す"],
+//	"引数":{"t":"試験","raw":"学習の結果の JSON"},"戻り値":{"loss":"検証の損失（float64）"}}
+func validLossOf(t *testing.T, raw json.RawMessage) float64 {
+	t.Helper()
+	var r struct {
+		ValidLoss float64 `json:"valid_loss"`
+	}
+	if err := json.Unmarshal(raw, &r); err != nil {
+		t.Fatal(err)
+	}
+	return r.ValidLoss
+}
+
 // {"責務":{"lstmTrainInput":"LSTM の学習入力（JSON）を組み立てる補助"},
 //
 //	"処理":["共通の設定に追加の設定を足し、JSON にする"],
@@ -32,15 +47,6 @@ func lstmTrainInput(data, out string, extra map[string]any) json.RawMessage {
 func TestLSTMResumeMatchesFreshRun(t *testing.T) {
 	requireTorch(t)
 	data := writeCorpus(t)
-	valid := func(raw json.RawMessage) float64 {
-		var r struct {
-			ValidLoss float64 `json:"valid_loss"`
-		}
-		if err := json.Unmarshal(raw, &r); err != nil {
-			t.Fatal(err)
-		}
-		return r.ValidLoss
-	}
 	freshDir := filepath.Join(t.TempDir(), "fresh")
 	fresh, err := runTrainer(context.Background(), "train", lstmTrainInput(data, freshDir, map[string]any{"steps": 40}))
 	if err != nil {
@@ -54,8 +60,8 @@ func TestLSTMResumeMatchesFreshRun(t *testing.T) {
 	if err != nil {
 		t.Fatalf("再開に失敗: %v", err)
 	}
-	if math.Abs(valid(fresh)-valid(resumed)) > 1e-6 {
-		t.Fatalf("LSTM の再開の結果が一度の学習と違う: fresh=%v resumed=%v", valid(fresh), valid(resumed))
+	if math.Abs(validLossOf(t, fresh)-validLossOf(t, resumed)) > 1e-6 {
+		t.Fatalf("LSTM の再開の結果が一度の学習と違う: fresh=%v resumed=%v", validLossOf(t, fresh), validLossOf(t, resumed))
 	}
 }
 

@@ -49,6 +49,8 @@ run_item "単位の開始の試験" python3 tools/cloud/test_unit_start.py
 run_item "「次」の合図の試験" python3 tools/cloud/test_prompt_hook.py
 run_item "保存の形式（safetensors）の試験" python3 core/cmd/mods/train/test_safetensors.py
 run_item "学習の記録の試験" python3 core/cmd/mods/train/test_train_log.py
+run_item "保存の失敗の試験" python3 core/cmd/mods/train/test_checkpoint_atomic.py
+run_item "評価の数えの試験" python3 core/cmd/mods/train/test_eval_count.py
 run_item "設計書の試験名の検査の試験" python3 tools/cloud/test_check_design_tests.py
 run_item "設計書の試験名の検査" python3 tools/cloud/check_design_tests.py
 

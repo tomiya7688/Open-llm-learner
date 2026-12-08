@@ -32,15 +32,6 @@ func loraResumeInput(data, out string, extra map[string]any) json.RawMessage {
 func TestLoRAResumeMatchesFreshRun(t *testing.T) {
 	requireTorch(t)
 	data := writeCorpus(t)
-	valid := func(raw json.RawMessage) float64 {
-		var r struct {
-			ValidLoss float64 `json:"valid_loss"`
-		}
-		if err := json.Unmarshal(raw, &r); err != nil {
-			t.Fatal(err)
-		}
-		return r.ValidLoss
-	}
 	fresh, err := runTrainer(context.Background(), "train", loraResumeInput(data, filepath.Join(t.TempDir(), "fresh"), map[string]any{"steps": 40}))
 	if err != nil {
 		t.Fatalf("一度の学習に失敗: %v", err)
@@ -53,8 +44,8 @@ func TestLoRAResumeMatchesFreshRun(t *testing.T) {
 	if err != nil {
 		t.Fatalf("再開に失敗: %v", err)
 	}
-	if math.Abs(valid(fresh)-valid(resumed)) > 1e-6 {
-		t.Fatalf("LoRA の再開の結果が一度の学習と違う: fresh=%v resumed=%v", valid(fresh), valid(resumed))
+	if math.Abs(validLossOf(t, fresh)-validLossOf(t, resumed)) > 1e-6 {
+		t.Fatalf("LoRA の再開の結果が一度の学習と違う: fresh=%v resumed=%v", validLossOf(t, fresh), validLossOf(t, resumed))
 	}
 }
 
