@@ -1,0 +1,76 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"math"
+	"path/filepath"
+	"testing"
+
+	"github.com/tomiya7688/open-llm-learner/core/internal/modsdk"
+)
+
+// {"責務":{"loraResumeInput":"LoRA の学習入力（JSON）を組み立てる補助（Transformer の小さな設定）"},
+//
+//	"処理":["共通の設定に LoRA と追加の設定を足し、JSON にする"],
+//	"引数":{"data":"学習データのパス","out":"成果物のフォルダ","extra":"追加の設定"},
+//	"戻り値":"標準入力に渡す JSON"}
+func loraResumeInput(data, out string, extra map[string]any) json.RawMessage {
+	req := map[string]any{"dataset": data, "out_dir": out, "d_model": 16, "n_head": 2, "n_layer": 1,
+		"context": 16, "batch_size": 4, "log_every": 10, "device": "cpu", "seed": 3, "lora_rank": 4}
+	for k, v := range extra {
+		req[k] = v
+	}
+	in, _ := json.Marshal(req)
+	return in
+}
+
+// {"責務":{"TestLoRAResumeMatchesFreshRun":"LoRA でも、途中から再開した学習が一度の学習と一致することを確かめる"},
+//
+//	"処理":["LoRA で 40 step 学習した結果と、20 step で止めて再開した結果の検証の損失を比べる"]}
+func TestLoRAResumeMatchesFreshRun(t *testing.T) {
+	requireTorch(t)
+	data := writeCorpus(t)
+	valid := func(raw json.RawMessage) float64 {
+		var r struct {
+			ValidLoss float64 `json:"valid_loss"`
+		}
+		if err := json.Unmarshal(raw, &r); err != nil {
+			t.Fatal(err)
+		}
+		return r.ValidLoss
+	}
+	fresh, err := runTrainer(context.Background(), "train", loraResumeInput(data, filepath.Join(t.TempDir(), "fresh"), map[string]any{"steps": 40}))
+	if err != nil {
+		t.Fatalf("一度の学習に失敗: %v", err)
+	}
+	dir := filepath.Join(t.TempDir(), "resumed")
+	if _, err := runTrainer(context.Background(), "train", loraResumeInput(data, dir, map[string]any{"steps": 20, "checkpoint_every": 10})); err != nil {
+		t.Fatalf("途中までの学習に失敗: %v", err)
+	}
+	resumed, err := runTrainer(context.Background(), "train", loraResumeInput(data, dir, map[string]any{"steps": 40, "resume": true, "checkpoint_every": 10}))
+	if err != nil {
+		t.Fatalf("再開に失敗: %v", err)
+	}
+	if math.Abs(valid(fresh)-valid(resumed)) > 1e-6 {
+		t.Fatalf("LoRA の再開の結果が一度の学習と違う: fresh=%v resumed=%v", valid(fresh), valid(resumed))
+	}
+}
+
+// {"責務":{"TestLoRAResumeRejectsOtherRank":"LoRA の途中の状態を、rank の違う設定で再開しようとした時は INVALID_INPUT で止まることを確かめる"},
+//
+//	"処理":["rank 4 で途中まで学習し、rank 8 で再開して INVALID_INPUT になることを確かめる"]}
+func TestLoRAResumeRejectsOtherRank(t *testing.T) {
+	requireTorch(t)
+	data := writeCorpus(t)
+	dir := filepath.Join(t.TempDir(), "model")
+	if _, err := runTrainer(context.Background(), "train", loraResumeInput(data, dir, map[string]any{"steps": 20, "checkpoint_every": 10})); err != nil {
+		t.Fatalf("学習に失敗: %v", err)
+	}
+	_, err := runTrainer(context.Background(), "train", loraResumeInput(data, dir, map[string]any{"steps": 40, "resume": true, "lora_rank": 8}))
+	var coded *modsdk.CodedError
+	if !errors.As(err, &coded) || coded.Code != "INVALID_INPUT" {
+		t.Fatalf("rank の違う再開は INVALID_INPUT になるはず: %v", err)
+	}
+}
