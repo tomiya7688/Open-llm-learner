@@ -30,7 +30,7 @@
 
 | 動作（capability） | 入力 | 出力 |
 | --- | --- | --- |
-| `train`（`model.language.train`） | `dataset`（テキストのパス）、`out_dir`、設定（`arch`・`d_model`・`n_layer`・`n_head`・`context`・`steps`・`batch_size`・`lr`・`seed`・`valid_fraction`・`log_every`・`device`・`checkpoint_every`・`resume`）、任意の `init_model_dir`（微調整の出発点にする既存の成果物のフォルダ）、任意の `dataset_contract`（データ契約） | 検証の損失・perplexity・学習の記録 |
+| `train`（`model.language.train`） | `dataset`（テキストのパス）、`out_dir`、設定（`arch`・`d_model`・`n_layer`・`n_head`・`context`・`steps`・`batch_size`・`lr`・`seed`・`valid_fraction`・`log_every`・`device`・`checkpoint_every`・`resume`）、任意の `init_model_dir`（微調整の出発点にする既存の成果物のフォルダ）、任意の `dataset_contract`（データ契約）、任意の `lora_rank`（0 は LoRA を使わない） | 検証の損失・perplexity・学習の記録 |
 | `generate`（`model.language.generate`） | `model_dir`、`prompt`、`max_new_tokens`、`temperature`、`seed`、`device` | `text`（プロンプトを含む全体）、`continuation` |
 | `evaluate`（`model.language.evaluate`） | `model_dir`、`dataset`、`device` | `loss`、`perplexity`、`bytes` |
 | `export`（`model.language.export`） | `model_dir`、`out_path`（書き出す `.safetensors` のパス） | `out_path`、`tensors`（テンソル数）、`parameters`、`bytes` |
@@ -50,8 +50,9 @@
 
 ## 試験
 
-- Go（`core/cmd/mods/train/main_test.go`）: Transformer と LSTM の学習と成果物、生成の続き、長い prompt（300KB）、入力の誤り（INVALID_INPUT・型の誤りを含む）、オブジェクトでない入力の拒否、Python が無い時の PYTHON_UNAVAILABLE、再開が一度の学習と一致すること、構造の違う再開の拒否、lr の違う再開の拒否、新規の学習で古い checkpoint.pt が消えること、safetensors の書き出し（ヘッダーの型・形・データの範囲と、結果の数）、データ契約が成果物に記録されること、型の違う契約の拒否。成果物の不整合（構造の違う config.json・model.pt の無い成果物）の拒否、境界値（空のデータ・batch_size 0・steps の上限超え・存在しない成果物）の拒否。学習の試験は PyTorch が無い環境では飛ばす（PYTHON_UNAVAILABLE の試験は飛ばさない）。
+- Go（`core/cmd/mods/train/main_test.go`）: Transformer と LSTM の学習と成果物、生成の続き、長い prompt（300KB）、入力の誤り（INVALID_INPUT・型の誤りを含む）、オブジェクトでない入力の拒否、Python が無い時の PYTHON_UNAVAILABLE、再開が一度の学習と一致すること、構造の違う再開の拒否、lr の違う再開の拒否、新規の学習で古い checkpoint.pt が消えること、safetensors の書き出し（ヘッダーの型・形・データの範囲と、結果の数）、データ契約が成果物に記録されること、型の違う契約の拒否。LoRA で学習する数が全体より少ないこと・補正を足し込んだ成果物が評価できること、同じ seed と温度で生成が一致し seed を変えると違うこと、学習の記録に device と時間が残ること、評価の予測数。成果物の不整合（構造の違う config.json・model.pt の無い成果物）の拒否、境界値（空のデータ・batch_size 0・steps の上限超え・存在しない成果物）の拒否。学習の試験は PyTorch が無い環境では飛ばす（PYTHON_UNAVAILABLE の試験は飛ばさない）。
 - データ契約（`dataset_contract`、任意）: `inputs.text` が `type: string` で、`id` が空でない文字列の契約だけを受け付ける。学習は文章（text）だけを使うため、他の入力は拒否する。受け付けた契約の `id` と入力の名前は、`config.json` の `dataset_contract` と `train_log.json` に記録する。契約が無い学習は、これまでどおり動く。Dataset Contract の全体（Mapping・Preflight・Split）は Dataset MOD の単位であり、ここでは学習の入り口の検査だけを行う。
+- LoRA（`lora_rank` が 1 以上）: 出力層（head）に低ランクの補正（A・B の二つの行列）を足し、他の重みは固定して、補正だけを学習する。`lora_rank` は d_model 以下。注意と全結合の層は対象外（PyTorch の高速経路が重みを直接読み、補正を通さないため）。保存の前に補正を基の重みへ足し込むので、成果物の形と読み込み側は変わらない。`train_log.json` に学習する数（`trainable_parameters`）を残す。
 - 成果物の整合: `evaluate`・`generate`・`export` の前に、`config.json` の形式と構造、`model.pt` の有無と重みの形を確かめる。合わない時は入力の誤り（INVALID_INPUT）として返す。
 - 微調整: `init_model_dir` を渡すと、既存の成果物の重みを出発点にして学習する。構造（arch・次元・層・頭・文脈）が違えば INVALID_INPUT で止める。再開（`resume`）は、途中の状態を優先する。
 - 手動: 小さなテキストで両方の構造を学習し、損失が下がること、生成と評価が通ることを確かめた（CPU）。
