@@ -67,6 +67,7 @@
 - `config.json`: 形式（`open-llm-learner.language-model` 版 1）、語彙（`byte`・256）、設定。
 - `model.pt`: 重み（`state_dict`。読込みは `weights_only`）。
 - `train_log.json`: 損失の推移、検証の損失、PyTorch の版、データの大きさ、パラメータ数。
+- `model_card.md`: 人が読める説明書。構造・パラメータ数（学習する数）・語彙・データの大きさ・検証の損失と複雑さ（perplexity）・学習の時間と device・データ契約・使い方を日本語で書く。学習の最後に一時ファイル経由で書く。
 - `checkpoint.pt`（`checkpoint_every` が 1 以上の時）: 途中の重み・オプティマイザ・step・損失の推移・乱数の状態・構造の要約。一時ファイルから置き換えて保存するため、途中で壊れない。
 
 ## 権限

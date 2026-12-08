@@ -259,6 +259,32 @@ def save_checkpoint(path, model, opt, step, curve, gen, sig):
     os.replace(tmp, path)
 
 
+# {"責務":{"write_model_card":"成果物のフォルダに、人が読める説明書（model_card.md）を書く"},
+#  "処理":["設定・データの大きさ・学習の結果（検証の損失・複雑さ）・使い方を、日本語で書く","一時ファイル経由で置き換える"],
+#  "引数":{"out_dir":"成果物のフォルダ","meta":"設定の記録","log":"学習の記録"}}
+def write_model_card(out_dir, meta, log):
+    ppl = safe_exp(log["valid_loss"])
+    lines = [
+        "# 言語モデルの成果物",
+        "",
+        f"- 構造: {meta['arch']}（d_model {meta['d_model']}・層 {meta['n_layer']}・頭 {meta['n_head']}・文脈 {meta['context']}）",
+        f"- パラメータ数: {log['parameters']}（学習する数: {log.get('trainable_parameters', '不明')}）",
+        f"- 語彙: バイト（{meta['vocab_size']}）",
+        f"- 学習データ: {log['train_bytes']} バイト・検証データ: {log['valid_bytes']} バイト",
+        f"- 検証の損失: {log['valid_loss']:.4f}・複雑さ（perplexity）: {ppl:.2f}",
+        f"- 学習の時間: {log.get('seconds', '不明')} 秒（device: {log.get('device', '不明')}）",
+    ]
+    if meta.get("dataset_contract"):
+        lines.append(f"- データ契約: {meta['dataset_contract']['id']}")
+    lines += ["", "## 使い方", "",
+              "生成と評価は、このフォルダを `model_dir` に指定して行う。重みは `model.pt`、設定は `config.json`。"]
+    path = os.path.join(out_dir, "model_card.md")
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    os.replace(tmp, path)
+
+
 # {"責務":{"eta_seconds":"これまでの速さから、残りの学習にかかる時間を見込む"},
 #  "引数":{"elapsed":"経過した秒","done":"済んだ step の数","total":"全体の step の数"},"戻り値":{"eta":"残りの秒（見込み）"}}
 def eta_seconds(elapsed, done, total):
@@ -429,6 +455,7 @@ def train(req):
            "train_bytes": len(train_tokens), "valid_bytes": len(valid_tokens), "parameters": n_params}
     with open(os.path.join(out_dir, "train_log.json"), "w", encoding="utf-8") as f:
         json.dump(log, f, ensure_ascii=False, indent=2)
+    write_model_card(out_dir, meta, log)
     return {"out_dir": out_dir, "arch": cfg["arch"], "parameters": n_params, "steps": cfg["steps"],
             "device": str(device), "final_train_loss": curve[-1]["loss"] if curve else None,
             "valid_loss": valid_loss, "valid_perplexity": valid_ppl, "torch": torch.__version__}
