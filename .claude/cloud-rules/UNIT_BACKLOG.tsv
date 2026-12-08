@@ -2,5 +2,3 @@ U04	4	900	Recipe を公式カタログと照合し（id・版の確認）、学�
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U30	14	200	学習MODの試験の重複を整理する（小さな学習設定を共通の関数にまとめ、試験の本体を短くする）	docs/design/first-language-model-training.md
 U35	15	150	学習MODの試験で重複している小さなコーパスの作成を共通の補助にまとめる（writeCorpus の使い方を揃える）	docs/design/first-language-model-training.md
-U64	20	300	入力の検査（負の steps・不明な arch・空の dataset など）の網羅試験を作り、誤りの文言を揃える	docs/design/first-language-model-training.md
-U65	21	250	学習ログ（train_log.json）の項目を検査するスクリプトを作り、試験に使う	docs/design/first-language-model-training.md
