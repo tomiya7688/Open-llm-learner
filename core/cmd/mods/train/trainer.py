@@ -359,11 +359,23 @@ def train(req):
 # {"責務":{"load_model":"成果物のフォルダから、設定と重みを読んで言語モデルを作る"},
 #  "引数":{"model_dir":"成果物のフォルダ","device":"計算装置"},"戻り値":{"model":"重みを読んだモデル","cfg":"設定"}}
 def load_model(model_dir, device):
-    with open(os.path.join(model_dir, "config.json"), encoding="utf-8") as f:
+    # 成果物の整合を先に確かめ、壊れた成果物は入力の誤り（INVALID_INPUT）として返す
+    config_path, weights_path = os.path.join(model_dir, "config.json"), os.path.join(model_dir, "model.pt")
+    if not os.path.isfile(config_path) or not os.path.isfile(weights_path):
+        fail("成果物のフォルダに config.json と model.pt がありません（train で作った out_dir を指定してください）")
+    with open(config_path, encoding="utf-8") as f:
         cfg = json.load(f)
+    if cfg.get("format") != "open-llm-learner.language-model" or cfg.get("vocab_size") != VOCAB:
+        fail("config.json の形式が、この MOD の言語モデルの成果物と違います")
+    for key in ("arch", "d_model", "n_layer", "n_head", "context"):
+        if key not in cfg:
+            fail(f"config.json に {key} がありません")
     model = make_model(cfg)
-    state = torch.load(os.path.join(model_dir, "model.pt"), map_location=device, weights_only=True)
-    model.load_state_dict(state)
+    state = torch.load(weights_path, map_location=device, weights_only=True)
+    try:
+        model.load_state_dict(state)
+    except RuntimeError:
+        fail("model.pt の重みと config.json の構造が合いません（成果物が別の設定で作られた可能性があります）")
     return model.to(device).eval(), cfg
 
 
