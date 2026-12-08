@@ -576,6 +576,9 @@ def write_safetensors(path, state):
 #  "引数":{"req":"入力（model_dir・out_path）"},"戻り値":{"result":"書き出し先・テンソル数・パラメータ数・大きさ"}}
 def export(req):
     model_dir, out_path = need_str(req, "model_dir"), need_str(req, "out_path")
+    # 成果物が無いのは利用者が直せる入力の誤りなので、読込みの前に確かめて INVALID_INPUT を返す（load_model と同じ案内）
+    if not (os.path.isfile(os.path.join(model_dir, "config.json")) and os.path.isfile(os.path.join(model_dir, "model.pt"))):
+        fail("成果物のフォルダに config.json と model.pt がありません（train で作った out_dir を指定してください）")
     state = torch.load(os.path.join(model_dir, "model.pt"), map_location="cpu", weights_only=True)
     parent = os.path.dirname(os.path.abspath(out_path))
     if not os.path.isdir(parent):
