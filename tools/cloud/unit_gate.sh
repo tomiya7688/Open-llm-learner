@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# 作業単位の量のゲート。実測の変更量が目安の 80% に届くまで「報告してよい」とは出さない。
+# 使い方: tools/cloud/unit_gate.sh [base（既定 origin/main）] [目安（既定 5000）]
+# 終了コード: 0 = 報告してよい / 2 = まだ足りない（次の候補を同じ単位で進める） / 3 = 候補の合計が足りない（候補を追加する）
+set -uo pipefail
+
+BASE=${1:-origin/main}
+TARGET=${2:-5000}
+ROOT=$(git rev-parse --show-toplevel)
+cd "$ROOT"
+
+# 実測（生成物などは数えない。unit_size.sh と同じ数え方）
+MEASURED=$(tools/cloud/unit_size.sh "$BASE" "$TARGET" 2>/dev/null | awk -F'合計: ' '/合計/ { split($2, a, " "); print a[1] }')
+MEASURED=${MEASURED:-0}
+MIN=$((TARGET * 80 / 100))
+echo "実測: ${MEASURED} 行 / 下限: ${MIN} 行 / 目安: ${TARGET} 行"
+
+# 候補の残りの合計（候補が尽きていれば、次の単位を組めない）
+BACKLOG_TOTAL=$(python3 tools/cloud/pick_units.py "$(dirname "$0")/../../.claude/cloud-rules/UNIT_BACKLOG.tsv" "$TARGET" 2>/dev/null | awk -F'合計見積もり: ' '/合計見積もり/ { split($2, a, " "); print a[1] }')
+echo "候補の見積もり合計: ${BACKLOG_TOTAL:-0} 行"
+
+if [ "${MEASURED}" -ge "$MIN" ]; then
+  echo "判定: 報告してよい（量が下限を超えました）"
+  exit 0
+fi
+if [ "${BACKLOG_TOTAL:-0}" -lt "$TARGET" ]; then
+  echo "判定: 候補が足りません。UNIT_BACKLOG.tsv に既存部分の改良や試験の拡充を、見積もり合計が目安を超えるまで追加してから続けてください。"
+  exit 3
+fi
+echo "判定: まだ足りません。次の候補を同じ単位に入れて続けてください（報告はしない）。"
+python3 tools/cloud/pick_units.py "$(dirname "$0")/../../.claude/cloud-rules/UNIT_BACKLOG.tsv" "$TARGET" 2>/dev/null | head -n 5
+exit 2

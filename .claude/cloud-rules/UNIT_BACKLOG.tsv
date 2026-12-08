@@ -4,3 +4,8 @@ U05	5	1500	LoRA による軽い微調整を足す（重みを固定し、低ラ�
 U10	5	900	評価の指標にトークン数を足す（MOD 契約の出力に tokens を加える。設計書の残件）	docs/design/first-language-model-training.md
 U06	6	800	学習手法を MOD で差し替えられる境界（学習の手順を別 MOD に分ける契約）を設計書に書き、最小の実装を足す	docs/design/first-language-model-training.md
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
+U11	7	1000	生成の確かめを強める: 固定の文と複数の温度で、同じ seed の結果が一致することを Go の試験で確かめる（生成の再現性）	docs/design/first-language-model-training.md
+U12	7	900	LSTM 側の再開と微調整の試験を、Transformer と同じ粒度に揃える（チェックポイント・構造の拒否・再開の一致）	docs/design/first-language-model-training.md
+U13	8	800	成果物の整合検査: evaluate・generate・export の前に config.json と model.pt の構造が合うかを確かめ、誤りを INVALID_INPUT で返す	docs/design/first-language-model-training.md
+U14	8	700	unit_eval.sh の表示と検査を改良する: 各項目の時間を記録し、失敗の行を先頭へ出す（証跡の読みやすさ）	.claude/skills/unit-delivery/SKILL.md
+U15	9	900	学習の記録を増やす: 学習の時間・1 step あたりの時間・使った device を train_log.json に記録し、試験で確かめる	docs/design/first-language-model-training.md
