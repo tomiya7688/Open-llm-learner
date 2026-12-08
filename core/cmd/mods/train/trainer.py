@@ -8,6 +8,7 @@ import math
 import os
 import random
 import sys
+import time
 
 import torch
 import torch.nn as nn
@@ -32,6 +33,7 @@ DEFAULTS = {
     "device": "auto",
     "checkpoint_every": 0,
     "resume": False,
+    "lora_rank": 0,
 }
 
 
@@ -103,6 +105,8 @@ def settings(req):
         fail("valid_fraction は 0 以上 0.5 未満にしてください")
     if not is_int(cfg["checkpoint_every"]) or cfg["checkpoint_every"] < 0:
         fail("checkpoint_every は 0 以上の整数で指定してください（0 は保存しない）")
+    if not is_int(cfg["lora_rank"]) or not (0 <= cfg["lora_rank"] <= cfg["d_model"]):
+        fail("lora_rank は 0（LoRA を使わない）から d_model までの整数で指定してください")
     if not isinstance(cfg["resume"], bool):
         fail("resume は true か false で指定してください")
     if cfg["device"] not in ("auto", "cpu", "cuda"):
@@ -205,6 +209,14 @@ def batch(tokens, ctx, size, gen):
 #  "引数":{"model":"言語モデル","tokens":"語彙の列","ctx":"窓の長さ","size":"一度に計算する件数","device":"計算装置"},
 #  "戻り値":{"loss":"1語彙あたりの平均の損失（自然対数）"}}
 def evaluate_loss(model, tokens, ctx, size, device):
+    loss, _ = evaluate_loss_counted(model, tokens, ctx, size, device)
+    return loss
+
+
+# {"責務":{"evaluate_loss_counted":"検証の損失（平均）と、予測に使った次の文字の数を返す"},
+#  "引数":{"model":"モデル","tokens":"データ（文字の列）","ctx":"文脈の長さ","size":"一度に通す窓の数","device":"計算の場所"},
+#  "戻り値":{"loss":"平均の損失","count":"予測に使った文字の数"},"エラー":{"InputError":"データが文脈より短い時"}}
+def evaluate_loss_counted(model, tokens, ctx, size, device):
     starts = list(range(0, len(tokens) - ctx, ctx))
     # 末尾の正解（len-1）を必ず含めるため、最後の開始位置を足す（stride の端数の分）
     if starts and starts[-1] != len(tokens) - ctx - 1:
@@ -222,7 +234,7 @@ def evaluate_loss(model, tokens, ctx, size, device):
             total += F.cross_entropy(logits.reshape(-1, VOCAB), y.reshape(-1), reduction="sum").item()
             count += y.numel()
     model.train()
-    return total / count
+    return total / count, count
 
 
 # {"責務":{"arch_signature":"チェックポイントが同じ学習の途中のものか確かめる為の、構造と学習条件の要約を作る"},
@@ -232,6 +244,7 @@ def evaluate_loss(model, tokens, ctx, size, device):
 def arch_signature(cfg, train_bytes):
     return {"arch": cfg["arch"], "d_model": cfg["d_model"], "n_layer": cfg["n_layer"],
             "n_head": cfg["n_head"], "context": cfg["context"], "seed": cfg["seed"], "lr": cfg["lr"],
+            "lora_rank": cfg["lora_rank"],
             "batch_size": cfg["batch_size"], "train_bytes": train_bytes}
 
 
@@ -265,6 +278,51 @@ def check_contract(req):
     return {"id": contract["id"], "inputs": ["text"]}
 
 
+# {"責務":{"LoRALinear":"既存の線形層を、低ランクの補正つきで包む（基の重みは固定し、補正の二つの行列だけを学習する）"},
+#  "フィールド":{"base":"包まれた線形層（固定）","lora_a":"低ランクの行列（rank×入力）","lora_b":"低ランクの行列（出力×rank、初めは0）"}}
+class LoRALinear(nn.Module):
+    # {"責務":{"__init__":"基の線形層を包み、低ランクの補正を作る"},"引数":{"base":"包む線形層","rank":"低ランクの大きさ"}}
+    def __init__(self, base, rank):
+        super().__init__()
+        self.base = base
+        for p in self.base.parameters():
+            p.requires_grad = False
+        self.lora_a = nn.Parameter(torch.randn(rank, base.in_features) / math.sqrt(base.in_features))
+        self.lora_b = nn.Parameter(torch.zeros(base.out_features, rank))
+
+    # {"責務":{"forward":"基の出力に、低ランクの補正を足す"},"引数":{"x":"入力"},"戻り値":{"y":"出力"}}
+    def forward(self, x):
+        return self.base(x) + F.linear(F.linear(x, self.lora_a), self.lora_b)
+
+
+# {"責務":{"apply_lora":"出力層（head）を LoRA で包み、モデルの他の重みを固定する"},
+#  "引数":{"model":"モデル","rank":"低ランクの大きさ"},"戻り値":{"count":"包んだ層の数（1）"},
+#  "エラー":{"InputError":"出力層が線形層でない時"},
+#  "補足":["注意と全結合の層は包まない。PyTorch の高速経路が重みを直接読み、補正を通さないため","対象を出力層に限ると、補正は出力の段だけに効く"]}
+def apply_lora(model, rank):
+    for p in model.parameters():
+        p.requires_grad = False
+    head = getattr(model, "head", None)
+    if not isinstance(head, nn.Linear):
+        fail("この構造には LoRA を当てられる出力層がありません")
+    model.head = LoRALinear(head, rank)
+    return 1
+
+
+# {"責務":{"merge_lora":"LoRA の補正を基の重みへ足し込み、通常の線形層へ戻す（成果物の形を変えないため）"},
+#  "引数":{"model":"LoRA を当てたモデル"},"戻り値":{"model":"通常の線形層だけのモデル（同じ物）"}}
+def merge_lora(model):
+    for parent in list(model.modules()):
+        for child_name, child in list(parent.named_children()):
+            if isinstance(child, LoRALinear):
+                with torch.no_grad():
+                    child.base.weight += child.lora_b @ child.lora_a
+                for p in child.base.parameters():
+                    p.requires_grad = True
+                setattr(parent, child_name, child.base)
+    return model
+
+
 # {"責務":{"load_initial_weights":"既存の成果物の重みを、微調整の出発点として読み込む（構造が合う時だけ）"},
 #  "処理":["config.json の構造（arch・次元・層・頭・文脈）が今の設定と一致するか確かめる","一致する時だけ model.pt を読む"],
 #  "引数":{"model":"読み込み先のモデル","model_dir":"既存の成果物のフォルダ","cfg":"今の設定","device":"置く場所"}}
@@ -280,6 +338,7 @@ def load_initial_weights(model, model_dir, cfg, device):
 # {"責務":{"train":"テキストから言語モデルを学習し、成果物のフォルダ（設定・重み・学習の記録）を作る"},
 #  "引数":{"req":"入力（dataset・out_dir と設定）"},"戻り値":{"result":"学習の結果（検証の損失と複雑さを含む）"}}
 def train(req):
+    started = time.monotonic()
     cfg = settings(req)
     contract = check_contract(req)
     dataset, out_dir = need_str(req, "dataset"), need_str(req, "out_dir")
@@ -295,9 +354,12 @@ def train(req):
     model = make_model(cfg).to(device)
     if req.get("init_model_dir") is not None:
         load_initial_weights(model, need_str(req, "init_model_dir"), cfg, device)
+    if cfg["lora_rank"] > 0:
+        apply_lora(model, cfg["lora_rank"])
     n_params = sum(p.numel() for p in model.parameters())
+    trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
     emit("model", {"arch": cfg["arch"], "parameters": n_params, "device": str(device)})
-    opt = torch.optim.AdamW(model.parameters(), lr=cfg["lr"], weight_decay=0.01)
+    opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=cfg["lr"], weight_decay=0.01)
     curve = []
     start = 1
     os.makedirs(out_dir, exist_ok=True)
@@ -340,6 +402,8 @@ def train(req):
     if not math.isfinite(valid_loss):
         fail("検証の損失が有限になりません。lr を下げてください")
     valid_ppl = safe_exp(valid_loss)  # 保存の前に確かめ、溢れる時は成果物を残さない
+    if cfg["lora_rank"] > 0:
+        model = merge_lora(model)  # 成果物は通常の重みにしてから書く（読み込み側を変えないため）
     torch.save(model.state_dict(), os.path.join(out_dir, "model.pt"))
     meta = {"format": "open-llm-learner.language-model", "format_version": "1", "tokenizer": "byte",
             "vocab_size": VOCAB, **cfg}
@@ -347,7 +411,10 @@ def train(req):
         meta["dataset_contract"] = contract
     with open(os.path.join(out_dir, "config.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=2)
+    seconds = round(time.monotonic() - started, 3)
     log = {"curve": curve, "valid_loss": valid_loss, "torch": torch.__version__, "dataset_contract": contract,
+           "device": str(device), "seconds": seconds, "trainable_parameters": trainable,
+           "steps_per_second": round(cfg["steps"] / seconds, 3) if seconds > 0 else None,
            "train_bytes": len(train_tokens), "valid_bytes": len(valid_tokens), "parameters": n_params}
     with open(os.path.join(out_dir, "train_log.json"), "w", encoding="utf-8") as f:
         json.dump(log, f, ensure_ascii=False, indent=2)
@@ -428,10 +495,11 @@ def evaluate(req):
     tokens = load_tokens(dataset)
     if len(tokens) <= cfg["context"] + 1:
         fail("評価データが短すぎます（context より長いデータにしてください）")
-    loss = evaluate_loss(model, tokens, cfg["context"], cfg["batch_size"], device)
+    loss, predicted = evaluate_loss_counted(model, tokens, cfg["context"], cfg["batch_size"], device)
     if not math.isfinite(loss):
         fail("評価の損失が有限になりません")
-    return {"loss": loss, "perplexity": safe_exp(loss), "bytes": len(tokens), "device": str(device)}
+    return {"loss": loss, "perplexity": safe_exp(loss), "bytes": len(tokens),
+            "predicted_tokens": predicted, "device": str(device)}
 
 
 # {"責務":{"write_safetensors":"重みを safetensors 形式（ヘッダーの長さ・JSON のヘッダー・float32 の生データ）で書く"},
