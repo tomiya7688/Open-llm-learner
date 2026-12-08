@@ -21,8 +21,9 @@ EVIDENCE_DIR="$STATE/evidence"
 record() {
   # {"責務":{"record":"判定を一行の証跡として追記する"},"処理":["時刻・HEAD・基点・実測・判定を TSV に足す"],"引数":{"$1":"判定の文言"}}
   mkdir -p "$EVIDENCE_DIR"
-  printf '%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(git rev-parse --short HEAD)" "$BASE_SHA" "${MEASURED}" "$1" \
-    >> "$EVIDENCE_DIR/gate-$BASE_SHA.tsv"
+  # 候補の合計と残りの必要量も残す（次の見積もりの参考にするため）
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(git rev-parse --short HEAD)" "$BASE_SHA" \
+    "${MEASURED}" "${BACKLOG_TOTAL:-0}" "$((TARGET - MEASURED))" "$1" >> "$EVIDENCE_DIR/gate-$BASE_SHA.tsv"
 }
 MIN=$((TARGET * 80 / 100))
 echo "実測: ${MEASURED} 行 / 下限: ${MIN} 行 / 目安: ${TARGET} 行"

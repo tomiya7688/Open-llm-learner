@@ -39,6 +39,7 @@ description: 「次」1回分の作業単位を、設計・実装・評価まで
    - 停止フックの試験（`tools/cloud/test_unit_stop.py`）と候補表の試験（`tools/cloud/test_pick_units.py`）
    - 量のゲートの試験（`tools/cloud/test_unit_gate.py`。exit 0・2・3 と証跡）
    - 候補表の検査の試験（`tools/cloud/test_check_backlog.py`）と変更量の数え方の試験（`tools/cloud/test_unit_size.py`）
+   - 単位の開始の試験（`tools/cloud/test_unit_start.py`）と「次」の合図の試験（`tools/cloud/test_prompt_hook.py`）
 3. 表は失敗を先頭に並べ、各項目の時間（秒）を書く。項目ごとの結果は証跡ディレクトリの `unit_eval_rows.tsv` に残る。
 3. スクリプトが失敗したら直して再実行する。未実行の項目は理由を書く（成功扱いにしない）。
 
@@ -60,6 +61,7 @@ description: 「次」1回分の作業単位を、設計・実装・評価まで
   - exit 0: 報告してよい（第4節へ）。
   - exit 2: まだ足りない。表示された次の候補（`UNIT_BACKLOG.tsv` の順番どおり）を、同じ単位で第1〜3節から続ける。報告はしない。
   - exit 3: 候補の見積もりが足りない。`UNIT_BACKLOG.tsv` に、既存部分の改良（試験の拡充・検査の改善・誤りの符号の見直し・記録の増強）を、見積もり合計が目安を超えるまで追加してから続ける。
+- 量のゲートの証跡（`.git/unit/evidence/gate-<基点>.tsv`）は、時刻・HEAD・基点・実測・候補の合計・残りの必要量・判定の順に一行ずつ残る。次の見積もりの参考にする。
 - 候補の完了は、TSV から行を消してコミットに含める。
 - 同じ内容の言い換えや空の追記で量を稼がない。増えた行は、実際に作るものだけ。
 - **1ターン＝1単位**: このターンの中で `unit_gate.sh` が exit 0 になるまで続ける。exit 2 の間は、途中経過を報告して止まらず、次の候補の実装・試験・設計書・`unit_size.sh` の実測を繰り返す。

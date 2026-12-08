@@ -41,6 +41,8 @@ run_item "候補表の試験" python3 tools/cloud/test_pick_units.py
 run_item "候補表の検査の試験" python3 tools/cloud/test_check_backlog.py
 run_item "量のゲートの試験" python3 tools/cloud/test_unit_gate.py
 run_item "変更量の数え方の試験" python3 tools/cloud/test_unit_size.py
+run_item "単位の開始の試験" python3 tools/cloud/test_unit_start.py
+run_item "「次」の合図の試験" python3 tools/cloud/test_prompt_hook.py
 
 # 変更量は判定だけを表に書く（届かなくても失敗にはしない。届かない理由は報告で書く）
 SIZE=$(tools/cloud/unit_size.sh "$BASE" 2>&1 | tail -n 2 | tr '\n' ' ')
