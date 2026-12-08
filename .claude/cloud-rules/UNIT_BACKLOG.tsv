@@ -4,4 +4,3 @@ U06	6	800	学習手法を MOD で差し替えられる境界（学習の手順�
 U19	11	500	単位の証跡を残す: unit_eval.sh の結果と unit_gate.sh の判定を、単位の基点ごとに .git/unit 配下へ保存する	.claude/skills/unit-delivery/SKILL.md
 U30	14	200	学習MODの試験の重複を整理する（小さな学習設定を共通の関数にまとめ、試験の本体を短くする）	docs/design/first-language-model-training.md
 U35	15	150	学習MODの試験で重複している小さなコーパスの作成を共通の補助にまとめる（writeCorpus の使い方を揃える）	docs/design/first-language-model-training.md
-U49	22	200	単位の証跡の一覧を、ゲートの判定と評価の結果の両方について、基点ごとに読み出せる表示にする（unit_status.sh）	.claude/skills/unit-delivery/SKILL.md
