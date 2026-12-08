@@ -2,6 +2,5 @@ U04	4	1200	Model Recipe に接続し、学習の設定を Recipe から受け取
 U06	6	800	学習手法を MOD で差し替えられる境界（学習の手順を別 MOD に分ける契約）を設計書に書き、最小の実装を足す	docs/design/first-language-model-training.md
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U14	8	700	unit_eval.sh の表示と検査を改良する: 各項目の時間を記録し、失敗の行を先頭へ出す（証跡の読みやすさ）	.claude/skills/unit-delivery/SKILL.md
-U16	10	300	量のゲートと停止フックの試験を足す（unit_stop.py の継続・終了の判定、unit_gate.sh の exit 0/2/3）	.claude/skills/unit-delivery/SKILL.md
 U18	11	250	pick_units.py の試験を足す（候補が足りない時の exit 2、TSV の列の検査）	.claude/cloud-rules/UNIT_BACKLOG.tsv
 U19	11	500	単位の証跡を残す: unit_eval.sh の結果と unit_gate.sh の判定を、単位の基点ごとに .git/unit 配下へ保存する	.claude/skills/unit-delivery/SKILL.md

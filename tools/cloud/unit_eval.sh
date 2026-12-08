@@ -38,6 +38,8 @@ run_item "文書の検査" python3 tools/check_docs.py docs
 run_item "リンクの検査" python3 tools/check_links.py AGENTS.md docs/README.md
 run_item "CI と同じ検査" tools/cloud/ci_steps.sh
 run_item "学習MODの試験（race）" bash -c 'cd core && go test -race -count=1 ./cmd/mods/train/'
+run_item "停止フックの試験" python3 tools/cloud/test_unit_stop.py
+run_item "候補表の試験" python3 tools/cloud/test_pick_units.py
 
 # 変更量は判定だけを表に書く（届かなくても失敗にはしない。届かない理由は報告で書く）
 SIZE=$(tools/cloud/unit_size.sh "$BASE" 2>&1 | tail -n 2 | tr '\n' ' ')

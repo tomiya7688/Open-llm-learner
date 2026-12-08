@@ -36,6 +36,7 @@ description: 「次」1回分の作業単位を、設計・実装・評価まで
    - CI と同じ検査（`ci_steps.sh`）
    - 変更量（`unit_size.sh`）
    - 学習MODの試験（`go test -race ./cmd/mods/train/`）
+   - 停止フックの試験（`tools/cloud/test_unit_stop.py`）と候補表の試験（`tools/cloud/test_pick_units.py`）
 3. スクリプトが失敗したら直して再実行する。未実行の項目は理由を書く（成功扱いにしない）。
 
 ## 4. コミットと報告
