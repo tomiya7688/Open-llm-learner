@@ -40,7 +40,7 @@ description: 「次」1回分の作業単位を、設計・実装・評価まで
    - 量のゲートの試験（`tools/cloud/test_unit_gate.py`。exit 0・2・3 と証跡）
    - 候補表の検査の試験（`tools/cloud/test_check_backlog.py`）と変更量の数え方の試験（`tools/cloud/test_unit_size.py`）
    - 単位の開始の試験（`tools/cloud/test_unit_start.py`）と「次」の合図の試験（`tools/cloud/test_prompt_hook.py`）
-3. 表は失敗を先頭に並べ、各項目の時間（秒）を書く。項目ごとの結果は証跡ディレクトリの `unit_eval_rows.tsv` に残る。
+3. 表は失敗を先頭に並べ、各項目の時間（秒）を書く。項目ごとの結果は証跡ディレクトリの `unit_eval_rows.tsv` に残る。証跡ディレクトリは既定で `.git/unit/evidence/eval-<HEAD>-<基点>` になり、評価の一行（時刻・HEAD・基点・失敗の数・場所）が `.git/unit/evidence/eval-<基点>.tsv` に追記される。
 3. スクリプトが失敗したら直して再実行する。未実行の項目は理由を書く（成功扱いにしない）。
 
 ## 4. コミットと報告

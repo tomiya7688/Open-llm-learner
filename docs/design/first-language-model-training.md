@@ -112,6 +112,15 @@
 | 学習の記録（device・時間） | `TestTrainLogRecordsTiming` |
 | 長い prompt と境界値 | `TestLargePromptIsAccepted`・`TestWrongTypeIsInvalidInput` |
 
+## 学習手法の境界（method）
+
+学習の手順（データの窓・損失・保存・再開・進捗）は共通にし、最適化の手法だけを名前で差し替えられるようにする。
+
+- 入力の `method` で手法を選ぶ。既定は `adamw`（これまでどおり）。もう一つは `sgd`（運動量 0.9 の確率的勾配降下）。
+- 境界は Python の `make_optimizer(params, cfg)` の一か所にする。手法の名前から作る関数を一覧に持ち、一覧に無い名前は INVALID_INPUT にする。
+- 手法は `arch_signature` に入れる。途中の状態（`checkpoint.pt`）と手法が違う再開は、学習条件の違いとして INVALID_INPUT で止める。
+- MOD（Go）は手法の名前を素通しする。手法の意味は Python 側にだけ持つ。
+
 ## 制限と残件
 
 - GPU での動作は、この環境（GPU なし）では確かめていない。`tools/setup_train_env.sh` が GPU の有無で版を選ぶ。

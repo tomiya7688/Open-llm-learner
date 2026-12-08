@@ -21,5 +21,9 @@ else
   echo "（判定の履歴はまだありません）"
 fi
 
-echo "--- 評価の証跡"
-if [ -d "$STATE/eval-check" ]; then echo "$STATE/eval-check/unit_eval.md"; else echo "（評価の証跡はまだありません）"; fi
+echo "--- 評価の履歴（基点ごとの直近の行: 時刻・HEAD・基点・失敗の数・証跡）"
+if ls "$STATE"/evidence/eval-*.tsv >/dev/null 2>&1; then
+  tail -q -n 1 "$STATE"/evidence/eval-*.tsv
+else
+  echo "（評価の履歴はまだありません）"
+fi

@@ -7,7 +7,11 @@ set -uo pipefail
 
 BASE=${1:-origin/main}
 ROOT=$(git rev-parse --show-toplevel)
-OUT=${2:-$(mktemp -d "${TMPDIR:-/tmp}/unit-eval.XXXXXX")}
+GIT_DIR=$(git rev-parse --absolute-git-dir)
+BASE_SHA=$(git rev-parse --short "$BASE" 2>/dev/null || echo unknown)
+HEAD_SHA=$(git rev-parse --short HEAD)
+# 証跡の既定の置き場所: .git/unit/evidence/eval-<HEAD>-<基点>（作業ツリーの外。基点ごとに残る）
+OUT=${2:-$GIT_DIR/unit/evidence/eval-$HEAD_SHA-$BASE_SHA}
 mkdir -p "$OUT"
 cd "$ROOT"
 
@@ -55,6 +59,12 @@ printf '%s\t%s\t%s\t%s\n' "参考" "変更量（目安 5000 行）" "-" "${SIZE/
   awk -F'\t' '$1=="失敗" { printf "| %s | 失敗 | %s秒 | %s |\n", $2, $3, $4 }' "$ROWS"
   awk -F'\t' '$1!="失敗" { printf "| %s | %s | %s%s | %s |\n", $2, $1, $3, ($3=="-" ? "" : "秒"), $4 }' "$ROWS"
 } > "$REPORT"
+
+# 評価の一行を、基点ごとの履歴に残す（時刻・HEAD・基点・失敗の数・証跡の場所）
+EVAL_LOG="$GIT_DIR/unit/evidence/eval-$BASE_SHA.tsv"
+mkdir -p "$(dirname "$EVAL_LOG")"
+printf '%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$HEAD_SHA" "$BASE_SHA" \
+  "$(awk -F'\t' '$1=="失敗" { n++ } END { print n+0 }' "$ROWS")" "$OUT" >> "$EVAL_LOG"
 
 echo "証跡: $REPORT"
 cat "$REPORT"
