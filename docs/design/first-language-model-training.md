@@ -81,6 +81,7 @@
 - LoRA（`lora_rank` が 1 以上）: 出力層（head）に低ランクの補正（A・B の二つの行列）を足し、他の重みは固定して、補正だけを学習する。`lora_rank` は d_model 以下。注意と全結合の層は対象外（PyTorch の高速経路が重みを直接読み、補正を通さないため）。LSTM でも出力層に当てる（LSTM の内部の重みは対象外）。LSTM の LoRA は試験（TestLSTMWithLoRA）で確かめる。保存の前に補正を基の重みへ足し込むので、成果物の形と読み込み側は変わらない。`train_log.json` に学習する数（`trainable_parameters`）を残す。
 - 成果物の整合: `evaluate`・`generate`・`export` の前に、`config.json` の形式と構造、`model.pt` の有無と重みの形を確かめる。合わない時は入力の誤り（INVALID_INPUT）として返す。
 - 微調整: `init_model_dir` を渡すと、既存の成果物の重みを出発点にして学習する。構造（arch・次元・層・頭・文脈）が違えば INVALID_INPUT で止める。再開（`resume`）は、途中の状態を優先する。
+- LSTM の再開と微調整（`lstm_resume_test.go`）: LSTM でも、途中から再開した学習が一度の学習と一致すること、構造の違う再開が INVALID_INPUT になること、Transformer の構造で LSTM の成果物を微調整しようとすると INVALID_INPUT になることを確かめる。Transformer と同じ粒度に揃えた。
 - 手動: 小さなテキストで両方の構造を学習し、損失が下がること、生成と評価が通ることを確かめた（CPU）。
 
 ## 制限と残件
