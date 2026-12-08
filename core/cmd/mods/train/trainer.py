@@ -259,6 +259,14 @@ def save_checkpoint(path, model, opt, step, curve, gen, sig):
     os.replace(tmp, path)
 
 
+# {"責務":{"eta_seconds":"これまでの速さから、残りの学習にかかる時間を見込む"},
+#  "引数":{"elapsed":"経過した秒","done":"済んだ step の数","total":"全体の step の数"},"戻り値":{"eta":"残りの秒（見込み）"}}
+def eta_seconds(elapsed, done, total):
+    if done <= 0 or elapsed <= 0:
+        return None
+    return round(elapsed / done * max(total - done, 0), 3)
+
+
 # {"責務":{"check_contract":"データ契約（dataset_contract）を検査し、成果物へ記録する形にする"},
 #  "処理":["無ければ None（契約なしの学習）","オブジェクトで、id が空でない文字列、inputs.text が type string の時だけ通す",
 #    "言語モデルは文章（text）だけを使うため、他の入力は受け付けない"],
@@ -395,7 +403,10 @@ def train(req):
         opt.step()
         if step % cfg["log_every"] == 0 or step == cfg["steps"]:
             curve.append({"step": step, "loss": round(loss.item(), 6)})
-            emit("progress", {"step": step, "steps": cfg["steps"], "loss": round(loss.item(), 6)})
+            elapsed = time.monotonic() - started
+            emit("progress", {"step": step, "steps": cfg["steps"], "loss": round(loss.item(), 6),
+                              "elapsed_seconds": round(elapsed, 3),
+                              "eta_seconds": eta_seconds(elapsed, step - start + 1, cfg["steps"] - start + 1)})
         if cfg["checkpoint_every"] and step % cfg["checkpoint_every"] == 0 and step < cfg["steps"]:
             save_checkpoint(ckpt_path, model, opt, step, curve, gen, sig)
     valid_loss = evaluate_loss(model, valid_tokens, cfg["context"], cfg["batch_size"], device)
