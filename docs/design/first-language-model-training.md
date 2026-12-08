@@ -84,6 +84,7 @@
 - LSTM の再開と微調整（`lstm_resume_test.go`）: LSTM でも、途中から再開した学習が一度の学習と一致すること、構造の違う再開が INVALID_INPUT になること、Transformer の構造で LSTM の成果物を微調整しようとすると INVALID_INPUT になることを確かめる。Transformer と同じ粒度に揃えた。
 - 生成と評価の境界（`boundary_test.go`）: `max_new_tokens` の範囲外（0・4097）と負の温度は INVALID_INPUT になる。温度 0 の生成は種によらず同じ続きになる。空のデータと存在しないデータの評価は INVALID_INPUT になる。評価の bytes はデータの大きさと一致し、予測数は正になる。
 - 不具合の修正: 存在しないデータファイルは、以前は PyTorch の例外として TRAIN_FAILED で返っていた。利用者が直せる入力の誤りなので、`load_tokens` で先に確かめ INVALID_INPUT を返すように直した（境界試験で見つけた）。
+- LoRA の境界（`lora_boundary_test.go`）: `lora_rank` が負・d_model 超えの時は INVALID_INPUT になる。LoRA で学習した成果物は、補正を重みに足し込んだ後も評価（損失が正）と生成ができる。
 - 手動: 小さなテキストで両方の構造を学習し、損失が下がること、生成と評価が通ることを確かめた（CPU）。
 
 ## 制限と残件
