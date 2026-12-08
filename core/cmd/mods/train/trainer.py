@@ -105,11 +105,15 @@ def merge_recipe(req):
 #  "処理":["Recipe の設定を合わせる","既定の値で埋め、要求の値で上書きする","各値の範囲を検査する"],
 #  "引数":{"req":"入力（辞書）"},"戻り値":{"cfg":"検査済みの設定（辞書）"},"エラー":{"InputError":"設定の値が範囲外の時"}}
 def settings(req):
+    # 使った Recipe の id は成果物に残す（利用者が上書きできないよう、DEFAULTS の外で入れる）
+    recipe = req.get("recipe")
+    recipe_id = recipe["id"] if isinstance(recipe, dict) and isinstance(recipe.get("id"), str) else None
     req = merge_recipe(req)
     cfg = dict(DEFAULTS)
     for key in DEFAULTS:
         if key in req:
             cfg[key] = req[key]
+    cfg["recipe_id"] = recipe_id
     if cfg["arch"] not in ARCHES:
         fail("arch は transformer か lstm を指定してください")
     if cfg["method"] not in METHODS:
@@ -494,7 +498,8 @@ def train(req):
     log = {"curve": curve, "valid_loss": valid_loss, "torch": torch.__version__, "dataset_contract": contract,
            "device": str(device), "seconds": seconds, "trainable_parameters": trainable,
            "steps_per_second": round(cfg["steps"] / seconds, 3) if seconds > 0 else None,
-           "train_bytes": len(train_tokens), "valid_bytes": len(valid_tokens), "parameters": n_params}
+           "train_bytes": len(train_tokens), "valid_bytes": len(valid_tokens), "parameters": n_params,
+           "recipe_id": cfg.get("recipe_id")}
     with open(os.path.join(out_dir, "train_log.json"), "w", encoding="utf-8") as f:
         json.dump(log, f, ensure_ascii=False, indent=2)
     write_model_card(out_dir, meta, log)
