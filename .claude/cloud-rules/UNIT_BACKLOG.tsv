@@ -6,4 +6,3 @@ U14	8	700	unit_eval.sh の表示と検査を改良する: 各項目の時間を�
 U16	10	300	量のゲートと停止フックの試験を足す（unit_stop.py の継続・終了の判定、unit_gate.sh の exit 0/2/3）	.claude/skills/unit-delivery/SKILL.md
 U18	11	250	pick_units.py の試験を足す（候補が足りない時の exit 2、TSV の列の検査）	.claude/cloud-rules/UNIT_BACKLOG.tsv
 U19	11	500	単位の証跡を残す: unit_eval.sh の結果と unit_gate.sh の判定を、単位の基点ごとに .git/unit 配下へ保存する	.claude/skills/unit-delivery/SKILL.md
-U22	12	200	LSTM で lora_rank を指定した時の扱いを決め、設計書に書いて試験で確かめる（対象外なら入力の誤りにする）	docs/design/first-language-model-training.md
