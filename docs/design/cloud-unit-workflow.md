@@ -40,7 +40,7 @@
 ## 試験
 
 - 停止フック: `tools/cloud/test_unit_stop.py` が、未開始・ゲート通過・ゲート未通過（ループ数を増やす）・ループ上限の四つの判定を一時リポジトリで確かめる。
-- 候補表: `tools/cloud/test_pick_units.py` が候補の選び方を確かめる。`check_backlog.py` は CI で候補表の形を確かめる。
+- 候補表: `tools/cloud/test_pick_units.py` が候補の選び方を確かめる。`tools/cloud/test_check_backlog.py` が候補表の検査（列の数・id の重複・見積もり・設計書の実在）の誤りを見つけることを確かめる。`check_backlog.py` は CI でも候補表の形を確かめる。
 - 量のゲート: `tools/cloud/test_unit_gate.py` が、測定だけを偽物にして `unit_gate.sh` の exit 0・2・3 と証跡の追記を確かめる。
 
 ## 制限と残件
