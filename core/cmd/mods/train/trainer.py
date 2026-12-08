@@ -246,6 +246,18 @@ def save_checkpoint(path, model, opt, step, curve, gen, sig):
     os.replace(tmp, path)
 
 
+# {"責務":{"load_initial_weights":"既存の成果物の重みを、微調整の出発点として読み込む（構造が合う時だけ）"},
+#  "処理":["config.json の構造（arch・次元・層・頭・文脈）が今の設定と一致するか確かめる","一致する時だけ model.pt を読む"],
+#  "引数":{"model":"読み込み先のモデル","model_dir":"既存の成果物のフォルダ","cfg":"今の設定","device":"置く場所"}}
+def load_initial_weights(model, model_dir, cfg, device):
+    with open(os.path.join(model_dir, "config.json"), encoding="utf-8") as f:
+        old = json.load(f)
+    if any(old.get(k) != cfg[k] for k in ("arch", "d_model", "n_layer", "n_head", "context")):
+        fail("既存のモデルと構造（arch・次元・層・頭・文脈）が違うため、微調整の出発点にできません")
+    state = torch.load(os.path.join(model_dir, "model.pt"), map_location=device, weights_only=True)
+    model.load_state_dict(state)
+
+
 # {"責務":{"train":"テキストから言語モデルを学習し、成果物のフォルダ（設定・重み・学習の記録）を作る"},
 #  "引数":{"req":"入力（dataset・out_dir と設定）"},"戻り値":{"result":"学習の結果（検証の損失と複雑さを含む）"}}
 def train(req):
@@ -261,6 +273,8 @@ def train(req):
         fail("検証データが短すぎます（valid_fraction を大きくするか、データを増やしてください）")
     train_tokens = train_tokens.to(device)
     model = make_model(cfg).to(device)
+    if req.get("init_model_dir") is not None:
+        load_initial_weights(model, need_str(req, "init_model_dir"), cfg, device)
     n_params = sum(p.numel() for p in model.parameters())
     emit("model", {"arch": cfg["arch"], "parameters": n_params, "device": str(device)})
     opt = torch.optim.AdamW(model.parameters(), lr=cfg["lr"], weight_decay=0.01)
