@@ -11,7 +11,8 @@
 ## 範囲
 
 - 含む: 文字（バイト）単位の語彙、Transformer（因果マスク付き）、LSTM、AdamW による学習、検証データでの評価、生成（温度・乱数の種）。
-- 含まない: BPE などの語彙の学習、LoRA、微調整、大規模な事前学習、GGUF などへの書き出し、評価の指標の拡張（トークン数）。これらは後の単位。
+- 重みの書き出し（`export`）: float32 の重みを safetensors 形式（ヘッダーの長さ・JSON のヘッダー・生データ）で書く。外部の読み込みは別の単位。
+- 含まない: BPE などの語彙の学習、LoRA、微調整、大規模な事前学習、GGUF への書き出し、評価の指標の拡張（トークン数）。これらは後の単位。
 
 ## 決めたこと
 
@@ -32,6 +33,7 @@
 | `train`（`model.language.train`） | `dataset`（テキストのパス）、`out_dir`、設定（`arch`・`d_model`・`n_layer`・`n_head`・`context`・`steps`・`batch_size`・`lr`・`seed`・`valid_fraction`・`log_every`・`device`・`checkpoint_every`・`resume`） | 検証の損失・perplexity・学習の記録 |
 | `generate`（`model.language.generate`） | `model_dir`、`prompt`、`max_new_tokens`、`temperature`、`seed`、`device` | `text`（プロンプトを含む全体）、`continuation` |
 | `evaluate`（`model.language.evaluate`） | `model_dir`、`dataset`、`device` | `loss`、`perplexity`、`bytes` |
+| `export`（`model.language.export`） | `model_dir`、`out_path`（書き出す `.safetensors` のパス） | `out_path`、`tensors`（テンソル数）、`parameters`、`bytes` |
 
 進捗は `progress` の Core イベントとして届く（学習の step と損失）。
 
@@ -48,7 +50,7 @@
 
 ## 試験
 
-- Go（`core/cmd/mods/train/main_test.go`）: Transformer と LSTM の学習と成果物、生成の続き、長い prompt（300KB）、入力の誤り（INVALID_INPUT・型の誤りを含む）、オブジェクトでない入力の拒否、Python が無い時の PYTHON_UNAVAILABLE、再開が一度の学習と一致すること、構造の違う再開の拒否、lr の違う再開の拒否、新規の学習で古い checkpoint.pt が消えること。学習の試験は PyTorch が無い環境では飛ばす（PYTHON_UNAVAILABLE の試験は飛ばさない）。
+- Go（`core/cmd/mods/train/main_test.go`）: Transformer と LSTM の学習と成果物、生成の続き、長い prompt（300KB）、入力の誤り（INVALID_INPUT・型の誤りを含む）、オブジェクトでない入力の拒否、Python が無い時の PYTHON_UNAVAILABLE、再開が一度の学習と一致すること、構造の違う再開の拒否、lr の違う再開の拒否、新規の学習で古い checkpoint.pt が消えること、safetensors の書き出し（ヘッダーの型・形・データの範囲と、結果の数）。学習の試験は PyTorch が無い環境では飛ばす（PYTHON_UNAVAILABLE の試験は飛ばさない）。
 - 手動: 小さなテキストで両方の構造を学習し、損失が下がること、生成と評価が通ることを確かめた（CPU）。
 
 ## 制限と残件

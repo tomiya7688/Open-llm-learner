@@ -11,7 +11,8 @@
   "provides": {
     "train": { "capability": "model.language.train", "title": "テキストから小さな言語モデルを学習する" },
     "generate": { "capability": "model.language.generate", "title": "学習した言語モデルで続きを書く" },
-    "evaluate": { "capability": "model.language.evaluate", "title": "学習した言語モデルを評価する" }
+    "evaluate": { "capability": "model.language.evaluate", "title": "学習した言語モデルを評価する" },
+    "export": { "capability": "model.language.export", "title": "学習した言語モデルの重みを safetensors で書き出す" }
   },
   "dependencies": []
 }

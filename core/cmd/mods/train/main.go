@@ -32,12 +32,13 @@ func main() {
 		"train":    handler("train"),
 		"generate": handler("generate"),
 		"evaluate": handler("evaluate"),
+		"export":   handler("export"),
 	})
 }
 
 // {"責務":{"handler":"動作名に対応する、MOD の処理を作る"},
 //
-//	"引数":{"op":"動作名（train・generate・evaluate）"},"戻り値":{"h":"MOD の処理"}}
+//	"引数":{"op":"動作名（train・generate・evaluate・export）"},"戻り値":{"h":"MOD の処理"}}
 func handler(op string) modsdk.Handler {
 	return func(ctx context.Context, input json.RawMessage) (json.RawMessage, error) {
 		return runTrainer(ctx, op, input)

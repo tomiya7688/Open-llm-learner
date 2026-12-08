@@ -1,7 +1,8 @@
 # 参照用学習MOD「official.train」の本体（PyTorch）。Go の MOD から `python3 -c` で呼ばれる。
-# 入力: 標準入力の JSON（"op" は train / generate / evaluate）。大きな入力（長い prompt など）を通すため argv は使わない。
+# 入力: 標準入力の JSON（"op" は train / generate / evaluate / export）。大きな入力（長い prompt など）を通すため argv は使わない。
 # 出力: 標準出力の "EVENT: " で始まる行は進捗、"RESULT: " で始まる行は最後の結果（JSON）。
 # 語彙は UTF-8 のバイト（0〜255）。設計: docs/design/first-language-model-training.md
+import array
 import json
 import math
 import os
@@ -385,7 +386,49 @@ def evaluate(req):
     return {"loss": loss, "perplexity": safe_exp(loss), "bytes": len(tokens), "device": str(device)}
 
 
-OPS = {"train": train, "generate": generate, "evaluate": evaluate}
+# {"責務":{"write_safetensors":"重みを safetensors 形式（ヘッダーの長さ・JSON のヘッダー・float32 の生データ）で書く"},
+#  "処理":["名前順に並べ、各テンソルの形と範囲をヘッダーに書く","ヘッダーは8バイト境界に空白で揃える","一時ファイルに書いてから置き換える"],
+#  "引数":{"path":"書き出し先","state":"テンソルの辞書（float32 のみ）"},"戻り値":{"bytes":"書いた大きさ"}}
+def write_safetensors(path, state):
+    header, blobs, offset = {"__metadata__": {"format": "pt", "producer": "open-llm-learner"}}, [], 0
+    for name in sorted(state):
+        t = state[name].detach().to("cpu").contiguous()
+        if t.dtype != torch.float32:
+            fail(f"書き出せない型です（float32 のみ）: {name}")
+        flat = t.reshape(-1).tolist()
+        raw = array.array("f", flat)
+        if sys.byteorder == "big":
+            raw.byteswap()  # safetensors はリトルエンディアン
+        data = raw.tobytes()
+        header[name] = {"dtype": "F32", "shape": list(t.shape), "data_offsets": [offset, offset + len(data)]}
+        blobs.append(data)
+        offset += len(data)
+    head = json.dumps(header, separators=(",", ":")).encode("utf-8")
+    head += b" " * (-len(head) % 8)  # 8 バイト境界に揃える（仕様どおり空白で埋める）
+    tmp = path + ".tmp"
+    with open(tmp, "wb") as f:
+        f.write(len(head).to_bytes(8, "little"))
+        f.write(head)
+        for data in blobs:
+            f.write(data)
+    os.replace(tmp, path)
+    return 8 + len(head) + offset
+
+
+# {"責務":{"export":"成果物の重みを、他の実行環境で読める safetensors 形式で書き出す"},
+#  "引数":{"req":"入力（model_dir・out_path）"},"戻り値":{"result":"書き出し先・テンソル数・パラメータ数・大きさ"}}
+def export(req):
+    model_dir, out_path = need_str(req, "model_dir"), need_str(req, "out_path")
+    state = torch.load(os.path.join(model_dir, "model.pt"), map_location="cpu", weights_only=True)
+    parent = os.path.dirname(os.path.abspath(out_path))
+    if not os.path.isdir(parent):
+        fail("書き出し先のフォルダがありません")
+    size = write_safetensors(out_path, state)
+    return {"out_path": out_path, "tensors": len(state),
+            "parameters": sum(t.numel() for t in state.values()), "bytes": size}
+
+
+OPS = {"train": train, "generate": generate, "evaluate": evaluate, "export": export}
 
 
 # {"責務":{"main":"入力の JSON を読み、op の処理を行い、結果を RESULT 行で出す"},
@@ -397,7 +440,7 @@ def main():
             fail("入力は JSON のオブジェクトで渡してください")
         op = req.get("op")
         if op not in OPS:
-            fail("op は train、generate、evaluate のどれかにしてください")
+            fail("op は train、generate、evaluate、export のどれかにしてください")
         result = OPS[op](req)
     except Exception as exc:  # 誤りは利用者へ分かる形で返す（Go の MOD が CodedError にする）
         print(f"{type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
