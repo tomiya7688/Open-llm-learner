@@ -5,3 +5,5 @@ U19	11	500	単位の証跡を残す: unit_eval.sh の結果と unit_gate.sh の�
 U30	14	200	学習MODの試験の重複を整理する（小さな学習設定を共通の関数にまとめ、試験の本体を短くする）	docs/design/first-language-model-training.md
 U35	15	150	学習MODの試験で重複している小さなコーパスの作成を共通の補助にまとめる（writeCorpus の使い方を揃える）	docs/design/first-language-model-training.md
 U41	18	200	量のゲートの証跡に候補の合計と見積もりの差を残し、次の見積もりの参考にする（unit_gate.sh の record）	.claude/skills/unit-delivery/SKILL.md
+U44	19	300	unit_eval.sh の項目を揃える（量のゲート・変更量・候補表の検査の試験を、評価の表に加える）	.claude/skills/unit-delivery/SKILL.md
+U45	20	150	学習MODの設計書の試験の一覧を、実際の試験名と対応させる（どの試験がどの仕様を確かめるかを表で示す）	docs/design/first-language-model-training.md
