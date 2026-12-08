@@ -26,8 +26,10 @@ if [ "${MEASURED}" -ge "$MIN" ]; then
   echo "判定: 報告してよい（量が下限を超えました）"
   exit 0
 fi
-if [ "${BACKLOG_TOTAL:-0}" -lt "$TARGET" ]; then
-  echo "判定: 候補が足りません。UNIT_BACKLOG.tsv に既存部分の改良や試験の拡充を、見積もり合計が目安を超えるまで追加してから続けてください。"
+# 足りない分（目安 − 実測）を候補で埋められるかを見る（完了した候補は減るので、残りの分だけを求める）
+NEED=$((TARGET - MEASURED))
+if [ "${BACKLOG_TOTAL:-0}" -lt "$NEED" ]; then
+  echo "判定: 候補が足りません（残り ${NEED} 行に対して候補が ${BACKLOG_TOTAL:-0} 行）。UNIT_BACKLOG.tsv に既存部分の改良や試験の拡充を追加してから続けてください。"
   exit 3
 fi
 echo "判定: まだ足りません。次の候補を同じ単位に入れて続けてください（報告はしない）。"
