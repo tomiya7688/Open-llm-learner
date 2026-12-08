@@ -115,4 +115,5 @@
 
 - GPU での動作は、この環境（GPU なし）では確かめていない。`tools/setup_train_env.sh` が GPU の有無で版を選ぶ。
 - 語彙はバイトのため、系列は文字より長くなる。大きなモデルや長い文脈には向かない。
-- 公式の Model Recipe や Dataset Contract との接続は後の単位（この単位では、設定を直接渡す）。
+- Model Recipe との接続は最小限にとどめた。学習の入力に `recipe`（`id` と `settings`）を渡すと、`settings` の値を既定として使い、要求に書いた値が優先する。`settings` の未知のキーと、`id` の無い形は INVALID_INPUT になる。公式カタログとの照合と、成果物への Recipe の記録は後の単位。
+- Dataset Contract の全体（Mapping・Preflight・Split）は Dataset MOD の単位であり、ここでは学習の入り口の検査だけを行う。

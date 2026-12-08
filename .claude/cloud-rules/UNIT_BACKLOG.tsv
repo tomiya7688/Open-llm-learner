@@ -1,4 +1,4 @@
-U04	4	1200	Model Recipe に接続し、学習の設定を Recipe から受け取る	docs/design/first-language-model-training.md
+U04	4	900	Recipe を公式カタログと照合し（id・版の確認）、学習の成果物（config.json・train_log.json）に Recipe の id を記録する	docs/design/first-language-model-training.md
 U06	6	800	学習手法を MOD で差し替えられる境界（学習の手順を別 MOD に分ける契約）を設計書に書き、最小の実装を足す	docs/design/first-language-model-training.md
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U19	11	500	単位の証跡を残す: unit_eval.sh の結果と unit_gate.sh の判定を、単位の基点ごとに .git/unit 配下へ保存する	.claude/skills/unit-delivery/SKILL.md

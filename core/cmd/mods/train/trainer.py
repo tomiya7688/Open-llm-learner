@@ -79,9 +79,30 @@ def need_str(req, key):
     return value
 
 
-# {"責務":{"settings":"入力の値を既定値と合わせ、型と範囲を検査する"},
-#  "引数":{"req":"入力の JSON（辞書）"},"戻り値":{"cfg":"検査済みの設定（辞書）"}}
+# {"責務":{"merge_recipe":"Model Recipe の設定（settings）を、要求の値より下の既定として合わせる"},
+#  "処理":["recipe が無ければ要求をそのまま返す","recipe は id（空でない文字列）と settings（辞書）を持つことを確かめる","settings の未知のキーは入力の誤りにする","要求に書いた値が recipe の値より優先する"],
+#  "引数":{"req":"入力（辞書）"},"戻り値":{"merged":"合わせた入力（辞書）"},"エラー":{"InputError":"recipe の形が違う時・未知のキーがある時"}}
+def merge_recipe(req):
+    if "recipe" not in req:
+        return req
+    recipe = req["recipe"]
+    if not isinstance(recipe, dict) or not isinstance(recipe.get("id"), str) or not recipe["id"].strip():
+        fail("recipe は id（空でない文字列）と settings（辞書）を持つ辞書にしてください")
+    part = recipe.get("settings", {})
+    if not isinstance(part, dict):
+        fail("recipe.settings は辞書にしてください")
+    unknown = sorted(k for k in part if k not in DEFAULTS)
+    if unknown:
+        fail("recipe.settings に未知のキーがあります: " + ", ".join(unknown))
+    rest = {k: v for k, v in req.items() if k != "recipe"}
+    return {**part, **rest}
+
+
+# {"責務":{"settings":"要求と Recipe から、学習の設定を作って検査する"},
+#  "処理":["Recipe の設定を合わせる","既定の値で埋め、要求の値で上書きする","各値の範囲を検査する"],
+#  "引数":{"req":"入力（辞書）"},"戻り値":{"cfg":"検査済みの設定（辞書）"},"エラー":{"InputError":"設定の値が範囲外の時"}}
 def settings(req):
+    req = merge_recipe(req)
     cfg = dict(DEFAULTS)
     for key in DEFAULTS:
         if key in req:
