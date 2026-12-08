@@ -34,6 +34,9 @@ if failures:
     sys.exit(1)
 PY
 
+echo "== 作業候補表の検査"
+python3 tools/cloud/check_backlog.py
+
 echo "== 文書とリンクの検査"
 python3 tools/check_docs.py
 find docs -name '*.md' -print0 | xargs -0 python3 tools/check_links.py tools/strata_adapter/README.md

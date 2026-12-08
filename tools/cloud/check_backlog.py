@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+# 作業候補表（UNIT_BACKLOG.tsv）の形を検査する。列の数・id の重複・順番と見積もりの数字・設計書の実在を確かめる。
+# {"責務":{"main":"候補表の各行が、単位の選び方（pick_units.py）と量のゲートで使える形かを確かめる"},
+#  "処理":["空行と # の行を飛ばす","列を id・順番・見積もり・作業・設計書の五つに分けて検査する","問題を全て表示し、一つでもあれば非ゼロで終わる"],
+#  "引数":{"path":"候補表（既定 .claude/cloud-rules/UNIT_BACKLOG.tsv）"},"戻り値":"終了コード（0 は問題なし、1 は問題あり）"}
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+DEFAULT = ROOT / ".claude/cloud-rules/UNIT_BACKLOG.tsv"
+
+
+def check(path):
+    # {"責務":{"check":"候補表を読み、見つかった問題を文字列のリストにして返す"},
+    #  "処理":["行ごとに列を分けて確かめる","id の重複と設計書の実在を確かめる"],
+    #  "引数":{"path":"候補表のパス"},"戻り値":"問題の文字列のリスト"}
+    problems = []
+    seen = set()
+    for number, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), start=1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        cols = line.split("\t")
+        if len(cols) != 5:
+            problems.append(f"{number}行目: 列が 5 つではありません（{len(cols)} 列）")
+            continue
+        uid, order, lines, title, doc = cols
+        if uid in seen:
+            problems.append(f"{number}行目: id が重複しています: {uid}")
+        seen.add(uid)
+        if not order.isdigit():
+            problems.append(f"{number}行目: 順番が数字ではありません: {order}")
+        if not lines.isdigit() or int(lines) <= 0:
+            problems.append(f"{number}行目: 見積もりが正の数字ではありません: {lines}")
+        if not title.strip():
+            problems.append(f"{number}行目: 作業の説明が空です")
+        if not (ROOT / doc).exists():
+            problems.append(f"{number}行目: 設計書が見つかりません: {doc}")
+    return problems
+
+
+def main():
+    # {"責務":{"main":"候補表を検査し、結果を表示して終了コードを返す"},
+    #  "処理":["引数の候補表（無ければ既定）を検査する","問題があれば一行ずつ表示して 1 で終わる"],
+    #  "引数":[],"戻り値":[],"副作用":{"stdout":"検査の結果"}}
+    path = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT
+    problems = check(path)
+    if problems:
+        print("\n".join(problems))
+        return 1
+    print(f"候補表の検査: 問題なし（{path.name}）")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

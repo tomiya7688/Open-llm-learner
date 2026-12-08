@@ -51,6 +51,7 @@
 | Model Recipe | 学習・構造の雛形の定義 | [Model Recipe](design/model-recipes.md) | 設計中 | 2026-12-04 |
 | Recipe推薦 | Taskや予算からRecipeを提案する方法 | [Recipe Recommendation](design/recipe-recommendation.md) | 設計中 | 2026-12-04 |
 | 最初の言語モデル学習 | テキストから小さな Transformer・LSTM を学習する経路 | [最初の言語モデル学習](design/first-language-model-training.md) | 実装済み | 2026-12-06 |
+| クラウドの作業単位 | 「次」1回の流れと、量のゲート・候補表・評価・停止フックの仕組み | [クラウドの作業単位](design/cloud-unit-workflow.md) | 実装済み | 2026-12-08 |
 | 公式Recipe | 公式に用意するRecipeの一覧 | [Official Model Recipe Catalog](design/official-recipe-catalog.md) | 設計中 | 2026-12-04 |
 | 非Transformer | Transformer以外のRecipe | [非Transformer Model Recipe](design/non-transformer-recipes.md) | 設計中 | 2026-12-04 |
 | Preset・テンプレート | 初期設定の雛形 | [Model Preset / Template](design/presets-and-templates.md) | 設計中 | 2026-12-04 |
