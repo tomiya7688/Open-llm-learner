@@ -18,8 +18,11 @@ VOCAB = 256
 # 種の上限。JSON の数を Go（float64）で正確に受け取れる範囲に収める
 MAX_SEED = 2**53 - 1
 ARCHES = ("transformer", "lstm")
+# 学習手法（最適化の方法）。adamw は既定、sgd は運動量つきの確率的勾配降下
+METHODS = ("adamw", "sgd")
 DEFAULTS = {
     "arch": "transformer",
+    "method": "adamw",
     "d_model": 64,
     "n_layer": 2,
     "n_head": 4,
@@ -109,6 +112,8 @@ def settings(req):
             cfg[key] = req[key]
     if cfg["arch"] not in ARCHES:
         fail("arch は transformer か lstm を指定してください")
+    if cfg["method"] not in METHODS:
+        fail("method は adamw か sgd を指定してください")
     for key in ("d_model", "n_layer", "n_head", "context", "steps", "batch_size", "log_every"):
         if not is_int(cfg[key]) or cfg[key] < 1:
             fail(f"{key} は 1 以上の整数で指定してください")
@@ -261,12 +266,24 @@ def evaluate_loss_counted(model, tokens, ctx, size, device):
     return total / count, count
 
 
+# {"責務":{"make_optimizer":"学習手法（method）の名前から、最適化の道具を作る。手法を差し替える境界はここだけにする"},
+#  "処理":["adamw は重み減衰 0.01 の AdamW を作る","sgd は運動量 0.9 の SGD を作る","知らない名前は INVALID_INPUT にする"],
+#  "引数":{"params":"学習するパラメータの列","cfg":"設定（method と lr を使う）"},"戻り値":{"opt":"オプティマイザ"},
+#  "エラー":"method が adamw・sgd 以外なら INVALID_INPUT"}
+def make_optimizer(params, cfg):
+    if cfg["method"] == "adamw":
+        return torch.optim.AdamW(params, lr=cfg["lr"], weight_decay=0.01)
+    if cfg["method"] == "sgd":
+        return torch.optim.SGD(params, lr=cfg["lr"], momentum=0.9)
+    fail("method は adamw か sgd を指定してください")
+
+
 # {"責務":{"arch_signature":"チェックポイントが同じ学習の途中のものか確かめる為の、構造と学習条件の要約を作る"},
 #  "処理":["構造（arch・次元・層・頭・文脈）と、結果を変える学習条件（seed・lr・batch_size）・データの大きさを入れる",
 #    "steps は入れない（途中で延ばして再開できるようにする）"],
 #  "引数":{"cfg":"設定","train_bytes":"学習データの大きさ"},"戻り値":{"sig":"要約（辞書）"}}
 def arch_signature(cfg, train_bytes):
-    return {"arch": cfg["arch"], "d_model": cfg["d_model"], "n_layer": cfg["n_layer"],
+    return {"arch": cfg["arch"], "method": cfg["method"], "d_model": cfg["d_model"], "n_layer": cfg["n_layer"],
             "n_head": cfg["n_head"], "context": cfg["context"], "seed": cfg["seed"], "lr": cfg["lr"],
             "lora_rank": cfg["lora_rank"],
             "batch_size": cfg["batch_size"], "train_bytes": train_bytes}
@@ -417,7 +434,7 @@ def train(req):
     n_params = sum(p.numel() for p in model.parameters())
     trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
     emit("model", {"arch": cfg["arch"], "parameters": n_params, "device": str(device)})
-    opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=cfg["lr"], weight_decay=0.01)
+    opt = make_optimizer([p for p in model.parameters() if p.requires_grad], cfg)
     curve = []
     start = 1
     os.makedirs(out_dir, exist_ok=True)

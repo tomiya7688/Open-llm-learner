@@ -117,7 +117,8 @@
 学習の手順（データの窓・損失・保存・再開・進捗）は共通にし、最適化の手法だけを名前で差し替えられるようにする。
 
 - 入力の `method` で手法を選ぶ。既定は `adamw`（これまでどおり）。もう一つは `sgd`（運動量 0.9 の確率的勾配降下）。
-- 境界は Python の `make_optimizer(params, cfg)` の一か所にする。手法の名前から作る関数を一覧に持ち、一覧に無い名前は INVALID_INPUT にする。
+- 境界は Python の `make_optimizer(params, cfg)` の一か所にする。`adamw` と `sgd` の二つを作り、それ以外の名前は `settings` の検査で INVALID_INPUT にする（`make_optimizer` でも同じ誤りを返す）。
+- 試験: `TestSGDTrainsAndIsFinite`（sgd で学習が有限の損失で終わる）、`TestUnknownMethodIsInvalid`（未知の名前は INVALID_INPUT）、`TestResumeRejectsOtherMethod`（手法の違う再開は INVALID_INPUT）。
 - 手法は `arch_signature` に入れる。途中の状態（`checkpoint.pt`）と手法が違う再開は、学習条件の違いとして INVALID_INPUT で止める。
 - MOD（Go）は手法の名前を素通しする。手法の意味は Python 側にだけ持つ。
 
