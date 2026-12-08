@@ -3,7 +3,4 @@ U06	6	800	学習手法を MOD で差し替えられる境界（学習の手順�
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U19	11	500	単位の証跡を残す: unit_eval.sh の結果と unit_gate.sh の判定を、単位の基点ごとに .git/unit 配下へ保存する	.claude/skills/unit-delivery/SKILL.md
 U30	14	200	学習MODの試験の重複を整理する（小さな学習設定を共通の関数にまとめ、試験の本体を短くする）	docs/design/first-language-model-training.md
-U31	14	300	学習MODの生成の境界試験を足す（max_new_tokens 0、温度 0 の再現、空の prompt）	docs/design/first-language-model-training.md
-U32	15	300	学習MODの評価の境界試験を足す（空のデータ、存在しないパス、成果物の無い評価）	docs/design/first-language-model-training.md
-U34	15	300	学習MODの出力の整合の試験を足す（evaluate の bytes と predicted_tokens の関係、generate の温度 0 の再現）	docs/design/first-language-model-training.md
 U35	15	150	学習MODの試験で重複している小さなコーパスの作成を共通の補助にまとめる（writeCorpus の使い方を揃える）	docs/design/first-language-model-training.md

@@ -131,6 +131,9 @@ def pick_device(name):
 # {"責務":{"load_tokens":"テキストのファイルを読み、バイト列を語彙の番号の列にする"},
 #  "引数":{"path":"UTF-8 のテキストファイル"},"戻り値":{"tokens":"語彙の番号（long）の1次元テンソル"}}
 def load_tokens(path):
+    # 無いファイルは利用者が直せる入力の誤りなので、PyTorch の例外（TRAIN_FAILED）にせず入力の誤りとして返す
+    if not os.path.isfile(path):
+        fail(f"データのファイルが見つかりません: {path}")
     with open(path, "rb") as f:
         raw = f.read()
     if not raw:
