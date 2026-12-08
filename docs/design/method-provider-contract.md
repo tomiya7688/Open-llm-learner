@@ -1,4 +1,11 @@
 # Method Provider Contract
+> 目的: Method Provider の共通契約を定める設計書。Task を Transformer や LLM に固定せず、Model Builder が手法を比較できるようにする。
+> 状態: 草案
+> 最終確認日: 2026-12-08
+
+## 要約
+
+Method Provider の共通契約を定める設計書。Task を Transformer や LLM に固定せず、Model Builder が手法を比較できるようにする。草案のため、内容は今後の設計で変わりうる。
 
 Status: **draft**
 

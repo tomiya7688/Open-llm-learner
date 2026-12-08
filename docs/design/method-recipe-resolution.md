@@ -1,4 +1,11 @@
 # Method / Recipe Resolution
+> 目的: Recommendation の結果を、Project から再現できる Resolved Decision として保存する解決の流れを定める設計書。
+> 状態: 草案
+> 最終確認日: 2026-12-08
+
+## 要約
+
+Recommendation の結果を、Project から再現できる Resolved Decision として保存する解決の流れを定める設計書。草案のため、内容は今後の設計で変わりうる。
 
 Status: **draft**
 

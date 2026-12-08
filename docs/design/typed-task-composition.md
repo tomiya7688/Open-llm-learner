@@ -1,4 +1,11 @@
 # Typed Task Composition
+> 目的: 「〇〇し、〇〇する」の Step を、型の検証できる Composition として扱う設計書。各 Task が named ports を持つ。
+> 状態: 草案
+> 最終確認日: 2026-12-08
+
+## 要約
+
+「〇〇し、〇〇する」の Step を、型の検証できる Composition として扱う設計書。各 Task が named ports を持つ。草案のため、内容は今後の設計で変わりうる。
 
 Status: **draft**
 

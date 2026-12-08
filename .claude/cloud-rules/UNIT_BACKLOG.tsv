@@ -1,7 +1,7 @@
-# id	順番	見積もり行数	作業（目標と設計書）	設計書
-U02	2	900	書き出した safetensors を Go 側の純粋な読み取りで検証する試験を足す（外部形式の互換確認）	docs/design/first-language-model-training.md
 U03	3	1500	Dataset Contract に接続し、学習の入力をデータ契約から受け取る（設計書の残件を解く）	docs/design/first-language-model-training.md
 U04	4	1200	Model Recipe に接続し、学習の設定を Recipe から受け取る	docs/design/first-language-model-training.md
+U09	4	600	学習 MOD の誤りの試験を拡充する（境界値・型違い・空のデータ・大きすぎる入力）	docs/design/first-language-model-training.md
 U05	5	1500	LoRA による軽い微調整を足す（重みを固定し、低ランクの行列だけを学習する）	docs/design/first-language-model-training.md
+U10	5	900	評価の指標にトークン数を足す（MOD 契約の出力に tokens を加える。設計書の残件）	docs/design/first-language-model-training.md
 U06	6	800	学習手法を MOD で差し替えられる境界（学習の手順を別 MOD に分ける契約）を設計書に書き、最小の実装を足す	docs/design/first-language-model-training.md
-U08	8	500	check_docs.py の既存の要約警告（3文書）を、各設計書の要約を補って解消する	docs/README.md
+# id	順番	見積もり行数	作業（目標と設計書）	設計書
