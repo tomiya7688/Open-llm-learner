@@ -37,6 +37,31 @@
 
 進捗は `progress` の Core イベントとして届く（学習の step と損失）。
 
+## 使い方（入出力の例）
+
+学習MODへは、標準入力に JSON を渡す形で動作を呼ぶ。動作は `train`・`generate`・`evaluate`・`export` の四つ。
+
+例（学習）:
+
+```json
+{"dataset": "corpus.txt", "out_dir": "model", "arch": "transformer", "d_model": 64, "n_layer": 2,
+ "n_head": 4, "context": 64, "steps": 200, "batch_size": 16, "lr": 0.003, "seed": 0, "device": "auto"}
+```
+
+例（微調整と LoRA）: 上の入力に `"init_model_dir": "model"`（構造を揃える）と `"lora_rank": 8` を足す。新しい出力先（`out_dir`）を指定する。
+
+例（生成）: `{"model_dir": "model", "prompt": "the ", "max_new_tokens": 80, "temperature": 0.8, "seed": 1}`
+
+例（書き出し）: `{"model_dir": "model", "out_path": "model/model.safetensors"}`
+
+誤りの符号:
+
+| 符号 | 意味 | 利用者の直し方 |
+| --- | --- | --- |
+| INVALID_INPUT | 入力・成果物の誤り（型、範囲、構造の不一致、データが短い、契約の型違い） | メッセージのとおりに入力を直す |
+| PYTHON_UNAVAILABLE | Python か PyTorch が無い | `tools/setup_train_env.sh` で PyTorch を入れる |
+| TRAIN_FAILED | 学習中の失敗（損失が有限でない、想定外の例外） | lr を下げる、データを確かめる |
+
 ## 成果物のフォルダ
 
 - `config.json`: 形式（`open-llm-learner.language-model` 版 1）、語彙（`byte`・256）、設定。

@@ -4,6 +4,5 @@ U06	6	800	学習手法を MOD で差し替えられる境界（学習の手順�
 U12	7	900	LSTM 側の再開と微調整の試験を、Transformer と同じ粒度に揃える（チェックポイント・構造の拒否・再開の一致）	docs/design/first-language-model-training.md
 U14	8	700	unit_eval.sh の表示と検査を改良する: 各項目の時間を記録し、失敗の行を先頭へ出す（証跡の読みやすさ）	.claude/skills/unit-delivery/SKILL.md
 U16	10	300	量のゲートと停止フックの試験を足す（unit_stop.py の継続・終了の判定、unit_gate.sh の exit 0/2/3）	.claude/skills/unit-delivery/SKILL.md
-U17	10	400	学習 MOD の使い方の手順書を作る（train・generate・evaluate・export の入出力と誤りの符号）	docs/design/first-language-model-training.md
 U18	11	250	pick_units.py の試験を足す（候補が足りない時の exit 2、TSV の列の検査）	.claude/cloud-rules/UNIT_BACKLOG.tsv
 U19	11	500	単位の証跡を残す: unit_eval.sh の結果と unit_gate.sh の判定を、単位の基点ごとに .git/unit 配下へ保存する	.claude/skills/unit-delivery/SKILL.md
