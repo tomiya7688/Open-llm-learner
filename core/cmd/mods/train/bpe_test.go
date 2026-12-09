@@ -161,3 +161,42 @@ func TestBPEImpossibleMergesIsInvalid(t *testing.T) {
 	_, err := runTrainer(context.Background(), "train", in)
 	requireCode(t, err, "INVALID_INPUT")
 }
+
+// {"責務":{"TestBPEMissingTokenizerIsInvalid":"統合の規則を持つ成果物から tokenizer.json が消えていたら、生成が INVALID_INPUT で止まることを確かめる"}}
+func TestBPEMissingTokenizerIsInvalid(t *testing.T) {
+	requireTorch(t)
+	dir := trainBPE(t, writeCorpus(t), 8)
+	if err := os.Remove(filepath.Join(dir, "tokenizer.json")); err != nil {
+		t.Fatal(err)
+	}
+	gen, _ := json.Marshal(map[string]any{"model_dir": dir, "prompt": "the", "max_new_tokens": 2,
+		"temperature": 0, "device": "cpu"})
+	_, err := runTrainer(context.Background(), "generate", gen)
+	requireCode(t, err, "INVALID_INPUT")
+}
+
+// {"責務":{"TestBPETokenizerCountMustMatch":"tokenizer.json の統合の数が config.json と違う成果物は、評価が INVALID_INPUT で止まることを確かめる"}}
+func TestBPETokenizerCountMustMatch(t *testing.T) {
+	requireTorch(t)
+	data := writeCorpus(t)
+	dir := trainBPE(t, data, 8)
+	// 統合の規則を一つ減らし、config.json（8）と食い違わせる
+	tokPath := filepath.Join(dir, "tokenizer.json")
+	raw, err := os.ReadFile(tokPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tok map[string]any
+	if err := json.Unmarshal(raw, &tok); err != nil {
+		t.Fatal(err)
+	}
+	merges := tok["merges"].([]any)
+	tok["merges"] = merges[:len(merges)-1]
+	edited, _ := json.Marshal(tok)
+	if err := os.WriteFile(tokPath, edited, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	in, _ := json.Marshal(map[string]any{"model_dir": dir, "dataset": data, "device": "cpu"})
+	_, err = runTrainer(context.Background(), "evaluate", in)
+	requireCode(t, err, "INVALID_INPUT")
+}
