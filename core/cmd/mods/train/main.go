@@ -42,6 +42,7 @@ func main() {
 		"task_check":             handler("task_check"),
 		"judgment_predict":       handler("judgment_predict"),
 		"judgment_train":         handler("judgment_train"),
+		"eval_table":             handler("eval_table"),
 		"judgment_report":        handler("judgment_report"),
 		"img2txt_train":          handler("img2txt_train"),
 		"img2txt_evaluate":       handler("img2txt_evaluate"),

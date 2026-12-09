@@ -1,0 +1,59 @@
+# 評価の表: 同じテキストのデータで複数の成果物（n-gram と神経の言語モデル）を評価し、困惑度の低い順に並べる。
+# {"責務":{"evaltable":"成果物の種類を見分け、同じデータで困惑度を測り、表（困惑度の昇順）にまとめる"},
+#  "処理":["成果物のフォルダから種類（ngram・neural）を決める","種類ごとの評価を呼ぶ","困惑度の昇順に並べて表を返す"],
+#  "引数":[],"戻り値":[],"副作用":{"ファイル":"読むだけ"}}
+import json
+import math
+import os
+
+
+# {"責務":{"kind_of":"成果物のフォルダが n-gram か神経の言語モデルかを、置かれたファイルで見分ける"},
+#  "引数":{"model_dir":"成果物のフォルダ"},"戻り値":{"kind":"ngram か neural"},
+#  "エラー":"どちらにも当たらない時は ValueError"}
+def kind_of(model_dir):
+    if os.path.exists(os.path.join(model_dir, "ngram.json")):
+        return "ngram"
+    cfg_path = os.path.join(model_dir, "config.json")
+    if os.path.exists(cfg_path):
+        with open(cfg_path, encoding="utf-8") as f:
+            cfg = json.load(f)
+        if cfg.get("arch") in ("transformer", "lstm", "gru", "llama"):
+            return "neural"
+    raise ValueError(f"言語モデルの成果物ではありません: {model_dir}")
+
+
+# {"責務":{"build_table":"評価の結果の一覧を困惑度の昇順の表にする（同じ困惑度なら model_dir の順）"},
+#  "引数":{"rows":"{model_dir, kind, perplexity, bytes} の一覧"},"戻り値":{"rows":"並べ替えた一覧","best":"最も低い困惑度の model_dir"},
+#  "エラー":"空の一覧は ValueError"}
+def build_table(rows):
+    if not rows:
+        raise ValueError("評価する成果物が一つもありません")
+    ordered = sorted(rows, key=lambda r: (r["perplexity"], r["model_dir"]))
+    return {"rows": ordered, "best": ordered[0]["model_dir"]}
+
+
+# {"責務":{"evaluate_all":"同じテキストのデータで、各成果物の困惑度を測って表にまとめる（op: eval_table）"},
+#  "処理":["データの存在を確かめる","成果物ごとに種類を見分けて評価する（n-gram は ngram_evaluate、神経は evaluate と同じ規則）","表にまとめる"],
+#  "引数":{"req":"dataset（生のテキストのファイル）と model_dirs（1 件以上の成果物のフォルダ）"},
+#  "戻り値":{"rows":"困惑度の昇順の表","best":"最も低い困惑度の成果物"},
+#  "エラー":"データ・成果物の誤りや評価の失敗は ValueError"}
+def evaluate_all(req, ngram_evaluate, neural_evaluate):
+    dataset = req.get("dataset")
+    model_dirs = req.get("model_dirs")
+    if not isinstance(dataset, str) or not os.path.isfile(dataset):
+        raise ValueError("dataset は存在するファイルのパスにしてください")
+    if not isinstance(model_dirs, list) or not model_dirs or not all(isinstance(m, str) for m in model_dirs):
+        raise ValueError("model_dirs は 1 件以上のフォルダのパスの配列にしてください")
+    rows = []
+    for md in model_dirs:
+        kind = kind_of(md)
+        if kind == "ngram":
+            res = ngram_evaluate({"model_dir": md, "dataset": dataset})
+            ppl, n = res["perplexity"], res["bytes"]
+        else:
+            res = neural_evaluate({"model_dir": md, "dataset": dataset, "device": req.get("device", "auto")})
+            ppl, n = res["perplexity"], res["bytes"]
+        if not math.isfinite(ppl):
+            raise ValueError(f"困惑度が有限ではありません: {md}")
+        rows.append({"model_dir": md, "kind": kind, "perplexity": ppl, "bytes": n})
+    return build_table(rows)

@@ -167,3 +167,9 @@
 - Model Recipe との接続は最小限にとどめた。学習の入力に `recipe`（`id` と `settings`）を渡すと、`settings` の値を既定として使い、要求に書いた値が優先する。`settings` の未知のキーと、`id` の無い形は INVALID_INPUT になる。公式カタログとの照合は、言語モデルの id を次のとおり定めて行う（`official-recipe-catalog.md` の「言語モデルの id」）: `small-decoder-generator`（版 1・transformer）と `rnn-gru-lstm`（版 1・lstm）。カタログの id で arch が食い違えば INVALID_INPUT。カタログに無い id は照合せず、版は null になる。
   成果物（`config.json`・`train_log.json`）には使った Recipe の `recipe_id` を残す。利用者が直接の要求で `recipe_id` を書いても記録は変わらない。公式カタログ（`official-recipe-catalog.md`）との照合は、`catalog_match` で行い、成果物の `recipe_catalog`（id と版）に残す。
 - Dataset Contract の全体（Mapping・Preflight・Split）は Dataset MOD の単位であり、ここでは学習の入り口の検査だけを行う。
+
+## 評価の表（eval_table）
+
+- 実装済み: `eval_table` は、同じ生のテキストのデータで複数の成果物（n-gram と神経の言語モデル）を評価し、困惑度の低い順の表と最良の成果物を返します。種類は成果物のファイル（`ngram.json` か、`arch` を持つ `config.json`）で見分けます。
+- 限界: 入力は生のテキストに限ります。画像と説明文（img2txt）や、ラベル付きの判断データは、それぞれの評価（`img2txt_evaluate`・`judgment_report`）を使います。
+- 試験: `test_evaltable.py`（実際の GRU と n-gram を並べる試験を含む）。
