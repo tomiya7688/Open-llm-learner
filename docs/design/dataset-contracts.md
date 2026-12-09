@@ -116,4 +116,5 @@ Task/Recipe側は対応Contract Versionを宣言できます。
 - 分割の境界値: `test_split_edges.py`（5 件）で、学習と検証・検証と評価の重なり、件数は重複を含み重なりは一つにまとめること、空白だけの行、空のファイルを確かめる。
 - 分割（Split、§5）: `split_check`（`split_check.py`）が train・validation（省略可）・test の件数と、分割どうしの重なりを数える。train と test、validation と test、train と validation の重なりは阻害する誤りにする。試験は `test_split_check.py` の 4 件と Go の `TestSplitCheckOverGo`。
 - 構造化 Target: `target_json_check`（`target_json.py`）が JSONL の各行の `target` を検査する。`target` は JSON オブジェクト（文字列で包まれていれば読み直す）で、`required_keys` の欠けと `types`（string・number・boolean・array・object）の違いを、行番号つきで阻害する誤りにする。number は bool を含まない。試験は `test_target_json.py` の 6 件と Go の `TestTargetJsonOverGo`。
-- 未実装: 画像・複数列の Contract。Dataset MOD の範囲で行う。
+- 複数列の Contract: `contract_check`（`contract_columns.py`）が JSONL の各行を、Contract の `inputs` と `targets` の列に照らす。列の欠けと型の違い（string・number・boolean・array・object。number は bool を含まない）を、行番号つきで阻害する誤りにする。Contract の形が不正なら INVALID_INPUT。試験は `test_contract_columns.py` の 5 件と Go の `TestContractCheckOverGo`。
+- 未実装: 画像付きデータの Contract（U111）。

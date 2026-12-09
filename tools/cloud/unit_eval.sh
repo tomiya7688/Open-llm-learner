@@ -91,6 +91,7 @@ run_item "データの分割の境界値の試験" python3 core/cmd/mods/train/t
 run_item "判断とN-gramの境界値の試験" python3 core/cmd/mods/train/test_recipe_edges.py
 run_item "評価の表の境界値の試験" python3 core/cmd/mods/train/test_evaltable_edges.py
 run_item "学習の再開と LoRA の試験" python3 core/cmd/mods/train/test_resume_lora.py
+run_item "複数列の Contract の試験" python3 core/cmd/mods/train/test_contract_columns.py
 run_item "画像付きデータの事前検査の試験" python3 core/cmd/mods/train/test_image_preflight.py
 run_item "データの分割の検査の試験" python3 core/cmd/mods/train/test_split_check.py
 run_item "Runtime 契約の宣言の試験" python3 core/cmd/mods/train/test_contract.py

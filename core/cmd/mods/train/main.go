@@ -64,6 +64,7 @@ func main() {
 		"image_preflight":             handler("image_preflight"),
 		"split_check":                 handler("split_check"),
 		"target_json_check":           handler("target_json_check"),
+		"contract_check":              handler("contract_check"),
 		"txt2img_request":             handler("txt2img_request"),
 		"txt2img_save":                handler("txt2img_save"),
 		"judgment_evaluate":           handler("judgment_evaluate"),

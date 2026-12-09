@@ -15,6 +15,7 @@ import crf
 import agent
 import preflight
 import target_json
+import contract_columns
 import image_preflight
 import split_check
 import txt2img
@@ -1636,6 +1637,7 @@ OPS = {
     "image_preflight": image_preflight.image_preflight,
     "split_check": split_check.split_check,
     "target_json_check": target_json.target_json_check,
+    "contract_check": contract_columns.contract_check,
     "runtime_contract": runtime_contract_op,
     "ngram_train": ngram.ngram_train,
     "ngram_generate": ngram.ngram_generate,
