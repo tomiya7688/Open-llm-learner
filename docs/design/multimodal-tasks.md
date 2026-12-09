@@ -70,3 +70,10 @@ Status: **draft**
 - Go の入口: `TestTaskCheckRejectsImageOnTextRuntimeOverGo` で、画像入力の Task を文章の Runtime（linear-text）に結ぶと拒否され、文章→ラベルは通ることを確かめます。
 
 - 判断の評価の Go 入口: `judgment_entry_test.go`（`TestJudgmentEvaluateOverGo`）で、学習した成果物の `judgment_evaluate` が正解率と行数を返すことを確かめる。
+
+## 画像生成の配信（U150・実装済み）
+
+- 実装: `serve_image.py`。`POST /image` の要求（`prompt`・`temperature`・`seed`）を `txt2img_generate` で検査し、生成した画素を行ごとの NDJSON で返します。最初の行は `{"height", "width"}`、続けて `{"row": 番号, "pixels": [...]}`、最後に `{"done": true, "rows": 件数}`。
+- 成果物は起動の時点で読み込み、誤りは起動で分かります。要求の誤りは 400 と理由の JSON、`POST /image` 以外は 404 です。配信はループバックだけです。
+- 試験: `test_serve_image.py`（2 件）。行の並びが `txt2img_generate` の画素と一致すること、誤りの要求が 400 になること、ループバック以外を拒否することを確かめます。
+

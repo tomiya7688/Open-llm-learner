@@ -1,1 +1,4 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
+U151	31	200	説明文（img2txt）の配信: POST /caption が字ごとの NDJSON を返す（img2txt_generate と同じ規則。ループバックのみ）	docs/design/multimodal-tasks.md
+U152	32	150	配信の堅牢化: 同時に処理する要求の上限と、要求の大きさの共通の検査を serve と serve_neural で揃える	docs/design/runtime-native.md
+U153	33	120	エージェントの道具の Go 入口の試験（dataset_check と eval_table の許可の外を Go から拒否する）	docs/design/agent-runner.md

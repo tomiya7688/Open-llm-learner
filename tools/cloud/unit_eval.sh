@@ -94,6 +94,7 @@ run_item "OpenAI 互換ランタイムの op の試験" python3 core/cmd/mods/tr
 run_item "純正 Runtime の配信の試験（N-gram）" python3 core/cmd/mods/train/test_serve.py
 run_item "純正 Runtime の配信の試験（神経・gru）" python3 core/cmd/mods/train/test_serve_neural.py
 run_item "純正 Runtime の起動口の試験" python3 core/cmd/mods/train/test_serve_main.py
+run_item "画像生成の配信の試験" python3 core/cmd/mods/train/test_serve_image.py
 run_item "データの分割の境界値の試験" python3 core/cmd/mods/train/test_split_edges.py
 run_item "判断とN-gramの境界値の試験" python3 core/cmd/mods/train/test_recipe_edges.py
 run_item "評価の表の境界値の試験" python3 core/cmd/mods/train/test_evaltable_edges.py
