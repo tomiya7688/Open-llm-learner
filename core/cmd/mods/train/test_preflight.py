@@ -64,6 +64,16 @@ class PreflightTest(unittest.TestCase):
         self.assertEqual(rep["leaked"], 1)
         self.assertTrue(any("一致" in w for w in rep["warnings"]))
 
+    def test_long_sequence_is_an_error_when_limit_given(self):
+        # {"責務":{"test_long_sequence_is_an_error_when_limit_given":"max_bytes を超える文が阻害する誤りになることを確かめる"},"処理":["上限を超える文を含むデータを検査する","上限の値が不正なら拒否する"],"引数":[],"戻り値":[],"副作用":{}}
+        with tempfile.TemporaryDirectory() as tmp:
+            p = write(tmp, "d.txt", "pos\tabc\nneg\tあいうえお\n")
+            rep = preflight.preflight({"dataset": p, "max_bytes": 5})
+            self.assertFalse(rep["ok"])
+            self.assertTrue(any("バイト" in e for e in rep["errors"]))
+            with self.assertRaises(ValueError):
+                preflight.preflight({"dataset": p, "max_bytes": 0})
+
     def test_missing_and_empty_data_are_rejected(self):
         # {"責務":{"test_missing_and_empty_data_are_rejected":"読めないデータと空のデータを拒否することを確かめる"},"処理":["存在しないパス","空のファイル","パスが無い要求"],"引数":[],"戻り値":[],"副作用":{}}
         with tempfile.TemporaryDirectory() as tmp:

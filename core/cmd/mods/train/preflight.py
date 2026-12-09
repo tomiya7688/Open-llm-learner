@@ -32,11 +32,14 @@ def split_row(line):
 
 
 # {"責務":{"preflight":"データを検査し、報告の辞書を返す（op: preflight）"},
-#  "引数":{"req":"dataset（学習データのパス）・reference（任意。評価データのパス）"},
+#  "引数":{"req":"dataset（学習データのパス）・reference（任意。評価データのパス）・max_bytes（任意。文の UTF-8 バイト数の上限、系列長の検査）"},
 #  "戻り値":{"ok":"阻害する誤りが無いか","rows":"行数","labels":"ラベルごとの件数","errors":"阻害する誤り（最大 20 件）","warnings":"警告（最大 20 件）","duplicates":"重複した行の数","leaked":"評価の文が学習の文と一致する数（reference 無しは null）"},
 #  "エラー":"データを読めない・空・パスが不正な時は ValueError（INVALID_INPUT）"}
 def preflight(req):
     lines = read_lines(req.get("dataset"))
+    max_bytes = req.get("max_bytes")
+    if max_bytes is not None and (not isinstance(max_bytes, int) or isinstance(max_bytes, bool) or max_bytes < 1):
+        raise ValueError("max_bytes は 1 以上の整数で指定してください")
     errors, warnings = [], []
     labels = collections.Counter()
     seen = collections.Counter()
@@ -53,6 +56,8 @@ def preflight(req):
         if not text.strip():
             errors.append(f"{n} 行目: 文が空です")
             continue
+        if max_bytes is not None and len(text.encode("utf-8")) > max_bytes:
+            errors.append(f"{n} 行目: 文が {max_bytes} バイトを超えています（系列長の上限）")
         if len(text) > MAX_TEXT_CHARS:
             errors.append(f"{n} 行目: 文が {MAX_TEXT_CHARS} 字を超えています")
         labels[label] += 1

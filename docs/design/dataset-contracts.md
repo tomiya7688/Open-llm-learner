@@ -110,4 +110,5 @@ Task/Recipe側は対応Contract Versionを宣言できます。
   - 警告（`ok` は変えない）: 同じ行の重複、件数が 2 件未満のラベル、評価データ（`reference`）の文が学習の文と一致する数（漏えい）。
 - 報告の項目: `ok`・`rows`・`labels`（ラベルごとの件数）・`errors`・`warnings`・`duplicates`・`leaked`（reference 無しは null）。誤りと警告は最大 20 件まで返す。
 - 試験: `test_preflight.py` の 5 件と Go の `TestPreflightOverGo`。
-- 未実装: 系列の token 長、Target の JSON 検査（構造化 Target）、画像・複数列の Contract。Dataset MOD の範囲で行う。
+- 系列長: `max_bytes` を渡すと、文の UTF-8 バイト数がその上限を超える行を阻害する誤りにする（試験は `test_preflight.py` の 1 件を追加）。
+- 未実装: BPE の tokenizer による token 数の検査、Target の JSON 検査（構造化 Target）、画像・複数列の Contract。Dataset MOD の範囲で行う。
