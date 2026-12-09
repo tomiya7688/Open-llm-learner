@@ -31,8 +31,8 @@ def _dequantize(q):
 
 
 def _check_pixels(pixels):
-    # {"責務":{"_check_pixels":"画素の形（縦 × 横の 2 次元の整数配列）を確かめ、縦と横を返す"},"引数":{"pixels":"画素の 2 次元配列"},
-    #  "戻り値":{"h":"縦","w":"横"},"エラー":"形や値が違えば ValueError"}
+    # {"責務":{"_check_pixels":"画素の形を確かめ、縦・横・チャネル数を返す（濃淡は 2 次元、色は各画素 3 要素の 3 次元）"},"引数":{"pixels":"画素の 2 次元配列"},
+    #  "戻り値":{"h":"縦","w":"横","channels":"1（濃淡）か 3（RGB）"},"エラー":"形や値が違えば ValueError"}
     if not isinstance(pixels, list) or not pixels or not all(isinstance(r, list) for r in pixels):
         raise ValueError("pixels は空でない 2 次元配列にしてください")
     h, w = len(pixels), len(pixels[0])
@@ -40,11 +40,19 @@ def _check_pixels(pixels):
         raise ValueError("pixels の行の長さが揃っていません")
     if h * w > MAX_PIXELS:
         raise ValueError(f"画素は {MAX_PIXELS} 個までです")
+    channels = 3 if isinstance(pixels[0][0], list) else 1
     for r in pixels:
         for v in r:
-            if not isinstance(v, int) or isinstance(v, bool) or not (0 <= v <= 255):
-                raise ValueError("画素は 0〜255 の整数にしてください")
-    return h, w
+            if channels == 3:
+                if not isinstance(v, list) or len(v) != 3:
+                    raise ValueError("色の画像は、各画素を 3 要素（RGB）にしてください")
+                values = v
+            else:
+                values = [v]
+            for x in values:
+                if not isinstance(x, int) or isinstance(x, bool) or not (0 <= x <= 255):
+                    raise ValueError("画素は 0〜255 の整数にしてください")
+    return h, w, channels
 
 
 def _rows(path):
@@ -57,27 +65,31 @@ def _rows(path):
     if not isinstance(rows, list) or not rows:
         raise ValueError("dataset は {text, pixels} の配列にしてください")
     shape = None
+    channels = None
     for r in rows:
         if not isinstance(r, dict) or not isinstance(r.get("text"), str) or not r["text"]:
             raise ValueError("各行には空でない text が必要です")
         if len(r["text"].encode("utf-8")) > MAX_TEXT:
             raise ValueError(f"text は {MAX_TEXT} バイトまでです")
-        h, w = _check_pixels(r.get("pixels"))
+        h, w, ch = _check_pixels(r.get("pixels"))
         if shape is None:
-            shape = (h, w)
+            shape, channels = (h, w), ch
         elif shape != (h, w):
             raise ValueError("画像の大きさ（縦 × 横）は、すべての行で同じにしてください")
-    return rows, shape
+        elif channels != ch:
+            raise ValueError("濃淡の画像と色の画像を一つの学習に混ぜないでください")
+    return rows, (shape[0], shape[1], channels)
 
 
-def _sequence(text, pixels):
-    # {"責務":{"_sequence":"文のバイト・区切り・量子化した画素を一列にする"},"引数":{"text":"文","pixels":"画素の 2 次元配列"},
+def _sequence(text, pixels, channels=1):
+    # {"責務":{"_sequence":"文のバイト・区切り・量子化した画素を一列にする（色は画素ごとに R・G・B の 3 トークン）"},"引数":{"text":"文","pixels":"画素の 2 次元配列（色は各画素が 3 要素）","channels":"1 か 3"},
     #  "戻り値":{"ids":"番号の列","start":"画素の最初の位置"}}
     ids = list(text.encode("utf-8")) + [SEP]
     start = len(ids)
     for r in pixels:
         for v in r:
-            ids.append(PIX0 + _quantize(v))
+            for x in (v if channels == 3 else [v]):
+                ids.append(PIX0 + _quantize(x))
     return ids, start
 
 
@@ -94,7 +106,7 @@ def txt2img_train(req):
     #  "引数":{"req":"dataset（{text, pixels} の配列の JSON）・out_dir・d_model（8〜64）・n_layer（1〜4）・n_head（d_model で割り切れる）・steps（1〜2000）・lr（正の有限数）・seed"},
     #  "戻り値":{"out_dir":"成果物のフォルダ","final_loss":"最後の損失（画素の予測の平均）","size":"画像の（縦, 横）"},
     #  "副作用":{"ファイル":"out_dir に config.json と model.pt を書く"},"エラー":"入力の誤りは ValueError"}
-    rows, (h, w) = _rows(req.get("dataset"))
+    rows, (h, w, channels) = _rows(req.get("dataset"))
     out_dir = req.get("out_dir")
     if not isinstance(out_dir, str) or not out_dir:
         raise ValueError("out_dir を指定してください")
@@ -107,7 +119,7 @@ def txt2img_train(req):
         raise ValueError("d_model は 8〜64（n_head で割り切れる）、n_layer は 1〜4、n_head は 1〜8 にしてください")
     if not (1 <= steps <= 2000) or not (lr > 0 and math.isfinite(lr)):
         raise ValueError("steps は 1〜2000、lr は正の有限な数にしてください")
-    seqs = [_sequence(r["text"], r["pixels"]) for r in rows]
+    seqs = [_sequence(r["text"], r["pixels"], channels) for r in rows]
     context = max(len(ids) for ids, _ in seqs) - 1
     torch.manual_seed(int(req.get("seed", 0)))
     model = _model(d_model, n_layer, n_head, context)
@@ -127,11 +139,12 @@ def txt2img_train(req):
         final = float(loss.item())
     os.makedirs(out_dir, exist_ok=True)
     cfg = {"format": FORMAT, "format_version": FORMAT_VERSION, "d_model": d_model, "n_layer": n_layer,
-           "n_head": n_head, "context": context, "levels": LEVELS, "height": h, "width": w, "vocab": VOCAB}
+           "n_head": n_head, "context": context, "levels": LEVELS, "height": h, "width": w, "vocab": VOCAB,
+           "channels": channels}
     with open(os.path.join(out_dir, "config.json"), "w", encoding="utf-8") as f:
         json.dump(cfg, f, ensure_ascii=False)
     torch.save(model.state_dict(), os.path.join(out_dir, "model.pt"))
-    return {"out_dir": out_dir, "final_loss": final, "size": [h, w]}
+    return {"out_dir": out_dir, "final_loss": final, "size": [h, w], "channels": channels}
 
 
 def _load(model_dir):
@@ -171,9 +184,10 @@ def txt2img_generate(req):
     ids = list(prompt.encode("utf-8")) + [SEP]
     ctx = cfg["context"]
     h, w = cfg["height"], cfg["width"]
+    channels = cfg.get("channels", 1)
     levels = []
     with torch.no_grad():
-        for _ in range(h * w):
+        for _ in range(h * w * channels):
             x = torch.tensor([ids[-ctx:]], dtype=torch.long)
             logits = model(x)[0, -1, PIX0:PIX0 + LEVELS]
             if temperature == 0:
@@ -183,8 +197,11 @@ def txt2img_generate(req):
                 q = int(torch.multinomial(probs, 1, generator=gen).item())
             levels.append(q)
             ids.append(PIX0 + q)
-    grid = [[_dequantize(levels[r * w + c]) for c in range(w)] for r in range(h)]
-    return {"pixels": grid, "height": h, "width": w}
+    if channels == 1:
+        grid = [[_dequantize(levels[r * w + c]) for c in range(w)] for r in range(h)]
+    else:
+        grid = [[[_dequantize(levels[(r * w + c) * 3 + k]) for k in range(3)] for c in range(w)] for r in range(h)]
+    return {"pixels": grid, "height": h, "width": w, "channels": channels}
 
 
 def txt2img_evaluate(req):
@@ -194,13 +211,13 @@ def txt2img_evaluate(req):
     #  "戻り値":{"nll_per_pixel":"画素あたりの平均の負の対数尤度","perplexity":"困惑度","pixels":"評価した画素の数","rows":"行数"},
     #  "エラー":"入力や成果物の誤りは ValueError"}
     model, cfg = _load(req.get("model_dir"))
-    rows, (h, w) = _rows(req.get("dataset"))
-    if (h, w) != (cfg["height"], cfg["width"]):
+    rows, (h, w, channels) = _rows(req.get("dataset"))
+    if (h, w) != (cfg["height"], cfg["width"]) or channels != cfg.get("channels", 1):
         raise ValueError("データの画像の大きさが、成果物と違います")
     total, count = 0.0, 0
     with torch.no_grad():
         for r in rows:
-            ids, start = _sequence(r["text"], r["pixels"])
+            ids, start = _sequence(r["text"], r["pixels"], channels)
             x = torch.tensor([ids[:-1]], dtype=torch.long)
             y = torch.tensor([ids[1:]], dtype=torch.long)
             logits = model(x)[0, start - 1:]
@@ -240,7 +257,7 @@ def build_request(req):
 # {"責務":{"txt2img_save":"文から画像を作り、PGM（P2・灰色）の画像ファイルとして保存する（op: txt2img_save）"},
 #  "処理":["txt2img_generate の画素を得る","out_path の親フォルダを確かめる","P2 形式の文字列を組み立てて書く"],
 #  "引数":{"req":"model_dir・prompt・temperature・seed（txt2img_generate と同じ）・out_path（保存先の .pgm）"},
-#  "戻り値":{"out_path":"保存先","height":"縦","width":"横","format":"pgm"},
+#  "戻り値":{"out_path":"保存先","height":"縦","width":"横","format":"pgm（濃淡）か ppm（色）"},
 #  "副作用":{"ファイル":"out_path に PGM を書く"},"エラー":"保存先が無い・書けない時は ValueError"}
 def txt2img_save(req):
     out_path = req.get("out_path")
@@ -251,11 +268,18 @@ def txt2img_save(req):
         raise ValueError("out_path の親フォルダがありません")
     res = txt2img_generate(req)
     pixels = res["pixels"]
-    lines = ["P2", f"{res['width']} {res['height']}", "255"]
-    lines += [" ".join(str(v) for v in row) for row in pixels]
+    if res.get("channels", 1) == 3:
+        # 色は ASCII の PPM（P3）で書く。各画素は R G B の 3 つの値
+        lines = ["P3", f"{res['width']} {res['height']}", "255"]
+        lines += [" ".join(str(x) for v in row for x in v) for row in pixels]
+        fmt = "ppm"
+    else:
+        lines = ["P2", f"{res['width']} {res['height']}", "255"]
+        lines += [" ".join(str(v) for v in row) for row in pixels]
+        fmt = "pgm"
     try:
         with open(out_path, "w", encoding="ascii") as f:
             f.write("\n".join(lines) + "\n")
     except OSError as exc:
         raise ValueError(f"画像を書けません: {exc}") from exc
-    return {"out_path": out_path, "height": res["height"], "width": res["width"], "format": "pgm"}
+    return {"out_path": out_path, "height": res["height"], "width": res["width"], "format": fmt}

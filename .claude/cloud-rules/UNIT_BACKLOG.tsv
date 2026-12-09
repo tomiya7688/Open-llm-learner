@@ -1,2 +1,1 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U224	41	400	txt2img の生成画像を色（PPM の P6）にも対応させ、設計書の制限（PGM だけ）を外す	docs/design/model-package.md

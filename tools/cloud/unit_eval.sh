@@ -85,6 +85,7 @@ run_item "モデルパッケージの試験" python3 core/cmd/mods/train/test_pa
 run_item "外部の画像生成の試験" python3 core/cmd/mods/train/test_openai_image.py
 run_item "外部画像生成への経路の試験" python3 core/cmd/mods/train/test_package_external.py
 run_item "パッケージの色の画像説明の試験" python3 core/cmd/mods/train/test_package_color.py
+run_item "生成画像の色（PPM）の試験" python3 core/cmd/mods/train/test_txt2img_color.py
 run_item "外部ランタイムの比較の試験" python3 core/cmd/mods/train/test_openai_compat_eval.py
 run_item "設計書と実装の記述の一致の試験" python3 core/cmd/mods/train/test_doc_consistency.py
 run_item "Strata の画像入力の試験" python3 core/cmd/mods/train/test_strata_image.py
