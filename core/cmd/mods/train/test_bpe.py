@@ -73,5 +73,34 @@ class BpeTest(unittest.TestCase):
         self.assertEqual(trainer.learn_merges(head + tail, 1), trainer.learn_merges(head, 1))
 
 
+
+class BpeRoundTripPropertyTest(unittest.TestCase):
+    # {"責務":{"BpeRoundTripPropertyTest":"乱数の入力で、符号化と復号の往復・語彙の範囲・規則の数の上限を確かめる"},
+    #  "処理":["固定の乱数の種で、いくつかのバイト列を作る","規則を学習し、符号化して復号が元に戻ることを確かめる"],
+    #  "引数":[],"戻り値":[],"副作用":{"ファイル":"なし"}}
+
+    def test_random_bytes_round_trip(self):
+        # 固定の種の乱数で、短いバイト列（繰り返しの多い字母）から規則を学習し、往復を確かめる
+        import random
+
+        rng = random.Random(20240601)
+        for _ in range(20):
+            length = rng.randint(1, 300)
+            raw = [rng.choice([0, 1, 2, 97, 98, 255]) for _ in range(length)]
+            n = rng.randint(0, 40)
+            merges = trainer.learn_merges(raw, n)
+            self.assertLessEqual(len(merges), n)
+            ids = trainer.encode_bpe(torch.tensor(raw, dtype=torch.long), merges)
+            self.assertEqual(trainer.decode_bpe(ids.tolist(), merges), bytes(raw))
+
+    def test_ids_stay_inside_vocab(self):
+        # 符号化の結果は、語彙（256 + 規則の数）の範囲に収まることを確かめる
+        raw = raw_of("abcabcabc" * 30)
+        merges = trainer.learn_merges(raw, 10)
+        ids = trainer.encode_bpe(torch.tensor(raw, dtype=torch.long), merges).tolist()
+        self.assertTrue(all(0 <= v < trainer.VOCAB + len(merges) for v in ids))
+        self.assertLess(len(ids), len(raw))
+
+
 if __name__ == "__main__":
     unittest.main()

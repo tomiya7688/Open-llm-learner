@@ -114,7 +114,7 @@
 | 書き出しの整合（ヘッダーとの一致・成果物の無い書き出し） | `TestExportHeaderMatchesResult`・`TestExportWithoutWeightsIsInvalid` |
 | 学習の記録（device・時間） | `TestTrainLogRecordsTiming` |
 | 長い prompt と境界値 | `TestLargePromptIsAccepted`・`TestWrongTypeIsInvalidInput` |
-| バイトペア符号化（0 はバイト語彙・統合で語彙が増える・生成の往復・評価の単位・再開の拒否・作れない数の拒否） | `TestBPEZeroMergesIsByteVocab`・`TestBPEMergesAddVocab`・`TestBPEGenerateKeepsPrompt`・`TestBPEEvaluateCountsTokens`・`TestBPEResumeRejectsOtherMerges`・`TestBPEImpossibleMergesIsInvalid`・`TestBPEMissingTokenizerIsInvalid`・`TestBPETokenizerCountMustMatch`・`TestBPEBrokenTokenizerFormatIsInvalid`・`TestBPELongPromptIsAccepted`・`test_bpe.py` |
+| バイトペア符号化（0 はバイト語彙・統合で語彙が増える・生成の往復・評価の単位・再開の拒否・作れない数の拒否・生成の語数 0 の拒否） | `TestBPEZeroMergesIsByteVocab`・`TestBPEZeroNewTokensIsInvalid`・`TestBPEMergesAddVocab`・`TestBPEGenerateKeepsPrompt`・`TestBPEEvaluateCountsTokens`・`TestBPEResumeRejectsOtherMerges`・`TestBPEImpossibleMergesIsInvalid`・`TestBPEMissingTokenizerIsInvalid`・`TestBPETokenizerCountMustMatch`・`TestBPEBrokenTokenizerFormatIsInvalid`・`TestBPELongPromptIsAccepted`・`test_bpe.py` |
 | 公式カタログの照合（版の記録・arch の食い違いの拒否・未知の id） | `TestCatalogRecipeVersionIsRecorded`・`TestCatalogRecipeWithOtherArchIsInvalid`・`TestUncatalogedRecipeIsNotMatched`・`test_recipe_catalog.py` |
 
 ## 学習手法の境界（method）

@@ -110,6 +110,18 @@ func TestBPEGenerateKeepsPrompt(t *testing.T) {
 	}
 }
 
+// {"責務":{"TestBPEZeroNewTokensIsInvalid":"BPE の成果物でも、生成する新しい語数が 0 の要求は INVALID_INPUT になることを確かめる（語数は 1 以上）"}}
+func TestBPEZeroNewTokensIsInvalid(t *testing.T) {
+	requireTorch(t)
+	dir := trainBPE(t, writeCorpus(t), 8)
+	gen, _ := json.Marshal(map[string]any{"model_dir": dir, "prompt": "the quick 猫",
+		"max_new_tokens": 0, "temperature": 0, "device": "cpu"})
+	_, err := runTrainer(context.Background(), "generate", gen)
+	if err == nil || !strings.Contains(err.Error(), "INVALID_INPUT") {
+		t.Fatalf("max_new_tokens が 0 でも INVALID_INPUT にならない: %v", err)
+	}
+}
+
 // {"責務":{"TestBPEEvaluateCountsTokens":"BPE の評価は、統合後の単位（tokens）でも数え、バイト数より少なくなることを確かめる"}}
 func TestBPEEvaluateCountsTokens(t *testing.T) {
 	requireTorch(t)
