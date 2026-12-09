@@ -1,1 +1,2 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
+U185	45	400	ViT の特徴を img2txt の学習の入口へ接続する（既存の成果物を壊さず、新しい arch として学習・生成・評価を試験する）	docs/design/multimodal-tasks.md
