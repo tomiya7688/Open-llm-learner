@@ -12,6 +12,8 @@ import random
 import re
 
 import crf
+import rule_recipe
+import bm25
 import agent
 import preflight
 import target_json
@@ -1657,6 +1659,10 @@ OPS = {
     "contract_check": contract_columns.contract_check,
     "runtime_contract": runtime_contract_op,
     "ngram_train": ngram.ngram_train,
+    "rule_build": rule_recipe.rule_build,
+    "rule_run": rule_recipe.rule_run,
+    "bm25_build": bm25.bm25_build,
+    "bm25_search": bm25.bm25_search,
     "ngram_generate": ngram.ngram_generate,
     "ngram_evaluate": ngram.ngram_evaluate,
     "txt2img_train": txt2img.txt2img_train,

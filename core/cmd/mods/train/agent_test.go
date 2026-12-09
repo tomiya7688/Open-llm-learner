@@ -53,3 +53,34 @@ func TestAgentRunRejectsBadInputOverGo(t *testing.T) {
 		t.Fatal("model_dir の無い要求が拒否されていません")
 	}
 }
+
+// {"責務":{"TestAgentToolListsRejectedOverGo":"agent_run の道具の一覧（datasets・model_dirs）の形の誤りを、Go の入口から INVALID_INPUT として拒否することを確かめる"},
+//
+//	"処理":["N-gram の成果物を学習する","datasets と model_dirs の形が誤った要求を順に送る","どれもエラーになることを確かめる"],
+//	"引数":{"t":"テスト"},"戻り値":"なし","副作用":{"ファイル":"一時フォルダに学習データと成果物を書く"}}
+func TestAgentToolListsRejectedOverGo(t *testing.T) {
+	dir := t.TempDir()
+	data := filepath.Join(dir, "data.txt")
+	if err := os.WriteFile(data, []byte("ACTION: abc FINAL: abc "), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(dir, "model")
+	train, _ := json.Marshal(map[string]any{"dataset": data, "out_dir": out, "order": 4})
+	if _, err := runTrainer(context.Background(), "ngram_train", train); err != nil {
+		t.Fatalf("ngram_train: %v", err)
+	}
+	bad := []map[string]any{
+		{"datasets": "data.txt"},                           // 配列でない
+		{"datasets": []any{""}},                            // 空の文字列
+		{"datasets": []any{data}, "model_dirs": "model"},   // model_dirs が配列でない
+		{"datasets": []any{data}, "model_dirs": []any{}},   // model_dirs が空
+		{"datasets": []any{data}, "model_dirs": []any{""}}, // model_dirs に空の文字列
+	}
+	for _, b := range bad {
+		b["goal"], b["model_dir"], b["max_steps"] = "abc", out, 1
+		req, _ := json.Marshal(b)
+		if _, err := runTrainer(context.Background(), "agent_run", req); err == nil {
+			t.Fatalf("不正な道具の一覧が拒否されていません: %s", req)
+		}
+	}
+}

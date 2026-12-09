@@ -1,2 +1,2 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U153	33	120	エージェントの道具の Go 入口の試験（dataset_check と eval_table の許可の外を Go から拒否する）	docs/design/agent-runner.md
+U162	36	700	順位付けの Recipe（Linear Ranker）: 組の学習（ロジスティック）と順位の出力・成果物と試験	docs/design/method-selection-matrix.md

@@ -50,3 +50,6 @@ U145	26	150	OpenAI 互換ランタイムの一致の確認（openai_compat_check
 U150	30	250	画像生成（txt2img）の配信（serve_image.py）。画素の行を NDJSON で返し、txt2img_generate と一致することを試験する	docs/design/multimodal-tasks.md
 U151	31	200	説明文（img2txt）の配信（serve_caption.py）。img2txt_generate と一致する説明文を NDJSON で返す	docs/design/multimodal-tasks.md
 U152	32	150	配信の堅牢化（serve_common: 生成の枠が使用中は 429、要求の大きさの上限を共通化し、全配信の入口に適用）	docs/design/runtime-native.md
+U153	33	120	エージェントの道具の Go 入口の試験（dataset_check と eval_table の許可の外を Go から拒否する）	docs/design/agent-runner.md
+U160	34	500	学習しない Recipe（keyword・regex・template）: rule_build と rule_run（成果物 rule.json と Go の入口）	docs/design/rule-search-recipes.md
+U161	35	500	学習しない検索 Recipe（BM25）: bm25_build と bm25_search（文書頻度だけを数える・Go の入口）	docs/design/rule-search-recipes.md
