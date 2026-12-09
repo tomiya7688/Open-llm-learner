@@ -1,1 +1,2 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
+U189	49	300	判断 Task を N-gram（ラベルごとの言語モデル）に結びつける（ngram-label の Capability・学習・予測・評価・task.json の一般化）	docs/design/model-tasks.md
