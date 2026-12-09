@@ -1,0 +1,29 @@
+{
+  "format": "open-llm-learner.checkpoint-store",
+  "version": 1,
+  "file": "checkpoint.pt",
+  "bytes": 307492363,
+  "sha256": "33c79537a528f930271d7ba218b42d69f8cfbfed91d72830627a2c7364edb953",
+  "parts": [
+    {
+      "name": "checkpoint.pt.part000",
+      "sha256": "378e3df876cf242f51561a39ebf1e170b53014156976c58a2d46d2260d7ca8f8",
+      "bytes": 94371840
+    },
+    {
+      "name": "checkpoint.pt.part001",
+      "sha256": "b99906d14c40cb32fc43f5fc963b15e8634de76883d8821c9d010aecc742cbd5",
+      "bytes": 94371840
+    },
+    {
+      "name": "checkpoint.pt.part002",
+      "sha256": "575adc250fea0c334d5c9c747fd33da4d9078a403dff6fff4197cafd2a90ce41",
+      "bytes": 94371840
+    },
+    {
+      "name": "checkpoint.pt.part003",
+      "sha256": "b5486d1af34bd819e4dabea39f3a23d4750e256b9c82f2a61d78ce9655b329fa",
+      "bytes": 24376843
+    }
+  ]
+}
