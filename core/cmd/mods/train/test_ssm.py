@@ -111,5 +111,37 @@ class SsmReportTest(unittest.TestCase):
                 ssm.ssm_report({"model_dir": out, "dataset": short})
 
 
+class SsmBoundaryTest(unittest.TestCase):
+    # {"責務":{"test_dim_epochs_lr_and_seed_bounds":"dim の 4・128、epochs の 1・50 は通り、範囲外・lr の 0・seed の範囲外は拒否される（U252）"}}
+    def test_dim_epochs_lr_and_seed_bounds(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = os.path.join(tmp, "ok.txt")
+            with open(data, "w", encoding="utf-8") as f:
+                f.write("abab\nabab\n")
+            for ok in ({"dim": 4, "epochs": 1}, {"dim": 128, "epochs": 50}):
+                out = os.path.join(tmp, f"o{ok['dim']}")
+                ssm.ssm_train({"dataset": data, "out_dir": out, **ok})
+            bad = [{"dim": 3}, {"dim": 129}, {"epochs": 0}, {"epochs": 51}, {"lr": 0},
+                   {"seed": 2**31}]
+            for b in bad:
+                with self.assertRaises(ValueError):
+                    ssm.ssm_train({"dataset": data, "out_dir": os.path.join(tmp, "x"), **b})
+
+    # {"責務":{"test_generate_bounds_are_enforced":"max_new_tokens の 1・200 は通り、0・201 と空の prompt は拒否される（U252）"}}
+    def test_generate_bounds_are_enforced(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = os.path.join(tmp, "ok.txt")
+            with open(data, "w", encoding="utf-8") as f:
+                f.write("abab\nabab\n")
+            ssm.ssm_train({"dataset": data, "out_dir": tmp, "dim": 4, "epochs": 1})
+            for ok in (1, 200):
+                ssm.ssm_generate({"model_dir": tmp, "prompt": "a", "max_new_tokens": ok})
+            for bad in (0, 201):
+                with self.assertRaises(ValueError):
+                    ssm.ssm_generate({"model_dir": tmp, "prompt": "a", "max_new_tokens": bad})
+            with self.assertRaises(ValueError):
+                ssm.ssm_generate({"model_dir": tmp, "prompt": "", "max_new_tokens": 1})
+
+
 if __name__ == "__main__":
     unittest.main()

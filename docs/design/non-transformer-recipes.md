@@ -108,3 +108,7 @@ Trainingという言葉が不自然な方式はBuild/Fitでも、Model Creation 
 
 epochs は 1 と 200 を通し、0 と 201 は拒否します。lr は 0・負・真偽値を拒否し、seed は 32 bit の範囲外を拒否します。空の文字列の予測も拒否します。試験は `test_setting_boundaries_are_enforced` と `test_empty_text_is_refused` です。
 
+## SSM の境界の試験（U252）
+
+学習は dim が 4 と 128、epochs が 1 と 50 を通し、範囲外・lr が 0・seed の範囲外を拒否します。生成は max_new_tokens が 1 と 200 を通し、0・201・空の prompt を拒否します。試験は `test_dim_epochs_lr_and_seed_bounds` と `test_generate_bounds_are_enforced` です。
+
