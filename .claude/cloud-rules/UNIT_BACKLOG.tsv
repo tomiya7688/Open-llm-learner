@@ -1,2 +1,1 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U205	24	500	Strata の画像入力: 画像の判断・img2txt の入力を Strata 導入機へ渡す経路（ループバックのみ）	docs/design/strata-runtime-adapter.md

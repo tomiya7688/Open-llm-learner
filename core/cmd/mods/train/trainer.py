@@ -24,6 +24,7 @@ import contract_columns
 import dataset_map
 import openai_compat
 import openai_image
+import strata_image
 import image_preflight
 import split_check
 import txt2img
@@ -1667,6 +1668,7 @@ OPS = {
     "openai_compat_generate": openai_compat.openai_compat_generate,
     "openai_compat_check": openai_compat.openai_compat_check,
     "openai_compat_eval": openai_compat.openai_compat_eval,
+    "strata_image_describe": strata_image.strata_image_describe,
     "openai_image_generate": openai_image.openai_image_generate,
     "image_label_train": image_label_op(image_label.image_label_train),
     "ngram_label_train": image_label_op(ngram_label.ngram_label_train),

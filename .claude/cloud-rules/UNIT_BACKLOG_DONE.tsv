@@ -82,3 +82,4 @@ U199	18	300	外部ランタイムの完全一致による比較（openai_compat_
 U200	19	250	画像の判断の扱いを model-tasks に明記し、一致の試験で確かめる	docs/design/model-tasks.md
 U201	20	200	non-transformer-recipes の古い記述を実装に合わせ、一致の試験で確かめる	docs/design/non-transformer-recipes.md
 U204	23	600	純正 Runtime でパッケージ（img2txt・txt2img を含む）を配る: 起動口に --kind package を足し、POST /package で配る	docs/design/runtime-native.md
+U205	24	500	Strata の画像入力（OpenAI 互換の image_url で、画像と文を送って本文を返す。公式仕様は未確認）	docs/design/strata-runtime-adapter.md

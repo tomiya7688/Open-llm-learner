@@ -94,7 +94,7 @@ APIキーは環境変数 `STRATA_API_KEY` から読み、ファイルには保�
 - 決めたこと（2026-12-04）: 導入機はStrataの版を取得しない。`/health` と `/v1/models` に版の情報が無いため。版は利用者が `strata --version` で確認し、不具合の報告に添える。動作を確かめた版は 0.2.25（build 0.1.73）のみ。
 - `.strata` 形式のモデルを、導入機の対象にするかどうか。導入機は接続先のStrataが読み込んだモデルを使うだけなので、形式は問わない。2026-12-04の確認では Inkling-2-Mini（`.strata`）で接続できた。
 - GGUFモデルをStrataで動かすこと（2026-12-04に確認）: Strataのソースには、Linux向けGGUF実行ファイル `strata` のCPU用ビルド定義がない。GGUF用の `strata` は、macOS（Metal）とIntel（SYCL）のCMakeにあり、Linux向けのCUDA・HIPは配布スクリプトで作る。そのため、この環境でStrataを使ってGGUFを動かすことはできなかった。Ornithの確認は llama.cpp（CPU）で行った。
-- 画像入力（任意機能）を対象にするかどうか。第一版では対象外とする。
+- 画像入力（任意機能）は、第二版として対象にした（下の 9 節）。
 - 公開情報の一部は抽出要約に基づく。Strataの最新の仕様は、実装前に公式文書で確認する。
 
 ## 8. 判断ラベルの決定（実装状況）
@@ -104,3 +104,12 @@ APIキーは環境変数 `STRATA_API_KEY` から読み、ファイルには保�
 - 評価: `strata_evaluate` はラベル付きデータ（ラベル<TAB>文）で正解率を返します。候補に一致しない答えは誤答として数え、件数（`unparsed`）を返します。接続の失敗は評価を止めます。
 - 限界: 判断の正しさは Strata のモデルに依ります。接続先は導入機と同じ既定（`http://127.0.0.1:8080`）で、本物の Strata の起動は環境に依ります。試験は接続の失敗と照合を確かめます。
 - 試験: `test_strata_judge.py`。
+
+## 9. 画像入力（U205・実装済み、実機未確認）
+
+`core/cmd/mods/train/strata_image.py` は、画像と文を OpenAI 互換の chat（`messages[].content` の `image_url` 部品、data URL）で、ループバックの Strata の `POST /v1/chat/completions` へ送り、本文を返します。op は `strata_image_describe` です。
+
+- 画像は PNG・JPEG・GIF・WebP の先頭で形式を確かめます。1〜4 枚、合計 16 MiB 以下です。
+- 注意: Strata の公式 API ページ（stratallm.org）は、この環境から到達できず確認できませんでした。画像の形は、公開の解説（OpenAI 互換の `image_url`）に基づきます。実機で、形式と対応モデルを確かめてください。
+- 試験は `test_strata_image.py` の 6 件です（偽サーバー）。
+

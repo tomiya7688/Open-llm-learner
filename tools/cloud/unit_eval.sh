@@ -86,6 +86,7 @@ run_item "外部の画像生成の試験" python3 core/cmd/mods/train/test_opena
 run_item "外部画像生成への経路の試験" python3 core/cmd/mods/train/test_package_external.py
 run_item "外部ランタイムの比較の試験" python3 core/cmd/mods/train/test_openai_compat_eval.py
 run_item "設計書と実装の記述の一致の試験" python3 core/cmd/mods/train/test_doc_consistency.py
+run_item "Strata の画像入力の試験" python3 core/cmd/mods/train/test_strata_image.py
 run_item "エージェントのパッケージ道具の試験" python3 core/cmd/mods/train/test_agent_package.py
 run_item "モデルパッケージの HTTP 配信の試験" python3 core/cmd/mods/train/test_serve_package.py
 run_item "エージェントのパッケージ道具の試験" python3 core/cmd/mods/train/test_agent_package.py
