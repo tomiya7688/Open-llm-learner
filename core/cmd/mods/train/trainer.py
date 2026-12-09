@@ -5,6 +5,7 @@
 import array
 import json
 from collections import Counter
+import codecs
 import math
 import os
 import random
@@ -887,6 +888,18 @@ def load_model(model_dir, device):
 # {"責務":{"generate":"成果物の言語モデルで、与えた文の続きを作る"},
 #  "引数":{"req":"入力（model_dir・prompt・max_new_tokens・temperature・seed・device）"},"戻り値":{"result":"続きの文（生成した部分と全体）"}}
 def generate(req):
+    ids, merges, prompt_len, max_new = _generate_core(req)
+    return {"text": decode_bpe(ids, merges).decode("utf-8", errors="replace"),
+            "continuation": decode_bpe(ids[prompt_len:], merges).decode("utf-8", errors="replace"),
+            "new_tokens": max_new}
+
+
+# {"責務":{"_generate_core":"generate と stream の共通の準備。入力を検査し、モデルを読み、履歴を作って生成を行う"},
+#  "処理":["入力（model_dir・prompt・max_new_tokens・temperature・seed・device）を検査する","モデルを読み、プロンプトを BPE で符号化する","_sample_ids で続きを生成し、履歴に足す"],
+#  "引数":{"req":"generate と同じ入力"},
+#  "戻り値":"(ids, merges, prompt_len, max_new)。ids は生成後の全履歴",
+#  "エラー":"入力の誤りは INVALID_INPUT"}
+def _generate_core(req):
     model_dir, prompt = need_str(req, "model_dir"), need_str(req, "prompt")
     max_new = req.get("max_new_tokens", 100)
     if not is_int(max_new) or not (1 <= max_new <= 4096):
@@ -909,19 +922,29 @@ def generate(req):
     gen = torch.Generator().manual_seed(seed)
     prompt_ids = encode_bpe(torch.tensor(list(prompt.encode("utf-8")), dtype=torch.long), merges, cfg.get("pre_tokenizer", "none"))
     ids, prompt_len = prompt_ids.tolist(), len(prompt_ids)
+    for nxt in _sample_ids(model, ids, ctx, max_new, temperature, gen, device):
+        ids.append(nxt)
+    return ids, merges, prompt_len, max_new
+
+
+# {"責務":{"_sample_ids":"履歴から次の値を一つずつ選ぶ。generate と stream で同じ規則を使うため、ここに一つだけ置く"},
+#  "処理":["履歴の末尾 ctx 個を文脈にし、temperature が 0 なら最大の値、それ以外は確率に比例して選ぶ","選んだ値を yield する（呼び出し側が履歴に足す）"],
+#  "引数":{"model":"学習済みの言語モデル","ids":"現在の履歴（読むだけ）","ctx":"文脈の長さ","max_new":"選ぶ個数","temperature":"0 以上の温度","gen":"乱数の生成器","device":"実行先"},
+#  "戻り値":"次の値（int）を max_new 回 yield する生成器",
+#  "副作用":"乱数の生成器の状態を進める"}
+def _sample_ids(model, ids, ctx, max_new, temperature, gen, device):
+    local = list(ids)
     with torch.no_grad():
         for _ in range(max_new):
-            x = torch.tensor([ids[-ctx:]], dtype=torch.long, device=device)
+            x = torch.tensor([local[-ctx:]], dtype=torch.long, device=device)
             logits = model(x)[0, -1]
             if temperature == 0:
                 nxt = int(torch.argmax(logits).item())
             else:
                 probs = F.softmax(logits / temperature, dim=-1)
                 nxt = int(torch.multinomial(probs.cpu(), 1, generator=gen).item())
-            ids.append(nxt)
-    return {"text": decode_bpe(ids, merges).decode("utf-8", errors="replace"),
-            "continuation": decode_bpe(ids[prompt_len:], merges).decode("utf-8", errors="replace"),
-            "new_tokens": max_new}
+            local.append(nxt)
+            yield nxt
 
 
 # {"責務":{"count_chars":"評価データの文字数（UTF-8 として数えた文字数）を返す。バイト数との違いを出すため"},
@@ -1168,6 +1191,30 @@ def verify_manifest(model_dir):
 def runtime_generate(req):
     verify_manifest(need_str(req, "model_dir"))
     return generate(req)
+
+
+# {"責務":{"runtime_generate_stream":"純正 Runtime の逐次生成: 生成と同じ規則で続きを作り、トークンごとの差分（text）を chunks の配列で返す"},
+#  "処理":["成果物を照合してから _generate_core で生成する","生成したトークンごとに、そこまでの続きのバイト列を増分の UTF-8 復号器で文字列にし、増えた分を chunk にする"],
+#  "引数":{"req":"generate と同じ入力（model_dir・prompt・max_new_tokens・temperature・seed・device）"},
+#  "戻り値":{"chunks":"{index（1 始まりのトークン番号）, text（増えた文字列。空の差分は含めない）} の配列","text":"連結した続きの文字列（generate の continuation と同じ）","new_tokens":"生成したトークン数"},
+#  "副作用":{"ファイル":"成果物を読む"},
+#  "エラー":"照合の失敗・入力の誤りは INVALID_INPUT。計算量は生成したトークン数の二乗に比例する（トークンごとに続き全体を復号するため）"}
+def runtime_generate_stream(req):
+    verify_manifest(need_str(req, "model_dir"))
+    ids, merges, prompt_len, max_new = _generate_core(req)
+    cont = ids[prompt_len:]
+    dec = codecs.getincrementaldecoder("utf-8")(errors="replace")
+    chunks, prev = [], b""
+    for k in range(1, len(cont) + 1):
+        cur = decode_bpe(cont[:k], merges)
+        text = dec.decode(cur[len(prev):])
+        prev = cur
+        if text:
+            chunks.append({"index": k, "text": text})
+    tail = dec.decode(b"", final=True)
+    if tail:
+        chunks.append({"index": len(cont), "text": tail})
+    return {"chunks": chunks, "text": "".join(c["text"] for c in chunks), "new_tokens": max_new}
 
 
 # {"責務":{"runtime_evaluate":"純正 Runtime の評価: 読込み前に成果物を照合してから evaluate と同じ規則で評価する"},
@@ -1450,6 +1497,7 @@ OPS = {
     "export_manifest": export_manifest,
     "runtime_generate": runtime_generate,
     "runtime_generate_batch": runtime_generate_batch,
+    "runtime_generate_stream": runtime_generate_stream,
     "runtime_determinism": runtime_determinism,
     "runtime_evaluate": runtime_evaluate,
     "task_check": task_check,

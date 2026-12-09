@@ -83,6 +83,28 @@ class RuntimeNativeTest(unittest.TestCase):
         with self.assertRaises(trainer.InputError):
             trainer.runtime_generate_batch({"model_dir": str(self.model_dir), "prompts": []})
 
+    def test_stream_text_matches_generate_continuation(self):
+        # 逐次生成の連結は、同じ条件の生成の続き（continuation）と一致し、index は増える
+        req = {"model_dir": str(self.model_dir), "prompt": "the ", "max_new_tokens": 12,
+               "temperature": 0.0, "device": "cpu"}
+        res = trainer.runtime_generate_stream(req)
+        full = trainer.generate(req)
+        self.assertEqual(res["text"], full["continuation"])
+        self.assertEqual(res["new_tokens"], 12)
+        indexes = [c["index"] for c in res["chunks"]]
+        self.assertEqual(indexes, sorted(indexes))
+        self.assertTrue(all(c["text"] for c in res["chunks"]))
+
+    def test_stream_rejects_tampered_weights(self):
+        # 逐次生成も、読込み前の照合で改ざんを拒否する
+        path = self.model_dir / "model.pt"
+        with open(path, "ab") as f:
+            f.write(b"x")
+        req = {"model_dir": str(self.model_dir), "prompt": "the ", "max_new_tokens": 4,
+               "temperature": 0.0, "device": "cpu"}
+        with self.assertRaises(trainer.InputError):
+            trainer.runtime_generate_stream(req)
+
     def test_determinism_is_reported_for_fixed_seed(self):
         # 同じ seed で温度を使っても、二回の結果は一致する
         res = trainer.runtime_determinism({"model_dir": str(self.model_dir), "prompt": "the ",

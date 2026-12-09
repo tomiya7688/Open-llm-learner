@@ -63,6 +63,8 @@ Status: **draft**
 - 試験（`test_runtime_native.py`）: 照合の通る成果物の生成・評価が学習MODと一致すること、改ざんした重みと形式違いの manifest の拒否、manifest の無い成果物の読込みを確かめる。
 - 段階 3（Runtime Capability Contract への接続）は、宣言の部分を実装済み。`contract.py` が、各 Runtime（native・linear-text・strata・image-gen）の宣言（入出力・ストリーミング・バッチ・中止・決定性）を作り、必須項目と判断の種別との一致を検査する。op は `runtime_contract`。試験は `test_contract.py` の 5 件。
 - 段階 3 の実装状況: `runtime_generate_batch`（prompts を順に生成し、照合は一度だけ）と `runtime_determinism`（同じ入力で二度生成して一致を返す）を追加しました。バッチは順次処理で、同時処理（並列）は行いません。
+- 逐次生成: `runtime_generate_stream` は、生成と同じ規則で続きを作り、トークンごとの差分を `chunks`（`index` は 1 始まりのトークン番号、`text` は増えた文字列）として返します。連結した `text` は `generate` の `continuation` と一致します。応答は一つの JSON なので、本当の時間差の配信（ストリーム）は行いません。トークンごとに続き全体を復号するため、計算量はトークン数の二乗に比例します。UTF-8 の途中のバイトは増分の復号器が保留し、確定した時点で出します。試験は `test_runtime_native.py`（2 件）と Go の `TestRuntimeDeterminismAndBatchOverGo` です。
+- 生成の共通化: `generate` の本体は `_generate_core`（準備）と `_sample_ids`（一つずつ選ぶ規則）に分けました。学習MODの生成と純正 Runtime の生成は同じ規則です。
 - 段階 3 の限界: 宣言は Python の表で持つ。ストリーミング（途中経過を返す口）は未実装で、結果は一度の JSON で返します。呼び出し口（アプリ内のどの画面・MOD から呼ぶか）は未決定のまま。
 
 ## 照合を通す判断・説明文の Runtime（実装状況）

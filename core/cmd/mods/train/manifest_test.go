@@ -84,4 +84,17 @@ func TestRuntimeDeterminismAndBatchOverGo(t *testing.T) {
 	if err := json.Unmarshal(raw, &b); err != nil || len(b.Results) != 2 {
 		t.Fatalf("バッチの結果が 2 件ではない: %s (%v)", raw, err)
 	}
+	stream, _ := json.Marshal(map[string]any{"model_dir": dir, "prompt": "the ", "max_new_tokens": 6,
+		"temperature": 0, "device": "cpu"})
+	sraw, err := runTrainer(context.Background(), "runtime_generate_stream", stream)
+	if err != nil {
+		t.Fatalf("逐次生成に失敗: %v", err)
+	}
+	var st struct {
+		Text      string `json:"text"`
+		NewTokens int    `json:"new_tokens"`
+	}
+	if err := json.Unmarshal(sraw, &st); err != nil || st.NewTokens != 6 {
+		t.Fatalf("逐次生成の結果が正しくない: %s (%v)", sraw, err)
+	}
 }

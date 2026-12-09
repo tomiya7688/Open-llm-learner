@@ -38,6 +38,7 @@ func main() {
 		"runtime_generate":            handler("runtime_generate"),
 		"runtime_evaluate":            handler("runtime_evaluate"),
 		"runtime_generate_batch":      handler("runtime_generate_batch"),
+		"runtime_generate_stream":     handler("runtime_generate_stream"),
 		"runtime_determinism":         handler("runtime_determinism"),
 		"task_check":                  handler("task_check"),
 		"judgment_predict":            handler("judgment_predict"),
