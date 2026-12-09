@@ -1462,6 +1462,44 @@ def runtime_generate(req):
 #  "戻り値":{"chunks":"{index（1 始まりのトークン番号）, text（増えた文字列。空の差分は含めない）} の配列","text":"連結した続きの文字列（generate の continuation と同じ）","new_tokens":"生成したトークン数"},
 #  "副作用":{"ファイル":"成果物を読む"},
 #  "エラー":"照合の失敗・入力の誤りは INVALID_INPUT。計算量は生成したトークン数の二乗に比例する（トークンごとに続き全体を復号するため）"}
+# {"責務":{"generate_text_iter":"生成の文字列の増分を一つずつ返す生成器（パッケージの段階応答に使う）"},
+#  "処理":["要求を generate と同じ規則で検査し、モデルを読む","選んだ値ごとに増えた文字を、UTF-8 の途中を崩さずに返す","停止の文字列が出たら止める"],
+#  "引数":{"req":"model_dir・prompt・max_new_tokens・temperature・seed・stop（任意）"},
+#  "戻り値":"増えた文字列（str）を順に yield する生成器","エラー":"誤りは ValueError（fail と同じ規則）",
+#  "副作用":{"ファイル":"なし"}}
+def generate_text_iter(req):
+    device = pick_device(req.get("device", "auto"))
+    model_dir, prompt = need_str(req, "model_dir"), need_str(req, "prompt")
+    max_new = req.get("max_new_tokens", 100)
+    if not is_int(max_new) or not (1 <= max_new <= 4096):
+        fail("max_new_tokens は 1 から 4096 の整数にしてください")
+    temperature = req.get("temperature", 0.8)
+    if not is_number(temperature) or not math.isfinite(float(temperature)) or float(temperature) < 0:
+        fail("temperature は 0 以上の有限な数にしてください")
+    seed = req.get("seed", 0)
+    if not is_int(seed) or not (0 <= seed <= MAX_SEED):
+        fail(f"seed は 0 から {MAX_SEED} までの整数にしてください")
+    model, cfg, merges = load_model(model_dir, device)
+    gen = torch.Generator().manual_seed(seed)
+    ids = encode_bpe(torch.tensor(list(prompt.encode("utf-8")), dtype=torch.long), merges, cfg.get("pre_tokenizer", "none")).tolist()
+    prompt_len = len(ids)
+    dec = codecs.getincrementaldecoder("utf-8")(errors="replace")
+    prev = b""
+    stopper = stopping.StreamStopper(stopping.check_stops(req.get("stop")))
+    for nxt in _sample_ids(model, ids, cfg["context"], max_new, float(temperature), gen, device):
+        ids.append(nxt)
+        cur = decode_bpe(ids[prompt_len:], merges)
+        piece = stopper.feed(dec.decode(cur[len(prev):]))
+        prev = cur
+        if piece:
+            yield piece
+        if stopper.done:
+            return
+    tail = stopper.finish() + dec.decode(b"", final=True)
+    if tail:
+        yield tail
+
+
 def runtime_generate_stream(req):
     verify_manifest(need_str(req, "model_dir"))
     dec = codecs.getincrementaldecoder("utf-8")(errors="replace")

@@ -57,13 +57,58 @@ def _check_pixels(pixels, limit=MAX_PIXELS):
     return h, w, channels
 
 
+def _read_pgm(path):
+    # {"責務":{"_read_pgm":"ASCII の PGM（P2・maxval 255）を読み、画素の二次元配列を返す"},"引数":{"path":"PGM のファイル"},
+    #  "戻り値":"画素の二次元配列（0〜255 の整数）","エラー":"形式が違えば ValueError"}
+    # コメント（#から行末まで）は、UTF-8 の文字を含んでいても読み飛ばす。数値の部分は ASCII
+    with open(path, "rb") as f:
+        raw = f.read()
+    lines = [line.split(b"#", 1)[0] for line in raw.split(b"\n")]
+    try:
+        tokens = b" ".join(lines).decode("ascii").split()
+    except UnicodeDecodeError:
+        raise ValueError(f"PGM の数値の部分は ASCII にしてください: {os.path.basename(path)}")
+    if len(tokens) < 4 or tokens[0] != "P2":
+        raise ValueError(f"PGM（P2）の形式ではありません: {os.path.basename(path)}")
+    try:
+        w, h, maxval = int(tokens[1]), int(tokens[2]), int(tokens[3])
+        values = [int(t) for t in tokens[4:]]
+    except ValueError:
+        raise ValueError(f"PGM の数値が不正です: {os.path.basename(path)}")
+    if maxval != 255 or w < 1 or h < 1 or len(values) != w * h:
+        raise ValueError(f"PGM の大きさ・maxval（255）が不正です: {os.path.basename(path)}")
+    return [values[r * w:(r + 1) * w] for r in range(h)]
+
+
+def _folder_rows(folder):
+    # {"責務":{"_folder_rows":"フォルダの 名前.txt（説明文）と 名前.pgm（画像）の組を、名前の昇順に {text, pixels} の行にする"},
+    #  "引数":{"folder":"データのフォルダ"},"戻り値":"{text, pixels} の一覧",
+    #  "エラー":"txt に対応する pgm が無い・pgm が不正・組が一つも無い時は ValueError"}
+    names = sorted(f[:-4] for f in os.listdir(folder) if f.endswith(".txt"))
+    if not names:
+        raise ValueError("フォルダに 名前.txt（説明文）と 名前.pgm（画像）の組がありません")
+    rows = []
+    for name in names:
+        pgm = os.path.join(folder, name + ".pgm")
+        if not os.path.isfile(pgm):
+            raise ValueError(f"{name}.txt に対応する {name}.pgm がありません")
+        with open(os.path.join(folder, name + ".txt"), encoding="utf-8") as f:
+            text = f.read().strip()
+        rows.append({"text": text, "pixels": _read_pgm(pgm)})
+    return rows
+
+
 def _rows(path, limit=MAX_PIXELS):
-    # {"責務":{"_rows":"JSON の配列（{text, pixels} の並び）を読み、検査して返す"},"引数":{"path":"データのパス"},
+    # {"責務":{"_rows":"JSON の配列（{text, pixels} の並び）またはフォルダ（名前.txt と名前.pgm の組）を読み、検査して返す"},
+    #  "引数":{"path":"データのパス（JSON のファイル、またはフォルダ）"},
     #  "戻り値":"検査済みの行の配列（空なら ValueError）","エラー":"形式が違えば ValueError"}
-    if not isinstance(path, str) or not os.path.isfile(path):
-        raise ValueError("dataset は存在するファイルのパスにしてください")
-    with open(path, encoding="utf-8") as f:
-        rows = json.load(f)
+    if isinstance(path, str) and os.path.isdir(path):
+        rows = _folder_rows(path)
+    else:
+        if not isinstance(path, str) or not os.path.isfile(path):
+            raise ValueError("dataset は存在するファイルかフォルダのパスにしてください")
+        with open(path, encoding="utf-8") as f:
+            rows = json.load(f)
     if not isinstance(rows, list) or not rows:
         raise ValueError("dataset は {text, pixels} の配列にしてください")
     shape = None

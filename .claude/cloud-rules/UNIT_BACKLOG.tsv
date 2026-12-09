@@ -1,7 +1,5 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U240	50	900	注意の線形層（qkv・proj）への LoRA: 注意の部品を自前のものに置き換え、既存の成果物の読込みを壊さないことを試験で確かめる	docs/design/first-language-model-training.md
-U241	51	600	Dataset Contract の検査: Dataset MOD の入力契約を検査し、違反を行番号つきで返す（試験を含む）	docs/design/dataset-contracts.md
-U243	53	400	パッケージ配信（POST /package）の段階応答を NDJSON にし、会話の文を逐次返す	docs/design/model-package.md
 U244	54	300	txt2img の学習データをフォルダに対応させる（画像の行形式を既存の規則のまま読む）	docs/design/multimodal-tasks.md
 U246	56	250	エージェント実行器の試験を拡充する（上限到達・不正な行動書式・道具の失敗）	docs/design/agent-runner.md
 U247	57	500	GGUF 書き出しの llama.cpp 照合を GRU・LSTM にも広げる	docs/design/gguf-quantization-distribution.md

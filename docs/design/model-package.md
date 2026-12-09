@@ -93,3 +93,11 @@
 - 生成は、画素ごとに R・G・B の順に 3 回選び、結果は `pixels` の各画素が 3 要素になります。保存は P3（ASCII の PPM）です。
 - 濃淡と色を一つの学習に混ぜると、INVALID_INPUT（ValueError）になります。
 - 試験: `test_txt2img_color.py`（学習・生成・PPM の保存、評価、混在の拒否）。
+
+## 段階応答（U243）
+
+`POST /package` に `"stream": true` を付けると、`kind` が `text` の時だけ、応答を NDJSON で一行ずつ返します。各行は `{"text": "増えた文字列"}`、最後の行は `{"done": true, "pieces": 件数}` です。生成しながら書き出すため、通常の応答と同じ seed なら、行の文字列を連結した結果は通常の応答の `text` と一致します（試験で確かめています）。誤りは応答を始める前に 400 で返します（`stream` が真偽値でない、`text` 以外の種類、空の文）。
+
+対応する会話モデルは、N-gram（`ngram.generate_iter`）と学習 MOD の言語モデル（`trainer.generate_text_iter`）です。画像の種類は段階応答の対象外です。
+
+併せて、学習 MOD の言語モデルの成果物（形式 `open-llm-learner.language-model`）を、会話の役割として受け付けるようにしました。これまで神経の会話モデルはパッケージに入れられませんでした。

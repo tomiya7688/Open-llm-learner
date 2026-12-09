@@ -119,3 +119,8 @@ Go の入口から、成果物の無い `img2txt_generate` を呼ぶと、エラ
 
 出力が label 以外の画像 Task、別の Runtime（linear-text）に結ばれた成果物は拒否します。成果物のフォルダが無い・読めない時は、ファイルのエラーではなく入力の誤り（ValueError）にします。これは試験で見つけた修正です。試験は `test_image_task_rejects_other_outputs_and_runtimes`（`test_judgment_image.py`）です。
 
+## txt2img の学習データのフォルダ（U244）
+
+txt2img の学習データは、JSON の配列（`{text, pixels}` の行）に加えて、フォルダでも渡せます。フォルダには、`名前.txt`（説明文）と `名前.pgm`（画像）の組を置きます。組は名前の昇順に、JSON の行と同じ規則で読まれます。画像は ASCII の PGM（P2・maxval 255）だけを受け付け、コメント（`#` から行末まで）は UTF-8 でも読み飛ばします。
+
+拒否する場合: 説明文に対応する画像が無い、画像が P2 でない、maxval が 255 でない、画素の数が縦 × 横と合わない、組が一つも無いフォルダ。試験は `test_txt2img_folder.py`（JSON の行と同じ内容になること、学習が通ること、不正な組の拒否）。

@@ -2,6 +2,7 @@
 # {"責務":{"module":"成果物の役割を package.json に書き、種類（text・image_generate・image_describe）ごとに実行する"},
 #  "処理":["役割ごとに成果物の形式を確かめ、相対パスで package.json に書く","実行では、種類と役割の組に従って会話モデル・画像生成・画像説明を呼ぶ","画像生成は会話モデルに画像の指示文を書かせ、その文で画像を作る"],
 #  "引数":{},"戻り値":{},"副作用":{"ファイル":"build は package.json を書く。run は、指定された out_path にだけ画像を書く"}}
+import codecs
 import json
 import os
 
@@ -11,6 +12,7 @@ import openai_image
 import txt2img
 
 FORMAT = "open-llm-learner.package"
+LANGUAGE_MODEL_FORMAT = "open-llm-learner.language-model"  # trainer が config.json に書く形式名
 FORMAT_VERSION = "1"
 FILE = "package.json"
 NGRAM_FILE = "ngram.json"  # N-gram の会話モデルの成果物（ngram.py が書く）
@@ -39,7 +41,8 @@ def _artifact_kind(model_dir):
         return "txt2img"
     if fmt == img2txt.FORMAT:
         return "img2txt"
-    if fmt is None and "arch" in cfg:
+    # 学習 MOD の言語モデル（Transformer・GRU・LSTM など）の成果物は、会話の役割に使える
+    if fmt == LANGUAGE_MODEL_FORMAT or (fmt is None and "arch" in cfg):
         return "text"
     return None
 
@@ -123,6 +126,43 @@ def _write_text(model_dir, prompt, max_new_tokens, temperature, seed):
 #  "処理":["package.json を読み、役割の一覧を作る","各種類について、必要な役割が揃っているかを確かめる","入力と出力の形を種類ごとに書く"],
 #  "引数":{"req":"package_dir"},"戻り値":{"roles":"役割の名前の並び","kinds":"種類 → {available・input・output}"},
 #  "エラー":"パッケージの誤りは ValueError"}
+# {"責務":{"package_stream":"会話の返答（kind が text）を、増えた文字列の一覧として逐次返す生成器"},
+#  "処理":["要求を package_run と同じ規則で検査する（kind は text だけ）","会話モデルが N-gram なら ngram.generate_iter、それ以外は trainer.generate_text_iter を使う",
+#    "バイトの途中で切れる字は、UTF-8 の増分の復号で崩さずに返す"],
+#  "引数":{"req":"package_dir・text・max_new_tokens・temperature・seed"},
+#  "戻り値":"増えた文字列（str）を順に yield する生成器","エラー":"誤りは ValueError（package_run と同じ規則）",
+#  "副作用":{"ファイル":"なし"}}
+def package_stream(req):
+    if req.get("kind", "text") != "text":
+        raise ValueError("段階応答は kind が text の時だけ使えます")
+    roles = _load(req.get("package_dir"))
+    text = req.get("text")
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("text は空でない文字列にしてください")
+    if "conversation" not in roles:
+        raise ValueError("このパッケージに会話モデル（conversation）がありません")
+    max_new = req.get("max_new_tokens", 40)
+    if not isinstance(max_new, int) or isinstance(max_new, bool) or not (1 <= max_new <= 512):
+        raise ValueError("max_new_tokens は 1 から 512 の整数にしてください")
+    temperature = req.get("temperature", 0)
+    seed = req.get("seed", 0)
+    model_dir = roles["conversation"]
+    if os.path.exists(os.path.join(model_dir, NGRAM_FILE)):
+        table, order, k = ngram.ngram_load(model_dir)
+        dec = codecs.getincrementaldecoder("utf-8")(errors="replace")
+        for b in ngram.generate_iter(table, text.encode("utf-8"), order, k, max_new, seed):
+            piece = dec.decode(bytes([b]))
+            if piece:
+                yield piece
+        tail = dec.decode(b"", final=True)
+        if tail:
+            yield tail
+        return
+    import trainer
+    yield from trainer.generate_text_iter({"model_dir": model_dir, "prompt": text, "max_new_tokens": max_new,
+                                           "temperature": temperature, "seed": seed})
+
+
 def package_describe(req):
     roles = _load(req.get("package_dir"))
     shapes = {

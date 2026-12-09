@@ -137,6 +137,8 @@ run_item "評価の表の境界値の試験" python3 core/cmd/mods/train/test_ev
 run_item "学習の再開と LoRA の試験" python3 core/cmd/mods/train/test_resume_lora.py
 run_item "checkpoint の保存先（専用ブランチ）の試験" python3 tools/cloud/test_checkpoint_store.py
 run_item "保存先を挟んだ学習の再開の試験" python3 core/cmd/mods/train/test_resume_store.py
+run_item "パッケージの段階応答の試験" python3 core/cmd/mods/train/test_package_stream.py
+run_item "POST /package の段階応答（NDJSON）の試験" python3 core/cmd/mods/train/test_serve_package_stream.py
 run_item "複数列の Contract の試験" python3 core/cmd/mods/train/test_contract_columns.py
 run_item "純正 Runtime の複数 arch の一致の試験" python3 core/cmd/mods/train/test_runtime_arches.py
 run_item "画像入力の判断の境界値の試験" python3 core/cmd/mods/train/test_image_label_edges.py

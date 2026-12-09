@@ -2,6 +2,7 @@
 # {"責務":{"module":"package_run を POST /package として配信し、画像生成の結果は一時ファイルから PGM の文字列にして返す"},
 #  "処理":["要求の JSON を検査し、許す項目だけを package_run に渡す","画像生成は一時ファイルに書かせ、読んで返す（保存先をクライアントに決めさせない）","誤りは 400、処理中の要求は 429 で返す"],
 #  "引数":{},"戻り値":{},"副作用":{"ファイル":"画像生成の時だけ一時ファイルを作り、読んだ後に消す"}}
+import itertools
 import json
 import os
 import tempfile
@@ -11,7 +12,7 @@ import package
 import serve_common
 
 LOOPBACK = {"127.0.0.1"}
-ALLOWED = {"kind", "text", "pixels", "max_new_tokens", "temperature", "seed", "base_url", "width", "height"}
+ALLOWED = {"kind", "text", "pixels", "max_new_tokens", "temperature", "seed", "base_url", "width", "height", "stream"}
 
 
 # {"責務":{"make_package_handler":"パッケージの配信の要求処理（BaseHTTPRequestHandler の派生）を作る"},
@@ -41,11 +42,39 @@ def make_package_handler(package_dir):
                 return self._error(400, "JSON の本文が不正です")
             if not isinstance(body, dict) or set(body) - ALLOWED:
                 return self._error(400, "本文は、許された項目だけの JSON の辞書にしてください")
+            if "stream" in body:
+                if not isinstance(body["stream"], bool):
+                    return self._error(400, "stream は true か false にしてください")
+                if body["stream"]:
+                    return self._stream(package_dir, body)
             try:
                 res = _run(package_dir, body)
             except ValueError as exc:
                 return self._error(400, str(exc))
             self._json(200, res)
+
+        def _stream(self, package_dir, body):
+            # 会話の返答を、増えた文字列ごとに NDJSON の一行として返す（最後に done の行）
+            gen = None
+            try:
+                gen = package.package_stream(dict(body, package_dir=package_dir))
+                first = next(gen, None)  # 誤りは応答を始める前に見つける
+            except ValueError as exc:
+                return self._error(400, str(exc))
+            except StopIteration:
+                first = None
+            self.send_response(200)
+            self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            count = 0
+            # 生成しながら一つずつ書き出す（全部を作ってから返さない）
+            if first is not None:
+                for piece in itertools.chain([first], gen):
+                    count += 1
+                    self.wfile.write((json.dumps({"text": piece}, ensure_ascii=False) + "\n").encode("utf-8"))
+                    self.wfile.flush()
+            self.wfile.write((json.dumps({"done": True, "pieces": count}, ensure_ascii=False) + "\n").encode("utf-8"))
 
         def _json(self, status, doc):
             data = json.dumps(doc, ensure_ascii=False).encode("utf-8")
