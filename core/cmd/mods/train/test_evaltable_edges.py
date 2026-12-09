@@ -77,3 +77,18 @@ class EvalTableEdgeTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MatchTableRowTest(unittest.TestCase):
+    # {"責務":{"test_bad_match_rows_are_refused":"ラベルが無い・空、真偽値の件数、小数の件数は ValueError で拒否される（U254）"}}
+    def test_bad_match_rows_are_refused(self):
+        bad_rows = [
+            [{"passed": 1, "total": 2}],
+            [{"label": "", "passed": 1, "total": 2}],
+            [{"label": "x", "passed": True, "total": 2}],
+            [{"label": "x", "passed": 1.0, "total": 2}],
+            [{"label": "x", "passed": 1, "total": True}],
+        ]
+        for rows in bad_rows:
+            with self.assertRaises(ValueError):
+                evaltable.build_match_table(rows)

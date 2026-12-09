@@ -150,3 +150,8 @@ Dataset MODは:
 - sample index;
 
 を提供可能です。
+
+## 評価表の不正行の拒否（U254）
+
+照合の表の行は、ラベルが空でない文字列で、passed と total は整数（真偽値と小数を除く）で、0 ≤ passed ≤ total・total ≥ 1 でなければ拒否します。ラベルの欠落は、KeyError ではなく入力の誤り（ValueError）にしました。試験は `MatchTableRowTest`（`test_evaltable_edges.py`）です。
+

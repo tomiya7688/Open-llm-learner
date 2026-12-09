@@ -90,9 +90,18 @@ def build_match_table(rows):
     for r in rows:
         total = r.get("total")
         passed = r.get("passed")
-        if not isinstance(total, int) or total <= 0 or not isinstance(passed, int) or not 0 <= passed <= total:
+        label = r.get("label")
+        if not isinstance(label, str) or not label:
+            raise ValueError("label は空でない文字列にしてください")
+        if not _is_int(total) or total <= 0 or not _is_int(passed) or not 0 <= passed <= total:
             raise ValueError("passed と total は 0 ≤ passed ≤ total、total は 1 以上にしてください")
-        out.append({"label": r["label"], "kind": r.get("kind", "external"), "passed": passed,
+        out.append({"label": label, "kind": r.get("kind", "external"), "passed": passed,
                     "total": total, "exact_match": passed / total})
     ordered = sorted(out, key=lambda r: (-r["exact_match"], r["label"]))
     return {"rows": ordered, "best": ordered[0]["label"]}
+
+
+# {"責務":{"_is_int":"真偽値を除いた整数かを調べる（True を 1 として数えないため）"},
+#  "引数":{"v":"調べる値"},"戻り値":"整数なら True"}
+def _is_int(v):
+    return isinstance(v, int) and not isinstance(v, bool)

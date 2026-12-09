@@ -116,3 +116,4 @@ U245	64	250	img2txt の実行経路を Go の入口から往復させる試験�
 U251	68	200	CRF の境界の試験（epochs・lr・seed の範囲、空の文字列の拒否）	docs/design/non-transformer-recipes.md
 U252	69	150	SSM の境界の試験（dim・epochs・lr・seed の範囲、生成の長さと空の prompt）	docs/design/non-transformer-recipes.md
 U253	70	200	判断 Task（画像）の結合の拒否（出力の誤り・別の Runtime・読めない成果物を入力の誤りにする）	docs/design/multimodal-tasks.md
+U254	75	150	評価表の不正行の拒否（ラベルの欠落・真偽値と小数の件数を入力の誤りにする）	docs/design/dataset-pipeline.md
