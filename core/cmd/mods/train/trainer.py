@@ -40,6 +40,7 @@ DEFAULTS = {
     "checkpoint_every": 0,
     "resume": False,
     "lora_rank": 0,
+    "lora_target": "head",
 }
 
 
@@ -163,6 +164,10 @@ def settings(req):
         fail("checkpoint_every は 0 以上の整数で指定してください（0 は保存しない）")
     if not is_int(cfg["lora_rank"]) or not (0 <= cfg["lora_rank"] <= cfg["d_model"]):
         fail("lora_rank は 0（LoRA を使わない）から d_model までの整数で指定してください")
+    if cfg["lora_target"] not in ("head", "all"):
+        fail("lora_target は head（出力層だけ）か all（出力層と各層の全結合）で指定してください")
+    if cfg["lora_target"] == "all" and cfg["arch"] != "transformer":
+        fail("lora_target が all は transformer だけで使えます（lstm は head だけ）")
     if not isinstance(cfg["resume"], bool):
         fail("resume は true か false で指定してください")
     if cfg["device"] not in ("auto", "cpu", "cuda"):
@@ -347,6 +352,16 @@ def batch(tokens, ctx, size, gen):
     return x, y
 
 
+# {"責務":{"set_eval_mode":"評価の前にモデルを評価の状態にする。LoRA を全結合に当てた時は、高速経路を避けるため train の状態にする（ドロップアウトは 0 なので結果は同じ）"},
+#  "引数":{"model":"モデル"},"戻り値":{"なし":"モデルの状態だけを変える"}}
+def set_eval_mode(model):
+    # 全結合に LoRA を当てたモデルは、評価の高速経路が補正を通らないため、train の状態で評価する
+    if any(isinstance(m, LoRALinear) for m in model.modules()):
+        model.train()
+    else:
+        model.eval()
+
+
 # {"責務":{"evaluate_loss":"検証用の語彙の列を重ならない窓に切り、平均の損失を出す"},
 #  "引数":{"model":"言語モデル","tokens":"語彙の列","ctx":"窓の長さ","size":"一度に計算する件数","device":"計算装置"},
 #  "戻り値":{"loss":"1語彙あたりの平均の損失（自然対数）"}}
@@ -366,7 +381,7 @@ def evaluate_loss_counted(model, tokens, ctx, size, device):
     if not starts:
         fail("検証データが短すぎます（context より長いデータにしてください）")
     total, count = 0.0, 0
-    model.eval()
+    set_eval_mode(model)
     with torch.no_grad():
         for k in range(0, len(starts), size):
             part = starts[k : k + size]
@@ -398,7 +413,7 @@ def make_optimizer(params, cfg):
 def arch_signature(cfg, train_bytes):
     return {"arch": cfg["arch"], "method": cfg["method"], "vocab_merges": cfg["vocab_merges"], "d_model": cfg["d_model"], "n_layer": cfg["n_layer"],
             "n_head": cfg["n_head"], "context": cfg["context"], "seed": cfg["seed"], "lr": cfg["lr"],
-            "lora_rank": cfg["lora_rank"],
+            "lora_rank": cfg["lora_rank"], "lora_target": cfg["lora_target"],
             "batch_size": cfg["batch_size"], "train_bytes": train_bytes}
 
 
@@ -491,18 +506,25 @@ class LoRALinear(nn.Module):
         return self.base(x) + F.linear(F.linear(x, self.lora_a), self.lora_b)
 
 
-# {"責務":{"apply_lora":"出力層（head）を LoRA で包み、モデルの他の重みを固定する"},
-#  "引数":{"model":"モデル","rank":"低ランクの大きさ"},"戻り値":{"count":"包んだ層の数（1）"},
+# {"責務":{"apply_lora":"LoRA を当てる。対象は出力層（head）だけ、または各層の全結合（linear1・linear2）と出力層にする"},
+#  "引数":{"model":"モデル","rank":"低ランクの大きさ","target":"head か all"},"戻り値":{"count":"包んだ層の数"},
 #  "エラー":{"InputError":"出力層が線形層でない時"},
-#  "補足":["注意と全結合の層は包まない。PyTorch の高速経路が重みを直接読み、補正を通さないため","対象を出力層に限ると、補正は出力の段だけに効く"]}
-def apply_lora(model, rank):
+#  "補足":["注意の出力の線形層は包まない。注意の計算が重みを直接読み、補正を通さないため","全結合の層を包むと、PyTorch の高速経路（評価時）は補正を通らないため、評価は train モードで行う（ドロップアウトは 0 なので結果は同じ）"]}
+def apply_lora(model, rank, target="head"):
     for p in model.parameters():
         p.requires_grad = False
     head = getattr(model, "head", None)
     if not isinstance(head, nn.Linear):
         fail("この構造には LoRA を当てられる出力層がありません")
+    count = 0
+    if target == "all":
+        # 各層の全結合（linear1・linear2）を包む。注意の出力の線形層は、注意の計算が重みを直接読むため対象外
+        for layer in model.blocks.layers:
+            layer.linear1 = LoRALinear(layer.linear1, rank)
+            layer.linear2 = LoRALinear(layer.linear2, rank)
+            count += 2
     model.head = LoRALinear(head, rank)
-    return 1
+    return count + 1
 
 
 # {"責務":{"merge_lora":"LoRA の補正を基の重みへ足し込み、通常の線形層へ戻す（成果物の形を変えないため）"},
@@ -559,7 +581,7 @@ def train(req):
     if req.get("init_model_dir") is not None:
         load_initial_weights(model, need_str(req, "init_model_dir"), cfg, device)
     if cfg["lora_rank"] > 0:
-        apply_lora(model, cfg["lora_rank"])
+        apply_lora(model, cfg["lora_rank"], cfg["lora_target"])
     n_params = sum(p.numel() for p in model.parameters())
     trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
     emit("model", {"arch": cfg["arch"], "parameters": n_params, "device": str(device)})

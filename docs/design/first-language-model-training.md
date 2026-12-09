@@ -12,7 +12,7 @@
 
 - 含む: 文字（バイト）単位の語彙、Transformer（因果マスク付き）、LSTM、AdamW による学習、既存の成果物からの微調整、検証データでの評価、生成（温度・乱数の種）。
 - 重みの書き出し（`export`）: float32 の重みを safetensors 形式（ヘッダーの長さ・JSON のヘッダー・生データ）で書く。外部の読み込みは別の単位。
-- 含まない: LoRA の対象の拡張、大規模な事前学習、GGUF への書き出し、評価の指標の拡張（トークン数）。これらは後の単位。
+- 含まない: 注意の出力の線形層への LoRA、大規模な事前学習、GGUF への書き出し。これらは後の単位。評価の指標のトークン数は、バイトペア符号化の単位で含めた。全結合への LoRA は、`lora_target` の all で含めた。
 
 ## 決めたこと
 
@@ -30,7 +30,7 @@
 
 | 動作（capability） | 入力 | 出力 |
 | --- | --- | --- |
-| `train`（`model.language.train`） | `dataset`（テキストのパス）、`out_dir`、設定（`arch`・`d_model`・`n_layer`・`n_head`・`context`・`steps`・`batch_size`・`lr`・`seed`・`valid_fraction`・`log_every`・`device`・`checkpoint_every`・`resume`・`vocab_merges`（0 から 2000。0 はバイト語彙）・`method`（`adamw` か `sgd`））、任意の `init_model_dir`（微調整の出発点にする既存の成果物のフォルダ）、任意の `dataset_contract`（データ契約）、任意の `lora_rank`（0 は LoRA を使わない） | 検証の損失・perplexity・学習の記録 |
+| `train`（`model.language.train`） | `dataset`（テキストのパス）、`out_dir`、設定（`arch`・`d_model`・`n_layer`・`n_head`・`context`・`steps`・`batch_size`・`lr`・`seed`・`valid_fraction`・`log_every`・`device`・`checkpoint_every`・`resume`・`vocab_merges`（0 から 2000。0 はバイト語彙）・`method`（`adamw` か `sgd`））、任意の `init_model_dir`（微調整の出発点にする既存の成果物のフォルダ）、任意の `dataset_contract`（データ契約）、任意の `lora_rank`（0 は LoRA を使わない）・`lora_target`（head または all、既定 head） | 検証の損失・perplexity・学習の記録 |
 | `generate`（`model.language.generate`） | `model_dir`、`prompt`、`max_new_tokens`、`temperature`、`seed`、`device` | `text`（プロンプトを含む全体）、`continuation` |
 | `evaluate`（`model.language.evaluate`） | `model_dir`、`dataset`、`device` | `loss`、`perplexity`、`bytes`（バイト数）、`tokens`（統合後の語彙の数）、`chars`（UTF-8 の文字数） |
 | `export`（`model.language.export`） | `model_dir`、`out_path`（書き出す `.safetensors` のパス） | `out_path`、`tensors`（テンソル数）、`parameters`、`bytes` |
@@ -79,7 +79,7 @@
 
 - Go（`core/cmd/mods/train/main_test.go`）: Transformer と LSTM の学習と成果物、生成の続き、長い prompt（300KB）、入力の誤り（INVALID_INPUT・型の誤りを含む）、オブジェクトでない入力の拒否、Python が無い時の PYTHON_UNAVAILABLE、再開が一度の学習と一致すること、構造の違う再開の拒否、lr の違う再開の拒否、新規の学習で古い checkpoint.pt が消えること、safetensors の書き出し（ヘッダーの型・形・データの範囲と、結果の数）、データ契約が成果物に記録されること、型の違う契約の拒否。LoRA で学習する数が全体より少ないこと・補正を足し込んだ成果物が評価できること、同じ seed と温度で生成が一致し seed を変えると違うこと、学習の記録に device と時間が残ること、評価の予測数。成果物の不整合（構造の違う config.json・model.pt の無い成果物）の拒否、境界値（空のデータ・batch_size 0・steps の上限超え・存在しない成果物）の拒否。学習の試験は PyTorch が無い環境では飛ばす（PYTHON_UNAVAILABLE の試験は飛ばさない）。
 - データ契約（`dataset_contract`、任意）: `inputs.text` が `type: string` で、`id` が空でない文字列の契約だけを受け付ける。学習は文章（text）だけを使うため、他の入力は拒否する。受け付けた契約の `id` と入力の名前は、`config.json` の `dataset_contract` と `train_log.json` に記録する。契約が無い学習は、これまでどおり動く。Dataset Contract の全体（Mapping・Preflight・Split）は Dataset MOD の単位であり、ここでは学習の入り口の検査だけを行う。
-- LoRA（`lora_rank` が 1 以上）: 出力層（head）に低ランクの補正（A・B の二つの行列）を足し、他の重みは固定して、補正だけを学習する。`lora_rank` は d_model 以下。注意と全結合の層は対象外（PyTorch の高速経路が重みを直接読み、補正を通さないため）。LSTM でも出力層に当てる（LSTM の内部の重みは対象外）。LSTM の LoRA は試験（TestLSTMWithLoRA）で確かめる。保存の前に補正を基の重みへ足し込むので、成果物の形と読み込み側は変わらない。`train_log.json` に学習する数（`trainable_parameters`）を残す。
+- LoRA（`lora_rank` が 1 以上）: 低ランクの補正（A・B の二つの行列）を足し、他の重みは固定して、補正だけを学習する。`lora_rank` は d_model 以下。対象は `lora_target` で選ぶ。`head`（既定）は出力層だけ、`all` は出力層と各層の全結合（linear1・linear2）。`all` は transformer だけで使え、lstm は INVALID_INPUT になる。注意の出力の線形層は対象外（注意の計算が重みを直接読むため）。`all` の評価は、高速経路が補正を通さないため train の状態で行う（ドロップアウトは 0 なので結果は同じ）。LSTM でも出力層に当てる（LSTM の内部の重みは対象外）。LSTM の LoRA は試験（TestLSTMWithLoRA）で確かめる。保存の前に補正を基の重みへ足し込むので、成果物の形と読み込み側は変わらない。`train_log.json` に学習する数（`trainable_parameters`）を残す。`config.json` に `lora_target` を残す。
 - 成果物の整合: `evaluate`・`generate`・`export` の前に、`config.json` の形式と構造、`model.pt` の有無と重みの形を確かめる。合わない時は入力の誤り（INVALID_INPUT）として返す。
 - 微調整: `init_model_dir` を渡すと、既存の成果物の重みを出発点にして学習する。構造（arch・次元・層・頭・文脈）が違えば INVALID_INPUT で止める。再開（`resume`）は、途中の状態を優先する。
 - LSTM の再開と微調整（`lstm_resume_test.go`）: LSTM でも、途中から再開した学習が一度の学習と一致すること、構造の違う再開が INVALID_INPUT になること、Transformer の構造で LSTM の成果物を微調整しようとすると INVALID_INPUT になることを確かめる。Transformer と同じ粒度に揃えた。
@@ -107,7 +107,7 @@
 | 微調整（構造の拒否） | `TestFineTuneStartsFromModel`・`TestLSTMFineTuneRejectsOtherArch` |
 | データ契約の記録と拒否 | `TestDatasetContractIsRecorded` |
 | 成果物の整合 | `TestArtifactMismatchIsInvalidInput` |
-| LoRA（学習する数・LSTM・範囲外の拒否・評価と生成） | `TestLoRATrainsOnlyAdapters`・`TestLSTMWithLoRA`・`lora_boundary_test.go` |
+| LoRA（学習する数・LSTM・範囲外の拒否・評価と生成・対象 all の学習と生成・lstm の all の拒否・未知の対象の拒否） | `TestLoRATrainsOnlyAdapters`・`TestLSTMWithLoRA`・`lora_boundary_test.go`・`TestLoRATargetAllTrainsAdaptersOnly`・`TestLoRATargetLSTMAllIsInvalid`・`TestLoRATargetUnknownIsInvalid`・`test_lora_target.py` |
 | 生成の再現と入力の検査 | `TestGenerateIsReproducible`・`TestGenerateInputIsChecked`・`TestGenerateBoundaries`・`TestGreedyGenerationIsSeedFree` |
 | 評価（予測数・bytes と生成の境界） | `TestEvaluateCountsPredictedTokens`・`TestEvaluateBoundaries`・`TestEvaluateOutputMatchesDataset` |
 | LSTM の生成と評価 | `TestLSTMGenerateAndEvaluate` |
