@@ -80,14 +80,16 @@ def main():
     model = trainer.make_model(json.load(open(out_dir / "config.json")))
     model.load_state_dict(torch.load(out_dir / "model.pt", weights_only=True))
     model.eval()
-    nlls = []
+    # llama.cpp は各窓の後半（n_ctx/2 以降の位置）だけを採点する（tools/perplexity/perplexity.cpp の first = n_ctx/2）
+    first = ctx // 2
+    total, scored = 0.0, 0
     with torch.no_grad():
         for start in range(0, len(text_ids) - ctx + 1, ctx):
             window = torch.tensor(text_ids[start : start + ctx], dtype=torch.long)[None, :]
-            logits = model(window[:, :-1])
-            nlls.append(torch.nn.functional.cross_entropy(logits[0], window[0, 1:], reduction="sum").item())
-    scored = len(nlls) * (ctx - 1)
-    ours_ppl = math.exp(sum(nlls) / scored)
+            logits = model(window[:, :-1])[0]
+            total += torch.nn.functional.cross_entropy(logits[first:], window[0, first + 1 :], reduction="sum").item()
+            scored += ctx - first - 1
+    ours_ppl = math.exp(total / scored)
     prompt = work / "prompt.txt"
     prompt.write_text(corpus.read_text(encoding="utf-8"), encoding="utf-8")
     ppl_out = run([str(perplexity), "-m", str(gguf), "-f", str(prompt), "-c", str(ctx)])
