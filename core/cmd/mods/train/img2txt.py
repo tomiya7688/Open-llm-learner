@@ -120,11 +120,10 @@ def img2txt_train(req):
     return {"out_dir": out, "examples": len(data), "final_loss": final, "channels": channels}
 
 
-# {"責務":{"img2txt_generate":"画像から説明文を貪欲法で生成する（op: img2txt_generate）"},
-#  "引数":{"req":"model_dir・pixels・max_new_tokens（1〜512、既定 40）"},
-#  "戻り値":{"text":"生成した説明文（UTF-8 として読めた部分）"},"エラー":"成果物や画像の誤りは ValueError"}
-def img2txt_generate(req):
-    model_dir = req.get("model_dir")
+# {"責務":{"_load":"img2txt の成果物を読み、評価モードのモデルと channels を返す"},
+#  "引数":{"model_dir":"成果物のフォルダ"},"戻り値":{"model":"ImageTextModel（評価モード）","channels":"画素のチャネル数"},
+#  "エラー":"形式・版が違う時は ValueError"}
+def _load(model_dir):
     with open(os.path.join(model_dir, "config.json"), encoding="utf-8") as f:
         cfg = json.load(f)
     if cfg.get("format") != FORMAT or cfg.get("format_version") != FORMAT_VERSION:
@@ -133,6 +132,15 @@ def img2txt_generate(req):
     model = ImageTextModel(int(cfg["d_model"]), channels=channels)
     model.load_state_dict(torch.load(os.path.join(model_dir, "model.pt"), map_location="cpu", weights_only=True))
     model.eval()
+    return model, channels
+
+
+# {"責務":{"img2txt_generate":"画像から説明文を貪欲法で生成する（op: img2txt_generate）"},
+#  "引数":{"req":"model_dir・pixels・max_new_tokens（1〜512、既定 40）"},
+#  "戻り値":{"text":"生成した説明文（UTF-8 として読めた部分）"},"エラー":"成果物や画像の誤りは ValueError"}
+def img2txt_generate(req):
+    model_dir = req.get("model_dir")
+    model, channels = _load(model_dir)
     n = int(req.get("max_new_tokens", 40))
     if not (1 <= n <= 512):
         raise ValueError("max_new_tokens は 1〜512 にしてください")
@@ -144,3 +152,30 @@ def img2txt_generate(req):
             nxt = int(model(patches, x)[0, -1].argmax())
             ids.append(nxt)
     return {"text": bytes(ids).decode("utf-8", errors="replace")}
+
+
+# {"責務":{"img2txt_evaluate":"画像と説明文のデータで、説明文の byte あたりの平均負の対数尤度と困惑度を返す（op: img2txt_evaluate）"},
+#  "処理":["成果物を読む","各組で学習と同じ並び（先頭に 0 を置く）の損失を求める","byte 数で割った平均と困惑度を返す"],
+#  "引数":{"req":"model_dir と dataset（JSON の配列で {pixels, text} の並び）"},
+#  "戻り値":{"examples":"評価した組の数","nll_per_byte":"byte あたりの平均負の対数尤度","perplexity":"困惑度（exp の値）"},
+#  "エラー":"成果物・データの誤りは ValueError"}
+def img2txt_evaluate(req):
+    model, channels = _load(req.get("model_dir"))
+    with open(req.get("dataset"), encoding="utf-8") as f:
+        rows = json.load(f)
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("dataset は {pixels, text} の配列にしてください")
+    total, count = 0.0, 0
+    with torch.no_grad():
+        for r in rows:
+            if not isinstance(r, dict) or not isinstance(r.get("text"), str) or not r["text"]:
+                raise ValueError("各行には空でない text が必要です")
+            ids = list(r["text"].encode("utf-8"))
+            patches = patchify(r.get("pixels"), channels).unsqueeze(0)
+            x = torch.tensor([[0] + ids[:-1]], dtype=torch.long)
+            y = torch.tensor([ids], dtype=torch.long)
+            logits = model(patches, x)
+            total += float(F.cross_entropy(logits.reshape(-1, 256), y.reshape(-1), reduction="sum"))
+            count += len(ids)
+    nll = total / count
+    return {"examples": len(rows), "nll_per_byte": nll, "perplexity": math.exp(nll)}

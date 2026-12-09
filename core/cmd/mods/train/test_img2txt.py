@@ -4,6 +4,7 @@
 #  "処理":["パッチ分けの形と拒否を確かめる","小さな画像と説明文で学習し、損失の下がりを見る","生成と形式違いの拒否を確かめる"],
 #  "引数":[],"戻り値":[],"副作用":{"ファイル":"一時フォルダに成果物を書く"}}
 import json
+import math
 import sys
 import tempfile
 import unittest
@@ -116,6 +117,26 @@ class Img2TxtColorTest(unittest.TestCase):
             img2txt.img2txt_train({"dataset": str(data), "out_dir": str(out), "steps": 1, "d_model": 8})
             with self.assertRaises(ValueError):
                 img2txt.img2txt_generate({"model_dir": str(out), "pixels": color(1), "max_new_tokens": 1})
+
+
+class Img2TxtEvaluateTest(unittest.TestCase):
+    # {"責務":{"Img2TxtEvaluateTest":"説明文の評価（平均負の対数尤度・困惑度）が学習の進みに従って下がることを確かめる"},
+    #  "処理":["同じデータで学習の回数が少ない成果物と多い成果物を作る","評価の値が多い方で低く、困惑度は exp と一致することを見る"],
+    #  "引数":[],"戻り値":[],"副作用":{"ファイル":"一時フォルダ"}}
+
+    def test_more_training_lowers_nll_and_perplexity_is_exp(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = root / "data.json"
+            data.write_text(json.dumps([{"pixels": image(10), "text": "dark"}, {"pixels": image(240), "text": "light"}]), encoding="utf-8")
+            short, long_ = root / "short", root / "long"
+            img2txt.img2txt_train({"dataset": str(data), "out_dir": str(short), "steps": 1, "d_model": 8, "seed": 0})
+            img2txt.img2txt_train({"dataset": str(data), "out_dir": str(long_), "steps": 40, "d_model": 8, "seed": 0})
+            a = img2txt.img2txt_evaluate({"model_dir": str(short), "dataset": str(data)})
+            b = img2txt.img2txt_evaluate({"model_dir": str(long_), "dataset": str(data)})
+            self.assertLess(b["nll_per_byte"], a["nll_per_byte"])
+            self.assertAlmostEqual(b["perplexity"], math.exp(b["nll_per_byte"]), places=6)
+            self.assertEqual(b["examples"], 2)
 
 
 if __name__ == "__main__":

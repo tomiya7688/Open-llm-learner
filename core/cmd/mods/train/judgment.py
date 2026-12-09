@@ -109,3 +109,32 @@ def judgment_train(req):
     bind_task(res["out_dir"])
     res["task"] = {"input": "text", "output": "label", "runtime": "linear-text"}
     return res
+
+
+# {"責務":{"judgment_report":"ラベル付きデータで判断の詳細を返す: 正解率・ラベル別の適合率・再現率・F1・混同行列（op: judgment_report）"},
+#  "処理":["Task と linear-text の Capability を照らし、結びつきを確かめる","各行を予測し、ラベル別に真陽性・偽陽性・偽陰性を数える","適合率・再現率・F1 と混同行列を組む"],
+#  "引数":{"req":"model_dir と dataset（ラベル<TAB>文）"},
+#  "戻り値":{"accuracy":"正解率","rows":"行数","labels":{"ラベル":{"precision":"適合率","recall":"再現率","f1":"F1","support":"正解の件数"}},"confusion":"[正解][予測] の件数の辞書"},
+#  "エラー":"Task の矛盾・データや成果物の誤りは ValueError"}
+def judgment_report(req):
+    check_task({"input": "text", "output": "label"}, "linear-text")
+    check_bound_task(req.get("model_dir"))
+    model = linear_text.load(req.get("model_dir"))
+    rows = linear_text.read_rows(req.get("dataset"))
+    labels = model[0]
+    confusion = {}
+    for truth, text in rows:
+        pred = linear_text.predict_one(model, text)[0]
+        confusion.setdefault(truth, {}).setdefault(pred, 0)
+        confusion[truth][pred] += 1
+    per = {}
+    for lab in sorted(set(labels) | set(confusion) | {p for row in confusion.values() for p in row}):
+        tp = confusion.get(lab, {}).get(lab, 0)
+        support = sum(confusion.get(lab, {}).values())
+        predicted = sum(row.get(lab, 0) for row in confusion.values())
+        precision = tp / predicted if predicted else 0.0
+        recall = tp / support if support else 0.0
+        f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+        per[lab] = {"precision": precision, "recall": recall, "f1": f1, "support": support}
+    correct = sum(confusion.get(t, {}).get(t, 0) for t in confusion)
+    return {"accuracy": correct / len(rows), "rows": len(rows), "labels": per, "confusion": confusion}

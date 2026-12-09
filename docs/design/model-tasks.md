@@ -261,3 +261,4 @@ CompositionではStep全体を曖昧に渡さず、どのoutput portをどのinp
 - 実装済み: 判断 Task（text→label）は `judgment_train` で線形分類の Recipe を学習し、成果物に `task.json`（形式 `open-llm-learner.judgment-task` 版 1、input・output・runtime）を残します。
 - `judgment_predict` と `judgment_evaluate` は、`task.json` があれば結びつきを確かめます。形式違い・別の Task への書き換えは INVALID_INPUT で拒否します。`task.json` の無い従来の成果物は、従来どおり通します。
 - 限界: 判断 Task の学習は線形分類（linear-text）だけです。画像入力の判断や、他の Recipe（N-gram・CNN など）への結びつきは未対応です。試験は `test_judgment.py` の `JudgmentTrainTest` です。
+- 判断の詳細: `judgment_report` は、ラベル別の適合率・再現率・F1・混同行列を返します（同じ `task.json` の検査を通します）。試験は `JudgmentReportTest` です。

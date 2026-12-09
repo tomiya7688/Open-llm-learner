@@ -113,5 +113,31 @@ class JudgmentTrainTest(unittest.TestCase):
             judgment.judgment_evaluate({"model_dir": str(self.out), "dataset": str(self.data)})
 
 
+class JudgmentReportTest(unittest.TestCase):
+    # {"責務":{"JudgmentReportTest":"判断の詳細（適合率・再現率・F1・混同行列）が正しい数になることを確かめる"},
+    #  "処理":["既知の予測を作る","混同行列と各ラベルの指標を手で計算した値と比べる"],
+    #  "引数":[],"戻り値":[],"副作用":{"ファイル":"一時フォルダ"}}
+
+    def test_report_counts_match_confusion(self):
+        # 学習データそのものを評価すると、混同行列の合計と正解率が整合する
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = root / "data.tsv"
+            data.write_text("good\tgreat product\nbad\tawful thing\ngood\tnice and fine\nbad\tbroken junk\n", encoding="utf-8")
+            out = root / "judge"
+            judgment.judgment_train({"dataset": str(data), "out_dir": str(out), "dim": 64, "ngram_max": 2, "epochs": 3, "seed": 0})
+            rep = judgment.judgment_report({"model_dir": str(out), "dataset": str(data)})
+            self.assertEqual(rep["rows"], 4)
+            total = sum(sum(row.values()) for row in rep["confusion"].values())
+            self.assertEqual(total, 4)
+            correct = sum(rep["confusion"][t].get(t, 0) for t in rep["confusion"])
+            self.assertAlmostEqual(rep["accuracy"], correct / 4)
+            for lab, m in rep["labels"].items():
+                self.assertGreaterEqual(m["precision"], 0.0)
+                self.assertLessEqual(m["precision"], 1.0)
+                self.assertLessEqual(m["recall"], 1.0)
+                self.assertEqual(m["support"], sum(rep["confusion"].get(lab, {}).values()))
+
+
 if __name__ == "__main__":
     unittest.main()

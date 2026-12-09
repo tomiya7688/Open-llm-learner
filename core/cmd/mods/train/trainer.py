@@ -1222,6 +1222,13 @@ def judgment_train_op(req):
         fail(str(e))
 
 
+def judgment_report_op(req):
+    try:
+        return judgment.judgment_report(req)
+    except (ValueError, OSError) as e:
+        fail(str(e))
+
+
 def judgment_op(req):
     try:
         return judgment.judgment_predict(req)
@@ -1231,6 +1238,13 @@ def judgment_op(req):
 
 # {"責務":{"img2txt_train_op":"画像と説明文の学習（op: img2txt_train）。ValueError を INVALID_INPUT にする"},
 #  "引数":{"req":"img2txt.img2txt_train の入力"},"戻り値":{"result":"学習の結果"},"エラー":"不正な入力は INVALID_INPUT"}
+def img2txt_evaluate_op(req):
+    try:
+        return img2txt.img2txt_evaluate(req)
+    except (ValueError, OSError) as e:
+        fail(str(e))
+
+
 def img2txt_train_op(req):
     try:
         return img2txt.img2txt_train(req)
@@ -1356,8 +1370,10 @@ OPS = {
     "task_check": task_check,
     "judgment_predict": judgment_op,
     "judgment_train": judgment_train_op,
+    "judgment_report": judgment_report_op,
     "judgment_evaluate": judgment_evaluate_op,
     "img2txt_train": img2txt_train_op,
+    "img2txt_evaluate": img2txt_evaluate_op,
     "img2txt_generate": img2txt_generate_op,
     "txt2img_request": txt2img_request,
     "runtime_contract": runtime_contract_op,
