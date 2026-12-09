@@ -39,6 +39,8 @@ func main() {
 		"runtime_evaluate":  handler("runtime_evaluate"),
 		"task_check":        handler("task_check"),
 		"judgment_predict":  handler("judgment_predict"),
+		"img2txt_train":     handler("img2txt_train"),
+		"img2txt_generate":  handler("img2txt_generate"),
 		"ngram_train":       handler("ngram_train"),
 		"ngram_generate":    handler("ngram_generate"),
 		"ngram_evaluate":    handler("ngram_evaluate"),

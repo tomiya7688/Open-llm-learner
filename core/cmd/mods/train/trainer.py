@@ -13,6 +13,7 @@ import crf
 import hybrid
 import linear_text
 import judgment
+import img2txt
 import ssm
 import text_cnn
 import ngram
@@ -1189,6 +1190,24 @@ def judgment_op(req):
         fail(str(e))
 
 
+# {"責務":{"img2txt_train_op":"画像と説明文の学習（op: img2txt_train）。ValueError を INVALID_INPUT にする"},
+#  "引数":{"req":"img2txt.img2txt_train の入力"},"戻り値":{"result":"学習の結果"},"エラー":"不正な入力は INVALID_INPUT"}
+def img2txt_train_op(req):
+    try:
+        return img2txt.img2txt_train(req)
+    except (ValueError, OSError) as e:
+        fail(str(e))
+
+
+# {"責務":{"img2txt_generate_op":"画像から説明文を生成する（op: img2txt_generate）。ValueError を INVALID_INPUT にする"},
+#  "引数":{"req":"img2txt.img2txt_generate の入力"},"戻り値":{"result":"生成された説明文"},"エラー":"不正な入力は INVALID_INPUT"}
+def img2txt_generate_op(req):
+    try:
+        return img2txt.img2txt_generate(req)
+    except (ValueError, OSError) as e:
+        fail(str(e))
+
+
 # {"責務":{"llama_tensor_names":"Llama の構造の重みの名前（この MOD の名前→GGUF の名前）を作る"},
 #  "引数":{"layers":"層の数"},"戻り値":{"names":"（この MOD の名前, GGUF の名前）の列"}}
 def llama_tensor_names(layers):
@@ -1268,6 +1287,8 @@ OPS = {
     "runtime_evaluate": runtime_evaluate,
     "task_check": task_check,
     "judgment_predict": judgment_op,
+    "img2txt_train": img2txt_train_op,
+    "img2txt_generate": img2txt_generate_op,
     "ngram_train": ngram.ngram_train,
     "ngram_generate": ngram.ngram_generate,
     "ngram_evaluate": ngram.ngram_evaluate,

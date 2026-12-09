@@ -50,4 +50,6 @@ Status: **draft**
 
 - 段階 1 は実装済み。`judgment.py` の `check_task` が、Task の入力種別（text・image）と出力種別（text・label）を Runtime の Capability と照らし、矛盾を拒否する。op は `task_check`。未知の種別と未知の Runtime も拒否する。
 - 段階 2 は実装済み（文章→ラベルの経路）。`judgment_predict` が、線形分類の成果物で予測し、ラベルが学習時のラベル集合（`linear.json` の labels）に含まれることを確かめる。試験は `test_judgment.py`。
-- 段階 3・4（画像の入力と生成の接続）は未了。画像エンコーダの設計と、外部の生成Runtimeの呼び出し口が要る。
+- 段階 3（img2txt）は実装済み（小規模）。`img2txt.py` が、画像を 4×4 のパッチに分けて線形に埋め込み、文章の GRU の前に置く。学習は `img2txt_train`、生成は `img2txt_generate`。画像は濃淡の二次元配列（JSON）で受け取り、外部の画像ライブラリに依存しない。試験は `test_img2txt.py` の 5 件。
+- 段階 3 の限界: 画像の大きさは 4 の倍数の小さな濃淡画像だけ。色・大きな画像・事前学習済みの画像エンコーダは対象外。
+- 段階 4（txt2img）は未了。LLM の指示を外部の生成Runtimeへ渡す呼び出し口を、Runtime Capability Contract に合わせて定める必要がある。
