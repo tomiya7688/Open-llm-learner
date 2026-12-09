@@ -55,5 +55,37 @@ class OpenAICompatOpTest(unittest.TestCase):
             openai_compat.openai_compat_generate({"base_url": self.base, "model": "m"})
 
 
+class OpenAICompatCheckTest(unittest.TestCase):
+    # openai_compat_check の一致と不一致の数え方を、偽のサーバー（固定の本文 pong）で確かめる
+
+    @classmethod
+    def setUpClass(cls):
+        cls.srv = HTTPServer(("127.0.0.1", 0), Fake)
+        threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
+        cls.base = f"http://127.0.0.1:{cls.srv.server_address[1]}"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.srv.shutdown()
+        cls.srv.server_close()
+
+    def test_counts_exact_matches(self):
+        out = openai_compat.openai_compat_check({"base_url": self.base, "model": "m", "cases": [
+            {"prompt": "a", "expect": "pong"}, {"prompt": "b", "expect": "ping"}, {"prompt": "c", "expect": "pong"}]})
+        self.assertEqual(out, {"passed": 2, "total": 3, "failed": [1]})
+
+    def test_bad_cases_are_refused(self):
+        bad = [None, [], [{"prompt": "", "expect": "x"}], [{"prompt": "a"}], [{"prompt": "a", "expect": 1}]]
+        for cases in bad:
+            with self.subTest(cases=cases):
+                with self.assertRaises(ValueError):
+                    openai_compat.openai_compat_check({"base_url": self.base, "model": "m", "cases": cases})
+
+    def test_too_many_cases_are_refused(self):
+        cases = [{"prompt": "a", "expect": "pong"}] * 51
+        with self.assertRaises(ValueError):
+            openai_compat.openai_compat_check({"base_url": self.base, "model": "m", "cases": cases})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -21,3 +21,33 @@ def openai_compat_generate(req):
     except (openai_client.RuntimeUnavailable, openai_client.RuntimeFault) as exc:
         raise ValueError(str(exc)) from exc
     return {"text": text, "tokens_requested": max_tokens}
+
+
+# {"責務":{"openai_compat_check":"ループバックのランタイムに、期待する本文を持つ文を送り、一致と不一致を数える（op: openai_compat_check）"},
+#  "処理":["cases の形を検査する（最大 50 件）","各 case を openai_compat_generate と同じ規則で送る","本文が expect と完全に一致したかを数える"],
+#  "引数":{"req":"base_url・model・cases（prompt と expect の組の配列）・seed"},
+#  "戻り値":{"passed":"一致した件数","total":"件数","failed":"不一致の番号（先頭 20 件）"},
+#  "副作用":{"通信":"ループバックへの HTTP のみ"},"エラー":"形の誤りや接続の失敗は ValueError（INVALID_INPUT）"}
+MAX_CASES = 50
+MAX_FAILED = 20
+
+
+def openai_compat_check(req):
+    cases = req.get("cases")
+    if not isinstance(cases, list) or not cases or len(cases) > MAX_CASES:
+        raise ValueError(f"cases は 1 から {MAX_CASES} 件の配列にしてください")
+    for c in cases:
+        if not isinstance(c, dict) or not isinstance(c.get("prompt"), str) or not c["prompt"]:
+            raise ValueError("各 case は空でない prompt を持つ辞書にしてください")
+        if not isinstance(c.get("expect"), str):
+            raise ValueError("各 case は文字列の expect を持つ必要があります")
+    passed, failed = 0, []
+    for n, c in enumerate(cases):
+        got = openai_compat_generate({"base_url": req.get("base_url"), "model": req.get("model"),
+                                      "prompt": c["prompt"], "max_tokens": c.get("max_tokens", 64),
+                                      "seed": req.get("seed", 0)})["text"]
+        if got == c["expect"]:
+            passed += 1
+        elif len(failed) < MAX_FAILED:
+            failed.append(n)
+    return {"passed": passed, "total": len(cases), "failed": failed}

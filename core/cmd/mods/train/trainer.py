@@ -1634,6 +1634,7 @@ OPS = {
     "pipeline_run": pipeline_run_op,
     "dataset_map": dataset_map.dataset_map,
     "openai_compat_generate": openai_compat.openai_compat_generate,
+    "openai_compat_check": openai_compat.openai_compat_check,
     "image_label_train": image_label_op(image_label.image_label_train),
     "image_label_predict": image_label_op(image_label.image_label_predict),
     "image_label_evaluate": image_label_op(image_label.image_label_evaluate),
