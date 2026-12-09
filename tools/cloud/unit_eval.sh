@@ -104,6 +104,7 @@ run_item "Strata 導入機の試験" python3 -m unittest discover -s tools/strat
 run_item "純正 Runtime の試験" python3 core/cmd/mods/train/test_runtime_native.py
 run_item "判断 Task の試験" python3 core/cmd/mods/train/test_judgment.py
 run_item "画像の判断 Task の試験" python3 core/cmd/mods/train/test_judgment_image.py
+run_item "配布用の量子化版の試験" python3 core/cmd/mods/train/test_quantize.py
 run_item "img2txt の試験" python3 core/cmd/mods/train/test_img2txt.py
 run_item "評価の表の試験" python3 core/cmd/mods/train/test_evaltable.py
 run_item "データ検査の試験" python3 core/cmd/mods/train/test_datacheck.py

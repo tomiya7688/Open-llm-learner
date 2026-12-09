@@ -1620,6 +1620,16 @@ def judgment_image_evaluate_op(req):
         fail(str(e))
 
 
+# {"責務":{"quantize_op":"配布用の量子化版を作る（op: quantize）。ValueError・OSError を INVALID_INPUT にする"},
+#  "引数":{"req":"quantize.quantize の入力"},"戻り値":{"result":"水準・サイズ・損失"},"エラー":"不正な入力は INVALID_INPUT"}
+def quantize_op(req):
+    import quantize
+    try:
+        return quantize.quantize(req)
+    except (ValueError, OSError) as e:
+        fail(str(e))
+
+
 def judgment_evaluate_op(req):
     try:
         return judgment.judgment_evaluate(req)
@@ -1750,6 +1760,7 @@ OPS = {
     "judgment_image_predict": judgment_image_predict_op,
     "judgment_image_train": judgment_image_train_op,
     "judgment_image_evaluate": judgment_image_evaluate_op,
+    "quantize": quantize_op,
     "img2txt_train": img2txt_train_op,
     "model_fetch": model_fetch.model_fetch_op,
     "img2txt_evaluate": img2txt_evaluate_op,

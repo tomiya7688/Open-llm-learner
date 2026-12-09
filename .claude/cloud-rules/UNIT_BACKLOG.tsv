@@ -1,2 +1,1 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U227	45	500	配布の量子化版: 差し替え可能な量子化の仕組みと、水準ごとのサイズ・評価の記録（正本は残し、派生 Artifact として作る）	docs/design/gguf-quantization-distribution.md
