@@ -1146,7 +1146,10 @@ def _generate_core(req, on_token=None):
     gen = torch.Generator().manual_seed(seed)
     prompt_ids = encode_bpe(torch.tensor(list(prompt.encode("utf-8")), dtype=torch.long), merges, cfg.get("pre_tokenizer", "none"))
     ids, prompt_len = prompt_ids.tolist(), len(prompt_ids)
-    for nxt in _sample_ids(model, ids, ctx, max_new, temperature, gen, device):
+    precision = req.get("precision", "fp32")
+    if precision not in ("fp32", "bf16"):
+        fail("precision は fp32 か bf16 にしてください（推論の計算の精度）")
+    for nxt in _sample_ids(model, ids, ctx, max_new, temperature, gen, device, bf16=precision == "bf16"):
         ids.append(nxt)
         if on_token is not None:
             on_token(ids, prompt_len, merges)
@@ -1158,12 +1161,13 @@ def _generate_core(req, on_token=None):
 #  "引数":{"model":"学習済みの言語モデル","ids":"現在の履歴（読むだけ）","ctx":"文脈の長さ","max_new":"選ぶ個数","temperature":"0 以上の温度","gen":"乱数の生成器","device":"実行先"},
 #  "戻り値":"次の値（int）を max_new 回 yield する生成器",
 #  "副作用":"乱数の生成器の状態を進める"}
-def _sample_ids(model, ids, ctx, max_new, temperature, gen, device):
+def _sample_ids(model, ids, ctx, max_new, temperature, gen, device, bf16=False):
     local = list(ids)
     # 文脈に収まる間は KV キャッシュで一つずつ計算する（速い）。文脈を超えたら従来の再計算に切り替える
     use_cache = isinstance(model, TransformerLM)
     caches = None
-    with torch.no_grad():
+    # bf16 の指定時は自動混合精度で計算する（値は fp32 に戻して選ぶ）
+    with torch.no_grad(), torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=bf16):
         for _ in range(max_new):
             if use_cache and len(local) <= ctx:
                 if caches is None:
@@ -1178,6 +1182,7 @@ def _sample_ids(model, ids, ctx, max_new, temperature, gen, device):
                 use_cache, caches = False, None
                 x = torch.tensor([local[-ctx:]], dtype=torch.long, device=device)
                 logits = model(x)[0, -1]
+            logits = logits.float()
             if temperature == 0:
                 nxt = int(torch.argmax(logits).item())
             else:

@@ -94,6 +94,26 @@ class TrainOptionsTest(unittest.TestCase):
                 with self.assertRaises(trainer.InputError):
                     _run(tmp, "m", extra)
 
+    # {"責務":{"test_bf16_generation_matches_fp32_greedy_start":"bf16 の生成は語彙の範囲で有限に進み、最初の一語は fp32 と一致する（U277）"}}
+    def test_bf16_generation_matches_fp32_greedy_start(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _run(tmp, "m", {})
+            model_dir = os.path.join(tmp, "m")
+            base = {"model_dir": model_dir, "prompt": "abc", "max_new_tokens": 12, "temperature": 0,
+                    "device": "cpu"}
+            fp32 = trainer.OPS["generate"](dict(base, precision="fp32"))
+            bf16 = trainer.OPS["generate"](dict(base, precision="bf16"))
+            self.assertEqual(bf16["new_tokens"], 12)  # bf16 でも要求した個数だけ生成する
+            self.assertEqual(fp32["continuation"][:1], bf16["continuation"][:1])
+
+    # {"責務":{"test_unknown_generation_precision_is_refused":"推論の精度が fp32・bf16 以外なら入力の誤りになる（U277）"}}
+    def test_unknown_generation_precision_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _run(tmp, "m", {})
+            with self.assertRaises(trainer.InputError):
+                trainer.OPS["generate"]({"model_dir": os.path.join(tmp, "m"), "prompt": "a",
+                                         "device": "cpu", "precision": "fp16"})
+
 
 if __name__ == "__main__":
     unittest.main()
