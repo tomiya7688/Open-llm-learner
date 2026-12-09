@@ -46,6 +46,7 @@ func main() {
 		"dataset_check":               handler("dataset_check"),
 		"strata_judge":                handler("strata_judge"),
 		"strata_evaluate":             handler("strata_evaluate"),
+		"pipeline_run":                handler("pipeline_run"),
 		"image_label_train":           handler("image_label_train"),
 		"image_label_predict":         handler("image_label_predict"),
 		"image_label_evaluate":        handler("image_label_evaluate"),

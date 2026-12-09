@@ -18,6 +18,7 @@ import datacheck
 import catalog
 import strata_judge
 import image_label
+import pipeline
 import img2txt
 import txt2img
 import contract
@@ -1264,6 +1265,19 @@ def runtime_image_label_predict(req):
     return image_label_op(image_label.image_label_predict)(req)
 
 
+# {"責務":{"pipeline_run":"op の手順（spec.steps）を順に実行し、各結果と失敗の場所を返す（op: pipeline_run）"},
+#  "処理":["許された op（この表の名前）だけを呼ぶ","各手順の結果を save_as で保存し、後の引数に ${名前.キー} で渡す"],
+#  "引数":{"req":"spec（{steps: [{op, args, save_as}]}）"},"戻り値":{"ok":"全部成功なら真","steps":"手順ごとの報告"},
+#  "エラー":"手順の形の誤りは INVALID_INPUT。手順の中の失敗は報告に入れて返す"}
+def pipeline_run_op(req):
+    def call(op, args):
+        return OPS[op](args)
+    try:
+        return pipeline.run(req.get("spec"), set(OPS), call)
+    except ValueError as e:
+        fail(str(e))
+
+
 def strata_judge_op(req):
     try:
         return strata_judge.strata_judge(req)
@@ -1445,6 +1459,7 @@ OPS = {
     "dataset_check": dataset_check_op,
     "strata_judge": strata_judge_op,
     "strata_evaluate": image_label_op(strata_judge.strata_evaluate),
+    "pipeline_run": pipeline_run_op,
     "image_label_train": image_label_op(image_label.image_label_train),
     "image_label_predict": image_label_op(image_label.image_label_predict),
     "image_label_evaluate": image_label_op(image_label.image_label_evaluate),
