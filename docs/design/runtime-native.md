@@ -82,3 +82,14 @@ Status: **draft**
 - manifest の構造名: `config.json` が無い成果物（n-gram など）は、フォルダの JSON の `format`（例 `open-llm-learner.ngram`）を `arch` に記録します（`_artifact_format`）。試験は Go の `TestNgramManifestOverGo`。
 
 - 複数 arch の一致: `test_runtime_arches.py`（1 件）で、transformer・lstm・gru の各成果物について、純正 Runtime の生成が学習MODの生成と、評価が学習MODの評価と一致することを確かめる。
+
+## 7. 配信（実装済み: N-gram の成果物）
+
+- 目的: 利用者の手元で、生成の字を段階的に返す（一度に全文を待たない）。
+- 形: ループバック（`127.0.0.1` だけ）の HTTP で `POST /generate`。要求は `model_dir`・`prompt`・`max_new_tokens`（1〜4096）・`seed`（整数）の JSON。
+- 応答: `application/x-ndjson`。字ごとに `{"i": 番号, "byte": 値}` の行を書き、最後に `{"done": true, "tokens": 件数}` を書く。値はバイトのまま返す（UTF-8 の途中の字を利用者側で組み立てるため）。
+- 再現性: 同じ `seed` と成果物なら、`ngram.generate` と同じバイトの列になる（試験 `test_serve.py`）。
+- 誤り: 要求の形・範囲の誤りは 400 と理由の JSON、`POST /generate` 以外は 404。配信の開始は、ループバック以外のアドレスと成果物の誤りを拒否する。
+- 試験: `test_serve.py`（4 件）。一時ポートで、NDJSON の行・同じ列の一致・400・404・ループバック以外の拒否を確かめる。
+- 未実装: 神経の成果物（GRU・Transformer）の配信。`runtime_generate_stream` の経路へ接続する作業は、別の候補として残す。
+

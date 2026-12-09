@@ -60,17 +60,20 @@ def evaluate_nll(table, data, order, k):
 #  "処理":["prompt を履歴にする","履歴の末尾 order-1 個を文脈にし、確率に比例して次の値を選ぶ","履歴に足して繰り返す"],
 #  "引数":{"table":"学習済みの表","prompt":"始めの値（bytes か int のリスト）","order":"窓の長さ","k":"加算の値","n":"出す数","seed":"乱数の種"},
 #  "戻り値":"生成した値のリスト（prompt は含まない）"}
-def generate(table, prompt, order, k, n, seed):
+def generate_iter(table, prompt, order, k, n, seed):
+    # 一つずつ次の一字（バイト）を返す。同じ seed なら generate と同じ列になる（配信で段階的に返すため）
     rng = random.Random(seed)
     hist = list(prompt)
-    out = []
     for _ in range(n):
         ctx = tuple(hist[-(order - 1) :]) if order > 1 else ()
         weights = [next_prob(table, ctx, v, k) for v in range(VOCAB)]
         nxt = rng.choices(range(VOCAB), weights=weights, k=1)[0]
-        out.append(nxt)
         hist.append(nxt)
-    return out
+        yield nxt
+
+
+def generate(table, prompt, order, k, n, seed):
+    return list(generate_iter(table, prompt, order, k, n, seed))
 
 
 FORMAT = "open-llm-learner.ngram"  # 成果物の形式名（ngram.json の format）
