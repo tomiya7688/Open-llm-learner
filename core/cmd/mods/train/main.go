@@ -69,6 +69,7 @@ func main() {
 		"linear_train":                handler("linear_train"),
 		"linear_predict":              handler("linear_predict"),
 		"linear_evaluate":             handler("linear_evaluate"),
+		"linear_report":               handler("linear_report"),
 		"text_cnn_train":              handler("text_cnn_train"),
 		"text_cnn_predict":            handler("text_cnn_predict"),
 		"text_cnn_evaluate":           handler("text_cnn_evaluate"),

@@ -1529,6 +1529,7 @@ OPS = {
     "linear_train": linear_text.linear_train,
     "linear_predict": linear_text.linear_predict,
     "linear_evaluate": linear_text.linear_evaluate,
+    "linear_report": linear_text.linear_report,
     "text_cnn_train": text_cnn.text_cnn_train,
     "text_cnn_predict": text_cnn.text_cnn_predict,
     "text_cnn_evaluate": text_cnn.text_cnn_evaluate,

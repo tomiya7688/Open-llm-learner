@@ -201,6 +201,19 @@ def linear_evaluate(req):
     return {"accuracy": correct / len(rows), "rows": len(rows)}
 
 
+# {"責務":{"linear_report":"テキスト分類の判断を、ラベルごとの適合率・再現率・F1と混同表で返す（op: linear_report）"},
+#  "処理":["成果物を読み、各行の正解と予測を組にする","組を judgment.report_from に渡して指標を作る"],
+#  "引数":{"req":"model_dir と dataset（linear_evaluate と同じ行の形式）"},
+#  "戻り値":{"accuracy":"正解率","labels":"ラベルごとの指標","confusion":"混同表","rows":"評価した行数"},
+#  "エラー":"成果物・データの誤りは ValueError"}
+def linear_report(req):
+    import judgment
+    model = load(req.get("model_dir"))
+    rows = read_rows(req.get("dataset"))
+    pairs = [(label, predict_one(model, text)[0]) for label, text in rows]
+    return judgment.report_from(pairs)
+
+
 # {"責務":{"_int_in":"値が整数で、範囲の中にあるかを確かめる"},"引数":{"v":"値","lo":"下限","hi":"上限"},"戻り値":"真偽値"}
 def _int_in(v, lo, hi):
     return isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi

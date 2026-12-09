@@ -56,6 +56,12 @@ class LinearTextTest(unittest.TestCase):
             self.assertEqual(pred["label"], "sports")
             ev = lt.linear_evaluate({"model_dir": out, "dataset": data})
             self.assertEqual(ev["rows"], len(ROWS))
+            rep = lt.linear_report({"model_dir": out, "dataset": data})
+            self.assertEqual(rep["rows"], len(ROWS))
+            self.assertIn("sports", rep["labels"])
+            self.assertAlmostEqual(rep["accuracy"], ev["accuracy"], places=9)
+            total = sum(sum(row.values()) for row in rep["confusion"].values())
+            self.assertEqual(total, len(ROWS))
 
     # {"責務":{"test_invalid_inputs":"不正な設定・データ・成果物を ValueError にすることを確かめる"}}
     def test_invalid_inputs(self):
