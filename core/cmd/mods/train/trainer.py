@@ -1808,8 +1808,16 @@ def export_gguf(req):
 
 
 # n-gram の op は ngram.py に任せる（torch を使わない経路）
+# {"責務":{"inference_speed_op":"推論の速さと出力の一致を測る（op: inference_speed）。計測の処理は speedup に置く"},
+#  "引数":{"req":"speedup.bench と同じ入力"},"戻り値":"speedup.bench の結果","エラー":"入力の誤りは InputError"}
+def inference_speed_op(req):
+    import speedup
+    return speedup.bench(req)
+
+
 OPS = {
     "train": train,
+    "inference_speed": inference_speed_op,
     "generate": generate,
     "evaluate": evaluate,
     "export": export,
