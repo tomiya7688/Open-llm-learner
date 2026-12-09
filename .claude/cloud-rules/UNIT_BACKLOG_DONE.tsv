@@ -97,3 +97,4 @@ U218	35	60	オープンウェイト取得のトークンを、HF_TOKEN か一度
 U216	35	200	Go 入口の往復試験を package_describe と package_run（種類ごとの結果）に広げる	docs/design/model-package.md
 U217	36	150	Go 入口の往復試験を image_label と text_cnn のレポートに広げる	docs/design/non-transformer-recipes.md
 U219	37	200	Go 入口の往復試験を crf（学習・予測・評価）に広げる	docs/design/non-transformer-recipes.md
+U220	38	200	Go 入口の往復試験を hybrid（学習・予測・評価）に広げる	docs/design/non-transformer-recipes.md

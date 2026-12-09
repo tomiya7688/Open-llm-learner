@@ -101,3 +101,4 @@ Trainingという言葉が不自然な方式はBuild/Fitでも、Model Creation 
 
 - Go の入口からの往復（U217）: `report_roundtrip_test.go` の `TestTextCNNReportOverGo`（ラベル別の指標と行数）と `TestImageLabelReportOverGo`（画像ラベルの学習とレポート）。
 - Go の入口からの往復（U219）: `crf_roundtrip_test.go` の `TestCRFRoundTripOverGo`（学習・予測（B I）・評価の文字数）。
+- Go の入口からの往復（U220）: `hybrid_roundtrip_test.go` の `TestHybridRoundTripOverGo`（学習・予測（food）・評価の行数）。
