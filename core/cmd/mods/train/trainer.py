@@ -494,6 +494,27 @@ class AttnBlock(nn.Module):
         x = x + self.proj(a.transpose(1, 2).reshape(b, t, d))
         return x + self.linear2(F.gelu(self.linear1(self.ln2(x))))
 
+    # {"責務":{"step":"新しい一つの位置を、過去の鍵と値（キャッシュ）を使って計算する（推論の高速化）"},
+    #  "処理":["新しい位置の問い・鍵・値を作り、キャッシュの鍵と値の後ろに足す","問いは過去全部を見てよいので、因果のマスクは使わない","全結合を通し、新しいキャッシュを返す"],
+    #  "引数":{"x":"新しい位置の表現（batch, 1, d）","kv":"過去の（鍵, 値）。最初は None"},
+    #  "戻り値":"（新しい表現, 新しい（鍵, 値））",
+    #  "補足":["forward の一位置ずつの結果と同じ値になる（試験で確かめる）"]}
+    def step(self, x, kv=None):
+        b, t, d = x.shape
+        q, k, v = self.qkv(self.ln1(x)).split(d, dim=-1)
+        hd = d // self.heads
+
+        def heads_first(z):
+            return z.view(b, t, self.heads, hd).transpose(1, 2)
+
+        q, k, v = heads_first(q), heads_first(k), heads_first(v)
+        if kv is not None:
+            k = torch.cat([kv[0], k], dim=2)
+            v = torch.cat([kv[1], v], dim=2)
+        a = F.scaled_dot_product_attention(q, k, v, is_causal=False)
+        x = x + self.proj(a.transpose(1, 2).reshape(b, t, d))
+        return x + self.linear2(F.gelu(self.linear1(self.ln2(x)))), (k, v)
+
 
 class TransformerLM(nn.Module):
     # {"責務":{"__init__":"層を作る"},"引数":{"d":"埋め込みの次元","layers":"層の数","heads":"注意の頭の数","ctx":"最大の文脈長"}}
@@ -519,6 +540,19 @@ class TransformerLM(nn.Module):
         for blk in self.blocks:
             h = blk(h)
         return self.head(self.norm(h))
+
+    # {"責務":{"step":"一つの新しい語彙を、キャッシュを使って次の語彙の予測（最後の位置のロジット）にする（推論の高速化）"},
+    #  "処理":["位置の埋め込みを、今の位置の番号で作る","各層の step にキャッシュを渡し、新しいキャッシュを集める","最後の位置のロジットを返す"],
+    #  "引数":{"x":"語彙の番号（batch, 1）","pos":"今の位置の番号（文脈の長さ未満）","caches":"層ごとの（鍵, 値）のリスト。最初は None の並び"},
+    #  "戻り値":"（ロジット（batch, 語彙）, 新しいキャッシュのリスト）",
+    #  "補足":["キャッシュの長さが文脈の長さに達したら、呼び出し側が作り直す"]}
+    def step(self, x, pos, caches):
+        h = self.tok(x) + self.pos(torch.tensor([pos], device=x.device))
+        new = []
+        for blk, kv in zip(self.blocks, caches):
+            h, kv2 = blk.step(h, kv)
+            new.append(kv2)
+        return self.head(self.norm(h))[:, -1], new
 
 
 # {"責務":{"remap_legacy_state":"旧構造（nn.TransformerEncoder）の重みの名前を、今の構造の名前に読み替える。旧の成果物を読めるようにするため"},
@@ -1091,10 +1125,24 @@ def _generate_core(req, on_token=None):
 #  "副作用":"乱数の生成器の状態を進める"}
 def _sample_ids(model, ids, ctx, max_new, temperature, gen, device):
     local = list(ids)
+    # 文脈に収まる間は KV キャッシュで一つずつ計算する（速い）。文脈を超えたら従来の再計算に切り替える
+    use_cache = isinstance(model, TransformerLM)
+    caches = None
     with torch.no_grad():
         for _ in range(max_new):
-            x = torch.tensor([local[-ctx:]], dtype=torch.long, device=device)
-            logits = model(x)[0, -1]
+            if use_cache and len(local) <= ctx:
+                if caches is None:
+                    caches, logits = [None] * len(model.blocks), None
+                    for pos, tok in enumerate(local):
+                        logits, caches = model.step(torch.tensor([[tok]], dtype=torch.long, device=device), pos, caches)
+                else:
+                    logits, caches = model.step(torch.tensor([[local[-1]]], dtype=torch.long, device=device),
+                                                len(local) - 1, caches)
+                logits = logits[0]
+            else:
+                use_cache, caches = False, None
+                x = torch.tensor([local[-ctx:]], dtype=torch.long, device=device)
+                logits = model(x)[0, -1]
             if temperature == 0:
                 nxt = int(torch.argmax(logits).item())
             else:

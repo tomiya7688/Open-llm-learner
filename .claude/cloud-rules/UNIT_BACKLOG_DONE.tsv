@@ -119,3 +119,4 @@ U253	70	200	判断 Task（画像）の結合の拒否（出力の誤り・別の
 U254	75	150	評価表の不正行の拒否（ラベルの欠落・真偽値と小数の件数を入力の誤りにする）	docs/design/dataset-pipeline.md
 U267	84	300	規模別の学習時間の実測（25.6M パラメータの一ステップの時間を記録し、設計書に載せた）	docs/design/first-language-model-training.md
 U268	85	200	学習の精度の設定（bf16 の自動混合精度。既定は fp32）と試験	docs/design/first-language-model-training.md
+U270	87	300	推論の KV キャッシュ（一つずつの計算。文脈に収まる間は約 5 倍速い。試験 3 件）	docs/design/first-language-model-training.md
