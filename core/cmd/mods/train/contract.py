@@ -22,6 +22,8 @@ DECLARATIONS = {
                     "cancellation": False, "determinism": {"seed": True, "greedy": True}},
     "ngram-label": {"input": ["text"], "output": ["label"], "streaming": False, "batching": False,
                     "cancellation": False, "determinism": {"seed": True, "greedy": True}},
+    "text-cnn-label": {"input": ["text"], "output": ["label"], "streaming": False, "batching": False,
+                       "cancellation": False, "determinism": {"seed": True, "greedy": True}},
 }
 
 

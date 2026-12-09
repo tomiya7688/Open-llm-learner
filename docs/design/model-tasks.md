@@ -260,7 +260,7 @@ CompositionではStep全体を曖昧に渡さず、どのoutput portをどのinp
 
 - 実装済み: 判断 Task（text→label）は `judgment_train` で線形分類の Recipe を学習し、成果物に `task.json`（形式 `open-llm-learner.judgment-task` 版 1、input・output・runtime）を残します。
 - `judgment_predict` と `judgment_evaluate` は、`task.json` があれば結びつきを確かめます。形式違い・別の Task への書き換えは INVALID_INPUT で拒否します。`task.json` の無い従来の成果物は、従来どおり通します。
-- 限界: 判断 Task の学習は線形分類（linear-text）だけです。画像入力の判断や、他の Recipe（N-gram・CNN など）への結びつきは未対応です。試験は `test_judgment.py` の `JudgmentTrainTest` です。
+- 限界: 判断 Task の学習は線形分類（linear-text）・N-gram（ngram-label）・Text CNN（text-cnn-label）です。画像入力の判断や、他の Recipe（SSM・Hybrid など）への結びつきは未対応です。試験は `test_judgment.py` の `JudgmentTrainTest` です。
 - 判断の詳細: `judgment_report` は、ラベル別の適合率・再現率・F1・混同行列を返します（同じ `task.json` の検査を通します）。試験は `JudgmentReportTest` です。
 
 ### N-gram による判断（U189・実装済み）
@@ -271,4 +271,13 @@ CompositionではStep全体を曖昧に渡さず、どのoutput portをどのinp
 - 結びつき: `bind_task` と `check_bound_task` は、ランタイム名を引数で受けます（既定は `linear-text`）。線形分類の成果物は従来どおり通り、別のランタイムの成果物を N-gram の予測に使うと拒否されます。
 - 限界: 確率は、ラベルごとの負の対数尤度の和のソフトマックスです。ラベル間の不均衡は補正しません。文が order より短い時は予測を拒否します。
 - 試験: `test_ngram_label.py`（6 件。学習、予測、確率、評価、誤った入力、別のランタイムの拒否）と、Go の `ngram_label_entry_test.go`。
+
+### Text CNN による判断（U190・実装済み）
+
+- 決めたこと: 判断 Task（text→label）を Text CNN で行う Runtime `text-cnn-label` を置きます。学習・予測・評価は `text_cnn.py` に任せ、判断 Task の結びつき（`task.json`）を足します。
+- 入出力: 学習は `text_cnn_train` と同じ要求（`dataset`・`out_dir`・`emb`・`filters`・`widths`・`epochs`・`lr`・`seed`）。予測は `model_dir` と `text`、評価は `model_dir` と `dataset` です。
+- 成果物: Text CNN の `cnn.json` と `cnn.pt`、および `task.json`（runtime は `text-cnn-label`）。
+- 結びつき: 予測と評価の前に、`task.json` が必ず有ることを確かめます。結びつきの無い Text CNN の成果物（`text_cnn_train` だけで作ったもの）や、別のランタイムの成果物は拒否します。
+- 限界: 学習データのラベルは 2 種類以上にします。確率と正解率の決め方は `text_cnn.py` と同じです。
+- 試験: `test_text_cnn_label.py`（6 件。学習と結びつき、予測、評価、結びつきの無い成果物、別のランタイムの成果物、1 ラベルのデータ）と、Go の `text_cnn_label_entry_test.go`。
 

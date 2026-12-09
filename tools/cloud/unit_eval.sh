@@ -78,6 +78,7 @@ run_item "op の対応の検査" python3 tools/cloud/check_ops.py
 run_item "N-gram の操作の試験" python3 core/cmd/mods/train/test_ngram_ops.py
 run_item "線形分類の試験" python3 core/cmd/mods/train/test_linear_text.py
 run_item "Text CNN の試験" python3 core/cmd/mods/train/test_text_cnn.py
+run_item "判断 Task の Text CNN 版の試験" python3 core/cmd/mods/train/test_text_cnn_label.py
 run_item "CRF の試験" python3 core/cmd/mods/train/test_crf.py
 run_item "SSM の試験" python3 core/cmd/mods/train/test_ssm.py
 run_item "Hybrid の試験" python3 core/cmd/mods/train/test_hybrid.py

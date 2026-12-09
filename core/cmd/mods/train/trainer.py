@@ -35,6 +35,7 @@ import catalog
 import strata_judge
 import image_label
 import ngram_label
+import text_cnn_label
 import pipeline
 import img2txt
 import vit_encoder
@@ -1665,6 +1666,9 @@ OPS = {
     "ngram_label_train": image_label_op(ngram_label.ngram_label_train),
     "ngram_label_predict": image_label_op(ngram_label.ngram_label_predict),
     "ngram_label_evaluate": image_label_op(ngram_label.ngram_label_evaluate),
+    "text_cnn_label_train": text_cnn_label.text_cnn_label_train,
+    "text_cnn_label_predict": text_cnn_label.text_cnn_label_predict,
+    "text_cnn_label_evaluate": text_cnn_label.text_cnn_label_evaluate,
     "image_label_predict": image_label_op(image_label.image_label_predict),
     "image_label_evaluate": image_label_op(image_label.image_label_evaluate),
     "image_label_report": image_label_op(image_label.image_label_report),
