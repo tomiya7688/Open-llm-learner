@@ -58,6 +58,7 @@ func main() {
 		"judgment_report":             handler("judgment_report"),
 		"img2txt_train":               handler("img2txt_train"),
 		"img2txt_evaluate":            handler("img2txt_evaluate"),
+		"vit_features":                handler("vit_features"),
 		"img2txt_generate":            handler("img2txt_generate"),
 		"agent_run":                   handler("agent_run"),
 		"preflight":                   handler("preflight"),

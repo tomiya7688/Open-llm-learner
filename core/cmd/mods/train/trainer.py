@@ -36,6 +36,7 @@ import strata_judge
 import image_label
 import pipeline
 import img2txt
+import vit_encoder
 import txt2img
 import contract
 import ssm
@@ -1484,6 +1485,13 @@ def judgment_op(req):
 
 # {"責務":{"img2txt_train_op":"画像と説明文の学習（op: img2txt_train）。ValueError を INVALID_INPUT にする"},
 #  "引数":{"req":"img2txt.img2txt_train の入力"},"戻り値":{"result":"学習の結果"},"エラー":"不正な入力は INVALID_INPUT"}
+def vit_features_op(req):
+    try:
+        return vit_encoder.vit_features(req)
+    except (ValueError, OSError) as e:
+        fail(str(e))
+
+
 def img2txt_evaluate_op(req):
     try:
         return img2txt.img2txt_evaluate(req)
@@ -1663,6 +1671,7 @@ OPS = {
     "judgment_evaluate": judgment_evaluate_op,
     "img2txt_train": img2txt_train_op,
     "img2txt_evaluate": img2txt_evaluate_op,
+    "vit_features": vit_features_op,
     "img2txt_generate": img2txt_generate_op,
     "txt2img_request": txt2img_request,
     "txt2img_save": txt2img.txt2img_save,

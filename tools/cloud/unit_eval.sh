@@ -69,6 +69,7 @@ run_item "線形の順位付けの試験" python3 core/cmd/mods/train/test_ranke
 run_item "生成の停止条件の試験" python3 core/cmd/mods/train/test_stopping.py
 run_item "成果物の大きさの上限の試験" python3 core/cmd/mods/train/test_artifact_size.py
 run_item "学習しない・n-gram の不正入力の拒否の試験" python3 core/cmd/mods/train/test_recipe_refusals.py
+run_item "画像エンコーダ（ViT）の特徴の試験" python3 core/cmd/mods/train/test_vit_encoder.py
 run_item "op の対応の検査" python3 tools/cloud/check_ops.py
 run_item "N-gram の操作の試験" python3 core/cmd/mods/train/test_ngram_ops.py
 run_item "線形分類の試験" python3 core/cmd/mods/train/test_linear_text.py
