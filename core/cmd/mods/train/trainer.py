@@ -232,7 +232,7 @@ def decode_bpe(ids, merges):
 # {"責務":{"load_merges":"成果物の統合の規則を読む（バイト語彙なら空）"},
 #  "処理":["統合の数が 0 なら空を返す","tokenizer.json を読み、統合の数と合うか確かめる"],
 #  "引数":{"model_dir":"成果物のフォルダ","cfg":"config.json の設定"},"戻り値":{"merges":"統合の規則の list"},
-#  "エラー":"tokenizer.json が無い・合わない時は INVALID_INPUT"}
+#  "エラー":"tokenizer.json が無い・読めない・形式や規則の形が合わない時は INVALID_INPUT"}
 def load_merges(model_dir, cfg):
     n = cfg.get("vocab_merges", 0)
     if n == 0:
@@ -240,11 +240,22 @@ def load_merges(model_dir, cfg):
     path = os.path.join(model_dir, "tokenizer.json")
     if not os.path.isfile(path):
         fail("成果物のフォルダに tokenizer.json がありません（BPE の成果物には必要です）")
-    with open(path, encoding="utf-8") as f:
-        merges = json.load(f).get("merges", [])
-    if len(merges) != n:
+    try:
+        with open(path, encoding="utf-8") as f:
+            tok = json.load(f)
+    except ValueError:
+        fail("tokenizer.json が JSON として読めません")
+    if not isinstance(tok, dict) or tok.get("format") != "open-llm-learner.tokenizer" or tok.get("format_version") != 1 \
+            or tok.get("type") != "bpe":
+        fail("tokenizer.json の形式が、この MOD の統合の規則と違います")
+    merges = tok.get("merges")
+    if not isinstance(merges, list) or len(merges) != n:
         fail("tokenizer.json の統合の数が config.json と合いません")
-    return merges
+    # 各規則は、それより前に作られた番号（バイトか、先の統合）だけを使える
+    for i, pair in enumerate(merges):
+        if not (isinstance(pair, list) and len(pair) == 2 and all(is_int(v) and 0 <= v < VOCAB + i for v in pair)):
+            fail("tokenizer.json の統合の規則が壊れています")
+    return [list(pair) for pair in merges]
 
 
 # {"責務":{"split":"語彙の列を学習用と検証用に分ける"},

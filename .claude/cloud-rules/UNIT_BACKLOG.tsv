@@ -1,3 +1,5 @@
 U04	4	150	Recipe を公式カタログと照合する（カタログに言語モデルの id と版を先に定め、照合の試験を書く。定義が決まるまでは残件）	docs/design/first-language-model-training.md
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U79	35	200	評価の表の並べ方（失敗を先頭）と履歴の一行を、試験で確かめる（unit_eval.sh の表の作り方の試験）	docs/design/cloud-unit-workflow.md
+U80	40	160	成果物の tokenizer.json の形式を読み込み時に検査する（形式・版・統合の規則の形を確かめ、壊れていれば INVALID_INPUT）	docs/design/first-language-model-training.md
+U81	41	180	統合の規則を持つ成果物の生成で、文脈より長い prompt を統合後の列で扱う試験を足す（BPE の生成の境界）	docs/design/first-language-model-training.md

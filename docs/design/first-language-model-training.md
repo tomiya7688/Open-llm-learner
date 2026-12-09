@@ -65,7 +65,7 @@
 ## 成果物のフォルダ
 
 - `config.json`: 形式（`open-llm-learner.language-model` 版 1）、語彙（`byte`・256。`vocab_merges` が 1 以上なら `bpe` と `256 + vocab_merges`）、設定。
-- `tokenizer.json`: 形式（`open-llm-learner.tokenizer` 版 1）、語彙の種類（`byte` か `bpe`）、統合の規則（`[a, b]` の列）。バイト語彙では空の列を書く。生成と評価は、ここに書いた規則で符号化・復号する。
+- `tokenizer.json`: 形式（`open-llm-learner.tokenizer` 版 1）、語彙の種類（`byte` か `bpe`）、統合の規則（`[a, b]` の列）。バイト語彙では空の列を書く。生成と評価は、ここに書いた規則で符号化・復号する。読み込み時に、形式・版・種類・各規則の番号（それより前に作られた番号だけ）を検査し、壊れていれば INVALID_INPUT で止める。
 - `model.pt`: 重み（`state_dict`。読込みは `weights_only`）。
 - `train_log.json`: 損失の推移、検証の損失、PyTorch の版、データの大きさ、パラメータ数。
 - `model_card.md`: 人が読める説明書。構造・パラメータ数（学習する数）・語彙・データの大きさ・検証の損失と複雑さ（perplexity）・学習の時間と device・データ契約・使い方を日本語で書く。学習の最後に一時ファイル経由で書く。
@@ -114,7 +114,7 @@
 | 書き出しの整合（ヘッダーとの一致・成果物の無い書き出し） | `TestExportHeaderMatchesResult`・`TestExportWithoutWeightsIsInvalid` |
 | 学習の記録（device・時間） | `TestTrainLogRecordsTiming` |
 | 長い prompt と境界値 | `TestLargePromptIsAccepted`・`TestWrongTypeIsInvalidInput` |
-| バイトペア符号化（0 はバイト語彙・統合で語彙が増える・生成の往復・評価の単位・再開の拒否・作れない数の拒否） | `TestBPEZeroMergesIsByteVocab`・`TestBPEMergesAddVocab`・`TestBPEGenerateKeepsPrompt`・`TestBPEEvaluateCountsTokens`・`TestBPEResumeRejectsOtherMerges`・`TestBPEImpossibleMergesIsInvalid`・`TestBPEMissingTokenizerIsInvalid`・`TestBPETokenizerCountMustMatch`・`test_bpe.py` |
+| バイトペア符号化（0 はバイト語彙・統合で語彙が増える・生成の往復・評価の単位・再開の拒否・作れない数の拒否） | `TestBPEZeroMergesIsByteVocab`・`TestBPEMergesAddVocab`・`TestBPEGenerateKeepsPrompt`・`TestBPEEvaluateCountsTokens`・`TestBPEResumeRejectsOtherMerges`・`TestBPEImpossibleMergesIsInvalid`・`TestBPEMissingTokenizerIsInvalid`・`TestBPETokenizerCountMustMatch`・`TestBPEBrokenTokenizerFormatIsInvalid`・`test_bpe.py` |
 
 ## 学習手法の境界（method）
 

@@ -200,3 +200,28 @@ func TestBPETokenizerCountMustMatch(t *testing.T) {
 	_, err = runTrainer(context.Background(), "evaluate", in)
 	requireCode(t, err, "INVALID_INPUT")
 }
+
+// {"責務":{"TestBPEBrokenTokenizerFormatIsInvalid":"tokenizer.json の形式（種類・規則の形）が壊れていたら、評価が INVALID_INPUT で止まることを確かめる"}}
+func TestBPEBrokenTokenizerFormatIsInvalid(t *testing.T) {
+	requireTorch(t)
+	data := writeCorpus(t)
+	dir := trainBPE(t, data, 4)
+	tokPath := filepath.Join(dir, "tokenizer.json")
+	raw, err := os.ReadFile(tokPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tok map[string]any
+	if err := json.Unmarshal(raw, &tok); err != nil {
+		t.Fatal(err)
+	}
+	// 一つ目の規則に、まだ作られていない番号（語彙の外）を入れる
+	tok["merges"].([]any)[0] = []any{300, 97}
+	edited, _ := json.Marshal(tok)
+	if err := os.WriteFile(tokPath, edited, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	in, _ := json.Marshal(map[string]any{"model_dir": dir, "dataset": data, "device": "cpu"})
+	_, err = runTrainer(context.Background(), "evaluate", in)
+	requireCode(t, err, "INVALID_INPUT")
+}
