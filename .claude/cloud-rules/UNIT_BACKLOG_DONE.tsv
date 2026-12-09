@@ -109,3 +109,4 @@ U228	46	150	画像の判断の評価表: judgment_image_report を追加し、�
 U229	47	150	学習・評価のデータをフォルダにも対応させる（.txt を相対パスの順に連結）（試験 3 件）	docs/design/first-language-model-training.md
 U230	48	80	学習の記録にフォルダの .txt の一覧（相対パスと大きさ）を残す（試験 1 件）	docs/design/first-language-model-training.md
 U231	49	200	線形分類・Text CNN・CRF・SSM の学習データもフォルダに対応させる（共通の open_dataset）（試験 2 件）	docs/design/first-language-model-training.md
+U242	59	300	取得スクリプトの再試行・中断・大きさの上限の試験を拡充する（再試行 3 件）	docs/design/first-language-model-training.md

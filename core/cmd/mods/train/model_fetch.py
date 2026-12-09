@@ -10,6 +10,7 @@ import argparse
 import fnmatch
 import getpass
 import hashlib
+import time
 import json
 import os
 import sys
@@ -21,6 +22,9 @@ DEFAULT_BASE = "https://huggingface.co"
 ALLOWED_HOSTS = {"huggingface.co"}
 LOOPBACK = {"127.0.0.1", "localhost"}
 CHUNK = 1 << 20
+MAX_BYTES = 20 << 30  # 一つのファイルの大きさの上限（20 GiB）
+RETRIES = 2  # 一時的な失敗の再試行回数
+RETRY_WAIT = 1.0  # 再試行の待ち時間（秒、回数に比例）
 
 
 # {"責務":{"check_base":"接続先が許された https（HF）か、テスト用のループバック http かを検査する"},
@@ -83,15 +87,32 @@ def _get(url):
         raise ValueError(f"接続できません: {exc}") from exc
 
 
-# {"責務":{"download":"一つのファイルを取得し、sha256 と大きさを返す"},
-#  "引数":{"base":"接続先","repo":"モデル名","revision":"版","name":"ファイル名","out":"保存先フォルダ"},
-#  "戻り値":{"name":"ファイル名","sha256":"ハッシュ","bytes":"大きさ"},"副作用":{"ファイル":"out にファイルを書く"}}
-def download(base, repo, revision, name, out):
+# {"責務":{"download":"一つのファイルを取得し、sha256 と大きさを返す。通信の一時的な失敗は再試行し、大きさの上限を超えたら拒否する"},
+#  "引数":{"base":"接続先","repo":"モデル名","revision":"版","name":"ファイル名","out":"保存先フォルダ","max_bytes":"一つのファイルの大きさの上限（既定 MAX_BYTES）","retries":"一時的な失敗の再試行回数（既定 RETRIES）","sleep":"再試行の待ち時間を測る関数（試験で差し替える）"},
+#  "戻り値":{"name":"ファイル名","sha256":"ハッシュ","bytes":"大きさ"},"副作用":{"ファイル":"out にファイルを書く。失敗した時は途中のファイルを消す"},
+#  "エラー":"既存ファイル・大きさの超過・再試行の使い切りは ValueError"}
+def download(base, repo, revision, name, out, max_bytes=MAX_BYTES, retries=RETRIES, sleep=time.sleep):
     dest = os.path.join(out, safe_name(name))
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     if os.path.exists(dest):
         raise ValueError(f"既にあります（上書きしない）: {name}")
     url = f"{base}/{repo}/resolve/{revision}/{name}"
+    last = None
+    for attempt in range(retries + 1):
+        try:
+            return _download_once(url, name, dest, max_bytes)
+        except _Transient as exc:
+            last = exc
+            if attempt < retries:
+                sleep(RETRY_WAIT * (attempt + 1))
+    raise ValueError(f"取得できません（再試行を使い切りました）: {name}: {last}")
+
+
+# {"責務":{"_download_once":"一回の取得を行う。大きさの超過は即座に拒否し、通信の一時的な失敗は _Transient で返す"},
+#  "引数":{"url":"取得先","name":"ファイル名","dest":"保存先のパス","max_bytes":"上限"},
+#  "戻り値":{"name":"ファイル名","sha256":"ハッシュ","bytes":"大きさ"},"副作用":{"ファイル":"dest に書く。失敗時は消す"},
+#  "エラー":"上限超過は ValueError、通信の一時的な失敗は _Transient"}
+def _download_once(url, name, dest, max_bytes):
     h = hashlib.sha256()
     size = 0
     req = urllib.request.Request(url)
@@ -104,14 +125,29 @@ def download(base, repo, revision, name, out):
                 chunk = resp.read(CHUNK)
                 if not chunk:
                     break
+                size += len(chunk)
+                if size > max_bytes:
+                    raise ValueError(f"大きさの上限（{max_bytes} バイト）を超えました: {name}")
                 f.write(chunk)
                 h.update(chunk)
-                size += len(chunk)
+    except ValueError:
+        _remove_partial(dest)
+        raise
+    except urllib.error.HTTPError as exc:
+        _remove_partial(dest)
+        if exc.code >= 500:
+            raise _Transient(f"HTTP {exc.code}") from exc
+        raise ValueError(f"取得できません: {name}: HTTP {exc.code}") from exc
     except (urllib.error.URLError, OSError) as exc:
-        if os.path.exists(dest):
-            os.remove(dest)
-        raise ValueError(f"取得できません: {name}: {exc}") from exc
+        _remove_partial(dest)
+        raise _Transient(str(exc)) from exc
     return {"name": name, "sha256": h.hexdigest(), "bytes": size}
+
+
+# {"責務":{"_remove_partial":"失敗した時に途中のファイルを消す"},"引数":{"dest":"保存先のパス"},"副作用":{"ファイル":"dest があれば消す"}}
+def _remove_partial(dest):
+    if os.path.exists(dest):
+        os.remove(dest)
 
 
 # {"責務":{"fetch":"パターンに合うファイルを取得し、manifest.json を書く（既存の出力は上書きしない）"},
@@ -174,3 +210,8 @@ def model_fetch_op(req):
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+# {"責務":{"_Transient":"一時的な通信の失敗を表す。再試行の対象"}}
+class _Transient(Exception):
+    pass

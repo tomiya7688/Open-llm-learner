@@ -121,3 +121,71 @@ class TokenTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# {"責務":{"_Flaky":"最初の数回だけ 503 を返し、その後は本文を返す偽の HF（再試行の試験用）"}}
+class _Flaky(BaseHTTPRequestHandler):
+    fails = 0  # 残りの 503 の回数（試験ごとに設定する）
+    hits = 0  # 受けた取得の回数
+
+    # {"責務":{"do_GET":"残りの回数だけ 503 を返し、その後は本文を返す"}}
+    def do_GET(self):
+        type(self).hits += 1
+        if type(self).fails > 0:
+            type(self).fails -= 1
+            self.send_response(503)
+            self.end_headers()
+            return
+        body = b"0123456789" * 10
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+# {"責務":{"ModelFetchRetryTest":"取得の大きさの上限・一時的な失敗の再試行・途中ファイルの後始末を確かめる（U242）"}}
+class ModelFetchRetryTest(unittest.TestCase):
+    # {"責務":{"setUp":"偽の HF（一時的な失敗つき）を起動する"}}
+    def setUp(self):
+        _Flaky.fails = 0
+        _Flaky.hits = 0
+        self.srv = HTTPServer(("127.0.0.1", 0), _Flaky)
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.base = f"http://127.0.0.1:{self.srv.server_address[1]}"
+        self.tmp = tempfile.TemporaryDirectory()
+
+    # {"責務":{"tearDown":"偽サーバーと一時フォルダを片付ける"}}
+    def tearDown(self):
+        self.srv.shutdown()
+        self.srv.server_close()
+        self.tmp.cleanup()
+
+    # {"責務":{"test_transient_failure_is_retried":"503 が続いても再試行で取得でき、待ちは回数に比例する"}}
+    def test_transient_failure_is_retried(self):
+        _Flaky.fails = 2
+        waits = []
+        r = model_fetch.download(self.base, "org/m", "main", "a.bin", self.tmp.name,
+                                 retries=2, sleep=waits.append)
+        self.assertEqual(r["bytes"], 100)
+        self.assertEqual(_Flaky.hits, 3)
+        self.assertEqual(waits, [model_fetch.RETRY_WAIT, 2 * model_fetch.RETRY_WAIT])
+
+    # {"責務":{"test_gives_up_after_retries":"再試行を使い切ったら ValueError で止まり、途中のファイルは残さない"}}
+    def test_gives_up_after_retries(self):
+        _Flaky.fails = 10
+        with self.assertRaises(ValueError):
+            model_fetch.download(self.base, "org/m", "main", "a.bin", self.tmp.name,
+                                 retries=1, sleep=lambda s: None)
+        self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "a.bin")))
+        self.assertEqual(_Flaky.hits, 2)
+
+    # {"責務":{"test_oversize_file_is_refused":"上限を超えるファイルは拒否し、途中のファイルを残さない（再試行はしない）"}}
+    def test_oversize_file_is_refused(self):
+        with self.assertRaises(ValueError):
+            model_fetch.download(self.base, "org/m", "main", "a.bin", self.tmp.name,
+                                 max_bytes=50, retries=2, sleep=lambda s: None)
+        self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "a.bin")))
+        self.assertEqual(_Flaky.hits, 1)
