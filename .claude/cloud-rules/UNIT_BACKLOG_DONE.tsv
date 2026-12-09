@@ -70,3 +70,5 @@ U188	48	150	画像分類（image_label）に ViT の特徴（encoder=vit）を�
 U189	49	300	判断 Task を N-gram（ラベルごとの言語モデル）に結びつける（ngram-label・学習・予測・評価・task.json の一般化）	docs/design/model-tasks.md
 U191	10	260	判断 Task を Hybrid（CNN→GRU）に結びつける。Text CNN 判断と同じ形（判断 Task の検査・task.json の必須化・別のランタイムの拒否）で、Runtime hybrid-label を足す。試験と Go の入口を含む	docs/design/model-tasks.md
 U192	11	300	判断 Task を SSM（ラベルごとの状態空間モデル）に結びつける。学習はラベルごとに ssm_train を呼び、文の負の対数尤度の和で振り分ける。Runtime ssm-label を足し、語彙に無い文字は拒否する。試験と Go の入口を含む	docs/design/model-tasks.md
+U193	12	420	モデルパッケージ: 会話・画像生成・画像説明の成果物を役割に結びつけ、package_build と package_run で種類ごとに実行する（画像生成は会話モデルが指示文を書く）	docs/design/model-package.md
+U194	13	220	パッケージの HTTP 配信: ループバックの POST /package で種類を受け、画像は PGM の文字列で返す（保存先は指定させない）	docs/design/model-package.md

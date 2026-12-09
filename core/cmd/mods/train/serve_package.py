@@ -1,0 +1,94 @@
+# モデルパッケージをループバックの HTTP で配信する（U194）。チャットアプリやエージェントアプリは POST /package で種類を指定して呼ぶ。
+# {"責務":{"module":"package_run を POST /package として配信し、画像生成の結果は一時ファイルから PGM の文字列にして返す"},
+#  "処理":["要求の JSON を検査し、許す項目だけを package_run に渡す","画像生成は一時ファイルに書かせ、読んで返す（保存先をクライアントに決めさせない）","誤りは 400、処理中の要求は 429 で返す"],
+#  "引数":{},"戻り値":{},"副作用":{"ファイル":"画像生成の時だけ一時ファイルを作り、読んだ後に消す"}}
+import json
+import os
+import tempfile
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+import package
+import serve_common
+
+LOOPBACK = {"127.0.0.1"}
+ALLOWED = {"kind", "text", "pixels", "max_new_tokens", "temperature", "seed"}
+
+
+# {"責務":{"make_package_handler":"パッケージの配信の要求処理（BaseHTTPRequestHandler の派生）を作る"},
+#  "処理":["パッケージの package.json を起動時に一度読み、誤りを早く分かるようにする"],
+#  "引数":{"package_dir":"パッケージのフォルダ"},"戻り値":"BaseHTTPRequestHandler の派生クラス",
+#  "副作用":{"ファイル":"成果物を読む"},"エラー":"パッケージの読込みの失敗は ValueError"}
+def make_package_handler(package_dir):
+    package._load(package_dir)
+
+    class Handler(BaseHTTPRequestHandler):
+        # {"責務":{"do_POST":"POST /package の要求を処理する"},"引数":{},"戻り値":"なし","エラー":"誤りは 400 の JSON"}
+        def do_POST(self):
+            with serve_common.slot() as got:
+                if not got:
+                    return self._error(429, "別の要求を処理中です。あとで送ってください")
+                return self._handle_post()
+
+        def _handle_post(self):
+            if self.path != "/package":
+                return self._error(404, "POST /package だけを受け付けます")
+            ok, length = serve_common.length_ok(self.headers.get("Content-Length", "0"))
+            if not ok:
+                return self._error(400, "Content-Length が不正です")
+            try:
+                body = json.loads(self.rfile.read(length).decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                return self._error(400, "JSON の本文が不正です")
+            if not isinstance(body, dict) or set(body) - ALLOWED:
+                return self._error(400, "本文は、許された項目だけの JSON の辞書にしてください")
+            try:
+                res = _run(package_dir, body)
+            except ValueError as exc:
+                return self._error(400, str(exc))
+            self._json(200, res)
+
+        def _json(self, status, doc):
+            data = json.dumps(doc, ensure_ascii=False).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def _error(self, status, message):
+            self._json(status, {"error": message})
+
+        def log_message(self, format, *args):
+            # 標準の出力へ要求の記録を出さない（配信の出力を静かに保つ）
+            return
+
+    return Handler
+
+
+# {"責務":{"_run":"package_run を呼ぶ。画像生成は一時ファイルの PGM を読んで、文字列として返す"},
+#  "処理":["画像生成なら一時ファイルの保存先を作り、package_run に渡す","PGM を読み、一時ファイルを消す"],
+#  "引数":{"package_dir":"パッケージのフォルダ","body":"要求の辞書"},"戻り値":{"結果の辞書":"package_run の結果（画像生成は pgm を含む）"},
+#  "副作用":{"ファイル":"画像生成の時だけ一時ファイルを作り、消す"},"エラー":"誤りは ValueError"}
+def _run(package_dir, body):
+    if body.get("kind") != "image_generate":
+        return package.package_run(dict(body, package_dir=package_dir))
+    fd, path = tempfile.mkstemp(suffix=".pgm")
+    os.close(fd)
+    try:
+        res = package.package_run(dict(body, package_dir=package_dir, out_path=path))
+        with open(path, encoding="ascii") as f:
+            res["pgm"] = f.read()
+        res.pop("out_path", None)
+        return res
+    finally:
+        os.remove(path)
+
+
+# {"責務":{"start_package":"パッケージの配信を、ループバックの HTTP サーバーとして作る"},
+#  "処理":["ホストがループバックかを確かめる","HTTPServer を作る"],
+#  "引数":{"package_dir":"パッケージのフォルダ","host":"ホスト（ループバックだけ）","port":"ポート（0 なら空きを使う）"},
+#  "戻り値":"HTTPServer","エラー":"ループバック以外のホストは ValueError"}
+def start_package(package_dir, host="127.0.0.1", port=0):
+    if host not in LOOPBACK:
+        raise ValueError("配信はループバック（127.0.0.1）だけにしてください")
+    return HTTPServer((host, port), make_package_handler(package_dir))

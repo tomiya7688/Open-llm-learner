@@ -36,6 +36,7 @@
 | [アプリ純正の言語モデルRuntime](design/runtime-native.md) | アプリだけで学習済みモデルを読み込み生成・評価する純正Runtime |
 | [OpenAI互換ローカルランタイム](design/openai-compatible-runtime.md) | 手元のOpenAI互換サーバー（ループバックだけ）へ文を送り本文を受け取る通信部分 |
 | [マルチモーダル入出力](design/multimodal-tasks.md) | 画像から文章・文章から画像・判断モデルの入出力の範囲と段階 |
+| [モデルパッケージ](design/model-package.md) | 会話モデルと画像の成果物を役割に結びつけ、種類ごとに実行する |
 | [エージェントの実行器](design/agent-runner.md) | Model + Tools + Flow の手順を、許可された道具と上限つきで実行する最小の器 |
 | [容量軽量化の手法と投入段階](design/footprint-reduction-methods.md) | 学習・配布・実行で使う軽量化手法と投入段階 |
 | [クラウドの PR ゲート（開発手順）](cloud-review-gate.md) | PR を作る前の検査・レビュー証跡・CodeRabbit 確認・マージの手順 |
@@ -84,6 +85,7 @@
 | アプリ純正Runtime | 学習済みモデルを読み込み生成・評価する純正Runtime | [アプリ純正の言語モデルRuntime](design/runtime-native.md) | ドラフト | 2026-12-09 |
 | OpenAI互換ローカルランタイム | 手元のOpenAI互換サーバーの通信部分（ループバックだけ） | [OpenAI互換ローカルランタイム](design/openai-compatible-runtime.md) | 実装済み（通信部分） | 2026-12-09 |
 | マルチモーダル入出力 | 画像から文章・文章から画像・判断モデルの入出力 | [マルチモーダル入出力](design/multimodal-tasks.md) | ドラフト | 2026-12-09 |
+| モデルパッケージ | 会話・画像生成・画像説明の成果物を一つにまとめ、種類ごとに実行する | [モデルパッケージ](design/model-package.md) | 実装中 | 2026-12-09 |
 | 評価 | 学習後の評価設計 | [Evaluation](design/evaluation.md) | 設計中 | 2026-12-04 |
 | 成果物の寿命 | Model Artifactの生成から廃棄まで | [Model Artifact Lifecycle](design/model-artifact-lifecycle.md) | 設計中 | 2026-12-04 |
 | 実行環境の能力 | Runtimeが満たす能力の契約 | [Runtime Capability Contract](design/runtime-capability-contracts.md) | 設計中 | 2026-12-04 |

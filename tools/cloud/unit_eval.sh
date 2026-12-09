@@ -81,6 +81,8 @@ run_item "Text CNN の試験" python3 core/cmd/mods/train/test_text_cnn.py
 run_item "判断 Task の Text CNN 版の試験" python3 core/cmd/mods/train/test_text_cnn_label.py
 run_item "判断 Task の Hybrid 版の試験" python3 core/cmd/mods/train/test_hybrid_label.py
 run_item "判断 Task の SSM 版の試験" python3 core/cmd/mods/train/test_ssm_label.py
+run_item "モデルパッケージの試験" python3 core/cmd/mods/train/test_package.py
+run_item "モデルパッケージの HTTP 配信の試験" python3 core/cmd/mods/train/test_serve_package.py
 run_item "CRF の試験" python3 core/cmd/mods/train/test_crf.py
 run_item "SSM の試験" python3 core/cmd/mods/train/test_ssm.py
 run_item "Hybrid の試験" python3 core/cmd/mods/train/test_hybrid.py

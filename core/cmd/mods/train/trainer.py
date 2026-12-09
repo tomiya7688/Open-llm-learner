@@ -29,6 +29,7 @@ import txt2img
 import hybrid
 import hybrid_label
 import ssm_label
+import package
 import linear_text
 import judgment
 import evaltable
@@ -1677,6 +1678,8 @@ OPS = {
     "ssm_label_train": ssm_label.ssm_label_train,
     "ssm_label_predict": ssm_label.ssm_label_predict,
     "ssm_label_evaluate": ssm_label.ssm_label_evaluate,
+    "package_build": package.package_build,
+    "package_run": package.package_run,
     "image_label_predict": image_label_op(image_label.image_label_predict),
     "image_label_evaluate": image_label_op(image_label.image_label_evaluate),
     "image_label_report": image_label_op(image_label.image_label_report),

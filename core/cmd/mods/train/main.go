@@ -107,6 +107,8 @@ func main() {
 		"ssm_label_train":             handler("ssm_label_train"),
 		"ssm_label_predict":           handler("ssm_label_predict"),
 		"ssm_label_evaluate":          handler("ssm_label_evaluate"),
+		"package_build":               handler("package_build"),
+		"package_run":                 handler("package_run"),
 		"crf_train":                   handler("crf_train"),
 		"crf_predict":                 handler("crf_predict"),
 		"crf_evaluate":                handler("crf_evaluate"),

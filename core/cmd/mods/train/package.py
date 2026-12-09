@@ -1,0 +1,163 @@
+# モデルパッケージ（U193）。学習した成果物を役割（会話・画像生成・画像説明）に結びつけ、種類ごとに一つの入口で使う。
+# {"責務":{"module":"成果物の役割を package.json に書き、種類（text・image_generate・image_describe）ごとに実行する"},
+#  "処理":["役割ごとに成果物の形式を確かめ、相対パスで package.json に書く","実行では、種類と役割の組に従って会話モデル・画像生成・画像説明を呼ぶ","画像生成は会話モデルに画像の指示文を書かせ、その文で画像を作る"],
+#  "引数":{},"戻り値":{},"副作用":{"ファイル":"build は package.json を書く。run は、指定された out_path にだけ画像を書く"}}
+import json
+import os
+
+import img2txt
+import ngram
+import txt2img
+
+FORMAT = "open-llm-learner.package"
+FORMAT_VERSION = "1"
+FILE = "package.json"
+NGRAM_FILE = "ngram.json"  # N-gram の会話モデルの成果物（ngram.py が書く）
+KINDS = ("text", "image_generate", "image_describe")
+ROLE_KIND = {"conversation": "text", "image_gen": "txt2img", "image_describe": "img2txt"}
+# 画像生成の指示文を作る時の前置き。会話モデルは、この続きとして指示文を書く
+INSTRUCTION = "画像の指示: {text}\n指示文: "
+
+
+# {"責務":{"_artifact_kind":"成果物のフォルダが、どの役割の成果物かを返す"},
+#  "処理":["ngram.json があれば N-gram の会話モデル","config.json の format で txt2img と img2txt を見分ける","format の無い config.json（arch を持つ）は神経の会話モデル"],
+#  "引数":{"model_dir":"成果物のフォルダ"},"戻り値":{"kind":"text・txt2img・img2txt のどれか、または None"},
+#  "副作用":{"ファイル":"読むだけ"}}
+def _artifact_kind(model_dir):
+    if not isinstance(model_dir, str) or not os.path.isdir(model_dir):
+        return None
+    if os.path.exists(os.path.join(model_dir, NGRAM_FILE)):
+        return "text"
+    path = os.path.join(model_dir, "config.json")
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as f:
+        cfg = json.load(f)
+    fmt = cfg.get("format")
+    if fmt == txt2img.FORMAT:
+        return "txt2img"
+    if fmt == img2txt.FORMAT:
+        return "img2txt"
+    if fmt is None and "arch" in cfg:
+        return "text"
+    return None
+
+
+# {"責務":{"package_build":"役割ごとの成果物を確かめ、package.json を書く（op: package_build）"},
+#  "処理":["役割名と種類の対応を確かめる（conversation は text、image_gen は txt2img、image_describe は img2txt）","画像生成には会話モデルが必要と確かめる","相対パスで roles を書く"],
+#  "引数":{"req":"out_dir（パッケージのフォルダ）・roles（役割名 → 成果物のフォルダの辞書）"},
+#  "戻り値":{"out_dir":"パッケージのフォルダ","roles":"登録された役割の名前の並び"},
+#  "エラー":"役割の誤り・成果物の不一致・足りない会話モデルは ValueError"}
+def package_build(req):
+    out_dir = req.get("out_dir")
+    if not isinstance(out_dir, str) or not out_dir:
+        raise ValueError("out_dir を指定してください")
+    roles = req.get("roles")
+    if not isinstance(roles, dict) or not roles:
+        raise ValueError("roles は空でない辞書で指定してください")
+    for name, folder in roles.items():
+        if name not in ROLE_KIND:
+            raise ValueError(f"未知の役割です: {name}")
+        if _artifact_kind(folder) != ROLE_KIND[name]:
+            raise ValueError(f"役割 {name} には {ROLE_KIND[name]} の成果物を指定してください")
+    if "image_gen" in roles and "conversation" not in roles:
+        raise ValueError("画像生成には、指示文を書く会話モデル（conversation）が必要です")
+    os.makedirs(out_dir, exist_ok=True)
+    rel = {name: os.path.relpath(os.path.abspath(folder), os.path.abspath(out_dir)) for name, folder in roles.items()}
+    doc = {"format": FORMAT, "format_version": FORMAT_VERSION, "roles": rel}
+    with open(os.path.join(out_dir, FILE), "w", encoding="utf-8") as f:
+        json.dump(doc, f, ensure_ascii=False, indent=2, sort_keys=True)
+    return {"out_dir": out_dir, "roles": sorted(rel)}
+
+
+# {"責務":{"_load":"package.json を読み、役割名と成果物の絶対パスの辞書を返す"},
+#  "処理":["形式と版を確かめる","相対パスを package.json の場所から絶対パスにする","役割ごとに成果物の形式を確かめ直す"],
+#  "引数":{"package_dir":"パッケージのフォルダ"},"戻り値":{"roles":"役割名 → 絶対パス"},
+#  "エラー":"形式・版が違う・ファイルが無い・成果物が変わった時は ValueError"}
+def _load(package_dir):
+    if not isinstance(package_dir, str) or not package_dir:
+        raise ValueError("package_dir を指定してください")
+    path = os.path.join(package_dir, FILE)
+    if not os.path.exists(path):
+        raise ValueError("package.json が見つかりません")
+    with open(path, encoding="utf-8") as f:
+        doc = json.load(f)
+    if doc.get("format") != FORMAT or doc.get("format_version") != FORMAT_VERSION:
+        raise ValueError("パッケージの形式・版が違います")
+    roles = {}
+    for name, rel_path in doc.get("roles", {}).items():
+        if name not in ROLE_KIND:
+            raise ValueError(f"未知の役割です: {name}")
+        folder = os.path.normpath(os.path.join(package_dir, rel_path))
+        if _artifact_kind(folder) != ROLE_KIND[name]:
+            raise ValueError(f"役割 {name} の成果物が変わっています")
+        roles[name] = folder
+    return roles
+
+
+# {"責務":{"_first_line":"会話モデルの続きの、最初の行（前後の空白を除く）を返す"},
+#  "引数":{"text":"続きの文字列"},"戻り値":{"line":"最初の行"},"副作用":{}}
+def _first_line(text):
+    return text.strip().split("\n", 1)[0].strip()
+
+
+# {"責務":{"_write_text":"会話モデル（N-gram または神経）で、プロンプトの続きを作る"},
+#  "処理":["N-gram の成果物なら ngram.ngram_generate を使い、プロンプトの前置きを取り除く","それ以外は trainer の generate を使い、続きだけを返す"],
+#  "引数":{"model_dir":"会話モデルのフォルダ","prompt":"プロンプト","max_new_tokens":"生成する数（1〜512）","temperature":"温度","seed":"乱数の種"},
+#  "戻り値":{"continuation":"プロンプトの後に続いた文字列"},"エラー":"生成の誤りは ValueError"}
+def _write_text(model_dir, prompt, max_new_tokens, temperature, seed):
+    if os.path.exists(os.path.join(model_dir, NGRAM_FILE)):
+        res = ngram.ngram_generate({"model_dir": model_dir, "prompt": prompt, "max_new_tokens": max_new_tokens,
+                                    "seed": seed})
+        text = res["text"]
+        return {"continuation": text[len(prompt):] if text.startswith(prompt) else text}
+    # 循環を避けるため、trainer は使う時に読む
+    import trainer
+    res = trainer.generate({"model_dir": model_dir, "prompt": prompt, "max_new_tokens": max_new_tokens,
+                            "temperature": temperature, "seed": seed})
+    return {"continuation": res["continuation"]}
+
+
+# {"責務":{"package_run":"種類と入力に従って、パッケージの役割を呼び、結果を返す（op: package_run）"},
+#  "処理":["種類を確かめ、必要な役割が package.json にあるかを確かめる","text は会話モデルの返答を返す","image_generate は会話モデルに指示文を書かせ、txt2img_save で out_path に画像を書く","image_describe は画像から説明文を作る"],
+#  "引数":{"req":"package_dir・kind（text・image_generate・image_describe、既定 text）・text（text と image_generate）・pixels（image_describe）・out_path（image_generate）・max_new_tokens（既定 40）・temperature（既定 0）・seed（既定 0）"},
+#  "戻り値":{"kind":"種類","text":"text と image_describe の結果","prompt":"image_generate が書いた指示文","out_path":"image_generate の保存先","height":"縦","width":"横"},
+#  "エラー":"種類・役割・入力の誤りは ValueError"}
+def package_run(req):
+    kind = req.get("kind", "text")
+    if kind not in KINDS:
+        raise ValueError(f"kind は {', '.join(KINDS)} のどれかにしてください")
+    roles = _load(req.get("package_dir"))
+    max_new = req.get("max_new_tokens", 40)
+    if not isinstance(max_new, int) or isinstance(max_new, bool) or not (1 <= max_new <= 512):
+        raise ValueError("max_new_tokens は 1 から 512 の整数にしてください")
+    temperature = req.get("temperature", 0)
+    seed = req.get("seed", 0)
+    if kind == "image_describe":
+        if "image_describe" not in roles:
+            raise ValueError("このパッケージに画像説明の役割（image_describe）がありません")
+        res = img2txt.img2txt_generate({"model_dir": roles["image_describe"], "pixels": req.get("pixels"),
+                                        "max_new_tokens": max_new})
+        return {"kind": kind, "text": res["text"]}
+    text = req.get("text")
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("text は空でない文字列にしてください")
+    if "conversation" not in roles:
+        raise ValueError("このパッケージに会話モデル（conversation）がありません")
+    if kind == "text":
+        res = _write_text(roles["conversation"], text, max_new, temperature, seed)
+        return {"kind": kind, "text": res["continuation"]}
+    # image_generate: 会話モデルが指示文を書き、その文で画像を作る
+    if "image_gen" not in roles:
+        raise ValueError("このパッケージに画像生成の役割（image_gen）がありません")
+    out_path = req.get("out_path")
+    if not isinstance(out_path, str) or not out_path:
+        raise ValueError("out_path は空でない文字列にしてください")
+    written = _first_line(_write_text(roles["conversation"], INSTRUCTION.format(text=text), max_new,
+                                      temperature, seed)["continuation"])
+    # 指示文が空なら、利用者の文をそのまま指示文にする（黙って空の画像を作らない）
+    prompt = written or text.strip()
+    res = txt2img.txt2img_save({"model_dir": roles["image_gen"], "prompt": prompt, "out_path": out_path,
+                                "temperature": temperature, "seed": seed})
+    return {"kind": kind, "prompt": prompt, "out_path": res["out_path"], "height": res["height"],
+            "width": res["width"]}
