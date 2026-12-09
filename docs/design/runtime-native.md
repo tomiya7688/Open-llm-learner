@@ -93,3 +93,10 @@ Status: **draft**
 - 試験: `test_serve.py`（4 件）。一時ポートで、NDJSON の行・同じ列の一致・400・404・ループバック以外の拒否を確かめる。
 - 未実装: 神経の成果物（GRU・Transformer）の配信。`runtime_generate_stream` の経路へ接続する作業は、別の候補として残す。
 
+## 8. 神経の成果物の配信（実装済み）
+
+- 実装: `serve_neural.py`。N-gram の配信（§7）と同じ要求・応答の形で、transformer・lstm・gru の成果物を配信します。生成は学習MODの `_generate_core` を使い、字の差分は `runtime_generate_stream` と同じ復号（UTF-8 の増分復号）で作ります。
+- 起動時に `verify_manifest` で照合します。照合に失敗した成果物は配信しません。
+- 応答: 最初の字が出るまでヘッダを送らないため、要求の誤りは 400 で返せます。途中の誤りは `{"error": ...}` の行で返します。
+- 試験: `test_serve_neural.py`（2 件）。gru の小さな成果物で、差分を連結すると `generate` の続きと一致すること、`max_new_tokens` の誤りが 400 になること、ループバック以外を拒否することを確かめます。
+

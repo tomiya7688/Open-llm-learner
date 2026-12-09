@@ -41,3 +41,4 @@ U134	22	0	txt2img の Go 入口は txt2img_test.go で既に試験済み（追�
 U135	21	150	エージェントの道具に eval_table を追加（n-gram の成果物を、要求の model_dirs と datasets の中だけで評価する）	docs/design/agent-runner.md
 U136	23	300	他の言語モデルランタイム（OpenAI 互換のローカルサーバー）の通信部分を実装する（ループバックだけ、偽サーバーで試験）。学習 MOD への接続は未実装として U137 と合わせて扱う	docs/design/openai-compatible-runtime.md
 U137	24	400	純正 Runtime の配信（N-gram を、ループバックの NDJSON で一字ずつ返す。神経の成果物は後続）	docs/design/runtime-native.md
+U140	25	260	神経の成果物（transformer・lstm・gru）の配信: _generate_core の差分を NDJSON で返す（照合・400・ループバックの試験つき）	docs/design/runtime-native.md

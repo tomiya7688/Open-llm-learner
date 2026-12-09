@@ -1,5 +1,4 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U140	25	300	神経の成果物（GRU・Transformer）の配信: serve の生成を runtime_generate_stream の on_token に接続し、同じ NDJSON で返す（ループバックのみ）	docs/design/runtime-native.md
 U141	26	250	OpenAI 互換ランタイムの評価・生成の接続: 学習 MOD の op（openai_compat_generate）として、ループバックの成果物を評価表に載せる設計と試験	docs/design/openai-compatible-runtime.md
 U142	27	200	Dataset Mapping の型の変換: 明示の指定（as: number・boolean）がある列だけ変換し、変換できない値は行番号で報告する	docs/design/dataset-contracts.md
 U143	28	150	配信の起動口: serve を CLI（ループバック・ポート指定）から起動する小さな入口と、起動の誤りの試験	docs/design/runtime-native.md
