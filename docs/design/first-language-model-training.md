@@ -192,3 +192,5 @@
 
 - 評価の表の境界値: `test_evaltable_edges.py`（7 件）。同じ困惑度の並び、空の入力の拒否、成果物でないフォルダの拒否、SSM の単位 char を確かめる。
 - 再開と LoRA: `test_resume_lora.py`（2 件）。LoRA の対象を all にした学習を step 3 の checkpoint から再開すると、一度の学習と同じ重みになること、lora_target が違う再開は INVALID_INPUT になることを確かめる。
+
+- GGUF の書き出しの境界: Go の `TestExportGGUFEdgesAreInvalid` で、書き出し先のフォルダが無い・出力先が空・model.pt の無い成果物を INVALID_INPUT で拒否することを確かめる。

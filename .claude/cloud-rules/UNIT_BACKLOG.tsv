@@ -1,5 +1,3 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U111	6	800	Dataset: 画像付きデータの Contract（image_preflight の入力を Contract の inputs.image へ接続し、欠けと形式を検査する）	docs/design/dataset-contracts.md
 U113	8	700	BPE: 符号化の高速化（統合の規則を優先順位の順に当てる方式を、現在の結果と一致するよう実装し試験で確かめる）	docs/design/first-language-model-training.md
-U118	13	800	GGUF: 書き出しの境界値の試験を拡充する（版・未知の arch・テンソル名と次元の網羅・書き出し先の誤り）	docs/design/first-language-model-training.md
-U119	14	700	純正 Runtime: 生成と評価の結果が学習MODの結果と一致することを、複数の成果物（transformer・lstm・gru）で試験する	docs/design/runtime-native.md
