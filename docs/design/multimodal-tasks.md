@@ -103,3 +103,10 @@ Status: **draft**
 - 試験: `test_img2txt_vit.py`（5 件。成果物の情報、凍結（model.pt に ViT が無い）、生成と評価、拒否、書き換えられた成果物の拒否）。既存の `test_img2txt`・`test_image_label_edges`・`test_runtime_caption`・`test_serve_caption`（19 件）も通ります。
 - 限界: 事前学習済みの実重み（約 345 MB）での学習は、この試験では行いません。小さな ViT で契約を確かめます。ViT の特徴の作り方（大きさの拡大・縮小、0〜1 の正規化）は `vit_encoder` に従います。
 
+### 実重みでの確認（U187・実施済み）
+
+- 対象: `google/vit-base-patch16-224-in21k`（約 345 MB）を、この環境の CPU で読み、32×32 の濃淡の画像を `vit_features` に渡しました。
+- 結果: トークン数 197（224÷16 の二乗に CLS の 1 を足した値）、次元 768。値の平均は -0.016956、絶対値の最大は 1.222033 で、NaN はありません。
+- 再現: `OPEN_LLM_VIT_DIR=<重みのフォルダ> python3 tools/cloud/check_vit_real.py`。フォルダが無い時は「未実施」と出して終了コード 2 を返します（成功扱いにしない）。
+- 重みはリポジトリに入れません。取得は利用者の環境で行います。
+
