@@ -5,7 +5,7 @@ import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-import client
+import openai_client as client
 
 
 class Fake(BaseHTTPRequestHandler):

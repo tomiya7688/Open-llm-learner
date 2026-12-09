@@ -2,7 +2,7 @@
 
 使い方: from client import ChatClient
 接続先はループバック（127.0.0.1・localhost・::1）の http だけに限る（外部へは出さない）。
-設計: docs/design/openai-compatible-runtime.md
+設計: docs/design/openai-compatible-runtime.md（試験は test_openai_client.py）
 """
 
 import json

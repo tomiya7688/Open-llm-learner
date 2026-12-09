@@ -65,6 +65,7 @@ func main() {
 		"split_check":                 handler("split_check"),
 		"target_json_check":           handler("target_json_check"),
 		"contract_check":              handler("contract_check"),
+		"openai_compat_generate":      handler("openai_compat_generate"),
 		"dataset_map":                 handler("dataset_map"),
 		"txt2img_request":             handler("txt2img_request"),
 		"txt2img_save":                handler("txt2img_save"),

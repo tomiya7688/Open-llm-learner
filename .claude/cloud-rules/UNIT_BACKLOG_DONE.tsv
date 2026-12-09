@@ -42,3 +42,4 @@ U135	21	150	エージェントの道具に eval_table を追加（n-gram の成�
 U136	23	300	他の言語モデルランタイム（OpenAI 互換のローカルサーバー）の通信部分を実装する（ループバックだけ、偽サーバーで試験）。学習 MOD への接続は未実装として U137 と合わせて扱う	docs/design/openai-compatible-runtime.md
 U137	24	400	純正 Runtime の配信（N-gram を、ループバックの NDJSON で一字ずつ返す。神経の成果物は後続）	docs/design/runtime-native.md
 U140	25	260	神経の成果物（transformer・lstm・gru）の配信: _generate_core の差分を NDJSON で返す（照合・400・ループバックの試験つき）	docs/design/runtime-native.md
+U141	26	250	OpenAI 互換ランタイムの生成を学習MODの op（openai_compat_generate）として接続。評価は U145 に分ける	docs/design/openai-compatible-runtime.md
