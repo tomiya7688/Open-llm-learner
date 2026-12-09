@@ -66,3 +66,5 @@ Status: **draft**
 - 予測は `runtime_image_label_predict` で、読込み前に `manifest.json` を照合します。
 - 限界: 格子の平均による線形分類なので、細かい形は捉えられません。事前学習済みの画像エンコーダは使いません。評価は正解率だけです。
 - 試験: `test_image_label.py`（格子の長さ・学習と予測・混在と形式違いの拒否・改ざんの拒否）。
+
+- Go の入口: `TestTaskCheckRejectsImageOnTextRuntimeOverGo` で、画像入力の Task を文章の Runtime（linear-text）に結ぶと拒否され、文章→ラベルは通ることを確かめます。
