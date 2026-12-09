@@ -45,3 +45,4 @@ U140	25	260	神経の成果物（transformer・lstm・gru）の配信: _generate
 U141	26	250	OpenAI 互換ランタイムの生成を学習MODの op（openai_compat_generate）として接続。評価は U145 に分ける	docs/design/openai-compatible-runtime.md
 U142	27	200	Dataset Mapping の型の変換（as: number・boolean・string を明示された列だけ変換し、変換できない行は bad_types に報告）	docs/design/dataset-contracts.md
 U143	28	150	配信の起動口（serve_main.py。種類・成果物・ポートを読み、ループバックで配信して URL を書く）と試験	docs/design/runtime-native.md
+U144	29	150	Go 入口の試験の拡充（Dataset Mapping の宛先の誤りが出力を書かず、外部の接続先が拒否されることを確かめる）	docs/design/first-language-model-training.md
