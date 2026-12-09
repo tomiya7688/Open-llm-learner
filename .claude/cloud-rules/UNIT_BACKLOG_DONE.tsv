@@ -27,3 +27,6 @@ U117	12	800	学習の再開と LoRA の組み合わせ: 再開の分岐（arch_s
 U110	5	1000	Dataset: 複数列の Contract（inputs・targets の列対応を JSONL から読み、Preflight の検査の対象にする）	docs/design/dataset-contracts.md
 U118	13	800	GGUF: 書き出しの境界値の試験を拡充する（版・未知の arch・テンソル名と次元の網羅・書き出し先の誤り）	docs/design/first-language-model-training.md
 U119	14	700	純正 Runtime: 生成と評価の結果が学習MODの結果と一致することを、複数の成果物（transformer・lstm・gru）で試験する	docs/design/runtime-native.md
+U120	15	700	Go 入口の試験の網羅: Go の handler に登録された op のうち、Go の入口から呼ぶ試験が無いもの（レポート系の ngram_report・linear_report・ssm_report・judgment_report）を試験する	docs/design/first-language-model-training.md	（確認の結果、既に ops_flow_test.go・ngram_test.go・linear_test.go・ssm_evaluate_test.go の Go 入口の試験で網羅済み。追加作業は不要）
+U121	16	700	評価の表の Go 入口の試験: eval_table を Go の入口から呼び、成果物の種類の見分けと表の順番が返ることを試験する	docs/design/first-language-model-training.md	（確認の結果、既に ops_flow_test.go・ngram_test.go・linear_test.go・ssm_evaluate_test.go の Go 入口の試験で網羅済み。追加作業は不要）
+U123	18	800	画像入力の判断 Task（image-label）: 学習・予測・評価の境界値を試験する（空の画像・ラベルが一種類・画像の形の誤り・Runtime の矛盾）	docs/design/multimodal-tasks.md

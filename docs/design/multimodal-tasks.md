@@ -53,6 +53,7 @@ Status: **draft**
 - 段階 3（img2txt）は実装済み（小規模）。`img2txt.py` が、画像を 4×4 のパッチに分けて線形に埋め込み、文章の GRU の前に置く。学習は `img2txt_train`、生成は `img2txt_generate`。画像は濃淡の二次元配列（JSON）で受け取り、外部の画像ライブラリに依存しない。試験は `test_img2txt.py` の 5 件。
 - 判断 Task の評価（`judgment_evaluate`、`test_judgment.py`）: ラベル付きデータで正解率を返す。Task と Runtime の矛盾を先に拒否する（作業表 U98）。
 - 判断の指標の境界値: `test_recipe_edges.py`（6 件のうち判断は 4 件）で、正解率 0 と 1、空の評価の拒否、全件が同じ正解の指標、予測されなかったラベルの適合率を 0 にすることを確かめる。
+- 画像入力の判断の境界値: `test_image_label_edges.py`（3 件）で、1 件の拒否、二件・二ラベルの最小の学習、学習と違う大きさの画像の予測を確かめる。
 - 純正 Runtime の説明文生成: `runtime_caption`（op）は、manifest の照合を通してから `img2txt_generate` と同じ規則で説明文を返します。試験は `test_runtime_caption.py`（3 件。一致・改ざんの拒否・画素の誤り）です。
 - 段階 3 の実装状況: `img2txt_evaluate` で説明文の byte あたりの平均負の対数尤度と困惑度を返します。濃淡（H×W）と色（H×W×3、RGB）の画像に対応します。色と濃淡は一つの学習に混ぜられず、成果物の `channels`（既定 1）で区別します。画像の大きさは 4 の倍数の小さな画像だけで、大きな画像・事前学習済みの画像エンコーダは対象外です。
 - 段階 4（txt2img）は、要求の組み立てと検査（`txt2img_request`、試験 4 件）に加え、LLM 自身の画像生成の小規模な経路を実装済み。文章（1〜64 字）と画素（8 段階に量子化した濃淡、最大 64×64）を一つの列にして、自己回帰で次の画素を予測する Transformer を学習する。学習は `txt2img_train`、生成は `txt2img_generate`（温度 0 で決定的、seed で再現）、評価は `txt2img_evaluate`（画素の平均負の対数尤度と困惑度）。列の形式は、語彙 0〜255 が文字のバイト、256 が区切り、257〜264 が画素の 8 段階、語彙の大きさは 265。損失は画素の位置だけで計算する。成果物は `open-llm-learner.txt2img` 版 1（`config.json` と `model.pt`）。試験は `test_txt2img.py`（学習・生成・評価、再現性、不正入力、要求の検査）と Go の `txt2img_test.go` の 2 件。
