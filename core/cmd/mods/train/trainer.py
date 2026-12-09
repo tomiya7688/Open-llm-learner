@@ -17,6 +17,7 @@ import evaltable
 import datacheck
 import catalog
 import strata_judge
+import image_label
 import img2txt
 import txt2img
 import contract
@@ -1244,6 +1245,25 @@ def runtime_caption(req):
     return img2txt_generate_op(req)
 
 
+def image_label_op(fn):
+    # image_label の関数を、ValueError と OSError を INVALID_INPUT にする形で包む
+    def run(req):
+        try:
+            return fn(req)
+        except (ValueError, OSError) as e:
+            fail(str(e))
+    return run
+
+
+def runtime_image_label_predict(req):
+    # 読込み前に manifest.json を照合してから、画像の判断を行う
+    try:
+        verify_manifest(need_str(req, "model_dir"))
+    except (ValueError, OSError) as e:
+        fail(str(e))
+    return image_label_op(image_label.image_label_predict)(req)
+
+
 def strata_judge_op(req):
     try:
         return strata_judge.strata_judge(req)
@@ -1424,6 +1444,10 @@ OPS = {
     "eval_table": eval_table_op,
     "dataset_check": dataset_check_op,
     "strata_judge": strata_judge_op,
+    "image_label_train": image_label_op(image_label.image_label_train),
+    "image_label_predict": image_label_op(image_label.image_label_predict),
+    "image_label_evaluate": image_label_op(image_label.image_label_evaluate),
+    "runtime_image_label_predict": runtime_image_label_predict,
     "runtime_judgment_predict": runtime_judgment_predict,
     "runtime_caption": runtime_caption,
     "judgment_report": judgment_report_op,

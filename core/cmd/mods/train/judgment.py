@@ -18,6 +18,7 @@ RUNTIMES = {
     "native": {"input": {"text"}, "output": {"text"}},
     "strata": {"input": {"text"}, "output": {"text"}},
     "image-gen": {"input": {"text"}, "output": {"image"}},
+    "image-label": {"input": {"image"}, "output": {"label"}},  # 画像分類（image_label.py）
 }
 
 
