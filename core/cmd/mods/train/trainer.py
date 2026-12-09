@@ -293,19 +293,31 @@ def pre_chunks(raw, pre):
 #  "処理":["先頭の最大 200,000 バイトを使う","最も多い対を、同数なら番号の小さい対を選び、新しい番号（256 以降）に統合する","2 回未満しか出ない対で止める"],
 #  "引数":{"raw":"学習用のバイトの列（list of int）","n":"統合の数"},"戻り値":{"merges":"統合の規則（[a, b] の列。i 番目は 256+i の番号になる）"}}
 def learn_merges(raw, n, pre="gpt2"):
+    # 対の数えは一度だけ行い、統合で変わった区切りだけ差し引いて足す（結果は毎回数え直す方法と同じ）
     chunks = pre_chunks(list(raw[:BPE_SAMPLE_BYTES]), pre)
+    counts = Counter()
+    for seq in chunks:
+        counts.update(zip(seq, seq[1:]))
     merges = []
     for i in range(n):
-        counts = Counter()
-        for seq in chunks:
-            counts.update(zip(seq, seq[1:]))
         if not counts:
             break
         pair, count = max(counts.items(), key=lambda kv: (kv[1], -kv[0][0], -kv[0][1]))
         if count < 2:
             break
         merges.append([pair[0], pair[1]])
-        chunks = [merge_pair(seq, pair, VOCAB + i) for seq in chunks]
+        new = VOCAB + i
+        for k, seq in enumerate(chunks):
+            if pair not in zip(seq, seq[1:]):
+                continue
+            merged = merge_pair(seq, pair, new)
+            for old_pair in zip(seq, seq[1:]):
+                counts[old_pair] -= 1
+                if counts[old_pair] == 0:
+                    del counts[old_pair]
+            for new_pair in zip(merged, merged[1:]):
+                counts[new_pair] += 1
+            chunks[k] = merged
     return merges
 
 

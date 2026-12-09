@@ -95,6 +95,7 @@ run_item "複数列の Contract の試験" python3 core/cmd/mods/train/test_cont
 run_item "純正 Runtime の複数 arch の一致の試験" python3 core/cmd/mods/train/test_runtime_arches.py
 run_item "画像入力の判断の境界値の試験" python3 core/cmd/mods/train/test_image_label_edges.py
 run_item "BPE の高速な符号化の試験" python3 core/cmd/mods/train/test_bpe_fast.py
+run_item "BPE の規則の学習（差分で数える）の試験" python3 core/cmd/mods/train/test_bpe_learn.py
 run_item "画像付きデータの事前検査の試験" python3 core/cmd/mods/train/test_image_preflight.py
 run_item "データの分割の検査の試験" python3 core/cmd/mods/train/test_split_check.py
 run_item "Runtime 契約の宣言の試験" python3 core/cmd/mods/train/test_contract.py
