@@ -71,7 +71,7 @@ Status: **draft**
 - 要求が不正なら、一つも `token` を出さずに INVALID_INPUT で止まります。改ざんの照合に失敗した時も同じです。
 - 連結した `token` の `text` は、最後の `RESULT` の `text` と一致します。
 - 生成の共通化: `generate` の本体は `_generate_core`（準備）と `_sample_ids`（一つずつ選ぶ規則）に分けました。学習MODの生成と純正 Runtime の生成は同じ規則です。
-- 段階 3 の限界: 宣言は Python の表で持つ。ストリーミング（途中経過を返す口）は未実装で、結果は一度の JSON で返します。呼び出し口（アプリ内のどの画面・MOD から呼ぶか）は未決定のまま。
+- 段階 3 の限界: 宣言は Python の表で持つ。ストリーミングは `runtime_generate_stream` で実装済みです（トークンごとの EVENT。上の「逐次生成」を参照）。一度に返す `runtime_generate` と併用できます。呼び出し口（アプリ内のどの画面・MOD から呼ぶか）は未決定のまま。
 
 ## 照合を通す判断・説明文の Runtime（実装状況）
 
