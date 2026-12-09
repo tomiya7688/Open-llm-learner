@@ -113,6 +113,7 @@ Task/Recipe側は対応Contract Versionを宣言できます。
 - 系列長: `max_bytes` を渡すと、文の UTF-8 バイト数がその上限を超える行を阻害する誤りにする（試験は `test_preflight.py` の 1 件を追加）。
 - token 数: `tokenizer_dir`（BPE の成果物）と `max_tokens` を渡すと、その tokenizer で数えた token 数が上限を超える行を阻害する誤りにする（op は `preflight_op`）。
 - 画像付きデータ（img2txt）: `image_preflight`（`image_preflight.py`）が、`{pixels, text}` の一覧を検査する。阻害する誤りは、矩形でない画像・4 の倍数でない大きさ・0〜255 の整数でない画素・濃淡と色の混在・空の説明。警告は同じ説明の重複。試験は `test_image_preflight.py` の 5 件と Go の `TestImagePreflightOverGo`。
+- 分割の境界値: `test_split_edges.py`（5 件）で、学習と検証・検証と評価の重なり、件数は重複を含み重なりは一つにまとめること、空白だけの行、空のファイルを確かめる。
 - 分割（Split、§5）: `split_check`（`split_check.py`）が train・validation（省略可）・test の件数と、分割どうしの重なりを数える。train と test、validation と test、train と validation の重なりは阻害する誤りにする。試験は `test_split_check.py` の 4 件と Go の `TestSplitCheckOverGo`。
 - 構造化 Target: `target_json_check`（`target_json.py`）が JSONL の各行の `target` を検査する。`target` は JSON オブジェクト（文字列で包まれていれば読み直す）で、`required_keys` の欠けと `types`（string・number・boolean・array・object）の違いを、行番号つきで阻害する誤りにする。number は bool を含まない。試験は `test_target_json.py` の 6 件と Go の `TestTargetJsonOverGo`。
 - 未実装: 画像・複数列の Contract。Dataset MOD の範囲で行う。

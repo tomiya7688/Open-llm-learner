@@ -87,6 +87,7 @@ run_item "Dataset の事前検査の境界値の試験" python3 core/cmd/mods/tr
 run_item "構造化 Target の検査の試験" python3 core/cmd/mods/train/test_target_json.py
 run_item "純正 Runtime の説明文生成（img2txt）の試験" python3 core/cmd/mods/train/test_runtime_caption.py
 run_item "エージェントの境界値の試験" python3 core/cmd/mods/train/test_agent_edges.py
+run_item "データの分割の境界値の試験" python3 core/cmd/mods/train/test_split_edges.py
 run_item "画像付きデータの事前検査の試験" python3 core/cmd/mods/train/test_image_preflight.py
 run_item "データの分割の検査の試験" python3 core/cmd/mods/train/test_split_check.py
 run_item "Runtime 契約の宣言の試験" python3 core/cmd/mods/train/test_contract.py
