@@ -55,6 +55,7 @@ run_item "評価の数えの試験" python3 core/cmd/mods/train/test_eval_count.
 run_item "バイトペア符号化の試験" python3 core/cmd/mods/train/test_bpe.py
 run_item "LoRA の対象の試験" python3 core/cmd/mods/train/test_lora_target.py
 run_item "GRU の試験" python3 core/cmd/mods/train/test_gru.py
+run_item "N-gram の試験" python3 core/cmd/mods/train/test_ngram.py
 run_item "GGUF の書き出しの試験" python3 core/cmd/mods/train/test_gguf.py
 run_item "公式カタログの照合の試験" python3 core/cmd/mods/train/test_recipe_catalog.py
 run_item "設計書の試験名の検査の試験" python3 tools/cloud/test_check_design_tests.py

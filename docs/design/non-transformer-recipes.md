@@ -33,6 +33,8 @@ Task: tiny autocomplete、domain prediction、baseline generation。
 
 Weight Artifactはneural tensorである必要はありません。
 
+実装状況: `core/cmd/mods/train/ngram.py` に、学習（数え上げ）・評価（加算スムージングの平均負の対数尤度）・生成（seed で再現）を実装しました。語彙はバイト（256）で、Go の MOD への配線と成果物の保存は次の単位で行います。試験は `test_ngram.py`（6 件）です。
+
 ## 6. Linear Text Classifier Recipe
 
 Task: text_classification。
