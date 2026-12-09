@@ -54,7 +54,7 @@ Strataが提供するAnthropic互換の `POST /v1/messages` は、第一版で�
 2. 応答がない場合、導入機は「Strataが未起動、または未導入」と表示する。導入機はStrataを自動で取得・インストールしない。
 3. 利用者が公式手順でStrataを導入し、起動する。
 4. 導入機は `GET /v1/models` で利用可能なモデルを取得し、Projectの設定に登録する。
-5. モデルを登録する。モデルのライセンスには、利用者が従う。
+5. モデルを登録する。`register-model <モデルid> --registry <ファイル>` で、Strata が公開しているモデルの id を登録簿（JSON）に加える。公開されていないモデルは登録しない。登録簿に APIキーは書かない。モデルのライセンスには、利用者が従う。
 
 ## 5. 権限と安全
 
@@ -81,6 +81,7 @@ APIキーは環境変数 `STRATA_API_KEY` から読み、ファイルには保�
 | 接続と応答の形式 | モックサーバーで `/health`、`/v1/models`、`/v1/chat/completions` を再現する | 不要 |
 | 接続失敗時の表示 | 接続先を閉じた状態で要求する | 不要 |
 | 権限の確認 | `127.0.0.1` 以外の設定で警告が出ることを確認する | 不要 |
+| モデルの登録 | 公開されているモデルは登録簿に入り、未公開のモデルは拒否される。登録簿にキーが無いことを確かめる（`test_register_model_writes_registry_without_secrets`・`test_register_unknown_model_is_refused`） | 不要 |
 | 能力の一覧 | `capabilities` の表示と、設計の表（名前・接続先）との一致を確かめる（`test_cli.py`・`test_strata_client.py`） | 不要 |
 | 同時実行の1件 | 送信の間、ロックが保持されていることを確かめる（`test_chat_holds_the_lock_while_requesting`） | 不要 |
 | 上限超過の拒否 | 模擬サーバーで入力のトークン数を大きく返し、送られないことを確認する。数えるAPIが無い時は送ることも確認する | 不要 |

@@ -15,6 +15,7 @@ import os
 import sys
 
 import preset_install
+import registry
 from strata_client import DEFAULT_BASE_URL, DEFAULT_TIMEOUT, ContextTooLong, StrataClient, StrataError, StrataUnavailable, capabilities, endpoint_warnings
 
 
@@ -88,6 +89,20 @@ def cmd_capabilities(args):
     return 0
 
 
+# {"責務":{"cmd_register_model":"Strata のモデルを登録簿に加え、登録後の一覧を表示する"},
+#  "処理":["Strata に接続する","登録簿に加える","一覧を表示する"],
+#  "引数":{"args":"model_id・registry・url・timeout"},"戻り値":{"code":"0（成功）・1（失敗）"}}
+def cmd_register_model(args):
+    client = make_client(args.url, args.timeout)
+    try:
+        res = registry.register_model(client, args.model_id, args.registry)
+    except (StrataUnavailable, StrataError, ValueError) as e:
+        print(f"登録できませんでした: {e}", file=sys.stderr)
+        return 1
+    print("登録済みのモデル: " + ", ".join(res["models"]))
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Strata導入機")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -109,6 +124,13 @@ def main(argv=None):
     p_pi.add_argument("--dest", required=True)
     p_pi.add_argument("--download", action="store_true")
     p_pi.set_defaults(func=cmd_preset_install)
+
+    p_reg = sub.add_parser("register-model", help="Strata が公開しているモデルを登録簿に加える")
+    p_reg.add_argument("model_id")
+    p_reg.add_argument("--registry", required=True)
+    p_reg.add_argument("--url", default=DEFAULT_BASE_URL)
+    p_reg.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT)
+    p_reg.set_defaults(func=cmd_register_model)
 
     p_cap = sub.add_parser("capabilities", help="導入機が提供する能力の一覧を JSON で表示")
     p_cap.set_defaults(func=cmd_capabilities)

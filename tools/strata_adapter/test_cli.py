@@ -78,6 +78,24 @@ class CliTest(unittest.TestCase):
         names = [c["name"] for c in json.loads(buf.getvalue())]
         self.assertEqual(names, ["model.text.generate", "runtime.health", "runtime.models"])
 
+    def test_register_model_writes_registry_without_secrets(self):
+        # 公開されているモデルは登録簿に入り、APIキーは書かれない
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "registry.json")
+            code, out = self._run(["register-model", "strata", "--registry", path, "--url", self.url])
+            self.assertEqual(code, 0)
+            self.assertIn("strata", out)
+            with open(path, encoding="utf-8") as f:
+                self.assertEqual(json.load(f), {"models": ["strata"]})
+
+    def test_register_unknown_model_is_refused(self):
+        # 公開されていないモデルは登録せず、終了コード 1
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "registry.json")
+            code, _ = self._run(["register-model", "nope", "--registry", path, "--url", self.url])
+            self.assertEqual(code, 1)
+            self.assertFalse(os.path.exists(path))
+
     def test_status_fails_cleanly_when_down(self):
         probe = ThreadingHTTPServer(("127.0.0.1", 0), _FakeStrata)
         port = probe.server_address[1]
