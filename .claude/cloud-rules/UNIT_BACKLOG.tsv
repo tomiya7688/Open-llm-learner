@@ -1,1 +1,5 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
+U214	33	250	Go 入口の往復試験を judgment（学習・予測・評価）に広げる	docs/design/model-tasks.md
+U215	34	200	Go 入口の往復試験を openai_compat_check（偽サーバーで検査の結果を返す）に広げる	docs/design/openai-compatible-runtime.md
+U216	35	200	Go 入口の往復試験を package_describe と package_run（種類ごとの結果）に広げる	docs/design/model-package.md
+U217	36	150	Go 入口の往復試験を image_label と text_cnn のレポートに広げる	docs/design/non-transformer-recipes.md
