@@ -1,3 +1,6 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U111	6	800	Dataset: 画像付きデータの Contract（image_preflight の入力を Contract の inputs.image へ接続し、欠けと形式を検査する）	docs/design/dataset-contracts.md
 U113	8	700	BPE: 符号化の高速化（統合の規則を優先順位の順に当てる方式を、現在の結果と一致するよう実装し試験で確かめる）	docs/design/first-language-model-training.md
+U120	15	700	Go 入口の試験の網羅: Go の handler に登録された op のうち、Go の入口から呼ぶ試験が無いもの（レポート系の ngram_report・linear_report・ssm_report・judgment_report）を試験する	docs/design/first-language-model-training.md
+U121	16	700	評価の表の Go 入口の試験: eval_table を Go の入口から呼び、成果物の種類の見分けと表の順番が返ることを試験する	docs/design/first-language-model-training.md
+U122	17	600	判断 Task の矛盾の拒否を Go の入口でも試験する（画像入力を持たない Runtime に画像を渡すと INVALID_INPUT になる）	docs/design/multimodal-tasks.md
