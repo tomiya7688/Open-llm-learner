@@ -225,3 +225,26 @@ func TestBPEBrokenTokenizerFormatIsInvalid(t *testing.T) {
 	_, err = runTrainer(context.Background(), "evaluate", in)
 	requireCode(t, err, "INVALID_INPUT")
 }
+
+// {"責務":{"TestBPELongPromptIsAccepted":"統合の規則を持つ成果物で、文脈より長い prompt を与えても生成が続き、先頭が入力どおりになることを確かめる"}}
+func TestBPELongPromptIsAccepted(t *testing.T) {
+	requireTorch(t)
+	dir := trainBPE(t, writeCorpus(t), 8)
+	prompt := strings.Repeat("the quick brown fox ", 12) // 文脈（16）より長い、統合後も長い列
+	gen, _ := json.Marshal(map[string]any{"model_dir": dir, "prompt": prompt,
+		"max_new_tokens": 6, "temperature": 0, "device": "cpu"})
+	raw, err := runTrainer(context.Background(), "generate", gen)
+	if err != nil {
+		t.Fatalf("長い prompt が拒否された: %v", err)
+	}
+	var res struct {
+		Text         string `json:"text"`
+		Continuation string `json:"continuation"`
+	}
+	if err := json.Unmarshal(raw, &res); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(res.Text, prompt) || res.Continuation == "" {
+		t.Fatalf("入力の続きが生成されていない: %q", res.Continuation)
+	}
+}
