@@ -299,3 +299,5 @@ CompositionではStep全体を曖昧に渡さず、どのoutput portをどのinp
 - 結びつき: 予測と評価の前に、`task.json` が必ず有ることを確かめます。結びつきの無い SSM の成果物や、別のランタイムの成果物は拒否します。
 - 限界: 文は 2 文字以上にします。ラベルごとに別々の語彙を持つため、語彙に無い文字の費用は近似です。
 - 試験: `test_ssm_label.py`（8 件。学習と結びつき、予測、評価、語彙に無い文字、1 文字の文、結びつきの無い成果物、別のランタイムの成果物、1 ラベルのデータ）と、Go の `ssm_label_entry_test.go`。
+
+- Go の入口からの往復（U214）: `judgment_roundtrip_test.go` の `TestJudgmentRoundTripOverGo`（学習で判断 Task が書かれ、予測と評価が通る）。
