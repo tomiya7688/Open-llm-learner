@@ -1457,7 +1457,7 @@ def dataset_check_op(req):
 def eval_table_op(req):
     # evaltable の評価に、n-gram と神経の評価を渡す（循環 import を避けるため引数で渡す）
     try:
-        return evaltable.evaluate_all(req, ngram.ngram_evaluate, evaluate, ssm.ssm_evaluate)
+        return evaltable.evaluate_all(req, ngram.ngram_evaluate, evaluate, ssm.ssm_evaluate, img2txt.img2txt_evaluate)
     except (ValueError, OSError) as e:  # InputError も ValueError の子なのでここで拾う
         fail(str(e))
 

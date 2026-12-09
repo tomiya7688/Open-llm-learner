@@ -19,6 +19,8 @@ def kind_of(model_dir):
     if os.path.exists(cfg_path):
         with open(cfg_path, encoding="utf-8") as f:
             cfg = json.load(f)
+        if cfg.get("format") == "open-llm-learner.img2txt":
+            return "img2txt"
         if cfg.get("arch") in ("transformer", "lstm", "gru", "llama"):
             return "neural"
     raise ValueError(f"言語モデルの成果物ではありません: {model_dir}")
@@ -39,8 +41,9 @@ def build_table(rows):
 #  "引数":{"req":"dataset（生のテキストのファイル）と model_dirs（1 件以上の成果物のフォルダ）"},
 #  "戻り値":{"rows":"困惑度の昇順の表","best":"最も低い困惑度の成果物"},
 #  "エラー":"データ・成果物の誤りや評価の失敗は ValueError"}
-def evaluate_all(req, ngram_evaluate, neural_evaluate, ssm_evaluate=None):
+def evaluate_all(req, ngram_evaluate, neural_evaluate, ssm_evaluate=None, img2txt_evaluate=None):
     dataset = req.get("dataset")
+    image_dataset = req.get("image_dataset")
     model_dirs = req.get("model_dirs")
     if not isinstance(dataset, str) or not os.path.isfile(dataset):
         raise ValueError("dataset は存在するファイルのパスにしてください")
@@ -49,7 +52,17 @@ def evaluate_all(req, ngram_evaluate, neural_evaluate, ssm_evaluate=None):
     rows = []
     for md in model_dirs:
         kind = kind_of(md)
-        if kind == "ngram":
+        if kind == "img2txt":
+            # 画像と説明文の成果物は、画像と説明文のデータ（image_dataset）で評価する
+            if img2txt_evaluate is None:
+                raise ValueError("img2txt の評価が渡されていません")
+            if not isinstance(image_dataset, str) or not os.path.isfile(image_dataset):
+                raise ValueError("img2txt の成果物には image_dataset（画像と説明文のファイル）が必要です")
+            res = img2txt_evaluate({"model_dir": md, "dataset": image_dataset})
+            with open(image_dataset, encoding="utf-8") as f:
+                n = sum(len(r["text"].encode("utf-8")) for r in json.load(f) if isinstance(r, dict) and isinstance(r.get("text"), str))
+            ppl, unit = res["perplexity"], "byte"
+        elif kind == "ngram":
             res = ngram_evaluate({"model_dir": md, "dataset": dataset})
             ppl, n, unit = res["perplexity"], res["bytes"], "byte"
         elif kind == "ssm":

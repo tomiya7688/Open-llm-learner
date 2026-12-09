@@ -1,3 +1,2 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U186	46	150	評価の表に img2txt の成果物を加える（画像と説明文のデータで、困惑度を同じ表に並べる）	docs/design/first-language-model-training.md
 U187	47	120	実際の事前学習済み ViT（小さな重み）で vit_features を動かし、結果の形と値の記録を残す（この環境の CPU で確かめる）	docs/design/multimodal-tasks.md
