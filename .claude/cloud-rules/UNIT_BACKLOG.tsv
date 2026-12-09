@@ -1,1 +1,2 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
+U188	48	150	画像分類（image_label）に ViT の特徴（encoder=vit）を使えるようにする（凍結・既存の成果物は不変）	docs/design/multimodal-tasks.md
