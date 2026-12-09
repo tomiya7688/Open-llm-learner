@@ -57,3 +57,4 @@
 
 試験は `test_openai_compat_eval.py` の 5 件です。
 
+- Go の入口からの往復（U215）: `openai_compat_roundtrip_test.go` の `TestOpenAICompatCheckOverGo`（偽のランタイムで一致の件数・失敗の番号・比較表の行が正しい）。
