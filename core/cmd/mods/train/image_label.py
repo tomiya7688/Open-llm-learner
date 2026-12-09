@@ -106,11 +106,14 @@ def image_label_train(req):
 #  "引数":{"model_dir":"成果物のフォルダ"},"戻り値":{"labels":"ラベル","weight":"重み","bias":"バイアス","channels":"1 か 3"},
 #  "エラー":"形式・版が違う時は ValueError"}
 def _load(model_dir):
-    with open(os.path.join(model_dir, "config.json"), encoding="utf-8") as f:
-        cfg = json.load(f)
+    try:
+        with open(os.path.join(model_dir, "config.json"), encoding="utf-8") as f:
+            cfg = json.load(f)
+        state = torch.load(os.path.join(model_dir, "model.pt"), map_location="cpu", weights_only=True)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"image-label の成果物を読めません: {exc}") from exc
     if cfg.get("format") != FORMAT or cfg.get("format_version") != FORMAT_VERSION:
         raise ValueError("image-label の成果物の形式・版が違います")
-    state = torch.load(os.path.join(model_dir, "model.pt"), map_location="cpu", weights_only=True)
     # 古い成果物は encoder が無いので線形の埋め込みとして読む
     vit_dir = cfg.get("vit_dir") if cfg.get("encoder", "linear") == "vit" else None
     return cfg["labels"], state["weight"], state["bias"], int(cfg["channels"]), vit_dir

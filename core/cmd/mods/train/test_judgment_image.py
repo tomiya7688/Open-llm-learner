@@ -70,5 +70,25 @@ class JudgmentImageTest(unittest.TestCase):
                 judgment.judgment_image_predict({"model_dir": out, "pixels": _img(11)})
 
 
+    def test_image_task_rejects_other_outputs_and_runtimes(self):
+        # {"責務":{"test_image_task_rejects_other_outputs_and_runtimes":"出力が label 以外の画像 Task、別の Runtime の結びつき、task.json の無い成果物を拒否する（U253）"}}
+        with self.assertRaises(ValueError):
+            judgment.check_task({"input": "image", "output": "text"}, "image-label")
+        with tempfile.TemporaryDirectory() as tmp:
+            data = self._dataset(tmp)
+            out = str(Path(tmp) / "img")
+            judgment.judgment_image_train({"dataset": data, "out_dir": out, "steps": 20, "seed": 0})
+            task_path = Path(out) / judgment.TASK_FILE
+            doc = json.loads(task_path.read_text(encoding="utf-8"))
+            doc["runtime"] = "linear-text"
+            task_path.write_text(json.dumps(doc), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                judgment.judgment_image_predict({"model_dir": out, "pixels": _img(11)})
+            bare = str(Path(tmp) / "bare")
+            Path(bare).mkdir()
+            with self.assertRaises(ValueError):
+                judgment.judgment_image_predict({"model_dir": bare, "pixels": _img(11)})
+
+
 if __name__ == "__main__":
     unittest.main()

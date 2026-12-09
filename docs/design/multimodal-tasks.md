@@ -115,3 +115,7 @@ Status: **draft**
 
 Go の入口から、成果物の無い `img2txt_generate` を呼ぶと、エラーで止まり本文を返さないことを確かめます（`TestImg2txtMissingModelIsRefusedOverGo`）。学習・生成の往復は `TestImg2txtRoundTripOverGo` が確かめています。
 
+## 画像の判断 Task の拒否の拡充（U253）
+
+出力が label 以外の画像 Task、別の Runtime（linear-text）に結ばれた成果物は拒否します。成果物のフォルダが無い・読めない時は、ファイルのエラーではなく入力の誤り（ValueError）にします。これは試験で見つけた修正です。試験は `test_image_task_rejects_other_outputs_and_runtimes`（`test_judgment_image.py`）です。
+
