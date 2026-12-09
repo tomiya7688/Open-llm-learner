@@ -1,2 +1,1 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U104	1	300	画像付きデータ（img2txt）の事前検査: 画像の形・値の範囲・4 の倍数・チャネルの混在・説明の空と重複を image_preflight で検査する	docs/design/dataset-contracts.md

@@ -13,3 +13,4 @@ U100	11	600	Dataset Contract の Preflight（ラベル付きの行の形式・�
 U101	1	500	画像生成の接続: txt2img_generate の生成結果を、画像生成 Runtime（image-gen）の要求として渡す経路を op にする（設計の未了項目）	docs/design/multimodal-tasks.md
 U102	2	400	Preflight の token 数検査: BPE の tokenizer.json で行ごとの token 数を数え、上限を超える行を阻害する誤りにする（設計の未実装項目）	docs/design/dataset-contracts.md
 U103	3	500	エージェントの道具の追加: N-gram の生成（ngram_generate）を道具として許可リストに登録し、試験を足す（設計の制限に従う）	docs/design/agent-runner.md
+U104	1	300	画像付きデータ（img2txt）の事前検査: 画像の形・値の範囲・4 の倍数・チャネルの混在・説明の空と重複を image_preflight で検査する	docs/design/dataset-contracts.md
