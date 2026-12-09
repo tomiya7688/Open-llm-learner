@@ -34,6 +34,33 @@ def tool_judgment_check(args):
     return "ok"
 
 
+# {"責務":{"make_eval_tool":"要求の model_dirs と datasets だけを評価表（evaltable）で比べる道具を作る（n-gram の成果物だけを対象にする）"},
+#  "引数":{"model_dirs":"評価を許す成果物のフォルダの一覧","datasets":"評価に使ってよいデータファイルの一覧"},
+#  "戻り値":"道具の関数（args の dataset を受け、評価表の JSON 文字列を返す）",
+#  "エラー":"一覧の形の誤り・許可の外のデータは ValueError",
+#  "副作用":"なし（読み取りだけ）"}
+def make_eval_tool(model_dirs, datasets):
+    if not isinstance(model_dirs, list) or not model_dirs or not all(isinstance(m, str) and m for m in model_dirs):
+        raise ValueError("model_dirs は空でない文字列の配列にしてください")
+    make_dataset_tool(datasets)  # 一覧の形を検査する（誤りは ValueError）
+    allowed_data = set(datasets)
+    allowed_models = list(model_dirs)
+
+    def no_neural(_req):
+        # agent からは神経の成果物を評価しない（trainer を読み込まないための制限）
+        raise ValueError("この道具では神経の成果物は評価できません（n-gram だけ）")
+
+    def tool(args):
+        dataset = args.get("dataset")
+        if dataset not in allowed_data:
+            raise ValueError("この道具で評価できるのは要求の datasets に書いたファイルだけです")
+        import evaltable
+        out = evaltable.evaluate_all({"dataset": dataset, "model_dirs": allowed_models},
+                                     ngram.ngram_evaluate, no_neural, None)
+        return json.dumps(out, ensure_ascii=False)
+    return tool
+
+
 # {"責務":{"make_dataset_tool":"要求で許された データファイルだけを dataset_check で検査する道具を作る（許可の外のパスは拒否）"},
 #  "引数":{"datasets":"検査を許すファイルのパスの一覧（文字列の配列）"},
 #  "戻り値":"道具の関数（args の path と kind を受け、検査結果の文字列を返す）",
@@ -163,5 +190,7 @@ def agent_run(req):
         "max_new_tokens": max_new, "seed": seed})["text"]
     # dataset_check は、要求の datasets に書かれたファイルだけを読める（それ以外は拒否）
     allowed["dataset_check"] = make_dataset_tool(req.get("datasets", []))
+    # eval_table は、要求の model_dirs と datasets の中のものだけを評価する（神経の成果物は agent からは評価しない）
+    allowed["eval_table"] = make_eval_tool(req.get("model_dirs", []), req.get("datasets", []))
     return run_flow(goal, generate, max_steps, tools=allowed)
 

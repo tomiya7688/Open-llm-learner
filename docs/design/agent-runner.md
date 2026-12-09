@@ -50,3 +50,4 @@
 - 会話の記憶は、同じ実行の中の transcript だけ。実行をまたぐ記憶は対象外。
 
 - 道具 `dataset_check`: 要求の `datasets` に書いたファイルだけを `datacheck.dataset_check` で検査する（それ以外のパスは観察に ERROR を返す）。`test_agent_dataset_tool.py`（4 件）で、許可の内と外、`datasets` の形の誤り、ACTION からの呼出しを確かめる。
+- 道具 `eval_table`: 要求の `model_dirs`（n-gram の成果物だけ）と `datasets` の中のものだけを `evaltable.evaluate_all` で比べる。神経の成果物と許可の外のデータは ERROR の観察にする。試験は `test_agent_dataset_tool.py` の `TestAgentEvalTool`（3 件）。

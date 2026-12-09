@@ -54,3 +54,35 @@ class TestAgentDatasetTool(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestAgentEvalTool(unittest.TestCase):
+    # eval_table 道具は、要求の datasets と model_dirs の中だけを評価する
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.data = os.path.join(self.dir.name, "d.txt")
+        self.other = os.path.join(self.dir.name, "o.txt")
+        for p in (self.data, self.other):
+            with open(p, "w", encoding="utf-8") as f:
+                f.write("abcabcabc\n")
+        import ngram
+        self.model = os.path.join(self.dir.name, "m")
+        ngram.ngram_train({"dataset": self.data, "out_dir": self.model, "order": 3})
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def test_ngram_model_is_ranked_on_allowed_data(self):
+        tool = agent.make_eval_tool([self.model], [self.data])
+        out = json.loads(tool({"dataset": self.data}))
+        self.assertEqual(out["best"], self.model)
+        self.assertEqual(len(out["rows"]), 1)
+
+    def test_dataset_outside_the_request_is_refused(self):
+        tool = agent.make_eval_tool([self.model], [self.data])
+        with self.assertRaises(ValueError):
+            tool({"dataset": self.other})
+
+    def test_bad_model_list_is_refused(self):
+        with self.assertRaises(ValueError):
+            agent.make_eval_tool([], [self.data])

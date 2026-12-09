@@ -38,3 +38,4 @@ U133	21	120	エージェントの道具に dataset_check を追加（要求の d
 U130	23	120	未試験の op の Go 入口の試験（空の要求は拒否、runtime_contract は読むだけの表）	docs/design/first-language-model-training.md
 U131	19	330	Dataset Mapping: 元の列を Contract の inputs・targets へ移し、contract_check で検査する（dataset_map）	docs/design/dataset-contracts.md
 U134	22	0	txt2img の Go 入口は txt2img_test.go で既に試験済み（追加の作業なし。見積もり 600 は過大）	docs/design/multimodal-tasks.md
+U135	21	150	エージェントの道具に eval_table を追加（n-gram の成果物を、要求の model_dirs と datasets の中だけで評価する）	docs/design/agent-runner.md
