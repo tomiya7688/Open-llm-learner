@@ -93,6 +93,7 @@ Trainingという言葉が不自然な方式はBuild/Fitでも、Model Creation 
 
 - 実装済み: Text CNN（`text_cnn_report`）と Hybrid（`hybrid_report`）は、線形分類の `judgment_report` と同じ形（正解率・ラベル別の適合率・再現率・F1・混同行列）で、判断の詳細を返します。指標の計算は `judgment.report_from` を共有します。
 - 試験: `test_text_cnn.py`（`TextCnnReportTest`）と `test_hybrid.py`（`HybridReportTest`）。
+- Go の入口からの往復（U211）: `ops_roundtrip_test.go` の `TestRankerRoundTripOverGo`（学習・評価・順位付けで正解が先頭になる）と `TestTextCNNRoundTripOverGo`（学習・予測・評価の行数）。
 - 系列ラベル（CRF）は `crf_report` で、文字ごとの判断の詳細を返します（試験は `test_crf.py` の `test_training_round_trip`）。
 - 限界: 状態空間モデル（SSM）は、言語モデルとして困惑度で評価します（`ssm_evaluate`、評価表 `eval_table` に載ります）。分類の判断は `ssm_label` の指標（`ssm_label_report`）で見ます。
 

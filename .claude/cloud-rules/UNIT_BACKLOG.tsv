@@ -1,4 +1,3 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U211	30	350	Go 入口の正常系試験を ranker・text_cnn の学習・評価・予測に広げる	docs/design/non-transformer-recipes.md
 U212	31	300	Go 入口の正常系試験を strata・img2txt の評価・生成に広げ、偽サーバーで往復させる	docs/design/strata-runtime-adapter.md
 U213	32	250	オープンウェイトの取得を学習MODのopとして配線し、Go の入口から呼べるようにする	docs/design/first-language-model-training.md
