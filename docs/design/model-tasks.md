@@ -301,3 +301,4 @@ CompositionではStep全体を曖昧に渡さず、どのoutput portをどのinp
 - 試験: `test_ssm_label.py`（8 件。学習と結びつき、予測、評価、語彙に無い文字、1 文字の文、結びつきの無い成果物、別のランタイムの成果物、1 ラベルのデータ）と、Go の `ssm_label_entry_test.go`。
 
 - Go の入口からの往復（U214）: `judgment_roundtrip_test.go` の `TestJudgmentRoundTripOverGo`（学習で判断 Task が書かれ、予測と評価が通る）。
+- Go の入口からの往復（U222）: `judgment_report_roundtrip_test.go` の `TestJudgmentReportMatchesEvaluateOverGo`（レポートと評価の正解率・行数が一致し、両方のラベルの指標がある）。

@@ -99,3 +99,4 @@ U217	36	150	Go 入口の往復試験を image_label と text_cnn のレポート
 U219	37	200	Go 入口の往復試験を crf（学習・予測・評価）に広げる	docs/design/non-transformer-recipes.md
 U220	38	200	Go 入口の往復試験を hybrid（学習・予測・評価）に広げる	docs/design/non-transformer-recipes.md
 U221	39	200	Go 入口の往復試験を ssm（学習・生成・評価）に広げる	docs/design/non-transformer-recipes.md
+U222	40	150	Go 入口の往復試験を judgment のレポートと評価の一致に広げる	docs/design/model-tasks.md
