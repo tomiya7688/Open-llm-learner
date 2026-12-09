@@ -2,3 +2,5 @@
 U110	5	1000	Dataset: 複数列の Contract（inputs・targets の列対応を JSONL から読み、Preflight の検査の対象にする）	docs/design/dataset-contracts.md
 U111	6	800	Dataset: 画像付きデータの Contract（image_preflight の入力を Contract の inputs.image へ接続し、欠けと形式を検査する）	docs/design/dataset-contracts.md
 U113	8	700	BPE: 符号化の高速化（統合の規則を優先順位の順に当てる方式を、現在の結果と一致するよう実装し試験で確かめる）	docs/design/first-language-model-training.md
+U114	9	500	判断 Task: 境界値の試験を拡充する（正解率 0 と 1・全件が同じ正解・ラベルの欠け・Runtime との矛盾）	docs/design/multimodal-tasks.md
+U115	10	500	N-gram: 境界値の試験を拡充する（order の上限と下限・未知の文脈・空の学習データ・seed の再現）	docs/design/non-transformer-recipes.md
