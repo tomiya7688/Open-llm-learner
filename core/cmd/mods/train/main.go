@@ -41,6 +41,7 @@ func main() {
 		"judgment_predict":  handler("judgment_predict"),
 		"img2txt_train":     handler("img2txt_train"),
 		"img2txt_generate":  handler("img2txt_generate"),
+		"txt2img_request":   handler("txt2img_request"),
 		"ngram_train":       handler("ngram_train"),
 		"ngram_generate":    handler("ngram_generate"),
 		"ngram_evaluate":    handler("ngram_evaluate"),

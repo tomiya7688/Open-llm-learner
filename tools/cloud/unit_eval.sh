@@ -68,6 +68,7 @@ run_item "Strata 導入機の試験" python3 -m unittest discover -s tools/strat
 run_item "純正 Runtime の試験" python3 core/cmd/mods/train/test_runtime_native.py
 run_item "判断 Task の試験" python3 core/cmd/mods/train/test_judgment.py
 run_item "img2txt の試験" python3 core/cmd/mods/train/test_img2txt.py
+run_item "txt2img の要求の試験" python3 core/cmd/mods/train/test_txt2img.py
 run_item "公式カタログの照合の試験" python3 core/cmd/mods/train/test_recipe_catalog.py
 run_item "設計書の試験名の検査の試験" python3 tools/cloud/test_check_design_tests.py
 run_item "設計書の試験名の検査" python3 tools/cloud/check_design_tests.py

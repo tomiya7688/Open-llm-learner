@@ -1,12 +1,12 @@
 # 判断 Task（Decision/Judgment）の入出力の検査と、判断ラベルの予測。
-# 入力種別（text・image）と出力種別（text・label）を Task と Runtime の Capability で照らし、矛盾を拒否する。
+# 入力種別（text・image）と出力種別（text・label・image）を Task と Runtime の Capability で照らし、矛盾を拒否する。
 # {"責務":{"judgment":"Task の入出力種別と Capability の矛盾を拒否し、判断ラベルを学習時のラベル集合から予測する"},
 #  "処理":["Task の入出力種別が Capability に含まれるか確かめる","線形分類の成果物でラベルを予測する","ラベルが学習時のラベル集合に含まれることを確かめる"],
 #  "引数":[],"戻り値":[],"副作用":{"ファイル":"読むだけ"}}
 import linear_text
 
 INPUT_KINDS = ("text", "image")
-OUTPUT_KINDS = ("text", "label")
+OUTPUT_KINDS = ("text", "label", "image")
 
 # 既知の Runtime の Capability（入力種別・出力種別）。新しい Runtime はここに足す。
 # {"責務":{"RUNTIMES":"Runtime 名から、対応する入力種別と出力種別の集合を引けるようにする"}}
@@ -14,6 +14,7 @@ RUNTIMES = {
     "linear-text": {"input": {"text"}, "output": {"label"}},
     "native": {"input": {"text"}, "output": {"text"}},
     "strata": {"input": {"text"}, "output": {"text"}},
+    "image-gen": {"input": {"text"}, "output": {"image"}},
 }
 
 

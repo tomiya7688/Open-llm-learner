@@ -14,6 +14,7 @@ import hybrid
 import linear_text
 import judgment
 import img2txt
+import txt2img
 import ssm
 import text_cnn
 import ngram
@@ -1208,6 +1209,15 @@ def img2txt_generate_op(req):
         fail(str(e))
 
 
+# {"責務":{"txt2img_request":"LLM の指示を画像生成 Runtime への要求にする（op: txt2img_request）。ValueError を INVALID_INPUT にする"},
+#  "引数":{"req":"txt2img.build_request の入力"},"戻り値":{"result":"要求の辞書"},"エラー":"不正な入力は INVALID_INPUT"}
+def txt2img_request(req):
+    try:
+        return txt2img.build_request(req)
+    except ValueError as e:
+        fail(str(e))
+
+
 # {"責務":{"llama_tensor_names":"Llama の構造の重みの名前（この MOD の名前→GGUF の名前）を作る"},
 #  "引数":{"layers":"層の数"},"戻り値":{"names":"（この MOD の名前, GGUF の名前）の列"}}
 def llama_tensor_names(layers):
@@ -1289,6 +1299,7 @@ OPS = {
     "judgment_predict": judgment_op,
     "img2txt_train": img2txt_train_op,
     "img2txt_generate": img2txt_generate_op,
+    "txt2img_request": txt2img_request,
     "ngram_train": ngram.ngram_train,
     "ngram_generate": ngram.ngram_generate,
     "ngram_evaluate": ngram.ngram_evaluate,
