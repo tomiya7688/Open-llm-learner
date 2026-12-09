@@ -113,3 +113,4 @@ APIキーは環境変数 `STRATA_API_KEY` から読み、ファイルには保�
 - 注意: Strata の公式 API ページ（stratallm.org）は、この環境から到達できず確認できませんでした。画像の形は、公開の解説（OpenAI 互換の `image_url`）に基づきます。実機で、形式と対応モデルを確かめてください。
 - 試験は `test_strata_image.py` の 6 件です（偽サーバー）。
 
+- Go の入口からの往復（U212）: `strata_img2txt_roundtrip_test.go` の `TestStrataDescribeOverGo`（偽の Strata に data URL の画像が届き、本文が返る）と `TestImg2txtRoundTripOverGo`（img2txt の学習・生成・評価）。
