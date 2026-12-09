@@ -96,3 +96,70 @@ class TestRequestChecks(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SlowFake(BaseHTTPRequestHandler):
+    # {"責務":{"do_POST":"応答を遅らせ、接続先の時間切れを起こす（U249）"}}
+    def do_POST(self):
+        import time
+        length = int(self.headers.get("Content-Length", 0))
+        self.rfile.read(length)
+        time.sleep(1.5)
+        try:
+            self.send_response(200)
+            self.end_headers()
+        except OSError:
+            pass
+
+    def log_message(self, *args):
+        pass
+
+
+class RawFake(BaseHTTPRequestHandler):
+    # {"責務":{"do_POST":"既定の本文（RawFake.body）をそのまま返す（U249）"}}
+    body = b"not json"
+
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length", 0))
+        self.rfile.read(length)
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(self.body)))
+        self.end_headers()
+        self.wfile.write(self.body)
+
+    def log_message(self, *args):
+        pass
+
+
+class TestChatClientEdgeCases(unittest.TestCase):
+    # {"責務":{"test_slow_server_times_out_as_unavailable":"時間切れは接続できないとして RuntimeUnavailable で止まる（U249）"}}
+    def test_slow_server_times_out_as_unavailable(self):
+        srv, url = serve(SlowFake)
+        try:
+            c = client.ChatClient(url, timeout=0.2)
+            with self.assertRaises(client.RuntimeUnavailable):
+                c.chat("m", "hi")
+        finally:
+            srv.server_close()
+
+    # {"責務":{"test_non_json_body_is_a_fault":"JSON でない応答は RuntimeFault で止まる（U249）"}}
+    def test_non_json_body_is_a_fault(self):
+        RawFake.body = b"not json"
+        srv, url = serve(RawFake)
+        try:
+            with self.assertRaises(client.RuntimeFault):
+                client.ChatClient(url).chat("m", "hi")
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    # {"責務":{"test_empty_choices_is_a_fault":"choices が空の応答は RuntimeFault で止まる（U249）"}}
+    def test_empty_choices_is_a_fault(self):
+        RawFake.body = json.dumps({"choices": []}).encode("utf-8")
+        srv, url = serve(RawFake)
+        try:
+            with self.assertRaises(client.RuntimeFault):
+                client.ChatClient(url).chat("m", "hi")
+        finally:
+            srv.shutdown()
+            srv.server_close()

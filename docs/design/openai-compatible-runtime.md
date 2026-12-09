@@ -58,3 +58,8 @@
 試験は `test_openai_compat_eval.py` の 5 件です。
 
 - Go の入口からの往復（U215）: `openai_compat_roundtrip_test.go` の `TestOpenAICompatCheckOverGo`（偽のランタイムで一致の件数・失敗の番号・比較表の行が正しい）。
+
+## 接続の試験の拡充（U249）
+
+時間切れは「接続できない」（RuntimeUnavailable）、JSON でない応答と `choices` が空の応答は「応答の誤り」（RuntimeFault）として止まります。試験は `TestChatClientEdgeCases`（3 件）です。
+
