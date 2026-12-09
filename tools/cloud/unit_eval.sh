@@ -89,6 +89,7 @@ run_item "設計書と実装の記述の一致の試験" python3 core/cmd/mods/t
 run_item "Strata の画像入力の試験" python3 core/cmd/mods/train/test_strata_image.py
 run_item "用途プリセットと学習規則の試験" python3 core/cmd/mods/train/test_presets.py
 run_item "オープンウェイトの取得の試験" python3 tools/test_model_fetch.py
+run_item "学習率の規則の試験" python3 core/cmd/mods/train/test_lr_schedule.py
 run_item "エージェントのパッケージ道具の試験" python3 core/cmd/mods/train/test_agent_package.py
 run_item "モデルパッケージの HTTP 配信の試験" python3 core/cmd/mods/train/test_serve_package.py
 run_item "エージェントのパッケージ道具の試験" python3 core/cmd/mods/train/test_agent_package.py

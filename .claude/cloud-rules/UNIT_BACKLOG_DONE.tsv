@@ -86,3 +86,4 @@ U205	24	500	Strata の画像入力（OpenAI 互換の image_url で、画像と�
 U206	25	300	用途特化のプリセット（会話・分類・名前・短いコード）を recipe として渡せるようにする	docs/design/first-language-model-training.md
 U207	26	200	学習規則のプリセット（試す・標準・慎重）を、プリセットと組み合わせる	docs/design/first-language-model-training.md
 U208	27	400	オープンウェイトモデルの取得スクリプト（Hugging Face のファイル一覧と検証付きの取得）	docs/design/first-language-model-training.md
+U209	28	400	学習率の規則（ウォームアップ・コサイン減衰）を設定で選べるようにする	docs/design/first-language-model-training.md

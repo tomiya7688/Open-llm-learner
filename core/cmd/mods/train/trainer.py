@@ -88,6 +88,8 @@ DEFAULTS = {
     "resume": False,
     "lora_rank": 0,
     "lora_target": "head",
+    "lr_schedule": "constant",
+    "warmup_steps": 0,
 }
 
 
@@ -181,6 +183,10 @@ def settings(req):
         if key in req:
             cfg[key] = req[key]
     cfg["recipe_id"] = recipe_id
+    if cfg["lr_schedule"] not in ("constant", "warmup_cosine"):
+        fail("lr_schedule は constant（一定）か warmup_cosine（ウォームアップの後にコサイン減衰）で指定してください")
+    if not is_int(cfg["warmup_steps"]) or not (0 <= cfg["warmup_steps"] <= cfg["steps"]):
+        fail("warmup_steps は 0 から steps の整数で指定してください")
     if cfg["arch"] not in ARCHES:
         fail("arch は transformer か lstm を指定してください")
     if not is_int(cfg["vocab_merges"]) or not (0 <= cfg["vocab_merges"] <= 2000):
@@ -673,6 +679,20 @@ def evaluate_loss_counted(model, tokens, ctx, size, device):
     return total / count, count
 
 
+# {"責務":{"lr_at":"学習率の規則（lr_schedule）から、その step の学習率を決める（U209）"},
+#  "処理":["constant なら lr のまま","warmup_cosine なら、warmup_steps まで直線に上げ、その後 steps の終わりまでコサインで lr の 10% まで下げる"],
+#  "引数":{"cfg":"設定","step":"今の step（1 から始まる）"},"戻り値":{"lr":"学習率（正の数）"}}
+def lr_at(cfg, step):
+    if cfg["lr_schedule"] == "constant":
+        return cfg["lr"]
+    warm = cfg["warmup_steps"]
+    if warm > 0 and step <= warm:
+        return cfg["lr"] * step / warm
+    span = max(1, cfg["steps"] - warm)
+    progress = min(1.0, max(0.0, (step - warm) / span))
+    return cfg["lr"] * (0.1 + 0.9 * 0.5 * (1.0 + math.cos(math.pi * progress)))
+
+
 # {"責務":{"make_optimizer":"学習手法（method）の名前から、最適化の道具を作る。手法を差し替える境界はここだけにする"},
 #  "処理":["adamw は重み減衰 0.01 の AdamW を作る","sgd は運動量 0.9 の SGD を作る","知らない名前は INVALID_INPUT にする"],
 #  "引数":{"params":"学習するパラメータの列","cfg":"設定（method と lr を使う）"},"戻り値":{"opt":"オプティマイザ"},
@@ -891,6 +911,8 @@ def train(req):
         emit("resume", {"from_step": ckpt["step"], "steps": cfg["steps"]})
     for step in range(start, cfg["steps"] + 1):
         x, y = batch(train_tokens, cfg["context"], cfg["batch_size"], gen)
+        for group in opt.param_groups:
+            group["lr"] = lr_at(cfg, step)
         logits = model(x.to(device))
         loss = F.cross_entropy(logits.reshape(-1, logits.shape[-1]), y.to(device).reshape(-1))
         if not math.isfinite(loss.item()):

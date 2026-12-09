@@ -2,8 +2,6 @@
 # {"責務":{"module":"用途ごとの設定と学習規則の名前付きの組を持ち、学習の入力（recipe）として渡せる形にする"},
 #  "処理":["プリセットの一覧を返す（preset_list）","選んだプリセットと規則を、学習の recipe 形式にまとめる（preset_apply）","trainer.settings で必ず検査する"],
 #  "引数":{},"戻り値":{},"副作用":{"ファイル":"なし"}}
-import trainer
-
 # {"責務":{"PRESETS":"用途ごとのプリセット（id・説明・設定）の一覧"},
 #  "フィールド":{"id":"名前（空でない）","purpose":"用途の説明","settings":"学習設定（trainer.DEFAULTS のキーだけ）"}}
 PRESETS = (
@@ -38,6 +36,7 @@ def preset_list(req=None):
 
 # {"責務":{"_find":"名前からプリセットか規則を探す"},"引数":{"table":"一覧","name":"名前"},"戻り値":"項目の辞書","エラー":"無い名前は InputError"}
 def _find(table, name):
+    import trainer  # 循環の読込みを避けるため、使う時に読む
     for item in table:
         if item["id"] == name:
             return item
@@ -49,6 +48,7 @@ def _find(table, name):
 #  "引数":{"req":"preset（必須）・rule（省略時 rule-standard）・overrides（省略可、学習設定の辞書）"},
 #  "戻り値":{"recipe":"学習の入力に渡せる recipe"},"エラー":"未知の名前・未知のキー・範囲外の値は InputError"}
 def preset_apply(req):
+    import trainer  # 循環の読込みを避けるため、使う時に読む
     preset = _find(PRESETS, req.get("preset"))
     rule = _find(RULES, req.get("rule", "rule-standard"))
     overrides = req.get("overrides", {})
