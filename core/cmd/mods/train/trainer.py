@@ -1119,6 +1119,54 @@ def export_manifest(req):
     return {"out_path": out_path, "files": len(files), "tensors": len(tensors)}
 
 
+# {"責務":{"verify_manifest":"成果物の manifest.json があれば、形式・版と各ファイルの sha256 を確かめる（純正 Runtime の読込み前の確認）"},
+#  "引数":{"model_dir":"成果物のフォルダ"},"戻り値":{"checked":"照合したファイル数（manifest が無ければ 0）"},
+#  "エラー":"manifest の形式・版の違い、ファイルの欠け、sha256 の不一致は INVALID_INPUT"}
+# 補足: manifest が無い成果物（export_manifest より前に作ったもの）は、照合せずに読める。
+def verify_manifest(model_dir):
+    import hashlib
+    path = os.path.join(model_dir, "manifest.json")
+    if not os.path.isfile(path):
+        return 0
+    try:
+        with open(path, encoding="utf-8") as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        fail("manifest.json を読めません（破損している可能性があります）")
+    if doc.get("format") != "open-llm-learner.manifest" or doc.get("format_version") != "1":
+        fail("manifest.json の形式または版が対応していません")
+    files = doc.get("files")
+    if not isinstance(files, dict) or not files:
+        fail("manifest.json に照合するファイルの記録がありません")
+    for name, rec in files.items():
+        full = os.path.join(model_dir, name)
+        if not os.path.isfile(full):
+            fail(f"manifest に記録されたファイル {name} がありません")
+        h = hashlib.sha256()
+        with open(full, "rb") as f:
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                h.update(chunk)
+        if not isinstance(rec, dict) or h.hexdigest() != rec.get("sha256"):
+            fail(f"ファイル {name} の sha256 が manifest と一致しません（差し替えまたは破損の可能性）")
+    return len(files)
+
+
+# {"責務":{"runtime_generate":"純正 Runtime の生成: 読込み前に成果物を照合してから generate と同じ規則で生成する"},
+#  "引数":{"req":"generate と同じ入力（model_dir・prompt・max_new_tokens・temperature・seed）"},
+#  "戻り値":{"result":"generate の結果"},"エラー":"照合の失敗・generate の誤りは INVALID_INPUT"}
+def runtime_generate(req):
+    verify_manifest(need_str(req, "model_dir"))
+    return generate(req)
+
+
+# {"責務":{"runtime_evaluate":"純正 Runtime の評価: 読込み前に成果物を照合してから evaluate と同じ規則で評価する"},
+#  "引数":{"req":"evaluate と同じ入力（model_dir・dataset）"},"戻り値":{"result":"evaluate の結果"},
+#  "エラー":"照合の失敗・evaluate の誤りは INVALID_INPUT"}
+def runtime_evaluate(req):
+    verify_manifest(need_str(req, "model_dir"))
+    return evaluate(req)
+
+
 # {"責務":{"llama_tensor_names":"Llama の構造の重みの名前（この MOD の名前→GGUF の名前）を作る"},
 #  "引数":{"layers":"層の数"},"戻り値":{"names":"（この MOD の名前, GGUF の名前）の列"}}
 def llama_tensor_names(layers):
@@ -1194,6 +1242,8 @@ OPS = {
     "export": export,
     "export_gguf": export_gguf,
     "export_manifest": export_manifest,
+    "runtime_generate": runtime_generate,
+    "runtime_evaluate": runtime_evaluate,
     "ngram_train": ngram.ngram_train,
     "ngram_generate": ngram.ngram_generate,
     "ngram_evaluate": ngram.ngram_evaluate,

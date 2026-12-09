@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+# 純正 Runtime（読込み前の照合・生成・評価）の試験。実際に学習した小さな GRU の成果物を使う。
+# {"責務":{"RuntimeNativeTest":"照合の成功と拒否、生成と評価が学習MODの結果と一致することを確かめる"},
+#  "処理":["小さな GRU を学習し、manifest を書く","照合の成功・改ざん・形式違いの拒否を確かめる","生成・評価が学習MODの結果と一致するか確かめる"],
+#  "引数":[],"戻り値":[],"副作用":{"ファイル":"一時フォルダに学習の成果物を書く"}}
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import trainer  # noqa: E402
+
+try:
+    import torch  # noqa: F401
+except ImportError:  # PyTorch が無い環境では、この試験を飛ばす
+    torch = None
+
+
+@unittest.skipIf(torch is None, "PyTorch が無いため飛ばす")
+class RuntimeNativeTest(unittest.TestCase):
+    # {"責務":{"RuntimeNativeTest":"純正 Runtime の照合と、生成・評価の一致を確かめる"},
+    #  "処理":["成果物と一覧を作る","改ざん・形式違い・一覧の無い成果物を試す","生成と評価を学習MODと比べる"],
+    #  "引数":[],"戻り値":[],"副作用":{"ファイル":"一時フォルダ"}}
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.corpus = root / "corpus.txt"
+        self.corpus.write_text("the quick brown fox jumps over the lazy dog. " * 40, encoding="utf-8")
+        self.model_dir = root / "gru"
+        trainer.train({"dataset": str(self.corpus), "out_dir": str(self.model_dir), "arch": "gru",
+                       "d_model": 16, "n_layer": 1, "context": 16, "batch_size": 4, "steps": 2, "device": "cpu"})
+        trainer.export_manifest({"model_dir": str(self.model_dir), "out_path": str(self.model_dir / "manifest.json")})
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def gen_req(self):
+        return {"model_dir": str(self.model_dir), "prompt": "the ", "max_new_tokens": 8,
+                "temperature": 0.0, "seed": 1}
+
+    def test_verified_generate_matches_trainer(self):
+        # 照合が通った成果物の生成は、学習MODの生成と同じ結果になる
+        self.assertEqual(trainer.runtime_generate(self.gen_req()), trainer.generate(self.gen_req()))
+
+    def test_verified_evaluate_matches_trainer(self):
+        # 照合が通った成果物の評価は、学習MODの評価と同じ結果になる
+        req = {"model_dir": str(self.model_dir), "dataset": str(self.corpus), "device": "cpu"}
+        self.assertEqual(trainer.runtime_evaluate(req), trainer.evaluate(req))
+
+    def test_tampered_weights_are_rejected(self):
+        # 重みを書き換えたら、読込み前に INVALID_INPUT として止まる
+        with open(self.model_dir / "model.pt", "ab") as f:
+            f.write(b"x")
+        with self.assertRaises(trainer.InputError):
+            trainer.runtime_generate(self.gen_req())
+
+    def test_unknown_manifest_format_is_rejected(self):
+        # 形式名や版が違う manifest は読まない
+        path = self.model_dir / "manifest.json"
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        doc["format_version"] = "99"
+        path.write_text(json.dumps(doc), encoding="utf-8")
+        with self.assertRaises(trainer.InputError):
+            trainer.runtime_generate(self.gen_req())
+
+    def test_artifact_without_manifest_still_loads(self):
+        # manifest の無い古い成果物は照合せずに生成できる
+        (self.model_dir / "manifest.json").unlink()
+        self.assertEqual(trainer.verify_manifest(str(self.model_dir)), 0)
+        self.assertEqual(trainer.runtime_generate(self.gen_req()), trainer.generate(self.gen_req()))
+
+
+if __name__ == "__main__":
+    unittest.main()
