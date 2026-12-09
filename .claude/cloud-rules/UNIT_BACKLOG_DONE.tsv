@@ -20,3 +20,5 @@ U107	2	700	純正 Runtime: 逐次配信の規約（runtime_generate_stream の�
 U108	3	800	マルチモーダル: img2txt の Runtime 接続（画像入力を純正 Runtime の生成経路へ配線し、入力検査と試験を足す）	docs/design/multimodal-tasks.md
 U112	7	500	エージェント: 道具の引数の検査と上限の試験を拡充する（不正な引数・未知の道具・上限ちょうどの step 数を網羅する）	docs/design/agent-runner.md
 U109	4	600	Dataset: Preflight と Split の試験拡充（境界値・空行・文字コードの誤り・画像の不正形式を網羅する）	docs/design/dataset-contracts.md
+U114	9	500	判断 Task: 境界値の試験を拡充する（正解率 0 と 1・全件が同じ正解・ラベルの欠け・Runtime との矛盾）	docs/design/multimodal-tasks.md
+U115	10	500	N-gram: 境界値の試験を拡充する（order の上限と下限・未知の文脈・空の学習データ・seed の再現）	docs/design/non-transformer-recipes.md
