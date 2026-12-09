@@ -204,3 +204,20 @@
 
 - 実装済み: `entry_reject_test.go`（`TestEntryRejectsBadInputsOverGo`）。Dataset Mapping の宛先の誤りは、Go の入口からエラーになり、出力を書かないことを確かめる。OpenAI 互換ランタイムの外部の接続先は、Go の入口から拒否されることを確かめる。
 
+## 用途プリセットと学習規則（U206・U207）
+
+`core/cmd/mods/train/presets.py` に、用途ごとのプリセット（会話・分類・名前の生成・短いコード）と、学習規則（試す・標準・慎重）を持ちます。op は `preset_list` と `preset_apply` です。
+
+- `preset_apply` は、プリセットと規則を一つの recipe（`{id, settings}`）にまとめます。利用者の値（`overrides`）は、その後に上書きします。
+- 作った recipe は、既存の学習の入力 `recipe` にそのまま渡せます。`trainer.settings` で必ず検査します（範囲外・未知のキーは拒否）。
+- 試験は `test_presets.py` の 5 件です。全てのプリセット × 規則の組が、学習の検査を通ります。
+
+## オープンウェイトの取得（U208）
+
+`tools/model_fetch.py` は、Hugging Face のモデルのファイル一覧を読み、`--include` のパターンに合うファイルだけを取得します。
+
+- 接続先は `huggingface.co` の https だけです。テスト用にループバックの http だけ許します。
+- ファイル名は、絶対パスや `..` を含むものを拒否します。既存のファイルは上書きしません。
+- 各ファイルの sha256 と大きさを `manifest.json` に書きます。`HF_TOKEN` があれば認証に使いますが、保存はしません。
+- 試験は `tools/test_model_fetch.py` の 7 件です（偽の HF をループバックで立てます）。
+

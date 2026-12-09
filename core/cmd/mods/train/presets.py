@@ -1,0 +1,61 @@
+# 用途特化のプリセットと学習規則のプリセット（U206・U207）。Recipe の仕組み（recipe.settings）で、学習の設定を一式渡せるようにする。
+# {"責務":{"module":"用途ごとの設定と学習規則の名前付きの組を持ち、学習の入力（recipe）として渡せる形にする"},
+#  "処理":["プリセットの一覧を返す（preset_list）","選んだプリセットと規則を、学習の recipe 形式にまとめる（preset_apply）","trainer.settings で必ず検査する"],
+#  "引数":{},"戻り値":{},"副作用":{"ファイル":"なし"}}
+import trainer
+
+# {"責務":{"PRESETS":"用途ごとのプリセット（id・説明・設定）の一覧"},
+#  "フィールド":{"id":"名前（空でない）","purpose":"用途の説明","settings":"学習設定（trainer.DEFAULTS のキーだけ）"}}
+PRESETS = (
+    {"id": "chat-tiny", "purpose": "短い会話の返答を作る小さな Transformer",
+     "settings": {"arch": "transformer", "d_model": 128, "n_layer": 2, "n_head": 4, "context": 128, "steps": 2000}},
+    {"id": "classify-short", "purpose": "短い文の分類（判断 Task の土台）",
+     "settings": {"arch": "gru", "d_model": 64, "n_layer": 1, "context": 64, "steps": 800}},
+    {"id": "name-generator", "purpose": "名前や短い語の生成（1 行ずつの学習）",
+     "settings": {"arch": "lstm", "d_model": 96, "n_layer": 1, "context": 32, "steps": 1500}},
+    {"id": "code-tiny", "purpose": "短い記号の列（コードの断片）の生成",
+     "settings": {"arch": "transformer", "d_model": 128, "n_layer": 3, "n_head": 4, "context": 256, "steps": 3000,
+                  "vocab_merges": 300}},
+)
+
+# {"責務":{"RULES":"学習規則（最適化の手法・学習率・反復数）の名前付きの組。プリセットと組み合わせて使う"},
+#  "フィールド":{"id":"名前","purpose":"説明","settings":"学習設定（method・lr・steps・batch_size のみ）"}}
+RULES = (
+    {"id": "rule-quick", "purpose": "試しに動かす（短い学習・大きめの学習率）",
+     "settings": {"method": "adamw", "lr": 5e-3, "steps": 200, "batch_size": 16}},
+    {"id": "rule-standard", "purpose": "標準（AdamW・中くらいの学習率）",
+     "settings": {"method": "adamw", "lr": 3e-3, "steps": 1000, "batch_size": 32}},
+    {"id": "rule-careful", "purpose": "慎重（小さい学習率・長い学習）",
+     "settings": {"method": "adamw", "lr": 1e-3, "steps": 3000, "batch_size": 32}},
+)
+
+
+# {"責務":{"preset_list":"プリセットと学習規則の一覧を返す（op: preset_list）"},
+#  "引数":{"req":"空の辞書でよい"},"戻り値":{"presets":"用途の一覧","rules":"規則の一覧"}}
+def preset_list(req=None):
+    return {"presets": [dict(p) for p in PRESETS], "rules": [dict(r) for r in RULES]}
+
+
+# {"責務":{"_find":"名前からプリセットか規則を探す"},"引数":{"table":"一覧","name":"名前"},"戻り値":"項目の辞書","エラー":"無い名前は InputError"}
+def _find(table, name):
+    for item in table:
+        if item["id"] == name:
+            return item
+    raise trainer.InputError(f"未知の名前です: {name}")
+
+
+# {"責務":{"preset_apply":"用途プリセットと学習規則から、学習の recipe を作る（op: preset_apply）。利用者の値は後から上書きできる"},
+#  "処理":["プリセットと規則を探す","設定を合わせ、trainer.settings で検査する","recipe 形式（id と settings）で返す"],
+#  "引数":{"req":"preset（必須）・rule（省略時 rule-standard）・overrides（省略可、学習設定の辞書）"},
+#  "戻り値":{"recipe":"学習の入力に渡せる recipe"},"エラー":"未知の名前・未知のキー・範囲外の値は InputError"}
+def preset_apply(req):
+    preset = _find(PRESETS, req.get("preset"))
+    rule = _find(RULES, req.get("rule", "rule-standard"))
+    overrides = req.get("overrides", {})
+    if not isinstance(overrides, dict):
+        raise trainer.InputError("overrides は辞書にしてください")
+    settings = {**preset["settings"], **rule["settings"], **overrides}
+    recipe_id = f'{preset["id"]}+{rule["id"]}'
+    cfg_req = {"recipe": {"id": recipe_id, "settings": settings}}
+    trainer.settings(cfg_req)  # 範囲外・未知のキーは、ここで InputError になる
+    return {"recipe": {"id": recipe_id, "settings": settings}}
