@@ -167,6 +167,32 @@ def ngram_evaluate(req):
     return {"nll": nll, "perplexity": math.exp(nll), "bytes": len(data)}
 
 
+def _byte_label(b):
+    # {"責務":{"_byte_label":"バイトを報告用の名前にする（印字できる ASCII はそのまま、それ以外は 0x 形式）"},
+    #  "引数":{"b":"0〜255 のバイト値"},"戻り値":"名前（str）"}
+    return chr(b) if 32 <= b < 127 else "0x%02x" % b
+
+
+# {"責務":{"ngram_report":"データの各位置で最も確率の高いバイトを予測し、正解率・バイトごとの指標・混同表を返す（op: ngram_report）"},
+#  "処理":["各位置で、直前の order-1 バイトを文脈として最も確率の高いバイトを選ぶ（同じ値は小さいバイトを選ぶ）","予測と正解の組を judgment.report_from に渡す"],
+#  "引数":{"req":"model_dir と dataset（テキストのファイル）"},
+#  "戻り値":{"accuracy":"次のバイトの正解率","labels":"バイトごとの適合率・再現率・F1・件数","confusion":"混同表","rows":"評価した予測の数"},
+#  "エラー":"成果物・データの誤りは ValueError。データが order-1 以下の長さの時も ValueError"}
+def ngram_report(req):
+    import judgment
+    table, order, k = ngram_load(need(req, "model_dir"))
+    data = read_dataset(req.get("dataset"))
+    if len(data) <= order - 1:
+        raise ValueError("評価データが order より短すぎます")
+    pairs = []
+    for i in range(order - 1, len(data)):
+        ctx = tuple(data[i - order + 1:i])
+        row = table.get(ctx, {})
+        best = max(range(VOCAB), key=lambda b: (row.get(b, 0), -b))
+        pairs.append((_byte_label(data[i]), _byte_label(best)))
+    return judgment.report_from(pairs)
+
+
 # {"責務":{"ngram_generate":"プロンプトから n-gram で続きを生成する（op: ngram_generate）"},
 #  "引数":{"req":"model_dir・prompt（UTF-8 の文字列）・max_new_tokens（1〜4096）・seed（整数、既定 0）"},
 #  "戻り値":{"text":"生成した文字列（UTF-8 として戻せた部分）","tokens":"生成したバイト数"}}

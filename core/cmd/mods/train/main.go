@@ -64,6 +64,7 @@ func main() {
 		"ngram_train":                 handler("ngram_train"),
 		"ngram_generate":              handler("ngram_generate"),
 		"ngram_evaluate":              handler("ngram_evaluate"),
+		"ngram_report":                handler("ngram_report"),
 		"linear_train":                handler("linear_train"),
 		"linear_predict":              handler("linear_predict"),
 		"linear_evaluate":             handler("linear_evaluate"),

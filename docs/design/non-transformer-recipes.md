@@ -33,7 +33,7 @@ Task: tiny autocomplete、domain prediction、baseline generation。
 
 Weight Artifactはneural tensorである必要はありません。
 
-実装状況: `core/cmd/mods/train/ngram.py` に、学習（数え上げ）・評価（加算スムージングの平均負の対数尤度）・生成（seed で再現）を実装しました。語彙はバイト（256）です。Go の MOD には `ngram_train`・`ngram_generate`・`ngram_evaluate` の op を配線し、成果物は `ngram.json`（format `open-llm-learner.ngram`、版 1、文脈は 16 進のキー）として保存します。order は 2〜8、k は正の数です。試験は `test_ngram.py`（6 件）、`test_ngram_ops.py`（2 件）、Go の `TestNgramTrainThenEvaluate` です。
+実装状況: `core/cmd/mods/train/ngram.py` に、学習（数え上げ）・評価（加算スムージングの平均負の対数尤度）・生成（seed で再現）を実装しました。語彙はバイト（256）です。Go の MOD には `ngram_train`・`ngram_generate`・`ngram_evaluate`・`ngram_report`（次のバイトの正解率と、バイトごとの指標・混同表を返す。判断の指標と同じ形）の op を配線し、成果物は `ngram.json`（format `open-llm-learner.ngram`、版 1、文脈は 16 進のキー）として保存します。order は 2〜8、k は正の数です。試験は `test_ngram.py`（6 件）、`test_ngram_ops.py`（4 件）、Go の `TestNgramTrainThenEvaluate` と `TestNgramReportOverGo` です。
 
 ## 6. Linear Text Classifier Recipe
 

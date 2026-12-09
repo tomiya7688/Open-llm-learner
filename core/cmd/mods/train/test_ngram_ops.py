@@ -53,3 +53,35 @@ class NgramOpsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NgramReportTest(unittest.TestCase):
+    # {"責務":{"test_report_predicts_periodic_bytes":"周期のあるデータで、報告の正解率が高く、混同表の合計が予測数と一致することを確かめる"}}
+    def test_report_predicts_periodic_bytes(self):
+        import ngram
+        with tempfile.TemporaryDirectory() as tmp:
+            data = os.path.join(tmp, "data.txt")
+            with open(data, "w", encoding="utf-8") as f:
+                f.write("abc" * 30)
+            out = os.path.join(tmp, "model")
+            ngram.ngram_train({"dataset": data, "out_dir": out, "order": 3})
+            rep = ngram.ngram_report({"model_dir": out, "dataset": data})
+            self.assertGreater(rep["accuracy"], 0.9)
+            self.assertEqual(rep["rows"], 90 - 2)
+            total = sum(sum(row.values()) for row in rep["confusion"].values())
+            self.assertEqual(total, rep["rows"])
+
+    # {"責務":{"test_report_rejects_short_data":"窓の長さ以下のデータを ValueError にすることを確かめる"}}
+    def test_report_rejects_short_data(self):
+        import ngram
+        with tempfile.TemporaryDirectory() as tmp:
+            data = os.path.join(tmp, "data.txt")
+            with open(data, "w", encoding="utf-8") as f:
+                f.write("abc" * 30)
+            out = os.path.join(tmp, "model")
+            ngram.ngram_train({"dataset": data, "out_dir": out, "order": 3})
+            short = os.path.join(tmp, "short.txt")
+            with open(short, "w", encoding="utf-8") as f:
+                f.write("ab")
+            with self.assertRaises(ValueError):
+                ngram.ngram_report({"model_dir": out, "dataset": short})
