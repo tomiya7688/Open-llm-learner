@@ -37,6 +37,8 @@ func main() {
 		"export_manifest":   handler("export_manifest"),
 		"runtime_generate":  handler("runtime_generate"),
 		"runtime_evaluate":  handler("runtime_evaluate"),
+		"task_check":        handler("task_check"),
+		"judgment_predict":  handler("judgment_predict"),
 		"ngram_train":       handler("ngram_train"),
 		"ngram_generate":    handler("ngram_generate"),
 		"ngram_evaluate":    handler("ngram_evaluate"),

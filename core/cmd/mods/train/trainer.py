@@ -12,6 +12,7 @@ import random
 import crf
 import hybrid
 import linear_text
+import judgment
 import ssm
 import text_cnn
 import ngram
@@ -1167,6 +1168,27 @@ def runtime_evaluate(req):
     return evaluate(req)
 
 
+# {"責務":{"task_check":"Task の入出力種別と Runtime の Capability の矛盾を拒否する（op: task_check）"},
+#  "引数":{"req":"task（{input, output}）と runtime（Runtime 名）"},"戻り値":{"ok":"矛盾が無ければ真"},
+#  "エラー":"矛盾・未知の種別・未知の Runtime は INVALID_INPUT"}
+def task_check(req):
+    try:
+        ok = judgment.check_task(req.get("task"), req.get("runtime"))
+    except ValueError as e:
+        fail(str(e))
+    return {"ok": ok}
+
+
+# {"責務":{"judgment_op":"判断ラベルを予測する（op: judgment_predict）。ValueError を INVALID_INPUT にする"},
+#  "引数":{"req":"model_dir と text"},"戻り値":{"label":"予測したラベル","probability":"確率"},
+#  "エラー":"Task の矛盾・成果物の誤り・集合に無いラベルは INVALID_INPUT"}
+def judgment_op(req):
+    try:
+        return judgment.judgment_predict(req)
+    except ValueError as e:
+        fail(str(e))
+
+
 # {"責務":{"llama_tensor_names":"Llama の構造の重みの名前（この MOD の名前→GGUF の名前）を作る"},
 #  "引数":{"layers":"層の数"},"戻り値":{"names":"（この MOD の名前, GGUF の名前）の列"}}
 def llama_tensor_names(layers):
@@ -1244,6 +1266,8 @@ OPS = {
     "export_manifest": export_manifest,
     "runtime_generate": runtime_generate,
     "runtime_evaluate": runtime_evaluate,
+    "task_check": task_check,
+    "judgment_predict": judgment_op,
     "ngram_train": ngram.ngram_train,
     "ngram_generate": ngram.ngram_generate,
     "ngram_evaluate": ngram.ngram_evaluate,

@@ -45,3 +45,9 @@ Status: **draft**
 2. 判断モデル（ラベル分類）の学習経路を Task へ結ぶ（非Transformerの分類 Recipe を利用）。
 3. img2txt の部品（画像エンコーダと接続）を設計し、小さな画像で学習と生成を試す。
 4. txt2img は、LLM の指示を外部の生成Runtimeへ渡す接続として設計する。
+
+実装状況（2026-12-09）:
+
+- 段階 1 は実装済み。`judgment.py` の `check_task` が、Task の入力種別（text・image）と出力種別（text・label）を Runtime の Capability と照らし、矛盾を拒否する。op は `task_check`。未知の種別と未知の Runtime も拒否する。
+- 段階 2 は実装済み（文章→ラベルの経路）。`judgment_predict` が、線形分類の成果物で予測し、ラベルが学習時のラベル集合（`linear.json` の labels）に含まれることを確かめる。試験は `test_judgment.py`。
+- 段階 3・4（画像の入力と生成の接続）は未了。画像エンコーダの設計と、外部の生成Runtimeの呼び出し口が要る。
