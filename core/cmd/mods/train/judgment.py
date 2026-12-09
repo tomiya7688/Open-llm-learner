@@ -19,6 +19,7 @@ RUNTIMES = {
     "strata": {"input": {"text"}, "output": {"text"}},
     "image-gen": {"input": {"text"}, "output": {"image"}},
     "image-label": {"input": {"image"}, "output": {"label"}},  # 画像分類（image_label.py）
+    "ngram-label": {"input": {"text"}, "output": {"label"}},  # N-gram による判断（ngram_label.py）
 }
 
 
@@ -77,9 +78,9 @@ TASK_FORMAT_VERSION = "1"
 # {"責務":{"bind_task":"学習した成果物に、判断 Task（text→label・linear-text）との結びつきを task.json として書く"},
 #  "引数":{"model_dir":"成果物のフォルダ"},"戻り値":{},"副作用":{"ファイル":"model_dir/task.json を書く"},
 #  "エラー":"書き込みに失敗したら OSError"}
-def bind_task(model_dir):
+def bind_task(model_dir, runtime="linear-text"):
     doc = {"format": TASK_FORMAT, "format_version": TASK_FORMAT_VERSION,
-           "input": "text", "output": "label", "runtime": "linear-text"}
+           "input": "text", "output": "label", "runtime": runtime}
     with open(os.path.join(model_dir, TASK_FILE), "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, indent=2, sort_keys=True)
 
@@ -87,7 +88,7 @@ def bind_task(model_dir):
 # {"責務":{"check_bound_task":"成果物に task.json があれば、判断 Task との結びつきが正しいかを確かめる（無ければ従来の成果物として通す）"},
 #  "引数":{"model_dir":"成果物のフォルダ"},"戻り値":{},"副作用":{"ファイル":"読むだけ"},
 #  "エラー":"形式・版・結びつきが違う時は ValueError"}
-def check_bound_task(model_dir):
+def check_bound_task(model_dir, runtime="linear-text"):
     path = os.path.join(model_dir, TASK_FILE)
     if not os.path.exists(path):
         return
@@ -95,8 +96,8 @@ def check_bound_task(model_dir):
         doc = json.load(f)
     if doc.get("format") != TASK_FORMAT or doc.get("format_version") != TASK_FORMAT_VERSION:
         raise ValueError("判断 Task の結びつきの形式・版が違います")
-    if (doc.get("input"), doc.get("output"), doc.get("runtime")) != ("text", "label", "linear-text"):
-        raise ValueError("成果物は判断 Task（text→label・linear-text）に結ばれていません")
+    if (doc.get("input"), doc.get("output"), doc.get("runtime")) != ("text", "label", runtime):
+        raise ValueError(f"成果物は判断 Task（text→label・{runtime}）に結ばれていません")
 
 
 # {"責務":{"judgment_train":"判断 Task（text→label）の学習: Task と Runtime を検査してから線形分類で学習し、task.json を置く（op: judgment_train）"},

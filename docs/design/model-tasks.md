@@ -262,3 +262,13 @@ CompositionではStep全体を曖昧に渡さず、どのoutput portをどのinp
 - `judgment_predict` と `judgment_evaluate` は、`task.json` があれば結びつきを確かめます。形式違い・別の Task への書き換えは INVALID_INPUT で拒否します。`task.json` の無い従来の成果物は、従来どおり通します。
 - 限界: 判断 Task の学習は線形分類（linear-text）だけです。画像入力の判断や、他の Recipe（N-gram・CNN など）への結びつきは未対応です。試験は `test_judgment.py` の `JudgmentTrainTest` です。
 - 判断の詳細: `judgment_report` は、ラベル別の適合率・再現率・F1・混同行列を返します（同じ `task.json` の検査を通します）。試験は `JudgmentReportTest` です。
+
+### N-gram による判断（U189・実装済み）
+
+- 決めたこと: 判断 Task（text→label）を、ラベルごとの N-gram 言語モデルで行う Runtime `ngram-label` を置きます。学習はラベルごとに文を連ねて表を作り、予測は各ラベルの表で文の負の対数尤度を比べて、最も小さいラベルを返します。
+- 入出力: 学習は `dataset`（ラベル<TAB>文）・`out_dir`・`order`（2〜8、既定 3）・`k`（既定 0.1）。予測は `text`、評価は `dataset`（同じ形式）です。
+- 成果物: `ngram_label.json`（形式 `open-llm-learner.ngram-label` 版 1）と `task.json`（runtime は `ngram-label`）。
+- 結びつき: `bind_task` と `check_bound_task` は、ランタイム名を引数で受けます（既定は `linear-text`）。線形分類の成果物は従来どおり通り、別のランタイムの成果物を N-gram の予測に使うと拒否されます。
+- 限界: 確率は、ラベルごとの負の対数尤度の和のソフトマックスです。ラベル間の不均衡は補正しません。文が order より短い時は予測を拒否します。
+- 試験: `test_ngram_label.py`（6 件。学習、予測、確率、評価、誤った入力、別のランタイムの拒否）と、Go の `ngram_label_entry_test.go`。
+

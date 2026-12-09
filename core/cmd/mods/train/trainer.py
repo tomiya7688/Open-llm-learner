@@ -34,6 +34,7 @@ import datacheck
 import catalog
 import strata_judge
 import image_label
+import ngram_label
 import pipeline
 import img2txt
 import vit_encoder
@@ -1661,6 +1662,9 @@ OPS = {
     "openai_compat_generate": openai_compat.openai_compat_generate,
     "openai_compat_check": openai_compat.openai_compat_check,
     "image_label_train": image_label_op(image_label.image_label_train),
+    "ngram_label_train": image_label_op(ngram_label.ngram_label_train),
+    "ngram_label_predict": image_label_op(ngram_label.ngram_label_predict),
+    "ngram_label_evaluate": image_label_op(ngram_label.ngram_label_evaluate),
     "image_label_predict": image_label_op(image_label.image_label_predict),
     "image_label_evaluate": image_label_op(image_label.image_label_evaluate),
     "image_label_report": image_label_op(image_label.image_label_report),

@@ -73,6 +73,7 @@ run_item "画像エンコーダ（ViT）の特徴の試験" python3 core/cmd/mod
 run_item "img2txt の ViT の経路の試験" python3 core/cmd/mods/train/test_img2txt_vit.py
 run_item "評価の表への画像の説明文の試験" python3 core/cmd/mods/train/test_evaltable_img2txt.py
 run_item "画像分類の ViT の経路の試験" python3 core/cmd/mods/train/test_image_label_vit.py
+run_item "判断 Task の N-gram 版の試験" python3 core/cmd/mods/train/test_ngram_label.py
 run_item "op の対応の検査" python3 tools/cloud/check_ops.py
 run_item "N-gram の操作の試験" python3 core/cmd/mods/train/test_ngram_ops.py
 run_item "線形分類の試験" python3 core/cmd/mods/train/test_linear_text.py

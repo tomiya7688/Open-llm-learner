@@ -20,6 +20,8 @@ DECLARATIONS = {
                   "cancellation": False, "determinism": {"seed": True, "greedy": False}},
     "image-label": {"input": ["image"], "output": ["label"], "streaming": False, "batching": False,
                     "cancellation": False, "determinism": {"seed": True, "greedy": True}},
+    "ngram-label": {"input": ["text"], "output": ["label"], "streaming": False, "batching": False,
+                    "cancellation": False, "determinism": {"seed": True, "greedy": True}},
 }
 
 
