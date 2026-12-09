@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// {"責務":{"TestSsmTrainThenEvaluateOverGo":"Go の入口から SSM の学習と評価（ssm_evaluate）が往復し、困惑度が返ることを確かめる"},
+// {"責務":{"TestSsmTrainThenEvaluateOverGo":"Go の入口から SSM の学習・評価（ssm_evaluate）・報告（ssm_report）が往復し、困惑度と正解率が返ることを確かめる"},
 //
 //	"処理":["周期のある文字列で ssm_train を実行する","同じデータで ssm_evaluate を実行し、perplexity が返ることを確かめる"],
 //	"引数":{"t":"テストの実行環境"},
@@ -38,5 +38,16 @@ func TestSsmTrainThenEvaluateOverGo(t *testing.T) {
 	}
 	if _, ok := got["perplexity"]; !ok {
 		t.Fatalf("perplexity が返っていません: %s", res)
+	}
+	rep, err := runTrainer(context.Background(), "ssm_report", ev)
+	if err != nil {
+		t.Fatalf("ssm_report: %v", err)
+	}
+	var rg map[string]any
+	if err := json.Unmarshal(rep, &rg); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := rg["accuracy"]; !ok {
+		t.Fatalf("accuracy が返っていません: %s", rep)
 	}
 }

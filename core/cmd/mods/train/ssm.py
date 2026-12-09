@@ -142,6 +142,31 @@ def ssm_generate(req):
     return {"text": "".join(out[len(prompt):])}
 
 
+# {"責務":{"ssm_report":"テキストの行で、次の文字の予測を正しさの指標（全体の正解率・文字ごとの適合率・再現率・F1・混同表）で返す（op: ssm_report）"},
+#  "処理":["成果物を読み、行ごとに先頭から次の文字を貪欲に予測する","予測と正解の組を judgment.report_from に渡して指標を作る"],
+#  "引数":{"req":"model_dir と dataset（テキストのファイル。1 行 2 文字以上の行だけ使う）"},
+#  "戻り値":{"accuracy":"次の文字の正解率","labels":"文字ごとの指標（適合率・再現率・F1・件数）","confusion":"正解と予測の混同表","rows":"評価した予測の数"},
+#  "エラー":"成果物・データの誤りや語彙に無い文字は ValueError"}
+def ssm_report(req):
+    import judgment
+    model, chars = load_ssm(req.get("model_dir"))
+    index = {ch: i for i, ch in enumerate(chars)}
+    lines = [ln for ln in read_lines(req.get("dataset")) if len(ln) >= 2]
+    if not lines:
+        raise ValueError("評価できる行（2 文字以上）がありません")
+    pairs = []
+    with torch.no_grad():
+        for ln in lines:
+            if any(ch not in index for ch in ln):
+                raise ValueError("データに語彙に無い文字があります")
+            ids = [index[c] for c in ln]
+            logits = model(torch.tensor([ids[:-1]], dtype=torch.long))[0]
+            preds = logits.argmax(dim=-1).tolist()
+            for pred, truth in zip(preds, ids[1:]):
+                pairs.append((chars[truth], chars[pred]))
+    return judgment.report_from(pairs)
+
+
 # {"責務":{"ssm_evaluate":"テキストの行で、次の文字の平均負の対数尤度と困惑度を返す（op: ssm_evaluate）"},
 #  "処理":["成果物を読み、行ごとに先頭から次の文字を予測する（生成と同じ並び）","文字数で割った平均の負の対数尤度と、その指数（困惑度）を返す"],
 #  "引数":{"req":"model_dir と dataset（テキストのファイル。1 行 2 文字以上の行だけ使う）"},

@@ -74,5 +74,42 @@ class SsmEvaluateTest(unittest.TestCase):
                 ssm.ssm_evaluate({"model_dir": os.path.join(tmp, "none"), "dataset": data})
 
 
+class SsmReportTest(unittest.TestCase):
+    # {"責務":{"test_report_counts_every_prediction":"報告の予測数が文字の組数と一致し、正解率が 0 から 1 の範囲で、混同表の合計が予測数と一致することを確かめる"}}
+    def test_report_counts_every_prediction(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = os.path.join(tmp, "data.txt")
+            with open(data, "w", encoding="utf-8") as f:
+                f.write("abcabcabcabc\n" * 20)
+            out = os.path.join(tmp, "model")
+            ssm.ssm_train({"dataset": data, "out_dir": out, "dim": 16, "epochs": 3, "lr": 0.05})
+            rep = ssm.ssm_report({"model_dir": out, "dataset": data})
+            self.assertEqual(rep["rows"], 20 * 11)
+            self.assertGreaterEqual(rep["accuracy"], 0.0)
+            self.assertLessEqual(rep["accuracy"], 1.0)
+            total = sum(sum(row.values()) for row in rep["confusion"].values())
+            self.assertEqual(total, rep["rows"])
+            self.assertIn("a", rep["labels"])
+
+    # {"責務":{"test_report_rejects_bad_inputs":"語彙に無い文字・評価できる行なしを ValueError にすることを確かめる"}}
+    def test_report_rejects_bad_inputs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = os.path.join(tmp, "data.txt")
+            with open(data, "w", encoding="utf-8") as f:
+                f.write("abcabc\n")
+            out = os.path.join(tmp, "model")
+            ssm.ssm_train({"dataset": data, "out_dir": out, "dim": 8, "epochs": 1, "lr": 0.05})
+            bad = os.path.join(tmp, "bad.txt")
+            with open(bad, "w", encoding="utf-8") as f:
+                f.write("xyz\n")
+            with self.assertRaises(ValueError):
+                ssm.ssm_report({"model_dir": out, "dataset": bad})
+            short = os.path.join(tmp, "short.txt")
+            with open(short, "w", encoding="utf-8") as f:
+                f.write("a\n")
+            with self.assertRaises(ValueError):
+                ssm.ssm_report({"model_dir": out, "dataset": short})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1491,6 +1491,7 @@ OPS = {
     "ssm_train": ssm.ssm_train,
     "ssm_generate": ssm.ssm_generate,
     "ssm_evaluate": ssm.ssm_evaluate,
+    "ssm_report": ssm.ssm_report,
     "hybrid_train": hybrid.hybrid_train,
     "hybrid_predict": hybrid.hybrid_predict,
     "hybrid_evaluate": hybrid.hybrid_evaluate,
