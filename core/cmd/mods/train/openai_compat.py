@@ -51,3 +51,16 @@ def openai_compat_check(req):
         elif len(failed) < MAX_FAILED:
             failed.append(n)
     return {"passed": passed, "total": len(cases), "failed": failed}
+
+
+# {"責務":{"openai_compat_eval":"OpenAI 互換ランタイムを、期待する本文の完全一致で評価し、比較表の一行にする（op: openai_compat_eval・U199）"},
+#  "処理":["openai_compat_check で一致の件数を数える","label（既定は model）と kind（external）を付けて一行にする"],
+#  "引数":{"req":"base_url・model・cases・seed・label（省略可）"},
+#  "戻り値":{"label":"比較表の名前","kind":"external","passed":"一致の件数","total":"件数"},
+#  "副作用":{"通信":"ループバックへの HTTP のみ"},"エラー":"入力の誤りや接続の失敗は ValueError"}
+def openai_compat_eval(req):
+    res = openai_compat_check(req)
+    label = req.get("label") or req.get("model")
+    if not isinstance(label, str) or not label:
+        raise ValueError("label か model を空でない文字列にしてください")
+    return {"label": label, "kind": "external", "passed": res["passed"], "total": res["total"]}

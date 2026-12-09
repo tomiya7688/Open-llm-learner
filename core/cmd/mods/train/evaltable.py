@@ -77,3 +77,22 @@ def evaluate_all(req, ngram_evaluate, neural_evaluate, ssm_evaluate=None, img2tx
             raise ValueError(f"困惑度が有限ではありません: {md}")
         rows.append({"model_dir": md, "kind": kind, "perplexity": ppl, "bytes": n, "unit": unit})
     return build_table(rows)
+
+
+# {"責務":{"build_match_table":"完全一致の率の表（高い順。同じ率なら label の順）を作る。困惑度を測れない外部ランタイムとの比較に使う（U199）"},
+#  "引数":{"rows":"{label, kind, passed, total} の一覧"},
+#  "戻り値":{"rows":"率を付けて並べ替えた一覧（exact_match は passed / total）","best":"最も率の高い label"},
+#  "エラー":"空の一覧や total が 0 の行は ValueError"}
+def build_match_table(rows):
+    if not rows:
+        raise ValueError("評価する成果物が一つもありません")
+    out = []
+    for r in rows:
+        total = r.get("total")
+        passed = r.get("passed")
+        if not isinstance(total, int) or total <= 0 or not isinstance(passed, int) or not 0 <= passed <= total:
+            raise ValueError("passed と total は 0 ≤ passed ≤ total、total は 1 以上にしてください")
+        out.append({"label": r["label"], "kind": r.get("kind", "external"), "passed": passed,
+                    "total": total, "exact_match": passed / total})
+    ordered = sorted(out, key=lambda r: (-r["exact_match"], r["label"]))
+    return {"rows": ordered, "best": ordered[0]["label"]}

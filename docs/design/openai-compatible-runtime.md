@@ -35,7 +35,7 @@
 - 実装済み: 接続先の検査、本文の作成、応答の読み取り、ループバックの偽サーバーでの試験。
 - 実装済み: 学習MODの op `openai_compat_generate`（生成）。
 - 実装済み（U145）: 一致の確認 `openai_compat_check`。困惑度は、ループバックの応答だけからは作れません（確率が返らないため）。代わりに、期待する本文を持つ文（最大 50 件）を送り、本文が完全に一致した件数を `passed`・`total`・不一致の番号 `failed` で返します。温度 0 と固定の seed で送るため、同じ実行環境では再現します。
-- 限界: 一致は文字列の完全一致です。意味の近さや困惑度は見ません。評価表（`eval_table`）へは載せません。
+- 限界: 一致は文字列の完全一致です。意味の近さや困惑度は見ません。評価表（`eval_table`）へは載せません（困惑度を測れないため）。代わりに、完全一致の率で比較します（下の 8 節）。
 - 試験: `openai_compat_op_test.py` の `OpenAICompatCheckTest`（6 件）。不一致の一覧は先頭 20 件で打ち切り、`max_tokens`（1〜4096 の整数）と `seed`（整数）の型の誤りは ValueError で拒否します。
 
 ## 7. 外部の画像生成（U195）
@@ -47,3 +47,13 @@
 - 接続先は `openai_client.check_base_url` と同じく、ループバックの http だけに限ります。
 - op は `openai_image_generate`（`out_path` の親フォルダが必要）。
 - 試験は `test_openai_image.py` の 7 件（偽サーバー）。実際の外部サービスは、この環境からは到達できません（プロキシが拒否）。
+
+## 8. 完全一致による比較（U199）
+
+外部のランタイムは、困惑度（確率）を返さないことが多いため、`eval_table` には載せません。代わりに次の二つを使います。
+
+- `openai_compat_eval`: `openai_compat_check` と同じ数え方で一致の件数を数え、`{label, kind: external, passed, total}` の一行にします。`label` は省略時に `model` を使います。
+- `evaltable.build_match_table`: 一致の率（passed / total）の高い順に並べ、最も高い `label` を返します。困惑度の表とは別の表です。
+
+試験は `test_openai_compat_eval.py` の 5 件です。
+

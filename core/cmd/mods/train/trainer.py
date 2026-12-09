@@ -1666,6 +1666,7 @@ OPS = {
     "dataset_map": dataset_map.dataset_map,
     "openai_compat_generate": openai_compat.openai_compat_generate,
     "openai_compat_check": openai_compat.openai_compat_check,
+    "openai_compat_eval": openai_compat.openai_compat_eval,
     "openai_image_generate": openai_image.openai_image_generate,
     "image_label_train": image_label_op(image_label.image_label_train),
     "ngram_label_train": image_label_op(ngram_label.ngram_label_train),

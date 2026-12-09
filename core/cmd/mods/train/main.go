@@ -111,6 +111,7 @@ func main() {
 		"package_run":                 handler("package_run"),
 		"package_describe":            handler("package_describe"),
 		"openai_image_generate":       handler("openai_image_generate"),
+		"openai_compat_eval":          handler("openai_compat_eval"),
 		"crf_train":                   handler("crf_train"),
 		"crf_predict":                 handler("crf_predict"),
 		"crf_evaluate":                handler("crf_evaluate"),
