@@ -234,3 +234,11 @@
 - 学習MODの op（U213）: `model_fetch` で、Go の入口から取得を呼べます。本体は `core/cmd/mods/train/model_fetch.py` にあり、`tools/model_fetch.py` は CLI の薄い入口です。試験は `test_model_fetch.py`（7 件）と、Go の空要求の拒否（`TestUntestedOpsRejectEmptyRequestOverGo`）です。
 
 - トークンの入力（U218）: `HF_TOKEN` があればそれを使い、無く端末で実行している時は一度だけ尋ねます（入力は表示せず、保存もしません）。Go の入口から呼ぶ時は端末が無いため、尋ねずに公開のファイルだけを取得します。試験は `test_model_fetch.py` の `TokenTest`（2 件）です。
+
+## フォルダの学習データ（U229）
+
+- 学習と評価の `dataset` は、一つのテキストファイルか、フォルダのどちらでも指定できます。フォルダは中の `.txt` を再帰的に集め、相対パスの昇順に並べて、改行を挟んで一つの列にします。`.txt` 以外のファイルは無視します。
+- `.txt` の無いフォルダ、空のファイルは入力の誤りとして拒否します。
+- 試験: `test_dataset_folder.py` の 3 件（連結の順序、フォルダでの学習と評価、`.txt` の無いフォルダの拒否）。
+- 限界: 文字コードは UTF-8 だけです。画像や PDF などの読込みは、この経路には含みません。
+

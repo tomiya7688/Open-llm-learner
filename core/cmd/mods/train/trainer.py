@@ -242,14 +242,38 @@ def pick_device(name):
 
 # {"責務":{"load_tokens":"テキストのファイルを読み、バイト列を語彙の番号の列にする"},
 #  "引数":{"path":"UTF-8 のテキストファイル"},"戻り値":{"tokens":"語彙の番号（long）の1次元テンソル"}}
-def load_tokens(path):
+def read_dataset_bytes(path):
+    # {"責務":{"read_dataset_bytes":"学習・評価のデータを、一つのファイルかフォルダ（中の .txt を相対パスの順に連結）から読む"},
+    #  "処理":["フォルダなら中の .txt を再帰的に集め、相対パスの昇順に並べる","各ファイルの内容を、区切りの改行を挟んで連結する","ファイルなら中身をそのまま読む"],
+    #  "引数":{"path":"データのファイルまたはフォルダ"},"戻り値":{"raw":"バイト列"},
+    #  "エラー":"無い・空・.txt の無いフォルダは fail（入力の誤り）"}
     # 無いファイルは利用者が直せる入力の誤りなので、PyTorch の例外（TRAIN_FAILED）にせず入力の誤りとして返す
-    if not os.path.isfile(path):
+    if os.path.isdir(path):
+        names = []
+        for root, _dirs, files in os.walk(path):
+            for name in files:
+                if name.endswith(".txt"):
+                    names.append(os.path.relpath(os.path.join(root, name), path))
+        if not names:
+            fail(f"フォルダに .txt のファイルがありません: {path}")
+        parts = []
+        for rel in sorted(names, key=lambda r: r.replace(os.sep, "/")):
+            with open(os.path.join(path, rel), "rb") as f:
+                parts.append(f.read())
+        raw = b"\n".join(parts)
+    elif os.path.isfile(path):
+        with open(path, "rb") as f:
+            raw = f.read()
+    else:
         fail(f"データのファイルが見つかりません: {path}")
-    with open(path, "rb") as f:
-        raw = f.read()
     if not raw:
         fail("学習データが空です")
+    return raw
+
+
+def load_tokens(path):
+    # {"責務":{"load_tokens":"学習・評価のデータを、バイトの ID（0〜255）の列にする"},"引数":{"path":"ファイルまたはフォルダ"},"戻り値":{"tokens":"long のテンソル"},"エラー":"read_dataset_bytes と同じ"}
+    raw = read_dataset_bytes(path)
     return torch.tensor(list(raw), dtype=torch.long)
 
 
@@ -1062,8 +1086,7 @@ def _sample_ids(model, ids, ctx, max_new, temperature, gen, device):
 #  "引数":{"path":"データのパス"},"戻り値":{"chars":"文字数（int）"},
 #  "エラー":"UTF-8 として読めなければ INVALID_INPUT にする"}
 def count_chars(path):
-    with open(path, "rb") as f:
-        raw = f.read()
+    raw = read_dataset_bytes(path)
     try:
         return len(raw.decode("utf-8"))
     except UnicodeDecodeError:
