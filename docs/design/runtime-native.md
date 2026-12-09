@@ -1,0 +1,57 @@
+# アプリ純正の言語モデルRuntime
+
+> 目的: 本アプリだけで学習済みの言語モデルを読み込み、生成と評価を行う純正のRuntimeの範囲と試験を定める。
+> 状態: ドラフト
+> 最終確認日: 2026-12-09
+> 関連: [Strata連携Runtime MOD（導入機）](strata-runtime-adapter.md)、[Runtime Capability Contract](runtime-capability-contracts.md)、[学習MODの設計](first-language-model-training.md)
+
+Status: **draft**
+
+## 1. 要約
+
+純正Runtimeは、学習MODが出力する成果物（`config.json`・`tokenizer.json`・`model.pt`）を外部ツールなしで読み込み、生成と評価を行います。外部のStrataや他のランタイムに頼らず、学習から推論までを一つのアプリで閉じるための最後の受け皿です。学習は行わず、推論だけを扱います。
+
+## 2. 目的と範囲
+
+対象範囲:
+
+- 学習MODの成果物を読み込み、学習時と同じ規則で符号化・復号する（BPE の `pre` を含む）。
+- Transformer・LSTM・GRU・Llama の各構造で、貪欲法とサンプリングの生成を行う。
+- 固定の評価文に対する損失と語数を返す。
+- 読み込みの失敗（欠けたファイル・未知の構造・版の違い）は INVALID_INPUT で止める。
+
+対象外:
+
+- 学習、LoRA の再学習、微調整。
+- GPU の専用最適化や量子化カーネル（配布段階の GGUF 量子化は別設計）。
+- 画像入力や複数の入力種類（[マルチモーダルの設計](multimodal-tasks.md) で扱う）。
+
+## 3. 入出力
+
+| 入力 | 形式 | 内容 |
+| --- | --- | --- |
+| 成果物のフォルダ | ディレクトリ | `config.json`・`tokenizer.json`・`model.pt` を含む |
+| 生成要求 | JSON | `prompt`・`max_new_tokens`（1〜4096）・`temperature`・`seed` |
+| 評価要求 | JSON | 評価文（UTF-8） |
+
+| 出力 | 形式 | 内容 |
+| --- | --- | --- |
+| 生成結果 | JSON | 生成文・使った token 数 |
+| 評価結果 | JSON | 損失・語数（学習MODの `evaluate` と同じ意味） |
+
+## 4. 試験の方針
+
+- 学習MODで作った成果物を読み込み、学習MODの `generate` と同じ出力になることを確かめる（同じ seed・同じ貪欲法）。
+- 読み込み時の欠損（`model.pt` が無い、構造と重みの形が合わない）が INVALID_INPUT になることを確かめる。
+- 古い成果物（`pre_tokenizer` が無い）を `none` として読めることを確かめる。
+
+## 5. 未決定
+
+- 純正Runtimeの呼び出し口（アプリ内のどの画面・どのMODから呼ぶか）。
+- 生成の打ち切り条件（終端 token を持つかどうか）の標準。
+
+## 6. 段階
+
+1. 読み込みと貪欲法の生成（Transformer・Llama）。
+2. LSTM・GRU を加え、評価を実装する。
+3. 呼び出し口を Runtime Capability Contract に合わせる。

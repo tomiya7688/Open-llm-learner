@@ -1,0 +1,47 @@
+# マルチモーダル入出力（画像から文章・文章から画像）
+
+> 目的: 画像から文章（img2txt）・文章から画像（txt2img、LLM による画像生成）・判断モデル（Decision/Judgment）の入出力を、既存の Task と Capability に加えるための範囲と段階を定める。
+> 状態: ドラフト
+> 最終確認日: 2026-12-09
+> 関連: [Model Tasks](model-tasks.md)、[Runtime Capability Contract](runtime-capability-contracts.md)、[非Transformerの Recipe](non-transformer-recipes.md)
+
+Status: **draft**
+
+## 1. 要約
+
+現在の学習MODは、文字列の入力から文字列の出力へ進む言語モデル（txt2txt）だけを扱います。本設計は、入力に画像を加える img2txt、LLM が画像生成の指示を作る txt2img、判断結果を返す判断モデルを、Task と Capability の定義として追加します。学習や画像生成の実装は段階を分けて行います。
+
+## 2. 前提と用語
+
+- txt2txt: 文章を入力し、文章を出力する。現在の学習MODが対象。
+- img2txt: 画像を入力し、文章を出力する（説明文・質問への回答）。
+- txt2img: 文章を入力し、画像を出力する。LLM は画像生成の指示（プロンプトや構図の指定）を作り、画像の生成は別の生成Runtimeが行う。
+- 判断モデル（Decision/Judgment）: 文章や画像を入力し、ラベルや判断理由を出力する。`model-tasks.md` の Decision/Judgment の Task 系統に含める。
+
+注意: 依頼に含まれる「jev系」は、判断モデル（Decision/Judgment）を指すものと解釈しています。別の意味であれば、この節を直します。
+
+## 3. 範囲
+
+対象範囲:
+
+- Task に入力種別（text・image）と出力種別（text・image・label）を持たせる定義。
+- Capability に、画像の入力や画像の出力を持つかどうかを加える定義。
+- 画像の入力は、画像を符号化する部品（画像エンコーダ）を別の部品として持ち、文章の言語モデルへ接続する方式を第一候補とする。
+
+対象外（この段階）:
+
+- 画像生成モデルの学習。
+- 動画・音声の入出力。
+- 大規模な画像データの取り込みと前処理。
+
+## 4. 試験の方針
+
+- Task の入力種別と Capability の組み合わせが、矛盾する場合（画像入力を持たない Runtime に画像を渡す）は INVALID_INPUT になることを確かめる。
+- 判断モデルの出力ラベルが、学習時のラベル集合に含まれることを確かめる。
+
+## 5. 段階
+
+1. Task と Capability に入力種別・出力種別を加え、矛盾の検査を試験する。
+2. 判断モデル（ラベル分類）の学習経路を Task へ結ぶ（非Transformerの分類 Recipe を利用）。
+3. img2txt の部品（画像エンコーダと接続）を設計し、小さな画像で学習と生成を試す。
+4. txt2img は、LLM の指示を外部の生成Runtimeへ渡す接続として設計する。

@@ -33,6 +33,8 @@
 | [命名・リポジトリ名](design/naming.md) | プロジェクト名と命名の方針 |
 | [判断記録（ADR）](design/decisions/README.md) | 重要な設計判断と却下案 |
 | [Strata連携Runtime MOD（導入機）](design/strata-runtime-adapter.md) | Strataへ接続する導入機の範囲・権限・試験 |
+| [アプリ純正の言語モデルRuntime](design/runtime-native.md) | アプリだけで学習済みモデルを読み込み生成・評価する純正Runtime |
+| [マルチモーダル入出力](design/multimodal-tasks.md) | 画像から文章・文章から画像・判断モデルの入出力の範囲と段階 |
 | [容量軽量化の手法と投入段階](design/footprint-reduction-methods.md) | 学習・配布・実行で使う軽量化手法と投入段階 |
 | [クラウドの PR ゲート（開発手順）](cloud-review-gate.md) | PR を作る前の検査・レビュー証跡・CodeRabbit 確認・マージの手順 |
 
@@ -76,6 +78,8 @@
 | 容量軽量化 | 学習・配布・実行で使う軽量化手法と投入段階 | [容量軽量化の手法と投入段階](design/footprint-reduction-methods.md) | 設計中 | 2026-12-04 |
 | GGUF量子化 | 配布段階で水準を選び、品質と容量を並べて確認する | [GGUF量子化の配布設定](design/gguf-quantization-distribution.md) | ドラフト | 2026-12-04 |
 | Strata連携 | Strataへ接続する導入機の範囲・権限・試験 | [Strata連携Runtime MOD（導入機）](design/strata-runtime-adapter.md) | 設計中 | 2026-12-04 |
+| アプリ純正Runtime | 学習済みモデルを読み込み生成・評価する純正Runtime | [アプリ純正の言語モデルRuntime](design/runtime-native.md) | ドラフト | 2026-12-09 |
+| マルチモーダル入出力 | 画像から文章・文章から画像・判断モデルの入出力 | [マルチモーダル入出力](design/multimodal-tasks.md) | ドラフト | 2026-12-09 |
 | 評価 | 学習後の評価設計 | [Evaluation](design/evaluation.md) | 設計中 | 2026-12-04 |
 | 成果物の寿命 | Model Artifactの生成から廃棄まで | [Model Artifact Lifecycle](design/model-artifact-lifecycle.md) | 設計中 | 2026-12-04 |
 | 実行環境の能力 | Runtimeが満たす能力の契約 | [Runtime Capability Contract](design/runtime-capability-contracts.md) | 設計中 | 2026-12-04 |

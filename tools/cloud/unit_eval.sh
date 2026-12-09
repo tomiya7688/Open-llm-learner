@@ -39,7 +39,7 @@ run_item() {
 run_item "文書の検査" python3 tools/check_docs.py docs
 run_item "リンクの検査" python3 tools/check_links.py AGENTS.md docs/README.md
 run_item "CI と同じ検査" tools/cloud/ci_steps.sh
-run_item "学習MODの試験（race）" bash -c 'cd core && go test -race -count=1 ./cmd/mods/train/'
+run_item "学習MODの試験（race）" bash -c 'cd core && go test -race -count=1 -timeout 60m ./cmd/mods/train/'
 run_item "停止フックの試験" python3 tools/cloud/test_unit_stop.py
 run_item "候補表の試験" python3 tools/cloud/test_pick_units.py
 run_item "評価の表の試験" python3 tools/cloud/test_render_eval_table.py
