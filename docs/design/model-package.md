@@ -70,3 +70,12 @@
 ## 9. 記述（U197）
 
 - `package_describe`（op）は、役割の一覧と、種類ごとに使えるかを返します。種類の入力と出力の形も書くので、外部アプリは呼ぶ前に使える種類を知れます。
+
+## 10. 外部の画像生成への経路（U198）
+
+`package_run` の `image_generate` で `base_url` を指定すると、画像は `image_gen` の役割ではなく、ループバックの外部画像生成 Runtime（`openai_image`）で作ります。
+
+- 指示文は会話モデルが書きます。外部へ渡す文は上限 1000 字に収めます（txt2img の 64 バイトとは別の上限です）。
+- HTTP の `POST /package` でも `base_url`・`width`・`height` を受けます。接続先はループバックの http だけです。
+- 試験は `test_package_external.py` の 2 件です。
+

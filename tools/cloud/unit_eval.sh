@@ -83,6 +83,7 @@ run_item "判断 Task の Hybrid 版の試験" python3 core/cmd/mods/train/test_
 run_item "判断 Task の SSM 版の試験" python3 core/cmd/mods/train/test_ssm_label.py
 run_item "モデルパッケージの試験" python3 core/cmd/mods/train/test_package.py
 run_item "外部の画像生成の試験" python3 core/cmd/mods/train/test_openai_image.py
+run_item "外部画像生成への経路の試験" python3 core/cmd/mods/train/test_package_external.py
 run_item "エージェントのパッケージ道具の試験" python3 core/cmd/mods/train/test_agent_package.py
 run_item "モデルパッケージの HTTP 配信の試験" python3 core/cmd/mods/train/test_serve_package.py
 run_item "エージェントのパッケージ道具の試験" python3 core/cmd/mods/train/test_agent_package.py

@@ -7,6 +7,7 @@ import os
 
 import img2txt
 import ngram
+import openai_image
 import txt2img
 
 FORMAT = "open-llm-learner.package"
@@ -177,6 +178,8 @@ def package_run(req):
         res = _write_text(roles["conversation"], text, max_new, temperature, seed)
         return {"kind": kind, "text": res["continuation"]}
     # image_generate: 会話モデルが指示文を書き、その文で画像を作る
+    if req.get("base_url"):
+        return _run_external_image(roles, text, req, max_new, temperature, seed)
     if "image_gen" not in roles:
         raise ValueError("このパッケージに画像生成の役割（image_gen）がありません")
     out_path = req.get("out_path")
@@ -190,3 +193,23 @@ def package_run(req):
                                 "temperature": temperature, "seed": seed})
     return {"kind": kind, "prompt": prompt, "out_path": res["out_path"], "height": res["height"],
             "width": res["width"]}
+
+
+# {"責務":{"_run_external_image":"会話モデルの指示文を、ループバックの外部画像生成 Runtime へ渡して PNG を保存する（U198）"},
+#  "処理":["会話モデルが指示文を書く","指示文（無ければ利用者の文）を、外部の上限に収める","openai_image で PNG を out_path に保存する"],
+#  "引数":{"roles":"役割の辞書","text":"利用者の文","req":"base_url・out_path・width・height を含む要求","max_new":"指示文の最大長","temperature":"温度","seed":"乱数の種"},
+#  "戻り値":{"kind":"image_generate","prompt":"外部へ渡した文","out_path":"保存先","height":"高さ","width":"幅"},
+#  "副作用":{"ファイル":"out_path に PNG を書く"},"エラー":"外部の誤り・out_path の誤りは ValueError"}
+def _run_external_image(roles, text, req, max_new, temperature, seed):
+    out_path = req.get("out_path")
+    if not isinstance(out_path, str) or not out_path:
+        raise ValueError("out_path は空でない文字列にしてください")
+    written = _first_line(_write_text(roles["conversation"], INSTRUCTION.format(text=text), max_new,
+                                      temperature, seed)["continuation"])
+    prompt = (written or text.strip())[:openai_image.MAX_PROMPT]
+    res = openai_image.openai_image_generate({
+        "base_url": req.get("base_url"), "prompt": prompt, "out_path": out_path,
+        "width": req.get("width", 512), "height": req.get("height", 512),
+        "timeout": req.get("timeout", 600)})
+    return {"kind": "image_generate", "prompt": prompt, "out_path": res["out_path"],
+            "height": res["height"], "width": res["width"]}

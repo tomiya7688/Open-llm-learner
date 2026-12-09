@@ -11,7 +11,7 @@ import package
 import serve_common
 
 LOOPBACK = {"127.0.0.1"}
-ALLOWED = {"kind", "text", "pixels", "max_new_tokens", "temperature", "seed"}
+ALLOWED = {"kind", "text", "pixels", "max_new_tokens", "temperature", "seed", "base_url", "width", "height"}
 
 
 # {"責務":{"make_package_handler":"パッケージの配信の要求処理（BaseHTTPRequestHandler の派生）を作る"},

@@ -1,5 +1,4 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U198	17	350	外部画像生成の配信口: openai_image_generate を POST /package の画像生成に接続し、会話モデルの指示文を外部へ渡せるようにする	docs/design/openai-compatible-runtime.md
 U199	18	300	OpenAI 互換ランタイムの評価・生成を学習MODの評価表に接続する（evaluate 相当の入口）	docs/design/openai-compatible-runtime.md
 U200	19	250	モデルの種類ごとの判断 Task の表（画像の判断は未対応の理由を model-tasks に明記し、検査で確かめる）	docs/design/model-tasks.md
 U201	20	200	non-transformer-recipes の古い記述（評価の口は未着手）を、実装済みの ssm_evaluate に合わせて直し、検査を足す	docs/design/non-transformer-recipes.md

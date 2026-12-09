@@ -77,3 +77,4 @@ U194	13	220	パッケージの HTTP 配信（ループバックの POST /package
 U196	14	260	エージェントの道具にパッケージを追加する（package_text・package_image。画像の保存先は道具の側で決める）	docs/design/model-package.md
 U197	15	160	パッケージの説明（外部アプリが使える種類と入出力を package_describe で返す）	docs/design/model-package.md
 U195	16	300	外部の画像生成 Runtime（OpenAI 互換のループバック画像 API から PNG を保存する）	docs/design/openai-compatible-runtime.md
+U198	17	350	外部画像生成への経路: 会話モデルの指示文を openai_image へ渡し、package_run と POST /package で使えるようにする	docs/design/model-package.md
