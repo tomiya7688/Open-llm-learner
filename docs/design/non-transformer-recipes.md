@@ -103,3 +103,8 @@ Trainingという言葉が不自然な方式はBuild/Fitでも、Model Creation 
 - Go の入口からの往復（U219）: `crf_roundtrip_test.go` の `TestCRFRoundTripOverGo`（学習・予測（B I）・評価の文字数）。
 - Go の入口からの往復（U220）: `hybrid_roundtrip_test.go` の `TestHybridRoundTripOverGo`（学習・予測（food）・評価の行数）。
 - Go の入口からの往復（U221）: `ssm_roundtrip_test.go` の `TestSSMRoundTripOverGo`（学習・生成（6 字）・評価の行数）。
+
+## CRF の境界の試験（U251）
+
+epochs は 1 と 200 を通し、0 と 201 は拒否します。lr は 0・負・真偽値を拒否し、seed は 32 bit の範囲外を拒否します。空の文字列の予測も拒否します。試験は `test_setting_boundaries_are_enforced` と `test_empty_text_is_refused` です。
+

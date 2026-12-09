@@ -68,6 +68,31 @@ class CrfTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 crf.crf_predict({"model_dir": tmp, "text": ""})
 
+    def test_setting_boundaries_are_enforced(self):
+        # {"責務":{"test_setting_boundaries_are_enforced":"epochs の 1・200 は通り、0・201、lr の 0・負・真偽値、seed の範囲外は拒否される（U251）"}}
+        with tempfile.TemporaryDirectory() as tmp:
+            data = os.path.join(tmp, "ok.tsv")
+            with open(data, "w", encoding="utf-8") as f:
+                f.write("a\tB\nb\tI\n\nb\tI\na\tB\n")
+            for ok in ({"epochs": 1}, {"epochs": 200}):
+                out = os.path.join(tmp, f"o{ok['epochs']}")
+                crf.crf_train({"dataset": data, "out_dir": out, **ok})
+            bad_settings = [{"epochs": 201}, {"lr": 0}, {"lr": -0.1}, {"lr": True},
+                            {"seed": 2**31}]
+            for bad in bad_settings:
+                with self.assertRaises(ValueError):
+                    crf.crf_train({"dataset": data, "out_dir": os.path.join(tmp, "x"), **bad})
+
+    # {"責務":{"test_empty_text_is_refused":"空の文字列の予測は拒否される（U251）"}}
+    def test_empty_text_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = os.path.join(tmp, "ok.tsv")
+            with open(data, "w", encoding="utf-8") as f:
+                f.write("a\tB\nb\tI\n")
+            crf.crf_train({"dataset": data, "out_dir": tmp, "epochs": 1})
+            with self.assertRaises(ValueError):
+                crf.crf_predict({"model_dir": tmp, "text": ""})
+
 
 if __name__ == "__main__":
     unittest.main()
