@@ -1,3 +1,2 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U162	36	700	順位付けの Recipe（Linear Ranker）: 組の学習（ロジスティック）と順位の出力・成果物と試験	docs/design/method-selection-matrix.md
 U163	37	350	説明文（img2txt）の逐次配信: 生成の途中の字を NDJSON で返す（serve_caption の経路を _generate_core の on_token に接続）	docs/design/multimodal-tasks.md

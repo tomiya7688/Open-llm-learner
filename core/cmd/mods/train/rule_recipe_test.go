@@ -78,3 +78,37 @@ func TestBM25OverGo(t *testing.T) {
 		t.Fatalf("先頭の文書が想定と違います: %s", res)
 	}
 }
+
+// {"責務":{"TestRankerOverGo":"線形の順位付けを、ranker_train から ranker_rank まで Go の入口から通し、語の一致した候補が先頭に来ることを確かめる"},
+//
+//	"処理":["組のデータを作る","ranker_train で成果物を作る","ranker_rank で候補を並べる","先頭の候補の番号を確かめる"],
+//	"引数":{"t":"テスト"},"戻り値":"なし","副作用":{"ファイル":"一時フォルダに組のデータと成果物を書く"}}
+func TestRankerOverGo(t *testing.T) {
+	dir := t.TempDir()
+	data := filepath.Join(dir, "pairs.tsv")
+	lines := "猫の餌 は何\t猫の餌の種類\t1\n猫の餌 は何\t天気予報\t0\n株価 の 推移\t株価の推移表\t1\n株価 の 推移\t猫の餌\t0\n"
+	if err := os.WriteFile(data, []byte(lines), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(dir, "ranker")
+	train, _ := json.Marshal(map[string]any{"dataset": data, "out_dir": out, "epochs": 30, "lr": 0.5})
+	if _, err := runTrainer(context.Background(), "ranker_train", train); err != nil {
+		t.Fatalf("ranker_train: %v", err)
+	}
+	req, _ := json.Marshal(map[string]any{"model_dir": out, "query": "猫の餌 は何", "candidates": []string{"天気予報", "猫の餌の種類"}})
+	res, err := runTrainer(context.Background(), "ranker_rank", req)
+	if err != nil {
+		t.Fatalf("ranker_rank: %v", err)
+	}
+	var got struct {
+		Ranked []struct {
+			Index int `json:"index"`
+		} `json:"ranked"`
+	}
+	if err := json.Unmarshal(res, &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Ranked) != 2 || got.Ranked[0].Index != 1 {
+		t.Fatalf("先頭の候補が想定と違います: %s", res)
+	}
+}

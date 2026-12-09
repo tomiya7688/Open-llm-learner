@@ -14,6 +14,7 @@ import re
 import crf
 import rule_recipe
 import bm25
+import ranker
 import agent
 import preflight
 import target_json
@@ -1663,6 +1664,9 @@ OPS = {
     "rule_run": rule_recipe.rule_run,
     "bm25_build": bm25.bm25_build,
     "bm25_search": bm25.bm25_search,
+    "ranker_train": ranker.ranker_train,
+    "ranker_rank": ranker.ranker_rank,
+    "ranker_evaluate": ranker.ranker_evaluate,
     "ngram_generate": ngram.ngram_generate,
     "ngram_evaluate": ngram.ngram_evaluate,
     "txt2img_train": txt2img.txt2img_train,

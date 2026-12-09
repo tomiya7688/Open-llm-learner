@@ -1,6 +1,6 @@
 # 学習しない Recipe（キーワード・正規表現・テンプレート・BM25）
 
-> 状態: 実装済み（Linear Ranker を除く）
+> 状態: 実装済み
 > 最終確認日: 2026-12-09
 
 Status: **implemented**
@@ -21,6 +21,7 @@ Taskによっては学習モデルが要りません。この文書は、学習�
 | regex | しない（パターンを保存） | 文字列 | 一致するか（`matched`）と、一致した文字列（最大 50 件） |
 | template | しない（テンプレートを保存） | 値の辞書（`values`） | 埋め込んだ文字列（`text`） |
 | bm25 | 文書頻度を数える | 検索語と上位件数 | 文書の番号と得点の順位 |
+| ranker（線形の順位付け） | 組の正解・不正解からロジスティック回帰を学習する | 問いと候補の一覧 | 候補を得点の高い順に並べたもの |
 
 ## 3. 成果物
 
@@ -47,11 +48,18 @@ Taskによっては学習モデルが要りません。この文書は、学習�
 
 - regex は Python の `re` を使うため、時間の上限をかけられません。パターンの長さと入力の大きさで抑えます。壊滅的な後戻りを完全には防げないことを残件とします。
 - BM25 は語の区切りを単語文字の連なりで行い、空白の無い日本語（かな・漢字）は文字ごとの語にします。単語の区切りや同義語を見る形態素解析は扱いません。
-- Linear Ranker（順位付けの学習）は、この文書の後続の候補です。
-- 実装状況: keyword・regex・template（`rule_build`・`rule_run`）と bm25（`bm25_build`・`bm25_search`）を実装済みです。Go の入口（`rule_build`・`rule_run`・`bm25_build`・`bm25_search`）も配線済みです。
+- Linear Ranker は語の一致だけを特徴にするため、言い換えや意味の近さは捉えられません。
+- 実装状況: keyword・regex・template（`rule_build`・`rule_run`）、bm25（`bm25_build`・`bm25_search`）、線形の順位付け（`ranker_train`・`ranker_rank`・`ranker_evaluate`）を実装済みです。Go の入口にも配線済みです。
 
 ## 7. 試験
 
 - `test_rule_recipe.py`: 種類ごとの作成・照合・整形、入力の誤りの拒否、成果物の読み直し。
 - `test_bm25.py`: 文書頻度と得点の順位、同点の順、空の検索語の扱い、成果物の読み直し。
 - Go: `TestRuleRecipeOverGo`（rule_build から rule_run まで）。
+
+## 8. 線形の順位付け（ranker）
+
+- 実装済み: `ranker_train` は「問い TAB 候補 TAB 正解（0 か 1）」の組から、語の一致を特徴にした線形モデルを SGD で学習し、`ranker.json`（形式 `open-llm-learner.ranker` 版 1、重みは 4096 の表）に保存します。`ranker_rank` は候補を得点の高い順に並べ、`ranker_evaluate` は問いごとに得点の一番の候補が正解かを数えます（上位 1 件の正解率）。
+- 語の区切りは BM25 と同じです。学習は seed を固定すると同じ重みになります。
+- 限界: 特徴は共通の語だけです。言い換えや意味の近さは見ません。学習データが少ないと、一致の無い候補の順位は偶然に左右されます。
+- 試験: `test_ranker.py`（順位・評価・再現・データと要求の誤りの拒否）。Go は `TestRankerOverGo`。

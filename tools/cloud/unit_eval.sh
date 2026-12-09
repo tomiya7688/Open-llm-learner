@@ -65,6 +65,7 @@ run_item "N-gram の試験" python3 core/cmd/mods/train/test_ngram.py
 run_item "学習しない Recipe の試験" python3 core/cmd/mods/train/test_rule_recipe.py
 run_item "BM25 の試験" python3 core/cmd/mods/train/test_bm25.py
 run_item "エージェントの検索の道具の試験" python3 core/cmd/mods/train/test_agent_rule_tools.py
+run_item "線形の順位付けの試験" python3 core/cmd/mods/train/test_ranker.py
 run_item "N-gram の操作の試験" python3 core/cmd/mods/train/test_ngram_ops.py
 run_item "線形分類の試験" python3 core/cmd/mods/train/test_linear_text.py
 run_item "Text CNN の試験" python3 core/cmd/mods/train/test_text_cnn.py
