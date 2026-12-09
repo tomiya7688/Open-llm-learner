@@ -46,6 +46,8 @@ func main() {
 		"crf_train":         handler("crf_train"),
 		"crf_predict":       handler("crf_predict"),
 		"crf_evaluate":      handler("crf_evaluate"),
+		"ssm_train":         handler("ssm_train"),
+		"ssm_generate":      handler("ssm_generate"),
 	})
 }
 

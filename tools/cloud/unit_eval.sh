@@ -60,6 +60,7 @@ run_item "N-gram の操作の試験" python3 core/cmd/mods/train/test_ngram_ops.
 run_item "線形分類の試験" python3 core/cmd/mods/train/test_linear_text.py
 run_item "Text CNN の試験" python3 core/cmd/mods/train/test_text_cnn.py
 run_item "CRF の試験" python3 core/cmd/mods/train/test_crf.py
+run_item "SSM の試験" python3 core/cmd/mods/train/test_ssm.py
 run_item "GGUF の書き出しの試験" python3 core/cmd/mods/train/test_gguf.py
 run_item "公式カタログの照合の試験" python3 core/cmd/mods/train/test_recipe_catalog.py
 run_item "設計書の試験名の検査の試験" python3 tools/cloud/test_check_design_tests.py
