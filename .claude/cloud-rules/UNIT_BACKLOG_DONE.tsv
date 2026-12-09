@@ -17,3 +17,4 @@ U104	1	300	画像付きデータ（img2txt）の事前検査: 画像の形・値
 U105	1	250	データの分割（Split）の検査: train・validation・test の件数と重なりを split_check で数え、学習と評価の重なりを止める（設計 §5）	docs/design/dataset-contracts.md
 U106	1	800	Dataset Contract: 構造化 Target の JSON 検査（Preflight の未実装分。形式の誤りを阻害する誤りとして返す）	docs/design/dataset-contracts.md
 U107	2	700	純正 Runtime: 逐次配信の規約（runtime_generate_stream の応答を、呼び出し側が段階的に読める形で固定し試験する）	docs/design/runtime-native.md
+U108	3	800	マルチモーダル: img2txt の Runtime 接続（画像入力を純正 Runtime の生成経路へ配線し、入力検査と試験を足す）	docs/design/multimodal-tasks.md
