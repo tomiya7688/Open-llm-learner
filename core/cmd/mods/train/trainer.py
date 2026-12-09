@@ -27,6 +27,7 @@ import image_preflight
 import split_check
 import txt2img
 import hybrid
+import hybrid_label
 import linear_text
 import judgment
 import evaltable
@@ -1669,6 +1670,9 @@ OPS = {
     "text_cnn_label_train": text_cnn_label.text_cnn_label_train,
     "text_cnn_label_predict": text_cnn_label.text_cnn_label_predict,
     "text_cnn_label_evaluate": text_cnn_label.text_cnn_label_evaluate,
+    "hybrid_label_train": hybrid_label.hybrid_label_train,
+    "hybrid_label_predict": hybrid_label.hybrid_label_predict,
+    "hybrid_label_evaluate": hybrid_label.hybrid_label_evaluate,
     "image_label_predict": image_label_op(image_label.image_label_predict),
     "image_label_evaluate": image_label_op(image_label.image_label_evaluate),
     "image_label_report": image_label_op(image_label.image_label_report),

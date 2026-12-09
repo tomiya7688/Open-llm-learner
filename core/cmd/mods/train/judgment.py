@@ -21,6 +21,7 @@ RUNTIMES = {
     "image-label": {"input": {"image"}, "output": {"label"}},  # 画像分類（image_label.py）
     "ngram-label": {"input": {"text"}, "output": {"label"}},  # N-gram による判断（ngram_label.py）
     "text-cnn-label": {"input": {"text"}, "output": {"label"}},  # Text CNN による判断（text_cnn_label.py）
+    "hybrid-label": {"input": {"text"}, "output": {"label"}},  # Hybrid による判断（hybrid_label.py）
 }
 
 

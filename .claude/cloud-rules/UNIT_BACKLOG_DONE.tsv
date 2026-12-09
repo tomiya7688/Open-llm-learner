@@ -68,3 +68,4 @@ U186	46	150	評価の表に img2txt の成果物を加える（image_dataset で
 U187	47	120	実際の事前学習済み ViT で vit_features を動かし、結果を記録する（check_vit_real.py・未実施は終了コード 2）	docs/design/multimodal-tasks.md
 U188	48	150	画像分類（image_label）に ViT の特徴（encoder=vit）を使えるようにする	docs/design/multimodal-tasks.md
 U189	49	300	判断 Task を N-gram（ラベルごとの言語モデル）に結びつける（ngram-label・学習・予測・評価・task.json の一般化）	docs/design/model-tasks.md
+U191	10	260	判断 Task を Hybrid（CNN→GRU）に結びつける。Text CNN 判断と同じ形（判断 Task の検査・task.json の必須化・別のランタイムの拒否）で、Runtime hybrid-label を足す。試験と Go の入口を含む	docs/design/model-tasks.md
