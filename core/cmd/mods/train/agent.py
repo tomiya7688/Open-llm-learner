@@ -1,0 +1,138 @@
+# エージェントの実行器（Model + Tools + Flow）。モデルの行動（ACTION / FINAL）を読み、許可された道具を呼び、観察を追記して繰り返す。
+# {"責務":{"agent":"言語モデルに道具を選ばせ、観察を見て次の行動を決める手順を、上限付きで実行する"},
+#  "処理":["目標と上限を検査する","モデルに transcript を渡して出力を得る","ACTION なら許可された道具を呼び観察を追記する","FINAL なら答えを返して終わる","上限に達したら max_steps で終わる"],
+#  "引数":[],"戻り値":[],"副作用":{"ファイル":"なし（呼び出し側の成果物を読むだけ）"}}
+import json
+
+import judgment
+import ngram
+import txt2img
+
+ACTION_PREFIX = "ACTION: "
+FINAL_PREFIX = "FINAL: "
+MAX_GOAL = 500
+MAX_STEPS_LIMIT = 8
+DEFAULT_MAX_STEPS = 4
+MAX_NEW_LIMIT = 256
+OBSERVATION_LIMIT = 500
+
+
+# {"責務":{"tool_build_request":"txt2img_request の道具。画像生成 Runtime への要求を返す"},
+#  "引数":{"args":"prompt などの引数の辞書"},"戻り値":"要求の JSON 文字列","エラー":"引数が不正なら ValueError"}
+def tool_build_request(args):
+    return json.dumps(txt2img.build_request(args), ensure_ascii=False, sort_keys=True)
+
+
+# {"責務":{"tool_judgment_check":"judgment_check の道具。Task と Runtime の組が矛盾しないかを確かめる"},
+#  "引数":{"args":"input・output・runtime の辞書"},"戻り値":"ok の文字列","エラー":"矛盾や不足は ValueError"}
+def tool_judgment_check(args):
+    task = {"input": args.get("input"), "output": args.get("output")}
+    runtime = args.get("runtime")
+    if not isinstance(runtime, str) or not runtime:
+        raise ValueError("runtime は空でない文字列にしてください")
+    judgment.check_task(task, runtime)
+    return "ok"
+
+
+# 許可された道具の一覧（名前 → 実行関数）。ここに無い名前は道具として呼ばない。
+TOOLS = {
+    "txt2img_request": tool_build_request,
+    "judgment_check": tool_judgment_check,
+}
+
+
+# {"責務":{"need_text":"目標や引数の文字列を検査して返す"},"引数":{"value":"入力","name":"項目名","limit":"最大字数"},"戻り値":"文字列","エラー":"空・長すぎる時は ValueError"}
+def need_text(value, name, limit):
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{name} は空でない文字列にしてください")
+    if len(value) > limit:
+        raise ValueError(f"{name} は {limit} 字以内にしてください")
+    return value
+
+
+# {"責務":{"parse_line":"モデルの出力から、最初の ACTION 行か FINAL 行を取り出す"},
+#  "引数":{"text":"モデルの出力"},"戻り値":{"kind":"action・final・none のいずれか","body":"行の中身（none の時は空）"},"エラー":"なし"}
+def parse_line(text):
+    for line in text.splitlines():
+        s = line.strip()
+        if s.startswith(ACTION_PREFIX):
+            return {"kind": "action", "body": s[len(ACTION_PREFIX):]}
+        if s.startswith(FINAL_PREFIX):
+            return {"kind": "final", "body": s[len(FINAL_PREFIX):]}
+    return {"kind": "none", "body": ""}
+
+
+# {"責務":{"call_tool":"ACTION の本文を読み、許可された道具を呼んで観察の文字列を返す。失敗は ERROR の観察にする"},
+#  "引数":{"body":"ACTION の後ろの JSON 文字列"},"戻り値":{"observation":"観察の文字列（500 字まで）","ok":"成功したか"},"エラー":"なし（失敗は観察として返す）"}
+def call_tool(body):
+    try:
+        action = json.loads(body)
+    except json.JSONDecodeError:
+        return {"observation": "ERROR: ACTION は JSON のオブジェクトで書いてください", "ok": False}
+    if not isinstance(action, dict) or not isinstance(action.get("tool"), str):
+        return {"observation": "ERROR: ACTION に tool（文字列）が必要です", "ok": False}
+    name = action["tool"]
+    args = action.get("args", {})
+    if not isinstance(args, dict):
+        return {"observation": "ERROR: args は辞書で書いてください", "ok": False}
+    fn = TOOLS.get(name)
+    if fn is None:
+        return {"observation": f"ERROR: 許可されていない道具です: {name}", "ok": False}
+    try:
+        out = str(fn(args))
+    except ValueError as e:
+        return {"observation": f"ERROR: {e}", "ok": False}
+    return {"observation": out[:OBSERVATION_LIMIT], "ok": True}
+
+
+# {"責務":{"run_flow":"目標を入れ、モデルの行動と道具の観察を上限まで繰り返す（Flow）"},
+#  "処理":["モデルに目標と transcript を渡す","行動が無ければ注意の観察を追記する","ACTION は道具を呼んで観察を追記する","FINAL で答えを返す","上限に達したら max_steps で返す"],
+#  "引数":{"goal":"目標","generate":"文字列を受け取り文字列を返す関数（Model）","max_steps":"1〜8 の整数"},
+#  "戻り値":{"status":"final か max_steps","answer":"答えか null","steps":"各ステップの記録の一覧"},
+#  "エラー":"目標・上限が不正なら ValueError"}
+def run_flow(goal, generate, max_steps=DEFAULT_MAX_STEPS):
+    goal = need_text(goal, "goal", MAX_GOAL)
+    if not isinstance(max_steps, int) or isinstance(max_steps, bool) or not (1 <= max_steps <= MAX_STEPS_LIMIT):
+        raise ValueError(f"max_steps は 1 から {MAX_STEPS_LIMIT} の整数にしてください")
+    transcript = [f"GOAL: {goal}"]
+    steps = []
+    for _ in range(max_steps):
+        out = generate("\n".join(transcript) + "\n")
+        line = parse_line(out)
+        if line["kind"] == "final":
+            steps.append({"kind": "final", "action": None, "observation": None})
+            return {"status": "final", "answer": line["body"].strip(), "steps": steps}
+        if line["kind"] == "none":
+            obs = "NOTE: 行動が無いので、ACTION か FINAL で答えてください"
+            steps.append({"kind": "none", "action": None, "observation": obs})
+            transcript.append(obs)
+            continue
+        result = call_tool(line["body"])
+        steps.append({"kind": "action", "action": line["body"], "observation": result["observation"]})
+        transcript.append(f"{ACTION_PREFIX}{line['body']}")
+        transcript.append(f"OBSERVATION: {result['observation']}")
+    return {"status": "max_steps", "answer": None, "steps": steps}
+
+
+# {"責務":{"agent_run":"N-gram の成果物を Model にして、目標を Flow で実行する（op: agent_run）"},
+#  "引数":{"req":"goal・model_dir・max_steps・max_new_tokens・seed"},"戻り値":{"result":"run_flow の結果"},
+#  "エラー":"不正な入力は ValueError（INVALID_INPUT）","副作用":{"ファイル":"なし"}}
+def agent_run(req):
+    goal = req.get("goal")
+    max_steps = req.get("max_steps", DEFAULT_MAX_STEPS)
+    max_new = req.get("max_new_tokens", 64)
+    seed = req.get("seed", 0)
+    if not isinstance(max_new, int) or isinstance(max_new, bool) or not (1 <= max_new <= MAX_NEW_LIMIT):
+        raise ValueError(f"max_new_tokens は 1 から {MAX_NEW_LIMIT} の整数にしてください")
+    model_dir = req.get("model_dir")
+    if not isinstance(model_dir, str) or not model_dir:
+        raise ValueError("model_dir は空でない文字列にしてください")
+
+    def generate(prompt):
+        # 同じ成果物と seed で、同じ入力には同じ出力を返す（再現性）
+        res = ngram.ngram_generate({"model_dir": model_dir, "prompt": prompt,
+                                    "max_new_tokens": max_new, "seed": seed})
+        return res["text"]
+
+    return run_flow(goal, generate, max_steps)
+

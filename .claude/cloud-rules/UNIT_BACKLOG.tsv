@@ -8,3 +8,4 @@ U95	6	1500	アプリ純正の言語モデルランタイム（設計書を作り
 U96	7	1500	マルチモーダルの入出力（img2txt・txt2img）: 設計書を作り、Task と Capability・入力の種類を拡張する	docs/design/multimodal-tasks.md
 U97	8	800	判断（Decision / Judgment）Task の学習経路（分類の Recipe を Task へ結ぶ）	docs/design/model-tasks.md
 U98	9	300	判断 Task: ラベル付きデータでの評価（task の検査を通した正解率）	docs/design/multimodal-tasks.md
+U99	10	800	エージェントの実行器（Model + Tools + Flow）: 許可された道具・行動の書式・上限つきの手順を op（agent_run）で実行する	docs/design/agent-runner.md

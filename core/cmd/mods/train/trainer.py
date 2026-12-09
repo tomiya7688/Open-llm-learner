@@ -12,6 +12,7 @@ import random
 import re
 
 import crf
+import agent
 import txt2img
 import hybrid
 import linear_text
@@ -1598,6 +1599,7 @@ OPS = {
     "img2txt_evaluate": img2txt_evaluate_op,
     "img2txt_generate": img2txt_generate_op,
     "txt2img_request": txt2img_request,
+    "agent_run": agent.agent_run,
     "runtime_contract": runtime_contract_op,
     "ngram_train": ngram.ngram_train,
     "ngram_generate": ngram.ngram_generate,

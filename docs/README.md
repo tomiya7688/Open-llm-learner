@@ -35,6 +35,7 @@
 | [Strata連携Runtime MOD（導入機）](design/strata-runtime-adapter.md) | Strataへ接続する導入機の範囲・権限・試験 |
 | [アプリ純正の言語モデルRuntime](design/runtime-native.md) | アプリだけで学習済みモデルを読み込み生成・評価する純正Runtime |
 | [マルチモーダル入出力](design/multimodal-tasks.md) | 画像から文章・文章から画像・判断モデルの入出力の範囲と段階 |
+| [エージェントの実行器](design/agent-runner.md) | Model + Tools + Flow の手順を、許可された道具と上限つきで実行する最小の器 |
 | [容量軽量化の手法と投入段階](design/footprint-reduction-methods.md) | 学習・配布・実行で使う軽量化手法と投入段階 |
 | [クラウドの PR ゲート（開発手順）](cloud-review-gate.md) | PR を作る前の検査・レビュー証跡・CodeRabbit 確認・マージの手順 |
 
