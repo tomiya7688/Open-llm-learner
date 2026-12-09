@@ -260,3 +260,14 @@ Examples:
 - deterministic parser.
 
 These may be recommended by Model Builder and participate as normal Capability providers in Flow.
+
+## 言語モデルの id（照合用）
+
+学習MOD（`first-language-model-training.md`）が公式カタログと照合する言語モデルの id と版を、次のとおり定める。カタログの節の見出しに対応する。
+
+| カタログの節 | Recipe の id | 版 | 構造（arch） |
+| --- | --- | --- | --- |
+| 6. Small Decoder Generator（Decoder-only Transformer） | `small-decoder-generator` | 1 | `transformer` |
+| 16. RNN / GRU / LSTM | `rnn-gru-lstm` | 1 | `lstm` |
+
+カタログの id で arch が食い違う学習は入力の誤りとする。他の id は照合せず、成果物に版を残さない。

@@ -115,6 +115,7 @@
 | 学習の記録（device・時間） | `TestTrainLogRecordsTiming` |
 | 長い prompt と境界値 | `TestLargePromptIsAccepted`・`TestWrongTypeIsInvalidInput` |
 | バイトペア符号化（0 はバイト語彙・統合で語彙が増える・生成の往復・評価の単位・再開の拒否・作れない数の拒否） | `TestBPEZeroMergesIsByteVocab`・`TestBPEMergesAddVocab`・`TestBPEGenerateKeepsPrompt`・`TestBPEEvaluateCountsTokens`・`TestBPEResumeRejectsOtherMerges`・`TestBPEImpossibleMergesIsInvalid`・`TestBPEMissingTokenizerIsInvalid`・`TestBPETokenizerCountMustMatch`・`TestBPEBrokenTokenizerFormatIsInvalid`・`TestBPELongPromptIsAccepted`・`test_bpe.py` |
+| 公式カタログの照合（版の記録・arch の食い違いの拒否・未知の id） | `TestCatalogRecipeVersionIsRecorded`・`TestCatalogRecipeWithOtherArchIsInvalid`・`TestUncatalogedRecipeIsNotMatched`・`test_recipe_catalog.py` |
 
 ## 学習手法の境界（method）
 
@@ -146,6 +147,6 @@
 
 - GPU での動作は、この環境（GPU なし）では確かめていない。`tools/setup_train_env.sh` が GPU の有無で版を選ぶ。
 - 既定の語彙はバイトのため、系列は文字より長くなる。`vocab_merges` で BPE 語彙を選べるが、規則の学習は貪欲法で小さなデータ向けである。
-- Model Recipe との接続は最小限にとどめた。学習の入力に `recipe`（`id` と `settings`）を渡すと、`settings` の値を既定として使い、要求に書いた値が優先する。`settings` の未知のキーと、`id` の無い形は INVALID_INPUT になる。公式カタログとの照合と、成果物への Recipe の記録は後の単位。
-  成果物（`config.json`・`train_log.json`）には使った Recipe の `recipe_id` を残す。利用者が直接の要求で `recipe_id` を書いても記録は変わらない。公式カタログ（`official-recipe-catalog.md`）との照合は、カタログに言語モデルの id と版が無いため、まだ行っていない。
+- Model Recipe との接続は最小限にとどめた。学習の入力に `recipe`（`id` と `settings`）を渡すと、`settings` の値を既定として使い、要求に書いた値が優先する。`settings` の未知のキーと、`id` の無い形は INVALID_INPUT になる。公式カタログとの照合は、言語モデルの id を次のとおり定めて行う（`official-recipe-catalog.md` の「言語モデルの id」）: `small-decoder-generator`（版 1・transformer）と `rnn-gru-lstm`（版 1・lstm）。カタログの id で arch が食い違えば INVALID_INPUT。カタログに無い id は照合せず、版は null になる。
+  成果物（`config.json`・`train_log.json`）には使った Recipe の `recipe_id` を残す。利用者が直接の要求で `recipe_id` を書いても記録は変わらない。公式カタログ（`official-recipe-catalog.md`）との照合は、`catalog_match` で行い、成果物の `recipe_catalog`（id と版）に残す。
 - Dataset Contract の全体（Mapping・Preflight・Split）は Dataset MOD の単位であり、ここでは学習の入り口の検査だけを行う。

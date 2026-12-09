@@ -85,6 +85,27 @@ def need_str(req, key):
     return value
 
 
+# {"責務":{"CATALOG":"公式カタログの言語モデルの id と版と arch（照合の表）"},
+#  "処理":["small-decoder-generator（カタログ 6・Decoder-only Transformer）は transformer と照合する","rnn-gru-lstm（カタログ 16・RNN/GRU/LSTM）は lstm と照合する"]}
+CATALOG = {
+    "small-decoder-generator": {"version": 1, "arch": "transformer"},
+    "rnn-gru-lstm": {"version": 1, "arch": "lstm"},
+}
+
+
+# {"責務":{"catalog_match":"Recipe の id が公式カタログの言語モデルなら、その版を返す（arch が違えば入力の誤り）"},
+#  "処理":["カタログに無い id は照合しない（None を返す）","カタログの id なら、arch が一致するか確かめる","一致したら id と版を返す"],
+#  "引数":{"recipe_id":"Recipe の id（無ければ None）","arch":"最終的な構造（transformer か lstm）"},"戻り値":{"match":"id と版の辞書、または None"},
+#  "エラー":"カタログの id と arch が食い違う時は INVALID_INPUT"}
+def catalog_match(recipe_id, arch):
+    entry = CATALOG.get(recipe_id)
+    if entry is None:
+        return None
+    if entry["arch"] != arch:
+        fail(f"Recipe {recipe_id} は arch が {entry['arch']} の言語モデルです（今の arch は {arch}）")
+    return {"id": recipe_id, "version": entry["version"]}
+
+
 # {"責務":{"merge_recipe":"Model Recipe の設定（settings）を、要求の値より下の既定として合わせる"},
 #  "処理":["recipe が無ければ要求をそのまま返す","recipe は id（空でない文字列）と settings（辞書）を持つことを確かめる","settings の未知のキーは入力の誤りにする","要求に書いた値が recipe の値より優先する"],
 #  "引数":{"req":"入力（辞書）"},"戻り値":{"merged":"合わせた入力（辞書）"},"エラー":{"InputError":"recipe の形が違う時・未知のキーがある時"}}
@@ -515,6 +536,7 @@ def load_initial_weights(model, model_dir, cfg, device):
 def train(req):
     started = time.monotonic()
     cfg = settings(req)
+    catalog = catalog_match(cfg.get("recipe_id"), cfg["arch"])  # 公式カタログの言語モデルなら、版を成果物に残す
     contract = check_contract(req)
     dataset, out_dir = need_str(req, "dataset"), need_str(req, "out_dir")
     torch.manual_seed(cfg["seed"])
@@ -594,7 +616,8 @@ def train(req):
         json.dump({"format": "open-llm-learner.tokenizer", "format_version": 1,
                    "type": "bpe" if merges else "byte", "merges": merges}, f, ensure_ascii=False, indent=2)
     meta = {"format": "open-llm-learner.language-model", "format_version": "1",
-            "tokenizer": "bpe" if merges else "byte", "vocab_size": VOCAB + len(merges), **cfg}
+            "tokenizer": "bpe" if merges else "byte", "vocab_size": VOCAB + len(merges), **cfg,
+            "recipe_catalog": catalog}
     if contract is not None:
         meta["dataset_contract"] = contract
     with open(os.path.join(out_dir, "config.json"), "w", encoding="utf-8") as f:
@@ -605,7 +628,7 @@ def train(req):
            "steps_per_second": round(cfg["steps"] / seconds, 3) if seconds > 0 else None,
            "train_bytes": len(raw_train), "valid_bytes": len(raw_valid), "train_tokens": len(train_tokens),
            "parameters": n_params,
-           "recipe_id": cfg.get("recipe_id")}
+           "recipe_id": cfg.get("recipe_id"), "recipe_catalog": catalog}
     with open(os.path.join(out_dir, "train_log.json"), "w", encoding="utf-8") as f:
         json.dump(log, f, ensure_ascii=False, indent=2)
     write_model_card(out_dir, meta, log)
