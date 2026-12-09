@@ -8,6 +8,7 @@ import json
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import ngram
+import stopping
 import serve_common
 
 LOOPBACK = {"127.0.0.1"}
@@ -30,7 +31,8 @@ def parse_request(req):
     seed = req.get("seed", 0)
     if not isinstance(seed, int) or isinstance(seed, bool):
         raise ValueError("seed は整数で指定してください")
-    return {"model_dir": model_dir, "prompt": prompt, "max_new": n, "seed": seed}
+    stop = stopping.check_stops(req.get("stop"))
+    return {"model_dir": model_dir, "prompt": prompt, "max_new": n, "seed": seed, "stop": stop}
 
 
 # {"責務":{"make_handler":"成果物を一つ読み、POST /generate を扱うハンドラの型を作る"},
@@ -67,13 +69,25 @@ def make_handler(model_dir):
             self.send_header("Connection", "close")
             self.end_headers()
             count = 0
-            for i, b in enumerate(ngram.generate_iter(table, prompt, order, k, req["max_new"], req["seed"])):
-                # 字は UTF-8 のバイトなので、途中の字を正しく作れるよう値はバイトのまま返す
-                line = {"i": i, "byte": b}
-                self.wfile.write((json.dumps(line) + "\n").encode("utf-8"))
-                self.wfile.flush()
-                count += 1
-            self.wfile.write((json.dumps({"done": True, "tokens": count}) + "\n").encode("utf-8"))
+            # 停止の文字列は UTF-8 のバイトの並びとして探す（1 バイトを 1 文字に写す latin-1 で照合する）
+            stopper = stopping.StreamStopper([x.encode("utf-8").decode("latin-1") for x in req["stop"]])
+
+            def write_bytes(text):
+                nonlocal count
+                for ch in text:
+                    # 字は UTF-8 のバイトなので、途中の字を正しく作れるよう値はバイトのまま返す
+                    line = {"i": count, "byte": ord(ch)}
+                    self.wfile.write((json.dumps(line) + "\n").encode("utf-8"))
+                    self.wfile.flush()
+                    count += 1
+
+            for b in ngram.generate_iter(table, prompt, order, k, req["max_new"], req["seed"]):
+                write_bytes(stopper.feed(chr(b)))
+                if stopper.done:
+                    break
+            write_bytes(stopper.finish())
+            self.wfile.write((json.dumps({"done": True, "tokens": count, "stopped": stopper.done})
+                              + "\n").encode("utf-8"))
 
         # {"責務":{"_error":"誤りの JSON を返す"},"引数":{"status":"HTTP の状態","message":"理由"},"戻り値":"なし","副作用":{"通信":"応答を書く"}}
         def _error(self, status, message):

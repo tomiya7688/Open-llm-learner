@@ -13,6 +13,7 @@ import re
 
 import crf
 import rule_recipe
+import stopping
 import bm25
 import ranker
 import agent
@@ -960,10 +961,13 @@ def load_model(model_dir, device):
 # {"責務":{"generate":"成果物の言語モデルで、与えた文の続きを作る"},
 #  "引数":{"req":"入力（model_dir・prompt・max_new_tokens・temperature・seed・device）"},"戻り値":{"result":"続きの文（生成した部分と全体）"}}
 def generate(req):
+    stops = stopping.check_stops(req.get("stop"))
     ids, merges, prompt_len, max_new = _generate_core(req)
-    return {"text": decode_bpe(ids, merges).decode("utf-8", errors="replace"),
-            "continuation": decode_bpe(ids[prompt_len:], merges).decode("utf-8", errors="replace"),
-            "new_tokens": max_new}
+    cont = decode_bpe(ids[prompt_len:], merges).decode("utf-8", errors="replace")
+    cut = stopping.cut_at_stop(cont, stops)  # 停止の文字列の手前までを続きとして返す
+    head = decode_bpe(ids[:prompt_len], merges).decode("utf-8", errors="replace")
+    return {"text": head + cut["text"], "continuation": cut["text"],
+            "new_tokens": max_new, "stopped": cut["stopped"]}
 
 
 # {"責務":{"_generate_core":"generate と stream の共通の準備。入力を検査し、モデルを読み、履歴を作って生成を行う"},
@@ -1296,25 +1300,35 @@ def runtime_generate_stream(req):
     verify_manifest(need_str(req, "model_dir"))
     dec = codecs.getincrementaldecoder("utf-8")(errors="replace")
     chunks, prev = [], [b""]
+    stopper = stopping.StreamStopper(stopping.check_stops(req.get("stop")))
+    count = [0]
 
     def on_token(ids, prompt_len, merges):
-        # 選んだ一つごとに、増えた文字列を EVENT として送る（Core へ逐次届く）
+        # 選んだ一つごとに、増えた文字列を EVENT として送る（Core へ逐次届く）。停止の文字列が出たら生成を止める
         cont = ids[prompt_len:]
+        count[0] = len(cont)
         cur = decode_bpe(cont, merges)
-        text = dec.decode(cur[len(prev[0]):])
+        text = stopper.feed(dec.decode(cur[len(prev[0]):]))
         prev[0] = cur
         if text:
             chunk = {"index": len(cont), "text": text}
             chunks.append(chunk)
             emit("token", chunk)
+        if stopper.done:
+            raise stopping.StopGeneration()
 
-    ids, merges, prompt_len, max_new = _generate_core(req, on_token=on_token)
-    tail = dec.decode(b"", final=True)
+    try:
+        ids, merges, prompt_len, max_new = _generate_core(req, on_token=on_token)
+        tail = stopper.finish() + dec.decode(b"", final=True)
+    except stopping.StopGeneration:
+        tail = ""
+        max_new = count[0]
     if tail:
-        chunk = {"index": len(ids) - prompt_len, "text": tail}
+        chunk = {"index": count[0], "text": tail}
         chunks.append(chunk)
         emit("token", chunk)
-    return {"chunks": chunks, "text": "".join(c["text"] for c in chunks), "new_tokens": max_new}
+    return {"chunks": chunks, "text": "".join(c["text"] for c in chunks), "new_tokens": max_new,
+            "stopped": stopper.done}
 
 
 # {"責務":{"runtime_evaluate":"純正 Runtime の評価: 読込み前に成果物を照合してから evaluate と同じ規則で評価する"},

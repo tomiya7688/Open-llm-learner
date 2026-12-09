@@ -118,5 +118,5 @@ Status: **draft**
 - 決めたこと: 生成の終わりは `max_new_tokens` で決まります。加えて、利用者が `stop`（停止の文字列の一覧）を渡せます。出力に停止の文字列が現れたら、その手前までを返して止めます。
 - 理由: 成果物（バイト単位の言語モデル）には終端の記号が無いため、標準の終端を作らず、利用者の指定で止める形にします。サンプリングの規則は変えないので、同じ seed の結果は停止の有無で前半が一致します。
 - 上限: 停止の文字列は 8 件まで、各 32 文字以内、空の文字列は不可です。
-- 対応: `ngram_generate`（応答に `stopped` を返す）と、神経の配信（`POST /generate` の要求に `stop`。最後の行に `stopped` を返し、停止で生成を途中で止める）です。
+- 対応: `ngram_generate`・`generate`・`runtime_generate_stream`（応答に `stopped` を返し、`generate` と `runtime_generate_stream` は停止で生成を途中で止める）と、n-gram の配信（`POST /generate` の要求に `stop`。バイトの並びとして照合し、完了の行に `stopped` を返す）と、神経の配信（同じく `stop` と `stopped`）です。
 - 実装: `stopping.py`（`check_stops`・`cut_at_stop`・`StreamStopper`）。試験は `test_stopping.py`（部品・字の流れ・n-gram・GRU の配信）。

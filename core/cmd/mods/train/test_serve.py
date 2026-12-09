@@ -44,7 +44,7 @@ class TestServe(unittest.TestCase):
         lines = [json.loads(x) for x in self.post(body).read().decode("utf-8").splitlines()]
         got = [x["byte"] for x in lines if "byte" in x]
         self.assertEqual([x["i"] for x in lines if "byte" in x], list(range(6)))
-        self.assertEqual(lines[-1], {"done": True, "tokens": 6})
+        self.assertEqual(lines[-1], {"done": True, "tokens": 6, "stopped": False})
         table, order, k = ngram.ngram_load(self.model)
         self.assertEqual(got, ngram.generate(table, b"ab", order, k, 6, 4))
 

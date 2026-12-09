@@ -103,5 +103,63 @@ class ServeNeuralStopTest(unittest.TestCase):
                 srv.server_close()
 
 
+class NeuralOpsStopTest(unittest.TestCase):
+    # {"責務":{"NeuralOpsStopTest":"一括の生成（generate）と純正 Runtime の逐次生成（runtime_generate_stream）で、停止の文字列が続きに出ないことを確かめる"}}
+
+    def test_generate_and_stream_cut_at_stop(self):
+        import trainer
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            corpus = root / "corpus.txt"
+            corpus.write_text("the quick brown fox jumps over the lazy dog. " * 40, encoding="utf-8")
+            model_dir = root / "gru"
+            trainer.train({"dataset": str(corpus), "out_dir": str(model_dir), "arch": "gru",
+                           "d_model": 16, "n_layer": 1, "context": 16, "batch_size": 4,
+                           "steps": 2, "device": "cpu"})
+            trainer.export_manifest({"model_dir": str(model_dir), "out_path": str(model_dir / "manifest.json")})
+            base = {"model_dir": str(model_dir), "prompt": "the ", "max_new_tokens": 12,
+                    "temperature": 0.0, "seed": 1, "device": "cpu"}
+            full = trainer.generate(base)["continuation"]
+            stop_char = full[4]
+            want = full[:full.index(stop_char)]
+            once = trainer.generate(dict(base, stop=[stop_char]))
+            self.assertEqual(once["continuation"], want)
+            self.assertTrue(once["stopped"])
+            streamed = trainer.runtime_generate_stream(dict(base, stop=[stop_char]))
+            self.assertEqual(streamed["text"], want)
+            self.assertTrue(streamed["stopped"])
+            plain = trainer.runtime_generate_stream(base)
+            self.assertFalse(plain["stopped"])
+            self.assertEqual(plain["text"], full)
+
+
+class NgramServeStopTest(unittest.TestCase):
+    # {"責務":{"NgramServeStopTest":"n-gram の配信（バイト単位）で、停止の文字列の手前までを返し、done に stopped を付けることを確かめる"}}
+
+    def test_byte_stream_stops_before_the_stop_string(self):
+        import serve
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = root / "data.txt"
+            data.write_text("xab xab xab xab " * 20, encoding="utf-8")
+            out = root / "m"
+            ngram.ngram_train({"dataset": str(data), "out_dir": str(out), "order": 3})
+            srv = serve.start(str(out), "127.0.0.1", 0)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            try:
+                url = f"http://127.0.0.1:{srv.server_address[1]}/generate"
+                body = {"model_dir": str(out), "prompt": "xa", "max_new_tokens": 40, "seed": 0, "stop": ["x"]}
+                req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"),
+                                             headers={"Content-Type": "application/json"}, method="POST")
+                with urllib.request.urlopen(req, timeout=60) as resp:
+                    lines = [json.loads(x) for x in resp.read().decode("utf-8").splitlines()]
+                self.assertTrue(lines[-1]["stopped"])
+                got = bytes(x["byte"] for x in lines if "byte" in x).decode("utf-8")
+                self.assertEqual(got, "b ")
+            finally:
+                srv.shutdown()
+                srv.server_close()
+
+
 if __name__ == "__main__":
     unittest.main()
