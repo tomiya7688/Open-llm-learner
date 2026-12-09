@@ -15,6 +15,7 @@ import crf
 import agent
 import preflight
 import image_preflight
+import split_check
 import txt2img
 import hybrid
 import linear_text
@@ -1632,6 +1633,7 @@ OPS = {
     "agent_run": agent.agent_run,
     "preflight": preflight_op,
     "image_preflight": image_preflight.image_preflight,
+    "split_check": split_check.split_check,
     "runtime_contract": runtime_contract_op,
     "ngram_train": ngram.ngram_train,
     "ngram_generate": ngram.ngram_generate,
