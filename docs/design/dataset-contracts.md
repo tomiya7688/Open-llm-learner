@@ -102,3 +102,12 @@ Contract IDとVersionを持ちます。
 Dataset自体のDigest/Versionとは別です。
 
 Task/Recipe側は対応Contract Versionを宣言できます。
+
+## 8. 実装状況（学習MOD の Preflight）
+
+- 実装済み: ラベル付きの行（`ラベル<TAB>文`）の Preflight（op: `preflight`）。`preflight.py` が次を検査する。
+  - 阻害する誤り（`ok` を false にする）: タブの無い行、空の正解（ラベル）、空の文、1 字の上限（2000 字）を超える文。
+  - 警告（`ok` は変えない）: 同じ行の重複、件数が 2 件未満のラベル、評価データ（`reference`）の文が学習の文と一致する数（漏えい）。
+- 報告の項目: `ok`・`rows`・`labels`（ラベルごとの件数）・`errors`・`warnings`・`duplicates`・`leaked`（reference 無しは null）。誤りと警告は最大 20 件まで返す。
+- 試験: `test_preflight.py` の 5 件と Go の `TestPreflightOverGo`。
+- 未実装: 系列の token 長、Target の JSON 検査（構造化 Target）、画像・複数列の Contract。Dataset MOD の範囲で行う。

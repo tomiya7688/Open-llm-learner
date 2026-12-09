@@ -82,6 +82,7 @@ run_item "画像分類の判断の試験" python3 core/cmd/mods/train/test_image
 run_item "手順の実行器の試験" python3 core/cmd/mods/train/test_pipeline.py
 run_item "txt2img の要求の試験" python3 core/cmd/mods/train/test_txt2img.py
 run_item "エージェントの実行器の試験" python3 core/cmd/mods/train/test_agent.py
+run_item "Dataset の事前検査の試験" python3 core/cmd/mods/train/test_preflight.py
 run_item "Runtime 契約の宣言の試験" python3 core/cmd/mods/train/test_contract.py
 run_item "公式カタログの照合の試験" python3 core/cmd/mods/train/test_recipe_catalog.py
 run_item "設計書の試験名の検査の試験" python3 tools/cloud/test_check_design_tests.py

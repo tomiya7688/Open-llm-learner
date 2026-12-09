@@ -9,3 +9,4 @@ U96	7	1500	マルチモーダルの入出力（img2txt・txt2img）: 設計書�
 U97	8	800	判断（Decision / Judgment）Task の学習経路（分類の Recipe を Task へ結ぶ）	docs/design/model-tasks.md
 U98	9	300	判断 Task: ラベル付きデータでの評価（task の検査を通した正解率）	docs/design/multimodal-tasks.md
 U99	10	800	エージェントの実行器（Model + Tools + Flow）: 許可された道具・行動の書式・上限つきの手順を op（agent_run）で実行する	docs/design/agent-runner.md
+U100	11	600	Dataset Contract の Preflight（ラベル付きの行の形式・空の正解と文・重複・少ないラベル・評価との重なり）を op（preflight）で実行する	docs/design/dataset-contracts.md
