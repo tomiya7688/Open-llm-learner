@@ -26,6 +26,8 @@ DECLARATIONS = {
                        "cancellation": False, "determinism": {"seed": True, "greedy": True}},
     "hybrid-label": {"input": ["text"], "output": ["label"], "streaming": False, "batching": False,
                      "cancellation": False, "determinism": {"seed": True, "greedy": True}},
+    "ssm-label": {"input": ["text"], "output": ["label"], "streaming": False, "batching": False,
+                  "cancellation": False, "determinism": {"seed": True, "greedy": True}},
 }
 
 

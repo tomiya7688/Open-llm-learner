@@ -260,7 +260,7 @@ CompositionではStep全体を曖昧に渡さず、どのoutput portをどのinp
 
 - 実装済み: 判断 Task（text→label）は `judgment_train` で線形分類の Recipe を学習し、成果物に `task.json`（形式 `open-llm-learner.judgment-task` 版 1、input・output・runtime）を残します。
 - `judgment_predict` と `judgment_evaluate` は、`task.json` があれば結びつきを確かめます。形式違い・別の Task への書き換えは INVALID_INPUT で拒否します。`task.json` の無い従来の成果物は、従来どおり通します。
-- 限界: 判断 Task の学習は線形分類（linear-text）・N-gram（ngram-label）・Text CNN（text-cnn-label）・Hybrid（hybrid-label）です。画像入力の判断や、SSM への結びつきは未対応です。試験は `test_judgment.py` の `JudgmentTrainTest` です。
+- 限界: 判断 Task の学習は線形分類（linear-text）・N-gram（ngram-label）・Text CNN（text-cnn-label）・Hybrid（hybrid-label）・SSM（ssm-label）です。画像入力の判断は未対応です。試験は `test_judgment.py` の `JudgmentTrainTest` です。
 - 判断の詳細: `judgment_report` は、ラベル別の適合率・再現率・F1・混同行列を返します（同じ `task.json` の検査を通します）。試験は `JudgmentReportTest` です。
 
 ### N-gram による判断（U189・実装済み）
@@ -289,3 +289,13 @@ CompositionではStep全体を曖昧に渡さず、どのoutput portをどのinp
 - 結びつき: 予測と評価の前に、`task.json` が必ず有ることを確かめます。結びつきの無い Hybrid の成果物や、別のランタイムの成果物は拒否します。
 - 限界: 学習データのラベルは 2 種類以上にします。確率と正解率の決め方は `hybrid.py` と同じです。
 - 試験: `test_hybrid_label.py`（6 件。学習と結びつき、予測、評価、結びつきの無い成果物、別のランタイムの成果物、1 ラベルのデータ）と、Go の `hybrid_label_entry_test.go`。
+
+### SSM による判断（U192・実装済み）
+
+- 決めたこと: 判断 Task（text→label）を、ラベルごとの SSM（状態空間モデル）で行う Runtime `ssm-label` を置きます。学習はラベルごとに `ssm_train` を呼び、予測は各ラベルの SSM で文の負の対数尤度の和を比べて、最も小さいラベルを返します。確率はそのソフトマックスです。
+- 入出力: 学習は `dataset`（ラベル<TAB>文）・`out_dir`・`dim`・`epochs`・`lr`・`seed`。予測は `text`（2 文字以上）、評価は `dataset`（同じ形式）です。
+- 成果物: `ssm_label.json`（形式 `open-llm-learner.ssm-label` 版 1）、ラベルごとの SSM の成果物（`label_0`・`label_1` …）、`task.json`（runtime は `ssm-label`）。
+- 語彙に無い文字: 各ラベルの語彙に無い文字は、log(語彙の数+1) の固定の費用として数え、文脈からは外します。語彙の違うラベル同士でも比べられるようにするためです。
+- 結びつき: 予測と評価の前に、`task.json` が必ず有ることを確かめます。結びつきの無い SSM の成果物や、別のランタイムの成果物は拒否します。
+- 限界: 文は 2 文字以上にします。ラベルごとに別々の語彙を持つため、語彙に無い文字の費用は近似です。
+- 試験: `test_ssm_label.py`（8 件。学習と結びつき、予測、評価、語彙に無い文字、1 文字の文、結びつきの無い成果物、別のランタイムの成果物、1 ラベルのデータ）と、Go の `ssm_label_entry_test.go`。

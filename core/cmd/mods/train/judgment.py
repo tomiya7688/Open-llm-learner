@@ -22,6 +22,7 @@ RUNTIMES = {
     "ngram-label": {"input": {"text"}, "output": {"label"}},  # N-gram による判断（ngram_label.py）
     "text-cnn-label": {"input": {"text"}, "output": {"label"}},  # Text CNN による判断（text_cnn_label.py）
     "hybrid-label": {"input": {"text"}, "output": {"label"}},  # Hybrid による判断（hybrid_label.py）
+    "ssm-label": {"input": {"text"}, "output": {"label"}},  # SSM による判断（ssm_label.py）
 }
 
 

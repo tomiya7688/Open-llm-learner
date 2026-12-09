@@ -28,6 +28,7 @@ import split_check
 import txt2img
 import hybrid
 import hybrid_label
+import ssm_label
 import linear_text
 import judgment
 import evaltable
@@ -1673,6 +1674,9 @@ OPS = {
     "hybrid_label_train": hybrid_label.hybrid_label_train,
     "hybrid_label_predict": hybrid_label.hybrid_label_predict,
     "hybrid_label_evaluate": hybrid_label.hybrid_label_evaluate,
+    "ssm_label_train": ssm_label.ssm_label_train,
+    "ssm_label_predict": ssm_label.ssm_label_predict,
+    "ssm_label_evaluate": ssm_label.ssm_label_evaluate,
     "image_label_predict": image_label_op(image_label.image_label_predict),
     "image_label_evaluate": image_label_op(image_label.image_label_evaluate),
     "image_label_report": image_label_op(image_label.image_label_report),

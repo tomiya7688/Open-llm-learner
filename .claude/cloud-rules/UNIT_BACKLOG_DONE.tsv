@@ -69,3 +69,4 @@ U187	47	120	実際の事前学習済み ViT で vit_features を動かし、結�
 U188	48	150	画像分類（image_label）に ViT の特徴（encoder=vit）を使えるようにする	docs/design/multimodal-tasks.md
 U189	49	300	判断 Task を N-gram（ラベルごとの言語モデル）に結びつける（ngram-label・学習・予測・評価・task.json の一般化）	docs/design/model-tasks.md
 U191	10	260	判断 Task を Hybrid（CNN→GRU）に結びつける。Text CNN 判断と同じ形（判断 Task の検査・task.json の必須化・別のランタイムの拒否）で、Runtime hybrid-label を足す。試験と Go の入口を含む	docs/design/model-tasks.md
+U192	11	300	判断 Task を SSM（ラベルごとの状態空間モデル）に結びつける。学習はラベルごとに ssm_train を呼び、文の負の対数尤度の和で振り分ける。Runtime ssm-label を足し、語彙に無い文字は拒否する。試験と Go の入口を含む	docs/design/model-tasks.md
