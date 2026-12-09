@@ -6,3 +6,7 @@ U244	54	300	txt2img の学習データをフォルダに対応させる（画像
 U246	56	250	エージェント実行器の試験を拡充する（上限到達・不正な行動書式・道具の失敗）	docs/design/agent-runner.md
 U247	57	500	GGUF 書き出しの llama.cpp 照合を GRU・LSTM にも広げる	docs/design/gguf-quantization-distribution.md
 U248	58	300	BPE 符号化の計測を広げ、既存の試験を拡充する	docs/design/first-language-model-training.md
+U254	71	150	評価表の不正行の拒否を拡充する（空の行・列の不足・未知のラベルの試験）	docs/design/dataset-pipeline.md
+U255	72	150	量子化の境界の試験を拡充する（対応しない形式・同じフォルダへの書き出しの拒否）	docs/design/gguf-quantization-distribution.md
+U256	73	200	プリセットと学習規則の組み合わせの試験を拡充する（境界の設定値を含む全組み合わせの検査）	docs/design/first-language-model-training.md
+U257	74	150	配信の起動口（serve_main）の不正な種類・ポートの拒否を試験で確かめる	docs/design/runtime-native.md
