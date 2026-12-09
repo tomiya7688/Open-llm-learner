@@ -46,6 +46,24 @@ class ContractColumnsTest(unittest.TestCase):
             self.assertTrue(any("1 行目" in e and "rating" in e for e in r["errors"]))
             self.assertTrue(any("2 行目" in e and "number" in e for e in r["errors"]))
 
+    def test_image_column_is_checked_like_image_preflight(self):
+        # image 型の列は、矩形・4 の倍数・0〜255 の画素のときだけ通る
+        contract = {"inputs": {"image": {"type": "image"}}, "targets": {"label": {"type": "string"}}}
+        good = [[0] * 4 for _ in range(4)]
+        odd = [[0] * 3 for _ in range(3)]
+        bad_value = [[300] * 4 for _ in range(4)]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._write(tmp, [
+                json.dumps({"image": good, "label": "a"}),
+                json.dumps({"image": odd, "label": "b"}),
+                json.dumps({"image": bad_value, "label": "c"}),
+            ])
+            r = contract_columns.contract_check({"dataset": path, "contract": contract})
+            self.assertEqual(r["valid"], 1)
+            self.assertFalse(r["ok"])
+            self.assertTrue(any("2 行目" in e and "image" in e for e in r["errors"]))
+            self.assertTrue(any("3 行目" in e and "image" in e for e in r["errors"]))
+
     def test_invalid_contract_is_refused(self):
         # 列が無い・型名が未知の Contract は ValueError
         with tempfile.TemporaryDirectory() as tmp:

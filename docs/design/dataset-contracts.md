@@ -117,4 +117,5 @@ Task/Recipe側は対応Contract Versionを宣言できます。
 - 分割（Split、§5）: `split_check`（`split_check.py`）が train・validation（省略可）・test の件数と、分割どうしの重なりを数える。train と test、validation と test、train と validation の重なりは阻害する誤りにする。試験は `test_split_check.py` の 4 件と Go の `TestSplitCheckOverGo`。
 - 構造化 Target: `target_json_check`（`target_json.py`）が JSONL の各行の `target` を検査する。`target` は JSON オブジェクト（文字列で包まれていれば読み直す）で、`required_keys` の欠けと `types`（string・number・boolean・array・object）の違いを、行番号つきで阻害する誤りにする。number は bool を含まない。試験は `test_target_json.py` の 6 件と Go の `TestTargetJsonOverGo`。
 - 複数列の Contract: `contract_check`（`contract_columns.py`）が JSONL の各行を、Contract の `inputs` と `targets` の列に照らす。列の欠けと型の違い（string・number・boolean・array・object。number は bool を含まない）を、行番号つきで阻害する誤りにする。Contract の形が不正なら INVALID_INPUT。試験は `test_contract_columns.py` の 5 件と Go の `TestContractCheckOverGo`。
-- 未実装: 画像付きデータの Contract（U111）。
+- 画像付きデータの Contract: 列の型 `image` を追加しました。画像は矩形・縦横が 4 の倍数・画素は 0〜255 の整数の時だけ通り、`image_preflight` と同じ規則で検査します（試験は `test_contract_columns.py` の 1 件を追加）。
+- 未実装: なし（Dataset Contract の列と型の検査は、この範囲で実装済み。Dataset MOD の全体は作業候補の外）。

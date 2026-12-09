@@ -4,8 +4,11 @@
 #  "引数":[],"戻り値":[],"副作用":{"ファイル":"なし（読むだけ）"}}
 import json
 
+import image_preflight
+
 MAX_ISSUES = 20
-TYPE_NAMES = {"string": str, "number": (int, float), "boolean": bool, "array": list, "object": dict}
+TYPE_NAMES = {"string": str, "number": (int, float), "boolean": bool, "array": list, "object": dict, "image": list}
+PATCH = 4  # 画像の縦横は 4 の倍数（img2txt の格子に合わせる）
 
 
 # {"責務":{"_type_ok":"値が Contract の型の名前に合うかを返す"},"引数":{"value":"調べる値","name":"型の名前"},"戻り値":"合えば True","エラー":"未知の型名は ValueError"}
@@ -14,6 +17,10 @@ def _type_ok(value, name):
         raise ValueError(f"未知の型名です: {name}")
     if name == "number" and isinstance(value, bool):
         return False
+    if name == "image":
+        # 画像は矩形・4 の倍数・0〜255 の整数（image_preflight と同じ規則）
+        shape = image_preflight.shape_of(value)
+        return shape is not None and shape[0] % PATCH == 0 and shape[1] % PATCH == 0 and image_preflight.values_ok(value)
     return isinstance(value, TYPE_NAMES[name])
 
 
