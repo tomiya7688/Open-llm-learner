@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import serve
 import serve_common
+import stopping
 
 LOOPBACK = {"127.0.0.1"}
 
@@ -64,26 +65,39 @@ def make_neural_handler(model_dir):
                 self.wfile.write((json.dumps(obj, ensure_ascii=False) + "\n").encode("utf-8"))
                 self.wfile.flush()
 
+            # 停止の文字列は、見出しを送る前に検査する（誤りは 400 で返す）
+            try:
+                stopper = stopping.StreamStopper(stopping.check_stops(body.get("stop")))
+            except ValueError as exc:
+                return self._error(400, str(exc))
+
             def on_token(ids, prompt_len, merges):
                 cont = ids[prompt_len:]
                 cur = trainer.decode_bpe(cont, merges)
                 text = dec.decode(cur[len(state["prev"]):])
                 state["prev"] = cur
-                if text:
-                    write_line({"i": state["count"], "text": text})
+                out = stopper.feed(text)
+                if out:
+                    write_line({"i": state["count"], "text": out})
                     state["count"] += 1
+                if stopper.done:
+                    # 停止の文字列を見つけたら、生成を止める
+                    raise stopping.StopGeneration()
 
             try:
                 trainer._generate_core(req, on_token=on_token)
+            except stopping.StopGeneration:
+                pass
             except ValueError as exc:
                 if not state["started"]:
                     return self._error(400, str(exc))
                 return write_line({"error": str(exc)})
-            tail = dec.decode(b"", final=True)
-            if tail:
-                write_line({"i": state["count"], "text": tail})
+            # 停止で終わった時は、残りの字と UTF-8 の端を返さない（停止の手前までが答え）
+            rest = stopper.finish() + ("" if stopper.done else dec.decode(b"", final=True))
+            if rest:
+                write_line({"i": state["count"], "text": rest})
                 state["count"] += 1
-            write_line({"done": True, "tokens": state["count"]})
+            write_line({"done": True, "tokens": state["count"], "stopped": stopper.done})
 
         # {"責務":{"_error":"誤りの JSON を返す"},"引数":{"status":"HTTP の状態","message":"理由"},"戻り値":"なし","副作用":{"通信":"応答を書く"}}
         def _error(self, status, message):

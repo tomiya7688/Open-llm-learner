@@ -5,6 +5,8 @@
 import math
 import random
 
+import stopping
+
 VOCAB = 256  # バイト語彙。BPE を使わない単純な基準線
 
 
@@ -210,8 +212,10 @@ def ngram_generate(req):
     seed = req.get("seed", 0)
     if not isinstance(seed, int) or isinstance(seed, bool):
         raise ValueError("seed は整数で指定してください")
+    stops = stopping.check_stops(req.get("stop"))
     out = generate(table, prompt.encode("utf-8"), order, k, n, seed)
-    return {"text": bytes(out).decode("utf-8", errors="replace"), "tokens": len(out)}
+    cut = stopping.cut_at_stop(bytes(out).decode("utf-8", errors="replace"), stops)
+    return {"text": cut["text"], "tokens": len(out), "stopped": cut["stopped"]}
 
 
 # {"責務":{"need":"必要な文字列の項目があるかを確かめて返す"},"引数":{"req":"入力","key":"項目名"},"戻り値":"文字列","エラー":"無い・空の時は ValueError"}

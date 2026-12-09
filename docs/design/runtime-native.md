@@ -48,7 +48,7 @@ Status: **draft**
 ## 5. 未決定
 
 - 純正Runtimeの呼び出し口（アプリ内のどの画面・どのMODから呼ぶか）。
-- 生成の打ち切り条件（終端 token を持つかどうか）の標準。
+- 生成の打ち切り条件（終端 token を持つかどうか）の標準: 決定済み（§11）。
 
 ## 6. 段階と実装状況
 
@@ -91,7 +91,7 @@ Status: **draft**
 - 再現性: 同じ `seed` と成果物なら、`ngram.generate` と同じバイトの列になる（試験 `test_serve.py`）。
 - 誤り: 要求の形・範囲の誤りは 400 と理由の JSON、`POST /generate` 以外は 404。配信の開始は、ループバック以外のアドレスと成果物の誤りを拒否する。
 - 試験: `test_serve.py`（4 件）。一時ポートで、NDJSON の行・同じ列の一致・400・404・ループバック以外の拒否を確かめる。
-- 未実装: 神経の成果物（GRU・Transformer）の配信。`runtime_generate_stream` の経路へ接続する作業は、別の候補として残す。
+- 実装済み: 神経の成果物（GRU・LSTM・Transformer）の配信は `serve_neural.py` が `runtime_generate_stream` の経路（`_generate_core` の `on_token`）へ接続しています（§8）。停止の文字列（`stop`）も対応しています（§11）。
 
 ## 8. 神経の成果物の配信（実装済み）
 
@@ -113,3 +113,10 @@ Status: **draft**
 - 要求の本文の上限（64 KiB）は共通の定義に従います。`length_ok` で Content-Length の境界（1 以上・上限以下の整数）を確かめます。
 - 試験: `test_serve_common.py`（2 件）。枠が使用中の要求が 429 になり、解放後は通ること、Content-Length の境界を確かめます。
 
+## 11. 生成の打ち切り条件（stop）
+
+- 決めたこと: 生成の終わりは `max_new_tokens` で決まります。加えて、利用者が `stop`（停止の文字列の一覧）を渡せます。出力に停止の文字列が現れたら、その手前までを返して止めます。
+- 理由: 成果物（バイト単位の言語モデル）には終端の記号が無いため、標準の終端を作らず、利用者の指定で止める形にします。サンプリングの規則は変えないので、同じ seed の結果は停止の有無で前半が一致します。
+- 上限: 停止の文字列は 8 件まで、各 32 文字以内、空の文字列は不可です。
+- 対応: `ngram_generate`（応答に `stopped` を返す）と、神経の配信（`POST /generate` の要求に `stop`。最後の行に `stopped` を返し、停止で生成を途中で止める）です。
+- 実装: `stopping.py`（`check_stops`・`cut_at_stop`・`StreamStopper`）。試験は `test_stopping.py`（部品・字の流れ・n-gram・GRU の配信）。
