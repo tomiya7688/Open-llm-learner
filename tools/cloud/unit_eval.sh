@@ -89,6 +89,7 @@ run_item "純正 Runtime の説明文生成（img2txt）の試験" python3 core/
 run_item "エージェントの境界値の試験" python3 core/cmd/mods/train/test_agent_edges.py
 run_item "エージェントの道具（データ検査）の許可の試験" python3 core/cmd/mods/train/test_agent_dataset_tool.py
 run_item "Dataset Mapping の試験" python3 core/cmd/mods/train/test_dataset_map.py
+run_item "OpenAI 互換ランタイムの通信の試験" python3 tools/openai_compatible/test_client.py
 run_item "データの分割の境界値の試験" python3 core/cmd/mods/train/test_split_edges.py
 run_item "判断とN-gramの境界値の試験" python3 core/cmd/mods/train/test_recipe_edges.py
 run_item "評価の表の境界値の試験" python3 core/cmd/mods/train/test_evaltable_edges.py
