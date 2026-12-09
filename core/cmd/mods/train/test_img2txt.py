@@ -67,5 +67,56 @@ class Img2TxtTest(unittest.TestCase):
                 img2txt.img2txt_train({"dataset": str(data), "out_dir": root, "steps": 0})
 
 
+def color(v):
+    # 8×8 の一様な色（RGB）の画像
+    return [[[v, 255 - v, 0] for _ in range(8)] for _ in range(8)]
+
+
+class Img2TxtColorTest(unittest.TestCase):
+    # {"責務":{"Img2TxtColorTest":"色（RGB）の画像の経路の試験"},
+    #  "処理":["色のパッチ分けの形","色の学習・生成と成果物の channels","濃淡と色の混在の拒否"],
+    #  "引数":[],"戻り値":[],"副作用":{"ファイル":"一時フォルダ"}}
+
+    def test_color_patchify_shape(self):
+        # 8×8×3 の画像は 4×4×3 のパッチ 4 個（各 48 要素）になる
+        p = img2txt.patchify(color(10), channels=3)
+        self.assertEqual(tuple(p.shape), (4, 48))
+
+    def test_image_channels_detects_color(self):
+        self.assertEqual(img2txt.image_channels(color(1)), 3)
+        self.assertEqual(img2txt.image_channels(image(1)), 1)
+
+    def test_color_train_and_generate_round_trip(self):
+        # 色の画像で学習し、成果物に channels=3 が残り、生成が動く
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp) / "data.json"
+            data.write_text(json.dumps([{"pixels": color(10), "text": "red"}, {"pixels": color(200), "text": "blue"}]), encoding="utf-8")
+            out = Path(tmp) / "model"
+            res = img2txt.img2txt_train({"dataset": str(data), "out_dir": str(out), "steps": 2, "d_model": 8})
+            self.assertEqual(res["channels"], 3)
+            cfg = json.loads((out / "config.json").read_text(encoding="utf-8"))
+            self.assertEqual(cfg["channels"], 3)
+            gen = img2txt.img2txt_generate({"model_dir": str(out), "pixels": color(10), "max_new_tokens": 3})
+            self.assertIn("text", gen)
+
+    def test_mixed_color_and_gray_is_refused(self):
+        # 濃淡と色を一つの学習に混ぜると ValueError
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp) / "data.json"
+            data.write_text(json.dumps([{"pixels": image(1), "text": "a"}, {"pixels": color(1), "text": "b"}]), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                img2txt.img2txt_train({"dataset": str(data), "out_dir": str(Path(tmp) / "m"), "steps": 1, "d_model": 8})
+
+    def test_gray_model_rejects_color_image(self):
+        # 濃淡の成果物に色の画像を渡すと ValueError
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp) / "data.json"
+            data.write_text(json.dumps([{"pixels": image(1), "text": "a"}]), encoding="utf-8")
+            out = Path(tmp) / "model"
+            img2txt.img2txt_train({"dataset": str(data), "out_dir": str(out), "steps": 1, "d_model": 8})
+            with self.assertRaises(ValueError):
+                img2txt.img2txt_generate({"model_dir": str(out), "pixels": color(1), "max_new_tokens": 1})
+
+
 if __name__ == "__main__":
     unittest.main()

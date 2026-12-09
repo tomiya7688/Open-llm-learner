@@ -23,10 +23,10 @@ class ImageTextModel(nn.Module):
     # {"責務":{"ImageTextModel":"画像と文章を一つの系列にして予測する"},
     #  "処理":["パッチと文章を連結する","GRU に通す","文章の位置だけを返す"],"引数":{},"戻り値":{},"副作用":{}}
 
-    def __init__(self, d_model, vocab=256):
+    def __init__(self, d_model, vocab=256, channels=1):
         super().__init__()
         self.d_model = d_model
-        self.patch_proj = nn.Linear(PATCH * PATCH, d_model)
+        self.patch_proj = nn.Linear(PATCH * PATCH * channels, d_model)
         self.emb = nn.Embedding(vocab, d_model)
         self.gru = nn.GRU(d_model, d_model, batch_first=True)
         self.head = nn.Linear(d_model, vocab)
@@ -41,15 +41,35 @@ class ImageTextModel(nn.Module):
 # {"責務":{"patchify":"濃淡の画像（H×W の 0〜255）を、p×p のパッチの列（0〜1）に分ける"},
 #  "引数":{"pixels":"H×W の整数の二次元配列"},"戻り値":{"patches":"(n, p*p) の浮動小数点"},
 #  "エラー":"縦横が p の倍数でない・形が二次元でない時は ValueError"}
-def patchify(pixels):
-    if not isinstance(pixels, list) or not pixels or not all(isinstance(r, list) and len(r) == len(pixels[0]) for r in pixels):
-        raise ValueError("pixels は同じ長さの行の二次元配列にしてください")
+def patchify(pixels, channels=1):
+    # 濃淡（channels=1・H×W）か色（channels=3・H×W×3）の画像を、p×p×channels のパッチに分ける
+    if not isinstance(pixels, list) or not pixels or not isinstance(pixels[0], list) or not pixels[0]:
+        raise ValueError("pixels は同じ大きさの行の配列にしてください")
     h, w = len(pixels), len(pixels[0])
     if h % PATCH or w % PATCH or h == 0 or w == 0:
         raise ValueError(f"画像の縦横は {PATCH} の倍数にしてください")
-    t = torch.tensor(pixels, dtype=torch.float32) / 255.0
-    t = t.reshape(h // PATCH, PATCH, w // PATCH, PATCH).permute(0, 2, 1, 3)
-    return t.reshape(-1, PATCH * PATCH)
+    if channels == 1:
+        if not all(isinstance(r, list) and len(r) == w and all(not isinstance(px, list) for px in r) for r in pixels):
+            raise ValueError("濃淡の画像は H×W の二次元配列にしてください（色の画像は channels=3）")
+        t = torch.tensor(pixels, dtype=torch.float32).unsqueeze(-1)
+    elif channels == 3:
+        ok = all(isinstance(r, list) and len(r) == w and all(isinstance(px, list) and len(px) == 3 for px in r) for r in pixels)
+        if not ok:
+            raise ValueError("色の画像は H×W×3（RGB）の配列にしてください")
+        t = torch.tensor(pixels, dtype=torch.float32)
+    else:
+        raise ValueError("channels は 1（濃淡）か 3（色）にしてください")
+    t = t / 255.0
+    t = t.reshape(h // PATCH, PATCH, w // PATCH, PATCH, channels).permute(0, 2, 1, 3, 4)
+    return t.reshape(-1, PATCH * PATCH * channels)
+
+
+# {"責務":{"image_channels":"画素の並びから濃淡（1）か色（3）かを決める"},
+#  "引数":{"pixels":"画像の配列"},"戻り値":{"channels":"1 または 3"},"エラー":"空の配列は ValueError"}
+def image_channels(pixels):
+    if not isinstance(pixels, list) or not pixels or not isinstance(pixels[0], list) or not pixels[0]:
+        raise ValueError("pixels は同じ大きさの行の配列にしてください")
+    return 3 if isinstance(pixels[0][0], list) else 1
 
 
 # {"責務":{"img2txt_train":"画像と説明文の組から学習し、成果物を out_dir に書く（op: img2txt_train）"},
@@ -66,12 +86,16 @@ def img2txt_train(req):
     lr = float(req.get("lr", 0.01))
     if not (8 <= d_model <= 256) or not (1 <= steps <= 10000) or not (lr > 0 and math.isfinite(lr)):
         raise ValueError("d_model は 8〜256、steps は 1〜10000、lr は正の有限な数にしてください")
-    data = []
     for r in rows:
         if not isinstance(r, dict) or not isinstance(r.get("text"), str) or not r["text"]:
             raise ValueError("各行には空でない text が必要です")
-        data.append((patchify(r.get("pixels")), list(r["text"].encode("utf-8"))))
-    model = ImageTextModel(d_model)
+    channels = image_channels(rows[0]["pixels"])
+    data = []
+    for r in rows:
+        if image_channels(r.get("pixels")) != channels:
+            raise ValueError("濃淡の画像と色の画像を一つの学習に混ぜないでください")
+        data.append((patchify(r["pixels"], channels), list(r["text"].encode("utf-8"))))
+    model = ImageTextModel(d_model, channels=channels)
     opt = torch.optim.Adam(model.parameters(), lr=lr)
     final = float("nan")
     for _ in range(steps):
@@ -91,9 +115,9 @@ def img2txt_train(req):
     os.makedirs(out, exist_ok=True)
     torch.save(model.state_dict(), os.path.join(out, "model.pt"))
     with open(os.path.join(out, "config.json"), "w", encoding="utf-8") as f:
-        json.dump({"format": FORMAT, "format_version": FORMAT_VERSION, "d_model": d_model, "patch": PATCH},
+        json.dump({"format": FORMAT, "format_version": FORMAT_VERSION, "d_model": d_model, "patch": PATCH, "channels": channels},
                   f, ensure_ascii=False, indent=2, sort_keys=True)
-    return {"out_dir": out, "examples": len(data), "final_loss": final}
+    return {"out_dir": out, "examples": len(data), "final_loss": final, "channels": channels}
 
 
 # {"責務":{"img2txt_generate":"画像から説明文を貪欲法で生成する（op: img2txt_generate）"},
@@ -105,13 +129,14 @@ def img2txt_generate(req):
         cfg = json.load(f)
     if cfg.get("format") != FORMAT or cfg.get("format_version") != FORMAT_VERSION:
         raise ValueError("img2txt の成果物の形式・版が違います")
-    model = ImageTextModel(int(cfg["d_model"]))
+    channels = int(cfg.get("channels", 1))
+    model = ImageTextModel(int(cfg["d_model"]), channels=channels)
     model.load_state_dict(torch.load(os.path.join(model_dir, "model.pt"), map_location="cpu", weights_only=True))
     model.eval()
     n = int(req.get("max_new_tokens", 40))
     if not (1 <= n <= 512):
         raise ValueError("max_new_tokens は 1〜512 にしてください")
-    patches = patchify(req.get("pixels")).unsqueeze(0)
+    patches = patchify(req.get("pixels"), channels).unsqueeze(0)
     ids = []
     with torch.no_grad():
         for _ in range(n):
