@@ -1,1 +1,5 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
+U202	21	800	注意の線形層（q・k・v・出力）への LoRA: 注意の部品を自前のものに置き換え、lora_target に attention を足す（既存の成果物の読込みを壊さない試験つき）	docs/design/first-language-model-training.md
+U203	22	1200	llama.cpp で読める GGUF: q・k・v の分割、RoPE、正規化の対応を書き出し、llama.cpp の読込みと照合する	docs/design/model-package.md
+U204	23	600	純正 Runtime で img2txt・txt2img を実行する経路（package の種類を純正 Runtime から呼ぶ）	docs/design/runtime-native.md
+U205	24	500	Strata の画像入力: 画像の判断・img2txt の入力を Strata 導入機へ渡す経路（ループバックのみ）	docs/design/strata-runtime-adapter.md
