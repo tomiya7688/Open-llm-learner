@@ -13,6 +13,8 @@ import os
 def kind_of(model_dir):
     if os.path.exists(os.path.join(model_dir, "ngram.json")):
         return "ngram"
+    if os.path.exists(os.path.join(model_dir, "ssm.json")):
+        return "ssm"
     cfg_path = os.path.join(model_dir, "config.json")
     if os.path.exists(cfg_path):
         with open(cfg_path, encoding="utf-8") as f:
@@ -37,7 +39,7 @@ def build_table(rows):
 #  "引数":{"req":"dataset（生のテキストのファイル）と model_dirs（1 件以上の成果物のフォルダ）"},
 #  "戻り値":{"rows":"困惑度の昇順の表","best":"最も低い困惑度の成果物"},
 #  "エラー":"データ・成果物の誤りや評価の失敗は ValueError"}
-def evaluate_all(req, ngram_evaluate, neural_evaluate):
+def evaluate_all(req, ngram_evaluate, neural_evaluate, ssm_evaluate=None):
     dataset = req.get("dataset")
     model_dirs = req.get("model_dirs")
     if not isinstance(dataset, str) or not os.path.isfile(dataset):
@@ -49,11 +51,16 @@ def evaluate_all(req, ngram_evaluate, neural_evaluate):
         kind = kind_of(md)
         if kind == "ngram":
             res = ngram_evaluate({"model_dir": md, "dataset": dataset})
-            ppl, n = res["perplexity"], res["bytes"]
+            ppl, n, unit = res["perplexity"], res["bytes"], "byte"
+        elif kind == "ssm":
+            if ssm_evaluate is None:
+                raise ValueError("SSM の評価が渡されていません")
+            res = ssm_evaluate({"model_dir": md, "dataset": dataset})
+            ppl, n, unit = res["perplexity"], res["chars"], "char"
         else:
             res = neural_evaluate({"model_dir": md, "dataset": dataset, "device": req.get("device", "auto")})
-            ppl, n = res["perplexity"], res["bytes"]
+            ppl, n, unit = res["perplexity"], res["bytes"], "byte"
         if not math.isfinite(ppl):
             raise ValueError(f"困惑度が有限ではありません: {md}")
-        rows.append({"model_dir": md, "kind": kind, "perplexity": ppl, "bytes": n})
+        rows.append({"model_dir": md, "kind": kind, "perplexity": ppl, "bytes": n, "unit": unit})
     return build_table(rows)

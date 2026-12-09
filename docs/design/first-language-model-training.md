@@ -170,9 +170,9 @@
 
 ## 評価の表（eval_table）
 
-- 実装済み: `eval_table` は、同じ生のテキストのデータで複数の成果物（n-gram と神経の言語モデル）を評価し、困惑度の低い順の表と最良の成果物を返します。種類は成果物のファイル（`ngram.json` か、`arch` を持つ `config.json`）で見分けます。
+- 実装済み: `eval_table` は、同じ生のテキストのデータで複数の成果物（n-gram と神経の言語モデル）を評価し、困惑度の低い順の表と最良の成果物を返します。種類は成果物のファイル（`ngram.json`・`ssm.json`、または `arch` を持つ `config.json`）で見分けます。SSM の困惑度は文字単位のため、表の各行に `unit`（`byte` または `char`）を記録し、単位の違う値を同じ目盛りで比べないことを示します。
 - 限界: 入力は生のテキストに限ります。画像と説明文（img2txt）や、ラベル付きの判断データは、それぞれの評価（`img2txt_evaluate`・`judgment_report`）を使います。
-- 試験: `test_evaltable.py`（実際の GRU と n-gram を並べる試験を含む）。
+- 試験: `test_evaltable.py`（実際の GRU と n-gram を並べる試験、SSM の単位を確かめる試験を含む）。
 
 ## データの検査（dataset_check）
 

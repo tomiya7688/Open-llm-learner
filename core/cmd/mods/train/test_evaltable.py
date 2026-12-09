@@ -57,6 +57,23 @@ class EvalTableTest(unittest.TestCase):
             self.assertEqual(res["rows"][0]["kind"], "ngram")
             self.assertEqual(res["best"], str(ng))
 
+    def test_ssm_rows_record_their_unit(self):
+        # SSM の成果物は文字単位の困惑度として表に入り、単位（char）が記録される。バイト単位の行と区別する
+        import ssm
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            text = root / "corpus.txt"
+            text.write_text("abcabcabcabc\n" * 10, encoding="utf-8")
+            out = root / "ssm"
+            ssm.ssm_train({"dataset": str(text), "out_dir": str(out), "dim": 8, "epochs": 1, "lr": 0.05})
+            self.assertEqual(evaltable.kind_of(str(out)), "ssm")
+            res = evaltable.evaluate_all({"dataset": str(text), "model_dirs": [str(out)]},
+                                         ngram.ngram_evaluate, lambda req: {"perplexity": 1.0, "bytes": 1},
+                                         ssm.ssm_evaluate)
+            self.assertEqual(res["rows"][0]["kind"], "ssm")
+            self.assertEqual(res["rows"][0]["unit"], "char")
+            self.assertEqual(res["rows"][0]["bytes"], 10 * 11)
+
     def test_missing_dataset_is_refused(self):
         with self.assertRaises(ValueError):
             evaltable.evaluate_all({"dataset": "/nonexistent/x.txt", "model_dirs": ["a"]},
