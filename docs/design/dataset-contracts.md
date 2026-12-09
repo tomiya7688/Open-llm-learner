@@ -125,4 +125,6 @@ Task/Recipe側は対応Contract Versionを宣言できます。
 - 実装: `dataset_map` は、元の JSONL の列を `mapping`（元の列 → `inputs.名前` か `targets.名前`）で Contract の列へ移し、移した JSONL を `contract_check` で検査します。欠けた列は行番号で報告し、移せた行が一つも無ければ拒否します。
 - 規則: 宛先は `inputs.` か `targets.` で始まり、名前に `.` を含まないこと。区分が違っても同じ名前の宛先は重複として拒否します（検査は列の名前で行うため）。Contract が不正なら何も書き出しません。
 - 試験: `test_dataset_map.py`（6 件）と Go の `TestDatasetMapOverGo`。
-- 限界: 元の列の型の変換（文字列から数値への変換など）は行わず、型の違いは検査で報告します。
+- 型の変換（明示のみ）: 宛先を `{"to": "inputs.名前", "as": "number"}` の形で書いた列だけ変換します。`number` は数と数字の文字列（有限な値）、`boolean` は `true`・`false`（大文字小文字は問わない）、`string` は文字列だけを受け付けます（変換はしません）。bool は number にしません。
+- 変換できない行は `bad_types` に行番号（先頭 20 件）で報告し、書き出しません。`as` に未知の型名・`to` と `as` 以外のキーは拒否します。
+- 限界: 変換しない列の型は、Contract の検査（`check`）で報告します。
