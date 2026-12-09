@@ -15,6 +15,7 @@ import linear_text
 import judgment
 import img2txt
 import txt2img
+import contract
 import ssm
 import text_cnn
 import ngram
@@ -1218,6 +1219,15 @@ def txt2img_request(req):
         fail(str(e))
 
 
+# {"責務":{"runtime_contract_op":"全 Runtime の Capability 宣言を返す（op: runtime_contract）。ValueError を INVALID_INPUT にする"},
+#  "引数":{"req":"（未使用）"},"戻り値":{"result":"Runtime 名から宣言への辞書"},"エラー":"宣言の検査に失敗すると INVALID_INPUT"}
+def runtime_contract_op(req):
+    try:
+        return contract.contract_op(req)
+    except ValueError as e:
+        fail(str(e))
+
+
 # {"責務":{"llama_tensor_names":"Llama の構造の重みの名前（この MOD の名前→GGUF の名前）を作る"},
 #  "引数":{"layers":"層の数"},"戻り値":{"names":"（この MOD の名前, GGUF の名前）の列"}}
 def llama_tensor_names(layers):
@@ -1300,6 +1310,7 @@ OPS = {
     "img2txt_train": img2txt_train_op,
     "img2txt_generate": img2txt_generate_op,
     "txt2img_request": txt2img_request,
+    "runtime_contract": runtime_contract_op,
     "ngram_train": ngram.ngram_train,
     "ngram_generate": ngram.ngram_generate,
     "ngram_evaluate": ngram.ngram_evaluate,
