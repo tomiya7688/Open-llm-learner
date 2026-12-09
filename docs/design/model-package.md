@@ -79,3 +79,4 @@
 - HTTP の `POST /package` でも `base_url`・`width`・`height` を受けます。接続先はループバックの http だけです。
 - 試験は `test_package_external.py` の 2 件です。
 
+- Go の入口からの往復（U216）: `package_roundtrip_test.go` の `TestPackageRoundTripOverGo`（会話の役割だけのパッケージで、text が使え image_generate は使えない。実行の結果が返る）。

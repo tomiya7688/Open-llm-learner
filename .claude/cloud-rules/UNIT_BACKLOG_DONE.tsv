@@ -94,3 +94,5 @@ U213	32	250	オープンウェイトの取得を学習MODのopとして配線し
 U214	33	250	Go 入口の往復試験を judgment（学習・予測・評価）に広げる	docs/design/model-tasks.md
 U215	34	200	Go 入口の往復試験を openai_compat_check（偽サーバーで検査の結果を返す）に広げる	docs/design/openai-compatible-runtime.md
 U218	35	60	オープンウェイト取得のトークンを、HF_TOKEN か一度の対話入力で渡せるようにする（保存しない）	docs/design/first-language-model-training.md
+U216	35	200	Go 入口の往復試験を package_describe と package_run（種類ごとの結果）に広げる	docs/design/model-package.md
+U217	36	150	Go 入口の往復試験を image_label と text_cnn のレポートに広げる	docs/design/non-transformer-recipes.md

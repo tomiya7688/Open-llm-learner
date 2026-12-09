@@ -98,3 +98,5 @@ Trainingという言葉が不自然な方式はBuild/Fitでも、Model Creation 
 - 限界: 状態空間モデル（SSM）は、言語モデルとして困惑度で評価します（`ssm_evaluate`、評価表 `eval_table` に載ります）。分類の判断は `ssm_label` の指標（`ssm_label_report`）で見ます。
 
 - N-gram の境界値: `test_recipe_edges.py`（残りの 2 件）で、order は 1 を拒否し 2 を通すこと、同じ seed と同じ表の生成が一致することを確かめる。
+
+- Go の入口からの往復（U217）: `report_roundtrip_test.go` の `TestTextCNNReportOverGo`（ラベル別の指標と行数）と `TestImageLabelReportOverGo`（画像ラベルの学習とレポート）。
