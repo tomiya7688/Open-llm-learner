@@ -7,3 +7,5 @@ U245	55	250	img2txt の実行経路を Go の入口から往復させる試験�
 U246	56	250	エージェント実行器の試験を拡充する（上限到達・不正な行動書式・道具の失敗）	docs/design/agent-runner.md
 U247	57	500	GGUF 書き出しの llama.cpp 照合を GRU・LSTM にも広げる	docs/design/gguf-quantization-distribution.md
 U248	58	300	BPE 符号化の計測を広げ、既存の試験を拡充する	docs/design/first-language-model-training.md
+U249	60	150	OpenAI 互換ランタイムの接続の試験を拡充する（応答の形が違う時・タイムアウト・誤ったホストの拒否）	docs/design/openai-compatible-runtime.md
+U250	61	150	Strata の画像入力の検査を拡充する（画像の大きさ上限・未対応の形式・枚数超過の拒否を試験で確かめる）	docs/design/strata-runtime-adapter.md
