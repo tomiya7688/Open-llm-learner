@@ -80,3 +80,9 @@
 - 試験は `test_package_external.py` の 2 件です。
 
 - Go の入口からの往復（U216）: `package_roundtrip_test.go` の `TestPackageRoundTripOverGo`（会話の役割だけのパッケージで、text が使え image_generate は使えない。実行の結果が返る）。
+
+## 11. 画像説明の色入力（U223）
+
+- `image_describe` の入力 `pixels` は、濃淡（二次元の 0〜255）と色（三次元の RGB、各画素 3 要素）の両方を受け取ります。説明文は img2txt の学習と同じ規則で作ります。
+- 試験: `test_package_color.py`（色の画像で説明が返ること、説明の入力の書き方に RGB が書かれていること）。
+- 生成画像（txt2img の出力）は、まだ PGM（濃淡）だけです。色の出力は U224 の対象です。

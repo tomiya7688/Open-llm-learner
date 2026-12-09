@@ -129,7 +129,7 @@ def package_describe(req):
         "text": ("conversation", {"text": "string"}, {"text": "string"}),
         "image_generate": ("image_gen", {"text": "string", "out_path": "string（呼び出し側のファイル）"},
                            {"prompt": "string", "out_path": "string", "width": "int", "height": "int"}),
-        "image_describe": ("image_describe", {"pixels": "int の二次元配列（0〜255）"}, {"text": "string"}),
+        "image_describe": ("image_describe", {"pixels": "int の二次元配列（濃淡・0〜255）または三次元配列（RGB・各画素 3 要素）"}, {"text": "string"}),
     }
     kinds = {}
     for kind, (role, inp, out) in shapes.items():
