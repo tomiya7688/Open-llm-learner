@@ -83,6 +83,7 @@ run_item "手順の実行器の試験" python3 core/cmd/mods/train/test_pipeline
 run_item "txt2img の要求の試験" python3 core/cmd/mods/train/test_txt2img.py
 run_item "エージェントの実行器の試験" python3 core/cmd/mods/train/test_agent.py
 run_item "Dataset の事前検査の試験" python3 core/cmd/mods/train/test_preflight.py
+run_item "Dataset の事前検査の境界値の試験" python3 core/cmd/mods/train/test_preflight_edges.py
 run_item "画像付きデータの事前検査の試験" python3 core/cmd/mods/train/test_image_preflight.py
 run_item "データの分割の検査の試験" python3 core/cmd/mods/train/test_split_check.py
 run_item "Runtime 契約の宣言の試験" python3 core/cmd/mods/train/test_contract.py

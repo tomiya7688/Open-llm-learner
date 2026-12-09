@@ -1,1 +1,5 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
+U106	1	800	Dataset Contract: 構造化 Target の JSON 検査（Preflight の未実装分。形式の誤りを阻害する誤りとして返す）	docs/design/dataset-contracts.md
+U107	2	700	純正 Runtime: 逐次配信の規約（runtime_generate_stream の応答を、呼び出し側が段階的に読める形で固定し試験する）	docs/design/runtime-native.md
+U108	3	800	マルチモーダル: img2txt の Runtime 接続（画像入力を純正 Runtime の生成経路へ配線し、入力検査と試験を足す）	docs/design/multimodal-tasks.md
+U109	4	600	Dataset: Preflight と Split の試験拡充（境界値・空行・文字コードの誤り・画像の不正形式を網羅する）	docs/design/dataset-contracts.md
