@@ -44,6 +44,7 @@ run_item "停止フックの試験" python3 tools/cloud/test_unit_stop.py
 run_item "候補表の試験" python3 tools/cloud/test_pick_units.py
 run_item "評価の表の試験" python3 tools/cloud/test_render_eval_table.py
 run_item "データ検査の試験" python3 core/cmd/mods/train/test_datacheck.py
+run_item "照合を通す判断・説明文の試験" python3 core/cmd/mods/train/test_runtime_verified.py
 run_item "候補表の検査の試験" python3 tools/cloud/test_check_backlog.py
 run_item "量のゲートの試験" python3 tools/cloud/test_unit_gate.py
 run_item "変更量の数え方の試験" python3 tools/cloud/test_unit_size.py
@@ -71,6 +72,7 @@ run_item "判断 Task の試験" python3 core/cmd/mods/train/test_judgment.py
 run_item "img2txt の試験" python3 core/cmd/mods/train/test_img2txt.py
 run_item "評価の表の試験" python3 core/cmd/mods/train/test_evaltable.py
 run_item "データ検査の試験" python3 core/cmd/mods/train/test_datacheck.py
+run_item "照合を通す判断・説明文の試験" python3 core/cmd/mods/train/test_runtime_verified.py
 run_item "txt2img の要求の試験" python3 core/cmd/mods/train/test_txt2img.py
 run_item "Runtime 契約の宣言の試験" python3 core/cmd/mods/train/test_contract.py
 run_item "公式カタログの照合の試験" python3 core/cmd/mods/train/test_recipe_catalog.py

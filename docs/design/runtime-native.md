@@ -64,3 +64,9 @@ Status: **draft**
 - 段階 3（Runtime Capability Contract への接続）は、宣言の部分を実装済み。`contract.py` が、各 Runtime（native・linear-text・strata・image-gen）の宣言（入出力・ストリーミング・バッチ・中止・決定性）を作り、必須項目と判断の種別との一致を検査する。op は `runtime_contract`。試験は `test_contract.py` の 5 件。
 - 段階 3 の実装状況: `runtime_generate_batch`（prompts を順に生成し、照合は一度だけ）と `runtime_determinism`（同じ入力で二度生成して一致を返す）を追加しました。バッチは順次処理で、同時処理（並列）は行いません。
 - 段階 3 の限界: 宣言は Python の表で持つ。ストリーミング（途中経過を返す口）は未実装で、結果は一度の JSON で返します。呼び出し口（アプリ内のどの画面・MOD から呼ぶか）は未決定のまま。
+
+## 照合を通す判断・説明文の Runtime（実装状況）
+
+- 実装済み: `runtime_judgment_predict`（判断ラベルの予測）と `runtime_caption`（説明文の生成）は、読込み前に `manifest.json` の照合を通します。改ざんした重みや、形式違いの成果物は INVALID_INPUT で拒否します。
+- `export_manifest` は、重み（`model.pt`）の無い線形分類の成果物も扱えるようにしました。その場合はファイルの sha256 だけを書きます。
+- 試験: `test_runtime_verified.py`（正しい成果物での動作と、重みの改ざんの拒否）。

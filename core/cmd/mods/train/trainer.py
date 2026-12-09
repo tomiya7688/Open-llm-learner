@@ -1099,13 +1099,15 @@ def export(req):
 def export_manifest(req):
     import hashlib
     model_dir, out_path = need_str(req, "model_dir"), need_str(req, "out_path")
-    if not (os.path.isfile(os.path.join(model_dir, "config.json")) and os.path.isfile(os.path.join(model_dir, "model.pt"))):
-        fail("成果物のフォルダに config.json と model.pt がありません（train で作った out_dir を指定してください）")
+    if not os.path.isdir(model_dir) or not os.listdir(model_dir):
+        fail("成果物のフォルダがありません（学習で作った out_dir を指定してください）")
     parent = os.path.dirname(os.path.abspath(out_path))
     if not os.path.isdir(parent):
         fail("書き出し先のフォルダがありません")
-    with open(os.path.join(model_dir, "config.json"), encoding="utf-8") as f:
-        cfg = json.load(f)
+    cfg = {}
+    if os.path.isfile(os.path.join(model_dir, "config.json")):
+        with open(os.path.join(model_dir, "config.json"), encoding="utf-8") as f:
+            cfg = json.load(f)
     files = {}
     for name in sorted(os.listdir(model_dir)):
         full = os.path.join(model_dir, name)
@@ -1116,9 +1118,13 @@ def export_manifest(req):
             for chunk in iter(lambda: f.read(1 << 20), b""):
                 h.update(chunk)
         files[name] = {"sha256": h.hexdigest(), "bytes": os.path.getsize(full)}
-    state = torch.load(os.path.join(model_dir, "model.pt"), map_location="cpu", weights_only=True)
-    tensors = {k: {"shape": list(t.shape), "dtype": str(t.dtype).replace("torch.", "")} for k, t in state.items()}
-    doc = {"format": "open-llm-learner.manifest", "format_version": "1", "arch": cfg.get("arch"),
+    # 重み（model.pt）がある成果物だけテンソルの一覧を書く。線形分類など他の形式は、ファイルの照合だけにする
+    tensors = {}
+    if os.path.isfile(os.path.join(model_dir, "model.pt")):
+        state = torch.load(os.path.join(model_dir, "model.pt"), map_location="cpu", weights_only=True)
+        tensors = {k: {"shape": list(t.shape), "dtype": str(t.dtype).replace("torch.", "")} for k, t in state.items()}
+    arch = cfg.get("arch") or cfg.get("format")
+    doc = {"format": "open-llm-learner.manifest", "format_version": "1", "arch": arch,
            "config": cfg, "files": files, "tensors": tensors}
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, indent=2, sort_keys=True)
@@ -1217,6 +1223,30 @@ def task_check(req):
 # {"責務":{"judgment_op":"判断ラベルを予測する（op: judgment_predict）。ValueError を INVALID_INPUT にする"},
 #  "引数":{"req":"model_dir と text"},"戻り値":{"label":"予測したラベル","probability":"確率"},
 #  "エラー":"Task の矛盾・成果物の誤り・集合に無いラベルは INVALID_INPUT"}
+# {"責務":{"runtime_judgment_predict":"判断ラベルの予測を、読込み前の照合（manifest.json）を通してから行う（op: runtime_judgment_predict）"},
+#  "処理":["manifest.json があれば照合する（改ざん・形式違いは拒否）","judgment_predict と同じ規則で予測する"],
+#  "引数":{"req":"judgment_predict と同じ入力（model_dir・text）"},"戻り値":{"label":"予測したラベル","probability":"確率"},
+#  "エラー":"照合の失敗・入力の誤りは INVALID_INPUT"}
+def runtime_judgment_predict(req):
+    try:
+        verify_manifest(need_str(req, "model_dir"))
+    except (ValueError, OSError) as e:
+        fail(str(e))
+    return judgment_op(req)
+
+
+# {"責務":{"runtime_caption":"画像から説明文を生成する前に、成果物の照合（manifest.json）を通す（op: runtime_caption）"},
+#  "処理":["manifest.json があれば照合する（改ざん・形式違いは拒否）","img2txt_generate と同じ規則で生成する"],
+#  "引数":{"req":"img2txt_generate と同じ入力（model_dir・pixels・max_new_tokens）"},"戻り値":{"text":"生成した説明文"},
+#  "エラー":"照合の失敗・入力の誤りは INVALID_INPUT"}
+def runtime_caption(req):
+    try:
+        verify_manifest(need_str(req, "model_dir"))
+    except (ValueError, OSError) as e:
+        fail(str(e))
+    return img2txt_generate_op(req)
+
+
 def dataset_check_op(req):
     try:
         return datacheck.dataset_check(req)
@@ -1389,6 +1419,8 @@ OPS = {
     "judgment_train": judgment_train_op,
     "eval_table": eval_table_op,
     "dataset_check": dataset_check_op,
+    "runtime_judgment_predict": runtime_judgment_predict,
+    "runtime_caption": runtime_caption,
     "judgment_report": judgment_report_op,
     "judgment_evaluate": judgment_evaluate_op,
     "img2txt_train": img2txt_train_op,
