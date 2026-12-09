@@ -57,3 +57,5 @@ U164	37	300	エージェントの学習しない検索の道具（rule_run・bm2
 U162	36	700	順位付けの Recipe（Linear Ranker）: 組の学習（ロジスティック）と順位・評価・成果物と試験	docs/design/rule-search-recipes.md
 U163	37	350	説明文（img2txt）の逐次配信: 字ごとの行で返す（img2txt_generate_iter と serve_caption）	docs/design/multimodal-tasks.md
 U164	38	300	生成の打ち切り条件（stop）: 停止の文字列で止め、ngram_generate と神経の配信に対応する	docs/design/runtime-native.md
+U170	39	150	学習しない検索の op（rule・bm25・ranker）の Go 入口で、不正な要求の拒否を試験する	docs/design/rule-search-recipes.md
+U173	40	150	 op の対応の検査（OPS と Go の入口と試験の対応を自動で確かめる）	docs/design/cloud-unit-workflow.md

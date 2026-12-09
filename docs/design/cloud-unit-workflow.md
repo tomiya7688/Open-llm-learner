@@ -28,6 +28,7 @@
 | --- | --- | --- |
 | `.claude/cloud-rules/UNIT_BACKLOG.tsv` | 候補（id・順番・見積もり・作業・設計書） | 候補表 |
 | `tools/cloud/check_backlog.py` | 候補表の形（列・id の重複・見積もり・設計書の実在）を検査する | 問題の一覧・終了コード |
+| `tools/cloud/check_ops.py` | trainer.OPS の各 op が Go の入口（handler）と試験に載っているかを確かめる | 問題の一覧・終了コード |
 | `tools/cloud/pick_units.py` | 候補を順番に選び、目安に近い合計を出す | 選んだ候補と合計 |
 | `tools/cloud/unit_start.sh` | 「次」の開始時に、基点（HEAD）・ループ数・有効の印を `.git/unit` に記録する | 状態ファイル |
 | `tools/cloud/unit_size.sh` | 基点からの追加・削除の合計を測る | 合計と目安の割合 |
