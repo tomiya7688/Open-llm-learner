@@ -1444,6 +1444,7 @@ OPS = {
     "eval_table": eval_table_op,
     "dataset_check": dataset_check_op,
     "strata_judge": strata_judge_op,
+    "strata_evaluate": image_label_op(strata_judge.strata_evaluate),
     "image_label_train": image_label_op(image_label.image_label_train),
     "image_label_predict": image_label_op(image_label.image_label_predict),
     "image_label_evaluate": image_label_op(image_label.image_label_evaluate),

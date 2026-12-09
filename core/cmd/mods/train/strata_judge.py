@@ -56,3 +56,43 @@ def strata_judge(req, client=None):
     except Exception as e:  # 接続・応答の失敗は入力側の誤りとして返す（Strata の例外の種類に依存しない）
         raise ValueError(f"Strata に問い合わせできませんでした: {e}") from e
     return {"label": pick_label(reply, req["labels"]), "reply": reply}
+
+
+# {"責務":{"strata_evaluate":"ラベル付きデータ（ラベル<TAB>文）で、Strata の判断の正解率を返す。候補に無い答えは誤答として数える（op: strata_evaluate）"},
+#  "処理":["データの行を読み、ラベルの一覧を候補にする","各文を strata_judge と同じ規則で判断する","答えが候補に一致しない行は誤答として数え、件数を返す"],
+#  "引数":{"req":"dataset（ラベル<TAB>文）・base_url・timeout"},
+#  "戻り値":{"accuracy":"正解率","rows":"行数","unparsed":"候補に一致しなかった答えの件数"},
+#  "エラー":"データの誤り・接続の失敗は ValueError（接続が失敗した行は評価を止める）"}
+def strata_evaluate(req, client=None):
+    path = req.get("dataset")
+    if not isinstance(path, str) or not os.path.isfile(path):
+        raise ValueError("dataset は存在するファイルのパスにしてください")
+    rows = []
+    with open(path, encoding="utf-8") as f:
+        for raw in f:
+            line = raw.rstrip("\n")
+            if not line.strip():
+                continue
+            parts = line.split("\t", 1)
+            if len(parts) != 2 or not parts[0] or not parts[1].strip():
+                raise ValueError("各行はラベル<TAB>文の形にしてください")
+            rows.append((parts[0], parts[1]))
+    if not rows:
+        raise ValueError("評価する行がありません")
+    labels = sorted({lab for lab, _ in rows})
+    if len(labels) < 2 or len(labels) > MAX_LABELS:
+        raise ValueError(f"ラベルは 2〜{MAX_LABELS} 種類にしてください")
+    correct, unparsed = 0, 0
+    for truth, text in rows:
+        try:
+            pred = strata_judge({"text": text, "labels": labels, "base_url": req.get("base_url"),
+                                 "timeout": req.get("timeout", 30)}, client=client)["label"]
+        except ValueError as e:
+            # 候補に無い答え（pick_label の拒否）は誤答として数える。接続の失敗は評価全体を止める
+            if "一致しませんでした" not in str(e):
+                raise
+            unparsed += 1
+            continue
+        if pred == truth:
+            correct += 1
+    return {"accuracy": correct / len(rows), "rows": len(rows), "unparsed": unparsed}

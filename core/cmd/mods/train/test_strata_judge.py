@@ -59,5 +59,36 @@ class StrataJudgeTest(unittest.TestCase):
                                        "base_url": "http://127.0.0.1:9", "timeout": 2})
 
 
+class StrataEvaluateTest(unittest.TestCase):
+    # {"責務":{"StrataEvaluateTest":"Strata の評価（正解率・候補外の答えの数え方・接続失敗の扱い）を確かめる"},
+    #  "処理":["正解と誤答の数を確かめる","候補外の答えを誤答として数え、件数を返すことを確かめる","接続の失敗は評価を止めることを確かめる"],
+    #  "引数":[],"戻り値":[],"副作用":{"ファイル":"一時フォルダ"}}
+
+    def setUp(self):
+        import tempfile
+        self.tmp = tempfile.TemporaryDirectory()
+        self.data = Path(self.tmp.name) / "d.tsv"
+        self.data.write_text("good\tgreat\nbad\tawful\ngood\tnice\nbad\tbroken\n", encoding="utf-8")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_accuracy_counts_correct_answers(self):
+        # 答えが常に good なら、good の二行だけ当たる（正解率 0.5）
+        res = strata_judge.strata_evaluate({"dataset": str(self.data)}, client=StubClient("good"))
+        self.assertEqual(res, {"accuracy": 0.5, "rows": 4, "unparsed": 0})
+
+    def test_unmatched_answers_are_wrong_and_counted(self):
+        # 候補に無い答えは誤答として数え、件数を返す（評価は止めない）
+        res = strata_judge.strata_evaluate({"dataset": str(self.data)}, client=StubClient("maybe"))
+        self.assertEqual(res["accuracy"], 0.0)
+        self.assertEqual(res["unparsed"], 4)
+
+    def test_unreachable_strata_stops_the_evaluation(self):
+        # 接続の失敗は評価全体を止める
+        with self.assertRaises(ValueError):
+            strata_judge.strata_evaluate({"dataset": str(self.data), "base_url": "http://127.0.0.1:9", "timeout": 2})
+
+
 if __name__ == "__main__":
     unittest.main()
