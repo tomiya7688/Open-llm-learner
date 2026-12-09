@@ -62,4 +62,5 @@ Status: **draft**
 - 照合: `manifest.json` があれば、形式名・版・記録した各ファイルの sha256 を確かめる。合わない・欠けている・形式が違う時は INVALID_INPUT。manifest の無い古い成果物は照合せずに読める。
 - 試験（`test_runtime_native.py`）: 照合の通る成果物の生成・評価が学習MODと一致すること、改ざんした重みと形式違いの manifest の拒否、manifest の無い成果物の読込みを確かめる。
 - 段階 3（Runtime Capability Contract への接続）は、宣言の部分を実装済み。`contract.py` が、各 Runtime（native・linear-text・strata・image-gen）の宣言（入出力・ストリーミング・バッチ・中止・決定性）を作り、必須項目と判断の種別との一致を検査する。op は `runtime_contract`。試験は `test_contract.py` の 5 件。
-- 段階 3 の限界: 宣言は Python の表で持つ。ストリーミングとバッチの実装、決定性の検証は未了。呼び出し口（アプリ内のどの画面・MOD から呼ぶか）は未決定のまま。
+- 段階 3 の実装状況: `runtime_generate_batch`（prompts を順に生成し、照合は一度だけ）と `runtime_determinism`（同じ入力で二度生成して一致を返す）を追加しました。バッチは順次処理で、同時処理（並列）は行いません。
+- 段階 3 の限界: 宣言は Python の表で持つ。ストリーミング（途中経過を返す口）は未実装で、結果は一度の JSON で返します。呼び出し口（アプリ内のどの画面・MOD から呼ぶか）は未決定のまま。

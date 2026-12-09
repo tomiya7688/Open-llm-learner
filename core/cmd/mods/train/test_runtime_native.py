@@ -72,6 +72,24 @@ class RuntimeNativeTest(unittest.TestCase):
         self.assertEqual(trainer.verify_manifest(str(self.model_dir)), 0)
         self.assertEqual(trainer.runtime_generate(self.gen_req()), trainer.generate(self.gen_req()))
 
+    def test_batch_generates_each_prompt_in_order(self):
+        # バッチは prompts と同じ順に結果を返し、件数の誤りは拒否する
+        res = trainer.runtime_generate_batch({"model_dir": str(self.model_dir), "prompts": ["the ", "fox "],
+                                              "max_new_tokens": 4, "temperature": 0, "device": "cpu"})
+        self.assertEqual(len(res["results"]), 2)
+        single = trainer.generate({"model_dir": str(self.model_dir), "prompt": "the ", "max_new_tokens": 4,
+                                   "temperature": 0, "device": "cpu"})
+        self.assertEqual(res["results"][0]["text"], single["text"])
+        with self.assertRaises(trainer.InputError):
+            trainer.runtime_generate_batch({"model_dir": str(self.model_dir), "prompts": []})
+
+    def test_determinism_is_reported_for_fixed_seed(self):
+        # 同じ seed で温度を使っても、二回の結果は一致する
+        res = trainer.runtime_determinism({"model_dir": str(self.model_dir), "prompt": "the ",
+                                           "max_new_tokens": 6, "temperature": 0.8, "seed": 3, "device": "cpu"})
+        self.assertTrue(res["same"])
+        self.assertIn("text", res)
+
 
 if __name__ == "__main__":
     unittest.main()

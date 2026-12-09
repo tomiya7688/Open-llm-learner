@@ -1171,6 +1171,36 @@ def runtime_evaluate(req):
     return evaluate(req)
 
 
+# {"責務":{"runtime_generate_batch":"純正 Runtime のバッチ生成: 一つの成果物の照合を一度だけ行い、prompts を順に生成する"},
+#  "処理":["成果物を一度だけ照合する","prompts の各々を generate と同じ規則で生成する（同じ seed で、順に処理する）"],
+#  "引数":{"req":"model_dir・prompts（1〜16 件の文字列の配列）・max_new_tokens・temperature・seed・device"},
+#  "戻り値":{"results":"prompts と同じ順の生成結果の配列（各 text）"},
+#  "副作用":{"ファイル":"成果物を読む"},"エラー":"照合の失敗・件数や値の誤りは INVALID_INPUT。同時処理（並列）は行わない"}
+def runtime_generate_batch(req):
+    model_dir = need_str(req, "model_dir")
+    prompts = req.get("prompts")
+    if not isinstance(prompts, list) or not (1 <= len(prompts) <= 16) or not all(isinstance(p, str) and p for p in prompts):
+        fail("prompts は 1〜16 件の空でない文字列の配列にしてください")
+    verify_manifest(model_dir)
+    results = []
+    for prompt in prompts:
+        one = dict(req, prompt=prompt)
+        results.append({"text": generate(one)["text"]})
+    return {"results": results}
+
+
+# {"責務":{"runtime_determinism":"同じ入力で生成を二度行い、結果が一致するかを返す（決定性の検証。op: runtime_determinism）"},
+#  "処理":["成果物を照合する","generate を同じ入力で二度呼ぶ","二つの text が同じかを返す"],
+#  "引数":{"req":"generate と同じ入力（model_dir・prompt・max_new_tokens・temperature・seed）"},
+#  "戻り値":{"same":"二つの結果が同じなら真","text":"一度目の生成結果"},"副作用":{"ファイル":"成果物を読む"},
+#  "エラー":"照合・入力の誤りは INVALID_INPUT"}
+def runtime_determinism(req):
+    verify_manifest(need_str(req, "model_dir"))
+    first = generate(req)["text"]
+    second = generate(req)["text"]
+    return {"same": first == second, "text": first}
+
+
 # {"責務":{"task_check":"Task の入出力種別と Runtime の Capability の矛盾を拒否する（op: task_check）"},
 #  "引数":{"req":"task（{input, output}）と runtime（Runtime 名）"},"戻り値":{"ok":"矛盾が無ければ真"},
 #  "エラー":"矛盾・未知の種別・未知の Runtime は INVALID_INPUT"}
@@ -1313,6 +1343,8 @@ OPS = {
     "export_gguf": export_gguf,
     "export_manifest": export_manifest,
     "runtime_generate": runtime_generate,
+    "runtime_generate_batch": runtime_generate_batch,
+    "runtime_determinism": runtime_determinism,
     "runtime_evaluate": runtime_evaluate,
     "task_check": task_check,
     "judgment_predict": judgment_op,
