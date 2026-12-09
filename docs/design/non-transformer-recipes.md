@@ -37,6 +37,8 @@ Weight Artifactはneural tensorである必要はありません。
 
 ## 6. Linear Text Classifier Recipe
 
+実装状況: `core/cmd/mods/train/linear_text.py` に、文字 n-gram（1〜5、md5 で次元へ写す）とソフトマックス回帰（確率的勾配降下・seed 固定）を実装しました。op は `linear_train`・`linear_predict`・`linear_evaluate`、成果物は `linear.json`（format `open-llm-learner.linear-text`、版 1）です。次元は 16〜65536、学習の回数は 1〜1000 です。試験は `test_linear_text.py`（6 件）と Go の `TestLinearTrainThenPredict` です。ロジスティック回帰は二値の特別な場合として、この実装に含めます。
+
 Task: text_classification。
 
 Input: word/character n-gram、TF-IDF、optional external embedding。

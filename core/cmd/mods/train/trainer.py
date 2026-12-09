@@ -9,6 +9,7 @@ import math
 import os
 import random
 
+import linear_text
 import ngram
 import struct
 import sys
@@ -1156,6 +1157,9 @@ OPS = {
     "ngram_train": ngram.ngram_train,
     "ngram_generate": ngram.ngram_generate,
     "ngram_evaluate": ngram.ngram_evaluate,
+    "linear_train": linear_text.linear_train,
+    "linear_predict": linear_text.linear_predict,
+    "linear_evaluate": linear_text.linear_evaluate,
 }
 
 
