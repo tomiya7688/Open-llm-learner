@@ -87,5 +87,30 @@ class OpenAICompatCheckTest(unittest.TestCase):
             openai_compat.openai_compat_check({"base_url": self.base, "model": "m", "cases": cases})
 
 
+    def test_failed_list_is_capped(self):
+        # 不一致が 25 件でも failed は先頭 20 件だけ返し、件数は total と passed で数える
+        cases = [{"prompt": "a", "expect": "x"}] * 25
+        out = openai_compat.openai_compat_check({"base_url": self.base, "model": "m", "cases": cases})
+        self.assertEqual(out["passed"], 0)
+        self.assertEqual(out["total"], 25)
+        self.assertEqual(out["failed"], list(range(20)))
+
+    def test_bad_max_tokens_is_refused(self):
+        # max_tokens は 1〜4096 の整数だけ。bool と範囲外は INVALID_INPUT（ValueError）
+        for mt in [0, 4097, True, "8"]:
+            with self.subTest(max_tokens=mt):
+                with self.assertRaises(ValueError):
+                    openai_compat.openai_compat_generate({"base_url": self.base, "model": "m",
+                                                          "prompt": "x", "max_tokens": mt})
+
+    def test_bad_seed_is_refused(self):
+        # seed は整数だけ。文字列と bool は、送信前に ValueError になる
+        for seed in ["1", True, 1.5]:
+            with self.subTest(seed=seed):
+                with self.assertRaises(ValueError):
+                    openai_compat.openai_compat_check({"base_url": self.base, "model": "m", "seed": seed,
+                                                       "cases": [{"prompt": "a", "expect": "pong"}]})
+
+
 if __name__ == "__main__":
     unittest.main()
