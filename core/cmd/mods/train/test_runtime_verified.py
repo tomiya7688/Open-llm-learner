@@ -6,6 +6,7 @@
 import json
 import sys
 import tempfile
+import os
 import unittest
 from pathlib import Path
 
@@ -60,6 +61,36 @@ class RuntimeVerifiedTest(unittest.TestCase):
             f.write(b"x")
         with self.assertRaises(trainer.InputError):
             trainer.runtime_caption({"model_dir": str(self.cap), "pixels": image(10), "max_new_tokens": 1})
+
+
+class ManifestCoversNgramAndSsmTest(unittest.TestCase):
+    # {"責務":{"test_manifest_detects_edited_ngram_and_ssm":"n-gram と SSM の成果物も manifest で照合され、書き換えると拒否されることを確かめる"}}
+    def test_manifest_detects_edited_ngram_and_ssm(self):
+        import ngram
+        import ssm
+        with tempfile.TemporaryDirectory() as tmp:
+            data = os.path.join(tmp, "data.txt")
+            with open(data, "w", encoding="utf-8") as f:
+                f.write("abcabcabc\n" * 10)
+            ng = os.path.join(tmp, "ng")
+            ngram.ngram_train({"dataset": data, "out_dir": ng, "order": 3})
+            sm = os.path.join(tmp, "sm")
+            ssm.ssm_train({"dataset": data, "out_dir": sm, "dim": 8, "epochs": 1, "lr": 0.05})
+            for folder in (ng, sm):
+                trainer.export_manifest({"model_dir": folder, "out_path": os.path.join(folder, "manifest.json")})
+                trainer.verify_manifest(folder)
+                with open(os.path.join(folder, "manifest.json"), encoding="utf-8") as f:
+                    doc = json.load(f)
+                self.assertIn("sha256", doc["files"][os.path.basename(
+                    os.path.join(folder, "ngram.json" if folder == ng else "ssm.json"))])
+            with open(os.path.join(ng, "ngram.json"), "a", encoding="utf-8") as f:
+                f.write(" ")
+            with self.assertRaises(trainer.InputError):
+                trainer.verify_manifest(ng)
+            with open(os.path.join(sm, "ssm.json"), "a", encoding="utf-8") as f:
+                f.write(" ")
+            with self.assertRaises(trainer.InputError):
+                trainer.verify_manifest(sm)
 
 
 if __name__ == "__main__":

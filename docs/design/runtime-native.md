@@ -72,3 +72,4 @@ Status: **draft**
 - 実装済み: `runtime_judgment_predict`（判断ラベルの予測）と `runtime_caption`（説明文の生成）は、読込み前に `manifest.json` の照合を通します。改ざんした重みや、形式違いの成果物は INVALID_INPUT で拒否します。
 - `export_manifest` は、重み（`model.pt`）の無い線形分類の成果物も扱えるようにしました。その場合はファイルの sha256 だけを書きます。
 - 試験: `test_runtime_verified.py`（正しい成果物での動作と、重みの改ざんの拒否）。
+- 照合の対象: `export_manifest` は n-gram（`ngram.json`）と SSM（`ssm.json`）の成果物も書き出せ、`verify_manifest` は書き換えを拒否します（`test_runtime_verified.py` の `test_manifest_detects_edited_ngram_and_ssm`）。
