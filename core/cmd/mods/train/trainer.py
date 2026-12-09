@@ -8,6 +8,8 @@ from collections import Counter
 import math
 import os
 import random
+
+import ngram
 import struct
 import sys
 import time
@@ -1144,7 +1146,17 @@ def export_gguf(req):
             "parameters": sum(t.numel() for t in weights.values()), "bytes": size}
 
 
-OPS = {"train": train, "generate": generate, "evaluate": evaluate, "export": export, "export_gguf": export_gguf}
+# n-gram の op は ngram.py に任せる（torch を使わない経路）
+OPS = {
+    "train": train,
+    "generate": generate,
+    "evaluate": evaluate,
+    "export": export,
+    "export_gguf": export_gguf,
+    "ngram_train": ngram.ngram_train,
+    "ngram_generate": ngram.ngram_generate,
+    "ngram_evaluate": ngram.ngram_evaluate,
+}
 
 
 # {"責務":{"main":"入力の JSON を読み、op の処理を行い、結果を RESULT 行で出す"},

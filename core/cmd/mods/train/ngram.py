@@ -71,3 +71,123 @@ def generate(table, prompt, order, k, n, seed):
         out.append(nxt)
         hist.append(nxt)
     return out
+
+
+FORMAT = "open-llm-learner.ngram"  # 成果物の形式名（ngram.json の format）
+FORMAT_VERSION = "1"
+ORDER_RANGE = (2, 8)  # 窓の長さの許される範囲（大きすぎると表が膨らむため）
+
+
+# {"責務":{"read_dataset":"学習・評価用のバイト列を読む"},
+#  "引数":{"path":"データのパス"},"戻り値":"bytes","エラー":"空・読めない時は ValueError"}
+def read_dataset(path):
+    try:
+        with open(path, "rb") as f:
+            data = f.read()
+    except OSError as exc:
+        raise ValueError(f"データを読めません: {exc}") from exc
+    if not data:
+        raise ValueError("データが空です")
+    return data
+
+
+# {"責務":{"ngram_train":"n-gram の表を作り ngram.json として保存する（op: ngram_train）"},
+#  "処理":["order と k を検査する","データを読んで表を作る","format と表を ngram.json へ書く","学習データの平均の負の対数尤度を返す"],
+#  "引数":{"req":"dataset（データのパス）・out_dir（保存先）・order（2〜8、既定 3）・k（正の数、既定 0.1）"},
+#  "戻り値":{"out_dir":"保存先","order":"窓の長さ","contexts":"文脈の数","train_nll":"学習データの平均負の対数尤度"},
+#  "エラー":"不正な入力は ValueError"}
+def ngram_train(req):
+    import json
+    import os
+
+    order = req.get("order", 3)
+    k = req.get("k", 0.1)
+    if not isinstance(order, int) or isinstance(order, bool) or not (ORDER_RANGE[0] <= order <= ORDER_RANGE[1]):
+        raise ValueError("order は 2 から 8 の整数で指定してください")
+    if not isinstance(k, (int, float)) or isinstance(k, bool) or not k > 0:
+        raise ValueError("k は正の数で指定してください")
+    data = read_dataset(req.get("dataset"))
+    table = train_counts(data, order)
+    out_dir = req.get("out_dir")
+    if not isinstance(out_dir, str) or not out_dir:
+        raise ValueError("out_dir を指定してください")
+    os.makedirs(out_dir, exist_ok=True)
+    body = {
+        "format": FORMAT,
+        "format_version": FORMAT_VERSION,
+        "order": order,
+        "k": float(k),
+        "vocab": VOCAB,
+        # 文脈は 16 進の文字列にして、JSON のキーに使えるようにする
+        "counts": {bytes(ctx).hex(): {str(v): c for v, c in row.items()} for ctx, row in table.items()},
+    }
+    with open(os.path.join(out_dir, "ngram.json"), "w", encoding="utf-8") as f:
+        json.dump(body, f, ensure_ascii=False)
+    return {
+        "out_dir": out_dir,
+        "order": order,
+        "contexts": len(table),
+        "train_nll": evaluate_nll(table, data, order, float(k)),
+    }
+
+
+# {"責務":{"ngram_load":"ngram.json を読み、表・窓の長さ・k を返す"},
+#  "引数":{"model_dir":"成果物のフォルダ"},
+#  "戻り値":"(表, order, k)",
+#  "エラー":"形式・版・表の形が違う時は ValueError"}
+def ngram_load(model_dir):
+    import json
+    import os
+
+    with open(os.path.join(model_dir, "ngram.json"), encoding="utf-8") as f:
+        body = json.load(f)
+    if body.get("format") != FORMAT or body.get("format_version") != FORMAT_VERSION:
+        raise ValueError("n-gram の成果物の形式・版が違います")
+    order, k = body.get("order"), body.get("k")
+    if not isinstance(order, int) or not (ORDER_RANGE[0] <= order <= ORDER_RANGE[1]):
+        raise ValueError("成果物の order が不正です")
+    if not isinstance(k, (int, float)) or not k > 0:
+        raise ValueError("成果物の k が不正です")
+    table = {}
+    for key, row in body.get("counts", {}).items():
+        ctx = tuple(bytes.fromhex(key))
+        if len(ctx) != order - 1:
+            raise ValueError("成果物の文脈の長さが order と合いません")
+        table[ctx] = {int(v): int(c) for v, c in row.items()}
+    return table, order, float(k)
+
+
+# {"責務":{"ngram_evaluate":"データの平均の負の対数尤度と困惑度を返す（op: ngram_evaluate）"},
+#  "引数":{"req":"model_dir（成果物）・dataset（評価データ）"},
+#  "戻り値":{"nll":"平均の負の対数尤度（nat）","perplexity":"exp(nll)","bytes":"評価したバイト数"}}
+def ngram_evaluate(req):
+    table, order, k = ngram_load(need(req, "model_dir"))
+    data = read_dataset(req.get("dataset"))
+    nll = evaluate_nll(table, data, order, k)
+    return {"nll": nll, "perplexity": math.exp(nll), "bytes": len(data)}
+
+
+# {"責務":{"ngram_generate":"プロンプトから n-gram で続きを生成する（op: ngram_generate）"},
+#  "引数":{"req":"model_dir・prompt（UTF-8 の文字列）・max_new_tokens（1〜4096）・seed（整数、既定 0）"},
+#  "戻り値":{"text":"生成した文字列（UTF-8 として戻せた部分）","tokens":"生成したバイト数"}}
+def ngram_generate(req):
+    table, order, k = ngram_load(need(req, "model_dir"))
+    prompt = req.get("prompt")
+    if not isinstance(prompt, str):
+        raise ValueError("prompt は文字列で指定してください")
+    n = req.get("max_new_tokens")
+    if not isinstance(n, int) or isinstance(n, bool) or not (1 <= n <= 4096):
+        raise ValueError("max_new_tokens は 1 から 4096 の整数で指定してください")
+    seed = req.get("seed", 0)
+    if not isinstance(seed, int) or isinstance(seed, bool):
+        raise ValueError("seed は整数で指定してください")
+    out = generate(table, prompt.encode("utf-8"), order, k, n, seed)
+    return {"text": bytes(out).decode("utf-8", errors="replace"), "tokens": len(out)}
+
+
+# {"責務":{"need":"必要な文字列の項目があるかを確かめて返す"},"引数":{"req":"入力","key":"項目名"},"戻り値":"文字列","エラー":"無い・空の時は ValueError"}
+def need(req, key):
+    value = req.get(key)
+    if not isinstance(value, str) or not value:
+        raise ValueError(f"{key} を指定してください")
+    return value
