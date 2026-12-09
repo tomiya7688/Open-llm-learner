@@ -100,5 +100,24 @@ class ModelFetchTest(unittest.TestCase):
         self.assertEqual(code, 2)
 
 
+class TokenTest(unittest.TestCase):
+    # {"責務":{"TokenTest":"HF_TOKEN の有無と、端末でない時に尋ねないことを確かめる（U216）"}}
+    def setUp(self):
+        self._saved = dict(model_fetch._TOKEN)
+        model_fetch._TOKEN.update(done=False, value=None)
+
+    def tearDown(self):
+        model_fetch._TOKEN.update(self._saved)
+        os.environ.pop("HF_TOKEN", None)
+
+    def test_env_token_is_used(self):
+        os.environ["HF_TOKEN"] = "hf_test"
+        self.assertEqual(model_fetch._token(), "hf_test")
+
+    def test_no_token_when_not_a_terminal(self):
+        os.environ.pop("HF_TOKEN", None)
+        self.assertIsNone(model_fetch._token())
+
+
 if __name__ == "__main__":
     unittest.main()

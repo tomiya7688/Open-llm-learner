@@ -8,6 +8,7 @@
 #  "エラー":"接続先・パス・既存ファイルの誤りは終了コード 2"}
 import argparse
 import fnmatch
+import getpass
 import hashlib
 import json
 import os
@@ -52,9 +53,27 @@ def list_files(base, repo, revision):
 
 # {"責務":{"_get":"接続先から本文を読む（HF_TOKEN があれば Authorization に付ける。保存はしない）"},
 #  "引数":{"url":"URL"},"戻り値":"本文のバイト列","エラー":"接続の失敗は ValueError"}
+_TOKEN = {"done": False, "value": None}  # 一回の実行で一度だけ決めたトークン（保存はしない）
+
+
+def _token():
+    # {"責務":{"_token":"Hugging Face のトークンを決める。HF_TOKEN があればそれを、無く対話できる時は一度だけ尋ねる"},
+    #  "処理":["HF_TOKEN があれば使う","無ければ、標準入力が端末の時だけ getpass で尋ねる（入力は表示しない）","一度決めたら、この実行の間は同じ値を返す"],
+    #  "戻り値":"トークンの文字列、または無い時は None",
+    #  "副作用":"トークンをファイルや環境変数へ保存しない（メモリ上だけ）",
+    #  "エラー":"無し（入力が空なら None）"}
+    if _TOKEN["done"]:
+        return _TOKEN["value"]
+    value = os.environ.get("HF_TOKEN") or None
+    if value is None and sys.stdin is not None and sys.stdin.isatty():
+        value = getpass.getpass("Hugging Face のトークン（Enter でスキップ。保存しません）: ") or None
+    _TOKEN["done"], _TOKEN["value"] = True, value
+    return value
+
+
 def _get(url):
     req = urllib.request.Request(url)
-    token = os.environ.get("HF_TOKEN")
+    token = _token()
     if token:
         req.add_header("Authorization", f"Bearer {token}")
     try:
@@ -76,7 +95,7 @@ def download(base, repo, revision, name, out):
     h = hashlib.sha256()
     size = 0
     req = urllib.request.Request(url)
-    token = os.environ.get("HF_TOKEN")
+    token = _token()
     if token:
         req.add_header("Authorization", f"Bearer {token}")
     try:

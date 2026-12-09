@@ -232,3 +232,5 @@
 試験は `test_lr_schedule.py` の 4 件です。
 
 - 学習MODの op（U213）: `model_fetch` で、Go の入口から取得を呼べます。本体は `core/cmd/mods/train/model_fetch.py` にあり、`tools/model_fetch.py` は CLI の薄い入口です。試験は `test_model_fetch.py`（7 件）と、Go の空要求の拒否（`TestUntestedOpsRejectEmptyRequestOverGo`）です。
+
+- トークンの入力（U218）: `HF_TOKEN` があればそれを使い、無く端末で実行している時は一度だけ尋ねます（入力は表示せず、保存もしません）。Go の入口から呼ぶ時は端末が無いため、尋ねずに公開のファイルだけを取得します。試験は `test_model_fetch.py` の `TokenTest`（2 件）です。
