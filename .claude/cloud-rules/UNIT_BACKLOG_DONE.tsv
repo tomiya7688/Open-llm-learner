@@ -125,3 +125,4 @@ U273	89	200	重みの共有（tie_weights）を transformer に追加し、LoRA 
 U274	89	200	途中結果の再計算（grad_checkpoint）を transformer に追加し、損失と勾配が通常の計算と一致することを試験で確かめる	docs/design/first-language-model-training.md
 U275	89	60	進捗イベントに tokens_per_second を追加する（試験あり）	docs/design/first-language-model-training.md
 U276	89	200	学習の設定の計測スクリプト（tools/cloud/measure_train_options.py）: スレッド数と再計算の時間・最大メモリを別プロセスで測る	docs/design/first-language-model-training.md
+U277	90	400	チェックポイントの専用ブランチ保存（分割・sha256・古い版の置き換え・再開の一致）	docs/design/first-language-model-training.md

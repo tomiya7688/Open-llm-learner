@@ -91,6 +91,7 @@
 - GRU（`gru_test.go`・`test_gru.py`）: GRU の学習・生成、出力の形、出力層の LoRA の足し込み、all の拒否。
 - 他の書き出し形式（`export_manifest`、`manifest_test.go`・`test_manifest.py`）: 成果物の一覧を `manifest.json`（形式 `open-llm-learner.manifest`、版 1）に書く。内容は arch・config（学習の設定）・各ファイルの sha256 と大きさ・テンソルの形と型。純正 Runtime は読込みの前に sha256 を照らし、破損や差し替えを検出する。重みの形式は変えない（重みは safetensors か GGUF の別の書き出しで渡す）。成果物が無い時と書き出し先が無い時は INVALID_INPUT。
 - export の試験（`export_header_test.go`）: 書き出した safetensors のヘッダーのテンソル数と、形から数えたパラメータ数が結果と一致する。成果物（config.json・model.pt）が無い書き出しは INVALID_INPUT になる（以前は PyTorch の例外で TRAIN_FAILED だったものを、読込みの前の確かめで直した）。
+- 長い学習の保存先（U277 相当、`tools/cloud/checkpoint_store.py`）: `checkpoint.pt` を専用ブランチ `training-checkpoints*` に保存し、別の環境から取り戻す。実測の大きさは 2561 万パラメータで約 307 MB（モデルとオプティマイザの状態を含む）。GitHub の単一ファイル上限を避けるため、約 90 MB ごとに分割し、manifest.json に sha256 を書く。保存のたびに孤立したコミットで置き換え、リモートの現在の版を期待値にした強制 push（force-with-lease）で行う。古い版は残さない。保存する状態は全体（重み・オプティマイザ・乱数・step）で、縮小（fp16 化）はしない。縮小すると再開が一度の学習と一致しなくなるため。試験は `tools/cloud/test_checkpoint_store.py`（往復・分割・古い版の置き換え・main などの拒否・壊れた部分の拒否）と `test_resume_store.py`（保存先を挟んだ再開が一度の学習と一致）。
 - チェックポイントの境界（`checkpoint_boundary_test.go`）: `checkpoint_every` が 0 の時は `checkpoint.pt` を作らない。途中の状態が無いフォルダで `resume` を true にすると、最初からの学習と同じ結果になる。
 - Go 側の誤りの変換（`error_mapping_test.go`）: 偽の Python（`OLL_PYTHON`）で、InputError の行は INVALID_INPUT（案内の文つき）、torch が無いのは PYTHON_UNAVAILABLE（セットアップの案内つき）、想定外の失敗は TRAIN_FAILED（最後の行を理由に）、結果の無い成功は TRAIN_FAILED になることを確かめる。PyTorch が無い環境でも動く。
 - LSTM の生成と評価（`lstm_generate_test.go`）: LSTM の生成は指定の数（new_tokens）だけ続き、文の先頭にプロンプトを残す。評価の bytes はデータの大きさと一致する。
