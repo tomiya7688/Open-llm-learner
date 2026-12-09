@@ -18,7 +18,7 @@ func TestTrainInputsAreInvalid(t *testing.T) {
 	}{
 		{"steps が 0", map[string]any{"steps": 0}},
 		{"steps が上限超え", map[string]any{"steps": 1000001}},
-		{"arch が不明", map[string]any{"arch": "gru"}},
+		{"arch が不明", map[string]any{"arch": "mamba"}},
 		{"method が不明", map[string]any{"method": "rmsprop"}},
 		{"device が不明", map[string]any{"device": "tpu"}},
 		{"lr が 0", map[string]any{"lr": 0}},
