@@ -11,6 +11,7 @@ import random
 
 import crf
 import linear_text
+import ssm
 import text_cnn
 import ngram
 import struct
@@ -1168,6 +1169,8 @@ OPS = {
     "crf_train": crf.crf_train,
     "crf_predict": crf.crf_predict,
     "crf_evaluate": crf.crf_evaluate,
+    "ssm_train": ssm.ssm_train,
+    "ssm_generate": ssm.ssm_generate,
 }
 
 
