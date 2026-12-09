@@ -111,6 +111,28 @@ class RuntimeNativeTest(unittest.TestCase):
         self.assertEqual(len(events), len(res["chunks"]))
         self.assertEqual("".join(e["data"]["text"] for e in events), res["text"])
 
+    def test_stream_index_is_one_based_and_ends_at_new_tokens(self):
+        # 逐次配信の規約: index は 1 から始まって増え、最後の index は生成したトークン数と一致する
+        req = {"model_dir": str(self.model_dir), "prompt": "the ", "max_new_tokens": 12,
+               "temperature": 0.0, "device": "cpu"}
+        res = trainer.runtime_generate_stream(req)
+        indexes = [c["index"] for c in res["chunks"]]
+        self.assertGreaterEqual(indexes[0], 1)
+        self.assertEqual(indexes[-1], res["new_tokens"])
+        self.assertEqual(indexes, sorted(set(indexes)))
+
+    def test_stream_invalid_request_emits_no_events(self):
+        # 規約: 要求が不正なら、一つも EVENT を出さずに INVALID_INPUT で止まる（途中の結果を残さない）
+        import io
+        import contextlib
+        req = {"model_dir": str(self.model_dir), "prompt": "the ", "max_new_tokens": 0,
+               "temperature": 0.0, "device": "cpu"}
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            with self.assertRaises(trainer.InputError):
+                trainer.runtime_generate_stream(req)
+        self.assertNotIn("EVENT: ", buf.getvalue())
+
     def test_stream_rejects_tampered_weights(self):
         # 逐次生成も、読込み前の照合で改ざんを拒否する
         path = self.model_dir / "model.pt"
