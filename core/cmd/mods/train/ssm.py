@@ -3,6 +3,7 @@
 #  "処理":["文字を埋め込み、対角の再帰を時間方向に進める（a は sigmoid で 0〜1 に収める）","各時刻の状態から次の文字の分布を出す"],
 #  "補足":"語彙は学習データの文字から作り成果物に残す。乱数は seed で固定する。"}
 import json
+import math
 import os
 import random
 
@@ -139,6 +140,30 @@ def ssm_generate(req):
             ids.append(nxt)
             out.append(chars[nxt])
     return {"text": "".join(out[len(prompt):])}
+
+
+# {"責務":{"ssm_evaluate":"テキストの行で、次の文字の平均負の対数尤度と困惑度を返す（op: ssm_evaluate）"},
+#  "処理":["成果物を読み、行ごとに先頭から次の文字を予測する（生成と同じ並び）","文字数で割った平均の負の対数尤度と、その指数（困惑度）を返す"],
+#  "引数":{"req":"model_dir と dataset（テキストのファイル。1 行 2 文字以上の行だけ使う）"},
+#  "戻り値":{"nll_per_char":"文字あたりの平均負の対数尤度","perplexity":"困惑度","chars":"評価した予測の数","lines":"使った行数"},
+#  "エラー":"成果物・データの誤りや語彙に無い文字は ValueError"}
+def ssm_evaluate(req):
+    model, chars = load_ssm(req.get("model_dir"))
+    index = {ch: i for i, ch in enumerate(chars)}
+    lines = [ln for ln in read_lines(req.get("dataset")) if len(ln) >= 2]
+    if not lines:
+        raise ValueError("評価できる行（2 文字以上）がありません")
+    total, count = 0.0, 0
+    with torch.no_grad():
+        for ln in lines:
+            if any(ch not in index for ch in ln):
+                raise ValueError("データに語彙に無い文字があります")
+            ids = [index[c] for c in ln]
+            logits = model(torch.tensor([ids[:-1]], dtype=torch.long))[0]
+            total += float(F.cross_entropy(logits, torch.tensor(ids[1:], dtype=torch.long), reduction="sum"))
+            count += len(ids) - 1
+    nll = total / count
+    return {"nll_per_char": nll, "perplexity": math.exp(nll), "chars": count, "lines": len(lines)}
 
 
 # {"責務":{"_int_in":"値が整数で、範囲の中にあるかを確かめる"},"引数":{"v":"値","lo":"下限","hi":"上限"},"戻り値":"真偽値"}
