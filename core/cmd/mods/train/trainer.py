@@ -30,6 +30,7 @@ import image_preflight
 import split_check
 import txt2img
 import hybrid
+import model_fetch
 import hybrid_label
 import ssm_label
 import package
@@ -1720,6 +1721,7 @@ OPS = {
     "judgment_report": judgment_report_op,
     "judgment_evaluate": judgment_evaluate_op,
     "img2txt_train": img2txt_train_op,
+    "model_fetch": model_fetch.model_fetch_op,
     "img2txt_evaluate": img2txt_evaluate_op,
     "vit_features": vit_features_op,
     "img2txt_generate": img2txt_generate_op,

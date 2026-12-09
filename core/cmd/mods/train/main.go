@@ -63,6 +63,7 @@ func main() {
 		"ngram_label_predict":         handler("ngram_label_predict"),
 		"ngram_label_evaluate":        handler("ngram_label_evaluate"),
 		"img2txt_generate":            handler("img2txt_generate"),
+		"model_fetch":                 handler("model_fetch"),
 		"agent_run":                   handler("agent_run"),
 		"preflight":                   handler("preflight"),
 		"image_preflight":             handler("image_preflight"),

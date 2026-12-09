@@ -90,3 +90,4 @@ U209	28	400	学習率の規則（ウォームアップ・コサイン減衰）�
 U210	29	150	Go 入口の試験の拡充（未試験の op 39 件の空要求拒否と preset_list・preset_apply の正常系）	docs/design/first-language-model-training.md
 U211	30	300	Go 入口の正常系試験を ranker・text_cnn の学習・評価・予測に広げる	docs/design/non-transformer-recipes.md
 U212	31	300	Go 入口の正常系試験を strata・img2txt の評価・生成に広げ、偽サーバーで往復させる	docs/design/strata-runtime-adapter.md
+U213	32	250	オープンウェイトの取得を学習MODのopとして配線し、Go の入口から呼べるようにする	docs/design/first-language-model-training.md

@@ -231,3 +231,4 @@
 注意: 学習率の規則は、チェックポイントの構造（signature）には入れていません。途中で規則を変えて再開すると、学習率の続きは変わりますが、構造の検査では拒否されません。
 試験は `test_lr_schedule.py` の 4 件です。
 
+- 学習MODの op（U213）: `model_fetch` で、Go の入口から取得を呼べます。本体は `core/cmd/mods/train/model_fetch.py` にあり、`tools/model_fetch.py` は CLI の薄い入口です。試験は `test_model_fetch.py`（7 件）と、Go の空要求の拒否（`TestUntestedOpsRejectEmptyRequestOverGo`）です。
