@@ -1,4 +1,3 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U143	28	150	配信の起動口: serve を CLI（ループバック・ポート指定）から起動する小さな入口と、起動の誤りの試験	docs/design/runtime-native.md
 U144	29	150	Go 入口の試験の拡充: dataset_map の宛先の誤りと serve の起動の拒否を Go から確かめる	docs/design/first-language-model-training.md
 U145	26	150	OpenAI 互換ランタイムの評価を評価表へ接続する（ループバックの応答から困惑度は作れないため、生成の一致の確認として設計してから実装する）	docs/design/openai-compatible-runtime.md

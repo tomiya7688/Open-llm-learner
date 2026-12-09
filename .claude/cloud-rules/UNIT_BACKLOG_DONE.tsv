@@ -44,3 +44,4 @@ U137	24	400	純正 Runtime の配信（N-gram を、ループバックの NDJSON
 U140	25	260	神経の成果物（transformer・lstm・gru）の配信: _generate_core の差分を NDJSON で返す（照合・400・ループバックの試験つき）	docs/design/runtime-native.md
 U141	26	250	OpenAI 互換ランタイムの生成を学習MODの op（openai_compat_generate）として接続。評価は U145 に分ける	docs/design/openai-compatible-runtime.md
 U142	27	200	Dataset Mapping の型の変換（as: number・boolean・string を明示された列だけ変換し、変換できない行は bad_types に報告）	docs/design/dataset-contracts.md
+U143	28	150	配信の起動口（serve_main.py。種類・成果物・ポートを読み、ループバックで配信して URL を書く）と試験	docs/design/runtime-native.md
