@@ -12,6 +12,8 @@ import struct
 import sys
 import time
 
+import unicodedata
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -20,7 +22,9 @@ VOCAB = 256
 BPE_SAMPLE_BYTES = 200000  # 統合の規則を学習に使う、学習データ先頭のバイト数
 # 種の上限。JSON の数を Go（float64）で正確に受け取れる範囲に収める
 MAX_SEED = 2**53 - 1
-ARCHES = ("transformer", "lstm", "gru")
+ARCHES = ("transformer", "lstm", "gru", "llama")
+# 新しい成果物の前処理（BPE の区切り）。llama.cpp の既定の BPE（GPT-2 形式の区切り）と同じ
+PRE_TOKENIZER = "gpt2"
 # 学習手法（最適化の方法）。adamw は既定、sgd は運動量つきの確率的勾配降下
 METHODS = ("adamw", "sgd")
 DEFAULTS = {
@@ -155,7 +159,7 @@ def settings(req):
         fail("context は 1024 以下にしてください")
     if cfg["steps"] > 1000000:
         fail("steps は 1000000 以下にしてください")
-    if cfg["arch"] == "transformer" and cfg["d_model"] % cfg["n_head"] != 0:
+    if cfg["arch"] in ("transformer", "llama") and cfg["d_model"] % cfg["n_head"] != 0:
         fail("d_model は n_head で割り切れる値にしてください")
     if not is_number(cfg["lr"]) or not (0.0 < cfg["lr"] < 1.0):
         fail("lr は 0 より大きく 1 未満の数にしてください")
@@ -167,8 +171,10 @@ def settings(req):
         fail("lora_rank は 0（LoRA を使わない）から d_model までの整数で指定してください")
     if cfg["lora_target"] not in ("head", "all"):
         fail("lora_target は head（出力層だけ）か all（出力層と各層の全結合）で指定してください")
-    if cfg["lora_target"] == "all" and cfg["arch"] != "transformer":
-        fail("lora_target が all は transformer だけで使えます（lstm と gru は head だけ）")
+    if cfg["lora_target"] == "all" and cfg["arch"] not in ("transformer", "llama"):
+        fail("lora_target が all は transformer と llama だけで使えます（lstm と gru は head だけ）")
+    if cfg["arch"] == "llama" and (cfg["d_model"] // cfg["n_head"]) % 2 != 0:
+        fail("llama は頭の次元（d_model ÷ n_head）が偶数である必要があります（RoPE のため）")
     if not isinstance(cfg["resume"], bool):
         fail("resume は true か false で指定してください")
     if cfg["device"] not in ("auto", "cpu", "cuda"):
@@ -203,21 +209,81 @@ def load_tokens(path):
     return torch.tensor(list(raw), dtype=torch.long)
 
 
+# {"責務":{"is_letter":"文字が文字（Unicode の L）か","is_number":"文字が数字（Unicode の N）か"},
+#  "引数":{"c":"一文字"},"戻り値":{"ok":"真偽"}}
+def is_unicode_letter(c):
+    return unicodedata.category(c).startswith("L")
+
+
+def is_unicode_number(c):
+    return unicodedata.category(c).startswith("N")
+
+
+# {"責務":{"pre_split_chars":"GPT-2 形式の前処理の区切りで、文字列を部分文字列の列にする（llama.cpp の既定の BPE と同じ区切り）"},
+#  "処理":["各位置で、縮約・語・数・記号・空白の順に、先頭から一致する規則を使う","空白の扱いは \\s+(?!\\S) と \\s+ に従い、最後の空白は次の語へ残す"],
+#  "引数":{"text":"文字列"},"戻り値":{"parts":"部分文字列の列（list of str）"}}
+def pre_split_chars(text):
+    parts, i, n = [], 0, len(text)
+    contractions = ("'s", "'t", "'re", "'ve", "'m", "'ll", "'d")
+    while i < n:
+        c = text[i]
+        hit = next((k for k in contractions if text.startswith(k, i)), None)
+        if hit:
+            j = i + len(hit)
+        else:
+            lead = 1 if c == " " and i + 1 < n else 0
+            nxt = text[i + lead] if i + lead < n else ""
+            if nxt and is_unicode_letter(nxt):
+                j = i + lead
+                while j < n and is_unicode_letter(text[j]):
+                    j += 1
+            elif nxt and is_unicode_number(nxt):
+                j = i + lead
+                while j < n and is_unicode_number(text[j]):
+                    j += 1
+            elif nxt and not nxt.isspace():
+                j = i + lead
+                while j < n and not text[j].isspace() and not is_unicode_letter(text[j]) and not is_unicode_number(text[j]):
+                    j += 1
+            else:
+                # 空白の並び: 次が空白でない語なら、最後の一つを次の語へ残す（\s+(?!\S)）
+                j = i
+                while j < n and text[j].isspace():
+                    j += 1
+                if j < n and j - i > 1:
+                    j -= 1
+        parts.append(text[i:j])
+        i = j
+    return parts
+
+
+# {"責務":{"pre_chunks":"バイトの列を、前処理の区切りごとのバイトの列にする（不正な UTF-8 は元のバイトのまま残す）"},
+#  "処理":["バイトを surrogateescape で文字列にし、区切りごとに戻してバイトの列にする"],
+#  "引数":{"raw":"バイトの列（list of int）","pre":"前処理の名前（gpt2 か none）"},"戻り値":{"chunks":"区切りごとのバイトの列（list of list of int）"}}
+def pre_chunks(raw, pre):
+    if pre == "none":
+        return [list(raw)]
+    text = bytes(raw).decode("utf-8", errors="surrogateescape")
+    return [list(part.encode("utf-8", errors="surrogateescape")) for part in pre_split_chars(text)]
+
+
 # {"責務":{"learn_merges":"学習データのバイト列から、頻度の高い隣り合う対を順に統合する規則を決める（BPE）"},
 #  "処理":["先頭の最大 200,000 バイトを使う","最も多い対を、同数なら番号の小さい対を選び、新しい番号（256 以降）に統合する","2 回未満しか出ない対で止める"],
 #  "引数":{"raw":"学習用のバイトの列（list of int）","n":"統合の数"},"戻り値":{"merges":"統合の規則（[a, b] の列。i 番目は 256+i の番号になる）"}}
-def learn_merges(raw, n):
-    seq = list(raw[:BPE_SAMPLE_BYTES])
+def learn_merges(raw, n, pre="gpt2"):
+    chunks = pre_chunks(list(raw[:BPE_SAMPLE_BYTES]), pre)
     merges = []
     for i in range(n):
-        counts = Counter(zip(seq, seq[1:]))
+        counts = Counter()
+        for seq in chunks:
+            counts.update(zip(seq, seq[1:]))
         if not counts:
             break
         pair, count = max(counts.items(), key=lambda kv: (kv[1], -kv[0][0], -kv[0][1]))
         if count < 2:
             break
         merges.append([pair[0], pair[1]])
-        seq = merge_pair(seq, pair, VOCAB + i)
+        chunks = [merge_pair(seq, pair, VOCAB + i) for seq in chunks]
     return merges
 
 
@@ -239,11 +305,13 @@ def merge_pair(seq, pair, new):
 # {"責務":{"encode_bpe":"バイト列を、統合の規則で語彙の番号の列にする"},
 #  "処理":["バイトの番号の列から始め、規則を順に適用する"],
 #  "引数":{"raw":"バイトの列（long のテンソル）","merges":"統合の規則"},"戻り値":{"tokens":"語彙の番号（long）の1次元テンソル"}}
-def encode_bpe(raw, merges):
-    seq = raw.tolist()
-    for i, pair in enumerate(merges):
-        seq = merge_pair(seq, (pair[0], pair[1]), VOCAB + i)
-    return torch.tensor(seq, dtype=torch.long)
+def encode_bpe(raw, merges, pre="none"):
+    out = []
+    for seq in pre_chunks(raw.tolist(), pre):
+        for i, pair in enumerate(merges):
+            seq = merge_pair(seq, (pair[0], pair[1]), VOCAB + i)
+        out += seq
+    return torch.tensor(out, dtype=torch.long)
 
 
 # {"責務":{"decode_bpe":"語彙の番号の列を、元のバイト列に戻す"},
@@ -313,10 +381,106 @@ class TransformerLM(nn.Module):
         self.register_buffer("mask", nn.Transformer.generate_square_subsequent_mask(ctx), persistent=False)
 
     # {"責務":{"forward":"語彙の列から、各位置の次の語彙の予測（ロジット）を出す"},"引数":{"x":"語彙の番号（batch, T）"},"戻り値":{"logits":"（batch, T, VOCAB）"}}
+    # {"責務":{"lora_linears":"LoRA の対象（全結合）を、親の層と属性の組で挙げる"},"戻り値":{"items":"（親, 属性名）の列"},"補足":["注意の出力の線形層は対象外（注意の計算が重みを直接読むため）"]}
+    def lora_linears(self):
+        items = []
+        for layer in self.blocks.layers:
+            items += [(layer, "linear1"), (layer, "linear2")]
+        return items
+
     def forward(self, x):
         t = x.size(1)
         h = self.tok(x) + self.pos(torch.arange(t, device=x.device))
         h = self.blocks(h, mask=self.mask[:t, :t], is_causal=True)
+        return self.head(self.norm(h))
+
+
+# {"責務":{"RMSNorm":"二乗平均の平方根で割る正規化（Llama 系の層の正規化。平均を引かず、重みだけを持つ）"},
+#  "フィールド":{"weight":"各次元の倍率（初めは 1）","eps":"0 割りを避ける小さな値"}}
+class RMSNorm(nn.Module):
+    # {"責務":{"__init__":"倍率を作る"},"引数":{"d":"次元","eps":"小さな値"}}
+    def __init__(self, d, eps=1e-5):
+        super().__init__()
+        self.weight = nn.Parameter(torch.ones(d))
+        self.eps = eps
+
+    # {"責務":{"forward":"最後の次元を二乗平均の平方根で割り、倍率をかける"},"引数":{"x":"入力"},"戻り値":{"y":"正規化した出力"}}
+    def forward(self, x):
+        return x * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + self.eps) * self.weight
+
+
+# {"責務":{"rope_angles":"RoPE の回転の cos と sin を、位置と頭の次元から作る（llama.cpp の normal 形式：隣り合う二つずつを組む）"},
+#  "引数":{"t":"系列の長さ","hd":"頭の次元（偶数）","device":"置く場所"},"戻り値":{"cos":"（T, hd/2）","sin":"（T, hd/2）"}}
+def rope_angles(t, hd, device):
+    inv = 1.0 / (10000.0 ** (torch.arange(0, hd, 2, dtype=torch.float32, device=device) / hd))
+    ang = torch.arange(t, dtype=torch.float32, device=device)[:, None] * inv[None, :]
+    return torch.cos(ang), torch.sin(ang)
+
+
+# {"責務":{"apply_rope":"頭ごとの q・k に RoPE を当てる（隣り合う二つの成分を回す）"},
+#  "引数":{"x":"（B, H, T, hd）","cos":"（T, hd/2）","sin":"（T, hd/2）"},"戻り値":{"y":"同じ形の回した値"}}
+def apply_rope(x, cos, sin):
+    x2 = x.reshape(*x.shape[:-1], -1, 2)
+    x0, x1 = x2[..., 0], x2[..., 1]
+    y0 = x0 * cos - x1 * sin
+    y1 = x0 * sin + x1 * cos
+    return torch.stack((y0, y1), dim=-1).flatten(-2)
+
+
+# {"責務":{"LlamaBlock":"Llama 系の一層（RMSNorm・RoPE つきの注意・SwiGLU の全結合）。名前は GGUF の名前と対応させる"}}
+class LlamaBlock(nn.Module):
+    # {"責務":{"__init__":"層を作る"},"引数":{"d":"次元","heads":"頭の数"}}
+    def __init__(self, d, heads):
+        super().__init__()
+        self.heads = heads
+        self.attn_norm = RMSNorm(d)
+        self.q = nn.Linear(d, d, bias=False)
+        self.k = nn.Linear(d, d, bias=False)
+        self.v = nn.Linear(d, d, bias=False)
+        self.o = nn.Linear(d, d, bias=False)
+        self.ffn_norm = RMSNorm(d)
+        self.gate = nn.Linear(d, 4 * d, bias=False)
+        self.up = nn.Linear(d, 4 * d, bias=False)
+        self.down = nn.Linear(4 * d, d, bias=False)
+
+    # {"責務":{"forward":"一層を通す（因果の注意と全結合の残差つき）"},"引数":{"h":"（B, T, d）","cos":"RoPE の cos","sin":"RoPE の sin"},"戻り値":{"h":"（B, T, d）"}}
+    def forward(self, h, cos, sin):
+        b, t, d = h.shape
+        hd = d // self.heads
+        a = self.attn_norm(h)
+        def heads_of(lin):
+            return lin(a).view(b, t, self.heads, hd).transpose(1, 2)
+        q, k, v = apply_rope(heads_of(self.q), cos, sin), apply_rope(heads_of(self.k), cos, sin), heads_of(self.v)
+        att = F.scaled_dot_product_attention(q, k, v, is_causal=True)
+        h = h + self.o(att.transpose(1, 2).reshape(b, t, d))
+        f = self.ffn_norm(h)
+        return h + self.down(F.silu(self.gate(f)) * self.up(f))
+
+
+# {"責務":{"LlamaLM":"Llama 系の言語モデル（RMSNorm・RoPE・SwiGLU。GGUF の llama の構造と同じ名前と規則で、llama.cpp で読める）"}}
+class LlamaLM(nn.Module):
+    # {"責務":{"__init__":"層を作る"},"引数":{"d":"次元","layers":"層の数","heads":"頭の数","vocab":"語彙の数"}}
+    def __init__(self, d, layers, heads, vocab=VOCAB):
+        super().__init__()
+        self.tok = nn.Embedding(vocab, d)
+        self.blocks = nn.ModuleList(LlamaBlock(d, heads) for _ in range(layers))
+        self.norm = RMSNorm(d)
+        self.head = nn.Linear(d, vocab, bias=False)
+
+    # {"責務":{"lora_linears":"LoRA の対象（全結合）を、親の層と属性の組で挙げる（注意の四つの線形層と全結合の三つ）"},"戻り値":{"items":"（親, 属性名）の列"}}
+    def lora_linears(self):
+        items = []
+        for blk in self.blocks:
+            items += [(blk, n) for n in ("q", "k", "v", "o", "gate", "up", "down")]
+        return items
+
+    # {"責務":{"forward":"語彙の列から、各位置の次の語彙の予測（ロジット）を出す"},"引数":{"x":"語彙の番号（batch, T）"},"戻り値":{"logits":"（batch, T, vocab）"}}
+    def forward(self, x):
+        b, t = x.shape
+        h = self.tok(x)
+        cos, sin = rope_angles(t, h.shape[-1] // self.blocks[0].heads, x.device)
+        for blk in self.blocks:
+            h = blk(h, cos, sin)
         return self.head(self.norm(h))
 
 
@@ -357,6 +521,8 @@ def make_model(cfg):
         return LSTMLM(cfg["d_model"], cfg["n_layer"], vocab)
     if cfg["arch"] == "gru":
         return GRULM(cfg["d_model"], cfg["n_layer"], vocab)
+    if cfg["arch"] == "llama":
+        return LlamaLM(cfg["d_model"], cfg["n_layer"], cfg["n_head"], vocab)
     return TransformerLM(cfg["d_model"], cfg["n_layer"], cfg["n_head"], cfg["context"], vocab)
 
 
@@ -536,11 +702,10 @@ def apply_lora(model, rank, target="head"):
         fail("この構造には LoRA を当てられる出力層がありません")
     count = 0
     if target == "all":
-        # 各層の全結合（linear1・linear2）を包む。注意の出力の線形層は、注意の計算が重みを直接読むため対象外
-        for layer in model.blocks.layers:
-            layer.linear1 = LoRALinear(layer.linear1, rank)
-            layer.linear2 = LoRALinear(layer.linear2, rank)
-            count += 2
+        # モデルが挙げる全結合（親の層と属性の組）を包む。構造ごとの対象は lora_linears に任せる
+        for parent, attr in model.lora_linears():
+            setattr(parent, attr, LoRALinear(getattr(parent, attr), rank))
+            count += 1
     model.head = LoRALinear(head, rank)
     return count + 1
 
@@ -586,10 +751,12 @@ def train(req):
     raw = load_tokens(dataset)
     raw_train, raw_valid = split(raw, cfg["valid_fraction"], cfg["context"])
     # 統合の規則は学習用の部分だけから決める（検証用の情報を使わないため）
-    merges = learn_merges(raw_train[:BPE_SAMPLE_BYTES].tolist(), cfg["vocab_merges"])
+    cfg["pre_tokenizer"] = PRE_TOKENIZER  # 新しい成果物は GPT-2 形式の区切りで統合する（古い成果物は none のまま）
+    merges = learn_merges(raw_train[:BPE_SAMPLE_BYTES].tolist(), cfg["vocab_merges"], PRE_TOKENIZER)
     if len(merges) != cfg["vocab_merges"]:
         fail(f"学習データから統合の規則を {cfg['vocab_merges']} 個作れません（vocab_merges を小さくするか、データを増やしてください）")
-    train_tokens, valid_tokens = encode_bpe(raw_train, merges), encode_bpe(raw_valid, merges)
+    train_tokens = encode_bpe(raw_train, merges, PRE_TOKENIZER)
+    valid_tokens = encode_bpe(raw_valid, merges, PRE_TOKENIZER)
     if len(train_tokens) <= cfg["context"] + 1:
         fail("学習データが短すぎます（統合の後で context より長いデータにしてください）")
     if len(valid_tokens) <= cfg["context"] + 1:
@@ -654,7 +821,8 @@ def train(req):
     torch.save(model.state_dict(), os.path.join(out_dir, "model.pt"))
     with open(os.path.join(out_dir, "tokenizer.json"), "w", encoding="utf-8") as f:
         json.dump({"format": "open-llm-learner.tokenizer", "format_version": 1,
-                   "type": "bpe" if merges else "byte", "merges": merges}, f, ensure_ascii=False, indent=2)
+                   "type": "bpe" if merges else "byte", "pre": PRE_TOKENIZER if merges else "none",
+                   "merges": merges}, f, ensure_ascii=False, indent=2)
     meta = {"format": "open-llm-learner.language-model", "format_version": "1",
             "tokenizer": "bpe" if merges else "byte", "vocab_size": VOCAB + len(merges), **cfg,
             "recipe_catalog": catalog}
@@ -727,7 +895,7 @@ def generate(req):
     model, cfg, merges = load_model(model_dir, device)
     ctx = cfg["context"]
     gen = torch.Generator().manual_seed(seed)
-    prompt_ids = encode_bpe(torch.tensor(list(prompt.encode("utf-8")), dtype=torch.long), merges)
+    prompt_ids = encode_bpe(torch.tensor(list(prompt.encode("utf-8")), dtype=torch.long), merges, cfg.get("pre_tokenizer", "none"))
     ids, prompt_len = prompt_ids.tolist(), len(prompt_ids)
     with torch.no_grad():
         for _ in range(max_new):
@@ -764,7 +932,7 @@ def evaluate(req):
     device = pick_device(req.get("device", "auto"))
     model, cfg, merges = load_model(model_dir, device)
     raw = load_tokens(dataset)
-    tokens = encode_bpe(raw, merges)
+    tokens = encode_bpe(raw, merges, cfg.get("pre_tokenizer", "none"))
     if len(tokens) <= cfg["context"] + 1:
         fail("評価データが短すぎます（context より長いデータにしてください）")
     loss, predicted = evaluate_loss_counted(model, tokens, cfg["context"], cfg["batch_size"], device)
@@ -805,9 +973,46 @@ def write_safetensors(path, state):
 
 # {"責務":{"export":"成果物の重みを、他の実行環境で読める safetensors 形式で書き出す"},
 #  "引数":{"req":"入力（model_dir・out_path）"},"戻り値":{"result":"書き出し先・テンソル数・パラメータ数・大きさ"}}
-# {"責務":{"write_gguf":"重みを GGUF（版 3）の形で一つのファイルに書く。浮動小数（F32）の重みと、文字列・整数の項目（メタデータ）を入れる"},
+# {"責務":{"gguf_value":"GGUF の項目の値を、型の番号と中身のバイト列にする"},
+#  "処理":["型の指定（(型名, 値) の組）があれば、その型で書く","無ければ値から型を決める（文字列・整数は u64・小数は f32・文字列の列・整数の列）"],
+#  "引数":{"v":"値、または (型名, 値) の組"},"戻り値":{"raw":"型の番号（uint32）と中身のバイト列"},
+#  "エラー":{"ValueError":"対応しない型のとき"}}
+def gguf_value(v):
+    if isinstance(v, tuple):
+        kind, val = v
+    elif isinstance(v, bool):
+        raise ValueError("GGUF の項目に真偽は使えません")
+    elif isinstance(v, str):
+        kind, val = "str", v
+    elif isinstance(v, int):
+        kind, val = "u64", v
+    elif isinstance(v, float):
+        kind, val = "f32", v
+    elif isinstance(v, list) and all(isinstance(x, str) for x in v):
+        kind, val = "arr_str", v
+    elif isinstance(v, list) and all(isinstance(x, int) for x in v):
+        kind, val = "arr_i32", v
+    else:
+        raise ValueError("GGUF の項目の型に対応していません")
+    def sval(x):
+        raw = x.encode("utf-8")
+        return struct.pack("<Q", len(raw)) + raw
+    scalar = {"u32": (4, "<I"), "i32": (5, "<i"), "f32": (6, "<f"), "u64": (10, "<Q")}
+    if kind == "str":
+        return struct.pack("<I", 8) + sval(val)
+    if kind in scalar:
+        code, fmt = scalar[kind]
+        return struct.pack("<I", code) + struct.pack(fmt, val)
+    if kind == "arr_str":
+        return struct.pack("<IIQ", 9, 8, len(val)) + b"".join(sval(x) for x in val)
+    if kind == "arr_i32":
+        return struct.pack("<IIQ", 9, 5, len(val)) + b"".join(struct.pack("<i", x) for x in val)
+    raise ValueError("GGUF の項目の型に対応していません")
+
+
+# {"責務":{"write_gguf":"重みを GGUF（版 3）の形で一つのファイルに書く。浮動小数（F32）の重みと、項目（メタデータ）を入れる"},
 #  "処理":["ヘッダ（マジック・版・テンソルの数・項目の数）を書く","項目（キーと型と値）を書く","テンソルの名前・次元（ggml の順）・型・位置を書く","データを 32 バイトの境界に合わせて並べる"],
-#  "引数":{"out_path":"書き出すファイル","state":"重みの辞書（名前→テンソル）","meta":"項目の辞書（文字列・整数だけ）"},
+#  "引数":{"out_path":"書き出すファイル","state":"重みの辞書（名前→テンソル）","meta":"項目の辞書（値は gguf_value の型に従う）"},
 #  "戻り値":{"size":"書いたバイト数"},
 #  "補足":["ggml の次元は torch の形を逆にして書く","整列は 32 バイト（GGUF の既定の alignment）"]}
 def write_gguf(out_path, state, meta):
@@ -816,17 +1021,8 @@ def write_gguf(out_path, state, meta):
         # 文字列は長さ（uint64）と UTF-8 のバイト列で書く
         raw = text.encode("utf-8")
         return struct.pack("<Q", len(raw)) + raw
-    def value(v):
-        # 型（uint32）と値を書く。整数は uint64、文字列は STRING（8）
-        if isinstance(v, bool) or not isinstance(v, (int, str)):
-            raise ValueError("GGUF の項目は文字列か整数だけにしてください")
-        if isinstance(v, str):
-            return struct.pack("<I", 8) + s_(v)
-        if v < 0:
-            return struct.pack("<Ii", 5, v)
-        return struct.pack("<IQ", 10, v)
     header = b"GGUF" + struct.pack("<IQQ", 3, len(state), len(meta))
-    kvs = b"".join(s_(k) + value(v) for k, v in meta.items())
+    kvs = b"".join(s_(k) + gguf_value(v) for k, v in meta.items())
     names = list(state.keys())
     offsets, data_parts, pos = {}, [], 0
     for name in names:
@@ -851,6 +1047,22 @@ def write_gguf(out_path, state, meta):
     return len(body) + pos
 
 
+# {"責務":{"gpt2_byte_chars":"バイト（0〜255）を、GPT-2 の BPE が使う表示用の一文字にする対応表を作る"},
+#  "戻り値":{"table":"バイト→文字の辞書"},"補足":["llama.cpp の BPE（gpt2）の規則と同じ対応"]}
+def gpt2_byte_chars():
+    keep = list(range(ord("!"), ord("~") + 1)) + list(range(ord("¡"), ord("¬") + 1)) + list(range(ord("®"), ord("ÿ") + 1))
+    codes = list(keep)
+    extra = 0
+    for b in range(256):
+        if b not in keep:
+            keep.append(b)
+            codes.append(256 + extra)
+            extra += 1
+    return {b: chr(c) for b, c in zip(keep, codes)}
+
+
+# {"責務":{"export":"成果物の重みを、他の実行環境で読める safetensors 形式で書き出す"},
+#  "引数":{"req":"入力（model_dir・out_path）"},"戻り値":{"result":"書き出し先・テンソル数・パラメータ数・大きさ"}}
 def export(req):
     model_dir, out_path = need_str(req, "model_dir"), need_str(req, "out_path")
     # 成果物が無いのは利用者が直せる入力の誤りなので、読込みの前に確かめて INVALID_INPUT を返す（load_model と同じ案内）
@@ -865,10 +1077,22 @@ def export(req):
             "parameters": sum(t.numel() for t in state.values()), "bytes": size}
 
 
-# {"責務":{"export_gguf":"成果物の重みを GGUF（版 3）の一つのファイルへ書く。メタデータに構造とトークン化の規則を入れる"},
-#  "処理":["成果物の config.json と model.pt を読む","構造・語彙・統合の規則をメタデータにし、重みと一緒に書く"],
+# {"責務":{"llama_tensor_names":"Llama の構造の重みの名前（この MOD の名前→GGUF の名前）を作る"},
+#  "引数":{"layers":"層の数"},"戻り値":{"names":"（この MOD の名前, GGUF の名前）の列"}}
+def llama_tensor_names(layers):
+    names = [("tok.weight", "token_embd.weight"), ("norm.weight", "output_norm.weight"), ("head.weight", "output.weight")]
+    per_block = [("attn_norm.weight", "attn_norm.weight"), ("q.weight", "attn_q.weight"), ("k.weight", "attn_k.weight"),
+                 ("v.weight", "attn_v.weight"), ("o.weight", "attn_output.weight"), ("ffn_norm.weight", "ffn_norm.weight"),
+                 ("gate.weight", "ffn_gate.weight"), ("up.weight", "ffn_up.weight"), ("down.weight", "ffn_down.weight")]
+    for i in range(layers):
+        names += [(f"blocks.{i}.{mine}", f"blk.{i}.{theirs}") for mine, theirs in per_block]
+    return names
+
+
+# {"責務":{"export_gguf":"llama の成果物を、llama.cpp が読める GGUF（版 3・llama の構造・GPT-2 形式の BPE の語彙）へ書く"},
+#  "処理":["成果物の config.json・model.pt・tokenizer.json を読む","構造の項目（文脈・次元・層・頭・RoPE・正規化）と語彙（トークン・統合の規則）を入れる","重みを llama の名前で書く"],
 #  "引数":{"req":"model_dir と out_path を持つ辞書"},"戻り値":{"result":"書いた先・テンソルの数・パラメータ数・バイト数"},
-#  "エラー":{"InputError":"成果物が無い時・書き出し先が無い時"}}
+#  "エラー":{"InputError":"成果物が無い時・書き出し先が無い時・構造が llama でない時"}}
 def export_gguf(req):
     model_dir, out_path = need_str(req, "model_dir"), need_str(req, "out_path")
     if not (os.path.isfile(os.path.join(model_dir, "config.json")) and os.path.isfile(os.path.join(model_dir, "model.pt"))):
@@ -878,18 +1102,46 @@ def export_gguf(req):
         fail("書き出し先のフォルダがありません")
     with open(os.path.join(model_dir, "config.json"), encoding="utf-8") as f:
         cfg = json.load(f)
+    if cfg.get("arch") != "llama":
+        fail("GGUF の書き出しは arch が llama の成果物だけです（llama.cpp が読める構造はこの一つ）")
     state = torch.load(os.path.join(model_dir, "model.pt"), map_location="cpu", weights_only=True)
     merges = load_merges(model_dir, cfg)
+    if cfg.get("pre_tokenizer", "none") != "gpt2":
+        fail("GGUF の書き出しは GPT-2 形式の区切りで学習した成果物だけです（llama.cpp の既定と合わせるため）")
+    table = gpt2_byte_chars()
+    tokens = [table[b] for b in range(256)]
+    for a, b in merges:
+        tokens.append(tokens[a] + tokens[b])
+    names = llama_tensor_names(cfg["n_layer"])
+    mine_to_theirs = dict(names)
+    weights = {}
+    for mine, theirs in names:
+        if mine not in state:
+            fail(f"成果物に重み {mine} がありません")
+        weights[theirs] = state[mine]
+    d, heads = cfg["d_model"], cfg["n_head"]
     meta = {
-        "general.architecture": "open-llm-learner",
-        "general.name": "open-llm-learner-" + str(cfg.get("arch", "transformer")),
-        "olm.arch": str(cfg.get("arch", "transformer")),
-        "olm.vocab_size": VOCAB + len(merges),
-        "olm.merges": json.dumps([list(m) for m in merges]),
+        "general.architecture": "llama",
+        "general.name": "open-llm-learner-llama",
+        "llama.context_length": ("u32", cfg["context"]),
+        "llama.embedding_length": ("u32", d),
+        "llama.block_count": ("u32", cfg["n_layer"]),
+        "llama.feed_forward_length": ("u32", 4 * d),
+        "llama.attention.head_count": ("u32", heads),
+        "llama.attention.head_count_kv": ("u32", heads),
+        "llama.attention.layer_norm_rms_epsilon": ("f32", 1e-5),
+        "llama.rope.dimension_count": ("u32", d // heads),
+        "llama.rope.freq_base": ("f32", 10000.0),
+        "llama.vocab_size": ("u32", len(tokens)),
+        "tokenizer.ggml.model": "gpt2",
+        "tokenizer.ggml.pre": "default",
+        "tokenizer.ggml.tokens": tokens,
+        "tokenizer.ggml.token_type": ("arr_i32", [1] * len(tokens)),
+        "tokenizer.ggml.merges": [f"{tokens[a]} {tokens[b]}" for a, b in merges],
     }
-    size = write_gguf(out_path, state, meta)
-    return {"out_path": out_path, "tensors": len(state),
-            "parameters": sum(t.numel() for t in state.values()), "bytes": size}
+    size = write_gguf(out_path, weights, meta)
+    return {"out_path": out_path, "tensors": len(weights),
+            "parameters": sum(t.numel() for t in weights.values()), "bytes": size}
 
 
 OPS = {"train": train, "generate": generate, "evaluate": evaluate, "export": export, "export_gguf": export_gguf}

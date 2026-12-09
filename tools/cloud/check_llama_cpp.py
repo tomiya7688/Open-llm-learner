@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+# llama 構造の成果物を GGUF に書き、llama.cpp の読み込みで、トークン化と対数尤度が学習の側と一致するか照らす検査。
+# {"責務":{"main":"小さな llama を学習し、GGUF に書き、llama.cpp の tokenize と perplexity の結果を、この MOD の符号化と損失と照らす"},
+#  "処理":["学習の関数で小さな成果物を作る（既定は一時フォルダ）","export_gguf で GGUF を書く","llama-tokenize のトークン番号が符号化と一致するかを見る","llama-perplexity の値と、この MOD の損失から作った値を比べる"],
+#  "引数":{"--llama-bin":"llama.cpp のビルドの bin フォルダ","--work":"作業のフォルダ（既定は一時フォルダ）"},
+#  "戻り値":"終了コード（0 は一致、1 は不一致、2 は道具が無い）"}
+import argparse
+import json
+import math
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "core/cmd/mods/train"))
+import torch  # noqa: E402
+import trainer  # noqa: E402
+
+SAMPLE = "the quick brown fox jumps over the lazy dog. The end!\n"
+
+
+def run(cmd):
+    # {"責務":{"run":"道具を実行し、標準出力を返す（失敗は例外）"},"引数":{"cmd":"実行する引数の列"},"戻り値":{"out":"標準出力と標準エラーを合わせた文字列"}}
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+    if proc.returncode != 0:
+        raise RuntimeError(f"{cmd[0]} が失敗: {proc.stderr[-400:]}")
+    return proc.stdout + proc.stderr
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--llama-bin", required=True)
+    ap.add_argument("--work", default=None)
+    args = ap.parse_args()
+    bin_dir = Path(args.llama_bin)
+    tokenize = bin_dir / "llama-tokenize"
+    perplexity = bin_dir / "llama-perplexity"
+    if not (tokenize.exists() and perplexity.exists()):
+        print("llama-tokenize か llama-perplexity が見つかりません", file=sys.stderr)
+        return 2
+    work = Path(args.work or tempfile.mkdtemp())
+    corpus = work / "corpus.txt"
+    corpus.write_text(SAMPLE * 60, encoding="utf-8")
+    out_dir = work / "llama"
+    trainer.train({"dataset": str(corpus), "out_dir": str(out_dir), "arch": "llama", "d_model": 32,
+                   "n_head": 2, "n_layer": 2, "context": 32, "batch_size": 8, "steps": 30,
+                   "device": "cpu", "vocab_merges": 40})
+    gguf = work / "llama.gguf"
+    trainer.export_gguf({"model_dir": str(out_dir), "out_path": str(gguf)})
+
+    # 1) トークン化: llama.cpp の番号と、この MOD の符号化の番号が一致するか
+    ours = trainer.encode_bpe(torch.tensor(list(SAMPLE.encode("utf-8")), dtype=torch.long),
+                              trainer.load_merges(str(out_dir), json.load(open(out_dir / "config.json"))),
+                              "gpt2").tolist()
+    theirs_out = run([str(tokenize), "-m", str(gguf), "-p", SAMPLE, "--ids", "--no-bos"])
+    theirs = json.loads(theirs_out[theirs_out.index("["):theirs_out.rindex("]") + 1])
+    tok_ok = ours == theirs
+    print(f"トークン化の一致: {tok_ok}（この MOD {len(ours)} 個 / llama.cpp {len(theirs)} 個）")
+
+    # 2) 対数尤度: llama-perplexity の値と、この MOD の損失（同じ列）を比べる
+    text_ids = theirs if tok_ok else ours
+    ids = torch.tensor(text_ids, dtype=torch.long)[None, :]
+    model = trainer.make_model(json.load(open(out_dir / "config.json")))
+    model.load_state_dict(torch.load(out_dir / "model.pt", weights_only=True))
+    model.eval()
+    with torch.no_grad():
+        logits = model(ids[:, :-1])
+        nll = torch.nn.functional.cross_entropy(logits[0], ids[0, 1:], reduction="mean").item()
+    ours_ppl = math.exp(nll)
+    prompt = work / "sample.txt"
+    prompt.write_text(SAMPLE, encoding="utf-8")
+    ppl_out = run([str(perplexity), "-m", str(gguf), "-f", str(prompt), "-c", str(len(text_ids))])
+    theirs_ppl = None
+    for line in ppl_out.splitlines():
+        if "PPL =" in line:
+            theirs_ppl = float(line.split("PPL =")[1].split("+")[0].strip())
+    ppl_ok = theirs_ppl is not None and abs(theirs_ppl - ours_ppl) / ours_ppl < 0.01
+    print(f"対数尤度の一致: {ppl_ok}（この MOD {ours_ppl:.4f} / llama.cpp {theirs_ppl}）")
+    return 0 if tok_ok and ppl_ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

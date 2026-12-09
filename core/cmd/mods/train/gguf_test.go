@@ -9,10 +9,16 @@ import (
 	"testing"
 )
 
-// {"責務":{"TestExportGGUFWritesFile":"学習した成果物を GGUF に書くと、先頭が GGUF の版 3 の一つのファイルになることを確かめる"}}
+// {"責務":{"TestExportGGUFWritesFile":"llama の成果物を GGUF に書くと、先頭が GGUF の版 3 の一つのファイルになることを確かめる"}}
 func TestExportGGUFWritesFile(t *testing.T) {
 	requireTorch(t)
-	dir := trainBPE(t, writeCorpus(t), 4)
+	dir := filepath.Join(t.TempDir(), "llama")
+	in, _ := json.Marshal(map[string]any{"dataset": writeCorpus(t), "out_dir": dir, "arch": "llama",
+		"d_model": 16, "n_head": 2, "n_layer": 1, "context": 16, "batch_size": 4, "steps": 2,
+		"device": "cpu", "vocab_merges": 4})
+	if _, err := runTrainer(context.Background(), "train", in); err != nil {
+		t.Fatalf("llama の学習に失敗: %v", err)
+	}
 	out := filepath.Join(t.TempDir(), "model.gguf")
 	req, _ := json.Marshal(map[string]any{"model_dir": dir, "out_path": out})
 	if _, err := runTrainer(context.Background(), "export_gguf", req); err != nil {
@@ -34,5 +40,16 @@ func TestExportGGUFMissingModelIsInvalid(t *testing.T) {
 	_, err := runTrainer(context.Background(), "export_gguf", req)
 	if err == nil || !strings.Contains(err.Error(), "INVALID_INPUT") {
 		t.Fatalf("成果物が無いのに INVALID_INPUT にならない: %v", err)
+	}
+}
+
+// {"責務":{"TestExportGGUFRejectsOtherArch":"llama 以外の構造の成果物は、GGUF の書き出しで INVALID_INPUT になることを確かめる（llama.cpp が読めるのは llama の構造だけ）"}}
+func TestExportGGUFRejectsOtherArch(t *testing.T) {
+	requireTorch(t)
+	dir := trainBPE(t, writeCorpus(t), 4)
+	req, _ := json.Marshal(map[string]any{"model_dir": dir, "out_path": filepath.Join(t.TempDir(), "x.gguf")})
+	_, err := runTrainer(context.Background(), "export_gguf", req)
+	if err == nil || !strings.Contains(err.Error(), "INVALID_INPUT") {
+		t.Fatalf("transformer の GGUF が INVALID_INPUT にならない: %v", err)
 	}
 }
