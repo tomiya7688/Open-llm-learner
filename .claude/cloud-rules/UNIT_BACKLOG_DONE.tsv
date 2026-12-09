@@ -53,3 +53,4 @@ U152	32	150	配信の堅牢化（serve_common: 生成の枠が使用中は 429�
 U153	33	120	エージェントの道具の Go 入口の試験（dataset_check と eval_table の許可の外を Go から拒否する）	docs/design/agent-runner.md
 U160	34	500	学習しない Recipe（keyword・regex・template）: rule_build と rule_run（成果物 rule.json と Go の入口）	docs/design/rule-search-recipes.md
 U161	35	500	学習しない検索 Recipe（BM25）: bm25_build と bm25_search（文書頻度だけを数える・Go の入口）	docs/design/rule-search-recipes.md
+U164	37	300	エージェントの学習しない検索の道具（rule_run・bm25_search を model_dirs の中だけに許す）	docs/design/agent-runner.md

@@ -61,6 +61,37 @@ def make_eval_tool(model_dirs, datasets):
     return tool
 
 
+# {"責務":{"make_rule_tools":"要求の model_dirs に書いた成果物だけを、学習しない検索（rule_run・bm25_search）の道具として使えるようにする"},
+#  "処理":["model_dirs が空でない文字列の配列かを確かめる","許可されたフォルダだけを受け付ける道具を作る","rule_run と bm25_search の二つを返す"],
+#  "引数":{"model_dirs":"道具で使ってよい成果物のフォルダの一覧"},
+#  "戻り値":"道具の名前から関数への辞書",
+#  "エラー":"model_dirs の形が違う場合は ValueError"}
+def make_rule_tools(model_dirs):
+    if not isinstance(model_dirs, list) or not model_dirs or not all(isinstance(m, str) and m for m in model_dirs):
+        raise ValueError("model_dirs は空でない文字列の配列にしてください")
+    allowed = set(model_dirs)
+
+    def check_dir(args):
+        # 要求の model_dirs に無いフォルダは読ませない
+        folder = args.get("model_dir")
+        if folder not in allowed:
+            raise ValueError("この道具で使えるのは要求の model_dirs に書いた成果物だけです")
+        return folder
+
+    def rule(args):
+        import rule_recipe
+        res = rule_recipe.rule_run(dict(args, model_dir=check_dir(args)))
+        return json.dumps(res, ensure_ascii=False)
+
+    def bm25(args):
+        import bm25
+        res = bm25.bm25_search({"model_dir": check_dir(args), "query": args.get("query"),
+                                "top_k": args.get("top_k", 3)})
+        return json.dumps(res, ensure_ascii=False)
+
+    return {"rule_run": rule, "bm25_search": bm25}
+
+
 # {"責務":{"make_dataset_tool":"要求で許された データファイルだけを dataset_check で検査する道具を作る（許可の外のパスは拒否）"},
 #  "引数":{"datasets":"検査を許すファイルのパスの一覧（文字列の配列）"},
 #  "戻り値":"道具の関数（args の path と kind を受け、検査結果の文字列を返す）",
@@ -193,5 +224,7 @@ def agent_run(req):
     # eval_table は、要求の model_dirs と datasets の中のものだけを評価する（神経の成果物は agent からは評価しない）
     if "model_dirs" in req:  # 指定された時だけ道具に加える（指定が無い要求は従来どおり）
         allowed["eval_table"] = make_eval_tool(req["model_dirs"], req.get("datasets", []))
+        # 学習しない検索（rule_run・bm25_search）も、同じ model_dirs の中の成果物だけに使える
+        allowed.update(make_rule_tools(req["model_dirs"]))
     return run_flow(goal, generate, max_steps, tools=allowed)
 
