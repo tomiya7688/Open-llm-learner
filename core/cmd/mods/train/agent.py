@@ -191,6 +191,7 @@ def agent_run(req):
     # dataset_check は、要求の datasets に書かれたファイルだけを読める（それ以外は拒否）
     allowed["dataset_check"] = make_dataset_tool(req.get("datasets", []))
     # eval_table は、要求の model_dirs と datasets の中のものだけを評価する（神経の成果物は agent からは評価しない）
-    allowed["eval_table"] = make_eval_tool(req.get("model_dirs", []), req.get("datasets", []))
+    if "model_dirs" in req:  # 指定された時だけ道具に加える（指定が無い要求は従来どおり）
+        allowed["eval_table"] = make_eval_tool(req["model_dirs"], req.get("datasets", []))
     return run_flow(goal, generate, max_steps, tools=allowed)
 
