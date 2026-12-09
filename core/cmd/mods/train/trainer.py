@@ -10,6 +10,7 @@ import os
 import random
 
 import linear_text
+import text_cnn
 import ngram
 import struct
 import sys
@@ -1160,6 +1161,9 @@ OPS = {
     "linear_train": linear_text.linear_train,
     "linear_predict": linear_text.linear_predict,
     "linear_evaluate": linear_text.linear_evaluate,
+    "text_cnn_train": text_cnn.text_cnn_train,
+    "text_cnn_predict": text_cnn.text_cnn_predict,
+    "text_cnn_evaluate": text_cnn.text_cnn_evaluate,
 }
 
 
