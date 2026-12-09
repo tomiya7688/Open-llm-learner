@@ -43,6 +43,7 @@ func main() {
 		"judgment_predict":       handler("judgment_predict"),
 		"judgment_train":         handler("judgment_train"),
 		"eval_table":             handler("eval_table"),
+		"dataset_check":          handler("dataset_check"),
 		"judgment_report":        handler("judgment_report"),
 		"img2txt_train":          handler("img2txt_train"),
 		"img2txt_evaluate":       handler("img2txt_evaluate"),
