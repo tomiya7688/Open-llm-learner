@@ -36,3 +36,5 @@ U113	8	700	BPE: 符号化の高速化（統合の規則を優先順位の順に�
 U132	20	90	判断の評価を Go の入口で試験する（judgment_evaluate の正解率と行数）	docs/design/multimodal-tasks.md
 U133	21	120	エージェントの道具に dataset_check を追加（要求の datasets だけ読める）。eval_table の道具は後続の候補に分ける	docs/design/agent-runner.md
 U130	23	120	未試験の op の Go 入口の試験（空の要求は拒否、runtime_contract は読むだけの表）	docs/design/first-language-model-training.md
+U131	19	330	Dataset Mapping: 元の列を Contract の inputs・targets へ移し、contract_check で検査する（dataset_map）	docs/design/dataset-contracts.md
+U134	22	0	txt2img の Go 入口は txt2img_test.go で既に試験済み（追加の作業なし。見積もり 600 は過大）	docs/design/multimodal-tasks.md

@@ -119,3 +119,10 @@ Task/Recipe側は対応Contract Versionを宣言できます。
 - 複数列の Contract: `contract_check`（`contract_columns.py`）が JSONL の各行を、Contract の `inputs` と `targets` の列に照らす。列の欠けと型の違い（string・number・boolean・array・object。number は bool を含まない）を、行番号つきで阻害する誤りにする。Contract の形が不正なら INVALID_INPUT。試験は `test_contract_columns.py` の 5 件と Go の `TestContractCheckOverGo`。
 - 画像付きデータの Contract: 列の型 `image` を追加しました。画像は矩形・縦横が 4 の倍数・画素は 0〜255 の整数の時だけ通り、`image_preflight` と同じ規則で検査します（試験は `test_contract_columns.py` の 1 件を追加）。
 - 未実装: なし（Dataset Contract の列と型の検査は、この範囲で実装済み。Dataset MOD の全体は作業候補の外）。
+
+## 9. Dataset Mapping（実装済み）
+
+- 実装: `dataset_map` は、元の JSONL の列を `mapping`（元の列 → `inputs.名前` か `targets.名前`）で Contract の列へ移し、移した JSONL を `contract_check` で検査します。欠けた列は行番号で報告し、移せた行が一つも無ければ拒否します。
+- 規則: 宛先は `inputs.` か `targets.` で始まり、名前に `.` を含まないこと。区分が違っても同じ名前の宛先は重複として拒否します（検査は列の名前で行うため）。Contract が不正なら何も書き出しません。
+- 試験: `test_dataset_map.py`（6 件）と Go の `TestDatasetMapOverGo`。
+- 限界: 元の列の型の変換（文字列から数値への変換など）は行わず、型の違いは検査で報告します。

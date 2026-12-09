@@ -17,6 +17,7 @@ import preflight
 import target_json
 import bpe_fast
 import contract_columns
+import dataset_map
 import image_preflight
 import split_check
 import txt2img
@@ -1630,6 +1631,7 @@ OPS = {
     "strata_judge": strata_judge_op,
     "strata_evaluate": image_label_op(strata_judge.strata_evaluate),
     "pipeline_run": pipeline_run_op,
+    "dataset_map": dataset_map.dataset_map,
     "image_label_train": image_label_op(image_label.image_label_train),
     "image_label_predict": image_label_op(image_label.image_label_predict),
     "image_label_evaluate": image_label_op(image_label.image_label_evaluate),
