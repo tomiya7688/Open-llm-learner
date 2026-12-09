@@ -63,3 +63,4 @@ U180	41	120	検索系の成果物の読込みに大きさの上限（64 MiB）�
 U182	42	120	OpenAI 互換の op の堅牢化（不一致の一覧の打ち切り、max_tokens と seed の型と範囲の拒否を試験する）	docs/design/openai-compatible-runtime.md
 U183	43	120	学習しない recipe と n-gram の不正入力の拒否を、文言で試験する（未試験の検査の分岐を埋める）	docs/design/rule-search-recipes.md
 U184	44	400	CPU で動く事前学習済みの ViT の特徴を vit_features で返す（ローカルのフォルダ・ネットワークなし）	docs/design/multimodal-tasks.md
+U185	45	400	ViT の特徴を img2txt の入口へ接続する（encoder=vit・凍結・既存の成果物は不変）	docs/design/multimodal-tasks.md

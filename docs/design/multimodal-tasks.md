@@ -94,3 +94,12 @@ Status: **draft**
 - 試験: `test_vit_encoder.py`（小さな ViT を一時フォルダに保存して、形・決定性・濃淡と色・拒否の 6 件）と、Go の `vit_entry_test.go`（不正な要求の拒否）。
 - 限界: 実際の事前学習済みの重み（例: `google/vit-base-patch16-224-in21k`、約 345 MB）での確認は、この試験には含めません。試験は小さな ViT で形と契約を確かめます。実際の重みは、利用者がフォルダに置いて `vit_features` を呼びます。
 
+### img2txt への接続（U185・実装済み）
+
+- 決めたこと: `img2txt_train` に `encoder`（`linear` は既定、`vit` は ViT を使う）と `vit_dir` を足します。`vit` の時、ViT は凍結し、画像の特徴を学習の前に一度だけ求めます。学習するのは文章側（埋め込み・GRU・出力層）と、特徴を d_model に写す線形の部分だけです。
+- 成果物: `config.json` に `encoder`・`vit_dir`・`vit_dim` を書きます。`model.pt` には ViT の重みを入れません。`encoder` の無い古い成果物は線形として読みます（既存の成果物は変わりません）。
+- 生成と評価: 同じ入力の作り方（`image_input`）を使うので、学習と生成・評価の並びが一致します。
+- 拒否: `encoder` が linear と vit 以外、`vit` で `vit_dir` が無い、成果物の `encoder` が不正（書き換えられた時）は ValueError（INVALID_INPUT）です。
+- 試験: `test_img2txt_vit.py`（5 件。成果物の情報、凍結（model.pt に ViT が無い）、生成と評価、拒否、書き換えられた成果物の拒否）。既存の `test_img2txt`・`test_image_label_edges`・`test_runtime_caption`・`test_serve_caption`（19 件）も通ります。
+- 限界: 事前学習済みの実重み（約 345 MB）での学習は、この試験では行いません。小さな ViT で契約を確かめます。ViT の特徴の作り方（大きさの拡大・縮小、0〜1 の正規化）は `vit_encoder` に従います。
+

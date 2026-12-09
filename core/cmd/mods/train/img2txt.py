@@ -23,10 +23,11 @@ class ImageTextModel(nn.Module):
     # {"責務":{"ImageTextModel":"画像と文章を一つの系列にして予測する"},
     #  "処理":["パッチと文章を連結する","GRU に通す","文章の位置だけを返す"],"引数":{},"戻り値":{},"副作用":{}}
 
-    def __init__(self, d_model, vocab=256, channels=1):
+    def __init__(self, d_model, vocab=256, channels=1, in_dim=None):
         super().__init__()
         self.d_model = d_model
-        self.patch_proj = nn.Linear(PATCH * PATCH * channels, d_model)
+        # in_dim は画像の入力の次元（既定は従来の線形埋め込み、ViT の特徴なら ViT の次元）
+        self.patch_proj = nn.Linear(in_dim or PATCH * PATCH * channels, d_model)
         self.emb = nn.Embedding(vocab, d_model)
         self.gru = nn.GRU(d_model, d_model, batch_first=True)
         self.head = nn.Linear(d_model, vocab)
@@ -64,6 +65,17 @@ def patchify(pixels, channels=1):
     return t.reshape(-1, PATCH * PATCH * channels)
 
 
+# {"責務":{"image_input":"画像を、成果物の encoder に応じた入力（パッチ、または ViT の特徴）にする"},
+#  "引数":{"pixels":"画像の配列","channels":"1 か 3","vit_dir":"ViT のフォルダ（無ければ線形の埋め込み）"},
+#  "戻り値":{"x":"(n, 次元) の浮動小数点"},"副作用":{"読込":"vit_dir（指定時）"},"エラー":"画像・フォルダの誤りは ValueError"}
+def image_input(pixels, channels, vit_dir=None):
+    if vit_dir is None:
+        return patchify(pixels, channels)
+    import vit_encoder  # 重い読込は ViT を使う時だけ行う
+    feats = vit_encoder.vit_features({"model_dir": vit_dir, "pixels": pixels})["features"]
+    return torch.tensor(feats, dtype=torch.float32)
+
+
 # {"責務":{"image_channels":"画素の並びから濃淡（1）か色（3）かを決める"},
 #  "引数":{"pixels":"画像の配列"},"戻り値":{"channels":"1 または 3"},"エラー":"空の配列は ValueError"}
 def image_channels(pixels):
@@ -89,13 +101,15 @@ def img2txt_train(req):
     for r in rows:
         if not isinstance(r, dict) or not isinstance(r.get("text"), str) or not r["text"]:
             raise ValueError("各行には空でない text が必要です")
+    encoder, vit_dir = _encoder_option(req)
     channels = image_channels(rows[0]["pixels"])
     data = []
     for r in rows:
         if image_channels(r.get("pixels")) != channels:
             raise ValueError("濃淡の画像と色の画像を一つの学習に混ぜないでください")
-        data.append((patchify(r["pixels"], channels), list(r["text"].encode("utf-8"))))
-    model = ImageTextModel(d_model, channels=channels)
+        data.append((image_input(r["pixels"], channels, vit_dir), list(r["text"].encode("utf-8"))))
+    vit_dim = int(data[0][0].shape[-1]) if vit_dir else None
+    model = ImageTextModel(d_model, channels=channels, in_dim=vit_dim)
     opt = torch.optim.Adam(model.parameters(), lr=lr)
     final = float("nan")
     for _ in range(steps):
@@ -115,13 +129,31 @@ def img2txt_train(req):
     os.makedirs(out, exist_ok=True)
     torch.save(model.state_dict(), os.path.join(out, "model.pt"))
     with open(os.path.join(out, "config.json"), "w", encoding="utf-8") as f:
-        json.dump({"format": FORMAT, "format_version": FORMAT_VERSION, "d_model": d_model, "patch": PATCH, "channels": channels},
-                  f, ensure_ascii=False, indent=2, sort_keys=True)
-    return {"out_dir": out, "examples": len(data), "final_loss": final, "channels": channels}
+        cfg = {"format": FORMAT, "format_version": FORMAT_VERSION, "d_model": d_model, "patch": PATCH,
+               "channels": channels, "encoder": encoder}
+        if vit_dir:
+            cfg.update({"vit_dir": vit_dir, "vit_dim": vit_dim})
+        json.dump(cfg, f, ensure_ascii=False, indent=2, sort_keys=True)
+    return {"out_dir": out, "examples": len(data), "final_loss": final, "channels": channels, "encoder": encoder}
 
 
-# {"責務":{"_load":"img2txt の成果物を読み、評価モードのモデルと channels を返す"},
-#  "引数":{"model_dir":"成果物のフォルダ"},"戻り値":{"model":"ImageTextModel（評価モード）","channels":"画素のチャネル数"},
+# {"責務":{"_encoder_option":"学習の要求から encoder（linear か vit）と vit_dir を取り出して検査する"},
+#  "引数":{"req":"encoder（既定 linear）・vit_dir（vit の時に必要）"},"戻り値":{"encoder":"linear か vit","vit_dir":"ViT のフォルダ（線形は None）"},
+#  "エラー":"encoder が不正・vit で vit_dir が無い時は ValueError"}
+def _encoder_option(req):
+    encoder = req.get("encoder", "linear")
+    if encoder == "linear":
+        return "linear", None
+    if encoder != "vit":
+        raise ValueError("encoder は linear か vit にしてください")
+    vit_dir = req.get("vit_dir")
+    if not isinstance(vit_dir, str) or not vit_dir:
+        raise ValueError("encoder が vit の時は vit_dir（ViT のフォルダ）が必要です")
+    return "vit", vit_dir
+
+
+# {"責務":{"_load":"img2txt の成果物を読み、評価モードのモデルと channels と vit_dir を返す"},
+#  "引数":{"model_dir":"成果物のフォルダ"},"戻り値":{"model":"ImageTextModel（評価モード）","channels":"画素のチャネル数","vit_dir":"ViT のフォルダ（線形なら None）"},
 #  "エラー":"形式・版が違う時は ValueError"}
 def _load(model_dir):
     with open(os.path.join(model_dir, "config.json"), encoding="utf-8") as f:
@@ -129,10 +161,18 @@ def _load(model_dir):
     if cfg.get("format") != FORMAT or cfg.get("format_version") != FORMAT_VERSION:
         raise ValueError("img2txt の成果物の形式・版が違います")
     channels = int(cfg.get("channels", 1))
-    model = ImageTextModel(int(cfg["d_model"]), channels=channels)
+    encoder = cfg.get("encoder", "linear")
+    vit_dir, vit_dim = None, None
+    if encoder == "vit":
+        vit_dir, vit_dim = cfg.get("vit_dir"), int(cfg.get("vit_dim", 0))
+        if not isinstance(vit_dir, str) or vit_dim < 1:
+            raise ValueError("img2txt の成果物の ViT の情報が不正です")
+    elif encoder != "linear":
+        raise ValueError("img2txt の成果物の encoder が不正です")
+    model = ImageTextModel(int(cfg["d_model"]), channels=channels, in_dim=vit_dim)
     model.load_state_dict(torch.load(os.path.join(model_dir, "model.pt"), map_location="cpu", weights_only=True))
     model.eval()
-    return model, channels
+    return model, channels, vit_dir
 
 
 # {"責務":{"img2txt_generate_iter":"画像から説明文の byte を貪欲法で一つずつ作り、作るたびに返す（逐次配信の元）"},
@@ -141,11 +181,11 @@ def _load(model_dir):
 #  "エラー":"成果物や画像の誤りは ValueError（最初の取り出しの時に分かる）"}
 def img2txt_generate_iter(req):
     model_dir = req.get("model_dir")
-    model, channels = _load(model_dir)
+    model, channels, vit_dir = _load(model_dir)
     n = int(req.get("max_new_tokens", 40))
     if not (1 <= n <= 512):
         raise ValueError("max_new_tokens は 1〜512 にしてください")
-    patches = patchify(req.get("pixels"), channels).unsqueeze(0)
+    patches = image_input(req.get("pixels"), channels, vit_dir).unsqueeze(0)
     ids = []
     with torch.no_grad():
         for _ in range(n):
@@ -169,7 +209,7 @@ def img2txt_generate(req):
 #  "戻り値":{"examples":"評価した組の数","nll_per_byte":"byte あたりの平均負の対数尤度","perplexity":"困惑度（exp の値）"},
 #  "エラー":"成果物・データの誤りは ValueError"}
 def img2txt_evaluate(req):
-    model, channels = _load(req.get("model_dir"))
+    model, channels, vit_dir = _load(req.get("model_dir"))
     with open(req.get("dataset"), encoding="utf-8") as f:
         rows = json.load(f)
     if not isinstance(rows, list) or not rows:
@@ -180,7 +220,7 @@ def img2txt_evaluate(req):
             if not isinstance(r, dict) or not isinstance(r.get("text"), str) or not r["text"]:
                 raise ValueError("各行には空でない text が必要です")
             ids = list(r["text"].encode("utf-8"))
-            patches = patchify(r.get("pixels"), channels).unsqueeze(0)
+            patches = image_input(r.get("pixels"), channels, vit_dir).unsqueeze(0)
             x = torch.tensor([[0] + ids[:-1]], dtype=torch.long)
             y = torch.tensor([ids], dtype=torch.long)
             logits = model(patches, x)
