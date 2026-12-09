@@ -100,3 +100,4 @@ Trainingという言葉が不自然な方式はBuild/Fitでも、Model Creation 
 - N-gram の境界値: `test_recipe_edges.py`（残りの 2 件）で、order は 1 を拒否し 2 を通すこと、同じ seed と同じ表の生成が一致することを確かめる。
 
 - Go の入口からの往復（U217）: `report_roundtrip_test.go` の `TestTextCNNReportOverGo`（ラベル別の指標と行数）と `TestImageLabelReportOverGo`（画像ラベルの学習とレポート）。
+- Go の入口からの往復（U219）: `crf_roundtrip_test.go` の `TestCRFRoundTripOverGo`（学習・予測（B I）・評価の文字数）。
