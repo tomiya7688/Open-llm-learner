@@ -16,6 +16,7 @@ import judgment
 import evaltable
 import datacheck
 import catalog
+import strata_judge
 import img2txt
 import txt2img
 import contract
@@ -1243,6 +1244,13 @@ def runtime_caption(req):
     return img2txt_generate_op(req)
 
 
+def strata_judge_op(req):
+    try:
+        return strata_judge.strata_judge(req)
+    except (ValueError, OSError) as e:
+        fail(str(e))
+
+
 def dataset_check_op(req):
     try:
         return datacheck.dataset_check(req)
@@ -1415,6 +1423,7 @@ OPS = {
     "judgment_train": judgment_train_op,
     "eval_table": eval_table_op,
     "dataset_check": dataset_check_op,
+    "strata_judge": strata_judge_op,
     "runtime_judgment_predict": runtime_judgment_predict,
     "runtime_caption": runtime_caption,
     "judgment_report": judgment_report_op,

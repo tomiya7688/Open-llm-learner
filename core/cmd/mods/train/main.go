@@ -44,6 +44,7 @@ func main() {
 		"judgment_train":           handler("judgment_train"),
 		"eval_table":               handler("eval_table"),
 		"dataset_check":            handler("dataset_check"),
+		"strata_judge":             handler("strata_judge"),
 		"runtime_judgment_predict": handler("runtime_judgment_predict"),
 		"runtime_caption":          handler("runtime_caption"),
 		"judgment_report":          handler("judgment_report"),
