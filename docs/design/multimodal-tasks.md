@@ -68,3 +68,5 @@ Status: **draft**
 - 試験: `test_image_label.py`（格子の長さ・学習と予測・混在と形式違いの拒否・改ざんの拒否）。
 
 - Go の入口: `TestTaskCheckRejectsImageOnTextRuntimeOverGo` で、画像入力の Task を文章の Runtime（linear-text）に結ぶと拒否され、文章→ラベルは通ることを確かめます。
+
+- 判断の評価の Go 入口: `judgment_entry_test.go`（`TestJudgmentEvaluateOverGo`）で、学習した成果物の `judgment_evaluate` が正解率と行数を返すことを確かめる。

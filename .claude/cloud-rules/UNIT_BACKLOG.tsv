@@ -1,1 +1,3 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
+U131	19	800	Dataset MOD: Mapping（列の対応）を Dataset MOD の入口に移し、Contract の inputs・targets へ接続して検査する	docs/design/dataset-contracts.md
+U134	22	600	純正 Runtime の画像生成（txt2img）の実行経路を Go の入口から試験する（生成と保存・画像の形の誤りの拒否）	docs/design/multimodal-tasks.md

@@ -48,3 +48,5 @@
 - Model の出力の質は保証しない。小さな N-gram では道具を正しく選べないことが普通である。
 - 道具は固定の二つと、`ngram_generate` の計三つだけ。道具の追加は、許可リストへの登録と試験の追加で行う。
 - 会話の記憶は、同じ実行の中の transcript だけ。実行をまたぐ記憶は対象外。
+
+- 道具 `dataset_check`: 要求の `datasets` に書いたファイルだけを `datacheck.dataset_check` で検査する（それ以外のパスは観察に ERROR を返す）。`test_agent_dataset_tool.py`（4 件）で、許可の内と外、`datasets` の形の誤り、ACTION からの呼出しを確かめる。

@@ -33,3 +33,6 @@ U123	18	800	画像入力の判断 Task（image-label）: 学習・予測・評�
 U111	6	800	Dataset: 画像付きデータの Contract（image_preflight の入力を Contract の inputs.image へ接続し、欠けと形式を検査する）	docs/design/dataset-contracts.md
 U122	17	600	判断 Task の矛盾の拒否を Go の入口でも試験する（画像入力を持たない Runtime に画像を渡すと INVALID_INPUT になる）	docs/design/multimodal-tasks.md
 U113	8	700	BPE: 符号化の高速化（統合の規則を優先順位の順に当てる方式を、現在の結果と一致するよう実装し試験で確かめる）	docs/design/first-language-model-training.md
+U132	20	90	判断の評価を Go の入口で試験する（judgment_evaluate の正解率と行数）	docs/design/multimodal-tasks.md
+U133	21	120	エージェントの道具に dataset_check を追加（要求の datasets だけ読める）。eval_table の道具は後続の候補に分ける	docs/design/agent-runner.md
+U130	23	120	未試験の op の Go 入口の試験（空の要求は拒否、runtime_contract は読むだけの表）	docs/design/first-language-model-training.md

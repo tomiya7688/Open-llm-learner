@@ -34,6 +34,27 @@ def tool_judgment_check(args):
     return "ok"
 
 
+# {"責務":{"make_dataset_tool":"要求で許された データファイルだけを dataset_check で検査する道具を作る（許可の外のパスは拒否）"},
+#  "引数":{"datasets":"検査を許すファイルのパスの一覧（文字列の配列）"},
+#  "戻り値":"道具の関数（args の path と kind を受け、検査結果の文字列を返す）",
+#  "エラー":"datasets が配列でない・空でない文字列でない場合は ValueError",
+#  "副作用":"なし（検査の関数は読み取りだけ）"}
+def make_dataset_tool(datasets):
+    if not isinstance(datasets, list) or not all(isinstance(p, str) and p for p in datasets):
+        raise ValueError("datasets は空でない文字列の配列にしてください")
+    allowed_paths = set(datasets)
+
+    def tool(args):
+        path = args.get("path")
+        if path not in allowed_paths:
+            raise ValueError("この道具で読めるのは要求の datasets に書いたファイルだけです")
+        kind = args.get("kind", "text")
+        import datacheck
+        out = datacheck.dataset_check({"kind": kind, "path": path})
+        return json.dumps(out, ensure_ascii=False)
+    return tool
+
+
 # 許可された道具の一覧（名前 → 実行関数）。ここに無い名前は道具として呼ばない。
 TOOLS = {
     "txt2img_request": tool_build_request,
@@ -140,5 +161,7 @@ def agent_run(req):
     allowed["ngram_generate"] = lambda args: ngram.ngram_generate({
         "model_dir": model_dir, "prompt": args.get("prompt"),
         "max_new_tokens": max_new, "seed": seed})["text"]
+    # dataset_check は、要求の datasets に書かれたファイルだけを読める（それ以外は拒否）
+    allowed["dataset_check"] = make_dataset_tool(req.get("datasets", []))
     return run_flow(goal, generate, max_steps, tools=allowed)
 
