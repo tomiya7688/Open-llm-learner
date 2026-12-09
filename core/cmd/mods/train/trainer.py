@@ -1487,6 +1487,7 @@ OPS = {
     "crf_train": crf.crf_train,
     "crf_predict": crf.crf_predict,
     "crf_evaluate": crf.crf_evaluate,
+    "crf_report": crf.crf_report,
     "ssm_train": ssm.ssm_train,
     "ssm_generate": ssm.ssm_generate,
     "hybrid_train": hybrid.hybrid_train,

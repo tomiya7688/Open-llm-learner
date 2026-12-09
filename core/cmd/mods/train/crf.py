@@ -228,3 +228,20 @@ def crf_evaluate(req):
 # {"責務":{"_int_in":"値が整数で、範囲の中にあるかを確かめる"},"引数":{"v":"値","lo":"下限","hi":"上限"},"戻り値":"真偽値"}
 def _int_in(v, lo, hi):
     return isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi
+
+
+# {"責務":{"crf_report":"系列ラベルの評価を文字ごとの判断の詳細（正解率・ラベル別の指標・混同行列）で返す（op: crf_report）"},
+#  "処理":["成果物と系列を読む","各系列を復号し、文字ごとの（正解, 予測）の組を集める","judgment.report_from で指標を組む"],
+#  "引数":{"req":"model_dir と dataset（系列の読み方は crf_evaluate と同じ）"},
+#  "戻り値":{"accuracy":"文字の正解率","rows":"文字数","labels":"ラベルごとの指標","confusion":"混同行列"},
+#  "エラー":"成果物・データの誤りは ValueError"}
+def crf_report(req):
+    import judgment
+    model = load(req.get("model_dir"))
+    seqs = read_sequences(req.get("dataset"))
+    labels = model[0]
+    pairs = []
+    for seq in seqs:
+        pred = [labels[c] for c in decode(model, [c for c, _ in seq])]
+        pairs.extend((lab, p) for (_, lab), p in zip(seq, pred))
+    return judgment.report_from(pairs)

@@ -47,6 +47,11 @@ class CrfTest(unittest.TestCase):
             self.assertEqual(pred["labels"], ["B", "I"])
             ev = crf.crf_evaluate({"model_dir": out, "dataset": data})
             self.assertEqual(ev["chars"], 80)
+            rep = crf.crf_report({"model_dir": out, "dataset": data})
+            self.assertEqual(rep["rows"], 80)
+            correct = sum(rep["confusion"][k].get(k, 0) for k in rep["confusion"])
+            self.assertAlmostEqual(rep["accuracy"], correct / 80)
+            self.assertEqual(set(rep["labels"]), {"B", "I", "O"})
 
     # {"責務":{"test_invalid_inputs":"不正な設定・データ・成果物を ValueError にすることを確かめる"}}
     def test_invalid_inputs(self):
