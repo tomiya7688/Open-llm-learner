@@ -1,3 +1,2 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U221	39	200	Go 入口の往復試験を ssm（学習・予測・評価）に広げる	docs/design/non-transformer-recipes.md
 U222	40	150	Go 入口の往復試験を linear_text（judgment_report の指標の一致）に広げる	docs/design/model-tasks.md
