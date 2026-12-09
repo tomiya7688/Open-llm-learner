@@ -3,6 +3,9 @@
 # {"責務":{"judgment":"Task の入出力種別と Capability の矛盾を拒否し、判断ラベルを学習時のラベル集合から予測する"},
 #  "処理":["Task の入出力種別が Capability に含まれるか確かめる","線形分類の成果物でラベルを予測する","ラベルが学習時のラベル集合に含まれることを確かめる"],
 #  "引数":[],"戻り値":[],"副作用":{"ファイル":"読むだけ"}}
+import json
+import os
+
 import linear_text
 
 INPUT_KINDS = ("text", "image")
@@ -46,6 +49,7 @@ def check_task(task, runtime):
 #  "エラー":"Task の矛盾・学習時の集合に無いラベル・入力の誤りは ValueError"}
 def judgment_predict(req):
     check_task({"input": "text", "output": "label"}, "linear-text")
+    check_bound_task(req.get("model_dir"))
     res = linear_text.linear_predict(req)
     labels = linear_text.load(req.get("model_dir"))[0]
     if res["label"] not in labels:
@@ -60,4 +64,48 @@ def judgment_predict(req):
 #  "エラー":"Task の矛盾・データや成果物の誤りは ValueError"}
 def judgment_evaluate(req):
     check_task({"input": "text", "output": "label"}, "linear-text")
+    check_bound_task(req.get("model_dir"))
     return linear_text.linear_evaluate(req)
+
+
+TASK_FILE = "task.json"  # 成果物が結ばれた判断 Task を書く（学習の成果物に置く）
+TASK_FORMAT = "open-llm-learner.judgment-task"
+TASK_FORMAT_VERSION = "1"
+
+
+# {"責務":{"bind_task":"学習した成果物に、判断 Task（text→label・linear-text）との結びつきを task.json として書く"},
+#  "引数":{"model_dir":"成果物のフォルダ"},"戻り値":{},"副作用":{"ファイル":"model_dir/task.json を書く"},
+#  "エラー":"書き込みに失敗したら OSError"}
+def bind_task(model_dir):
+    doc = {"format": TASK_FORMAT, "format_version": TASK_FORMAT_VERSION,
+           "input": "text", "output": "label", "runtime": "linear-text"}
+    with open(os.path.join(model_dir, TASK_FILE), "w", encoding="utf-8") as f:
+        json.dump(doc, f, ensure_ascii=False, indent=2, sort_keys=True)
+
+
+# {"責務":{"check_bound_task":"成果物に task.json があれば、判断 Task との結びつきが正しいかを確かめる（無ければ従来の成果物として通す）"},
+#  "引数":{"model_dir":"成果物のフォルダ"},"戻り値":{},"副作用":{"ファイル":"読むだけ"},
+#  "エラー":"形式・版・結びつきが違う時は ValueError"}
+def check_bound_task(model_dir):
+    path = os.path.join(model_dir, TASK_FILE)
+    if not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        doc = json.load(f)
+    if doc.get("format") != TASK_FORMAT or doc.get("format_version") != TASK_FORMAT_VERSION:
+        raise ValueError("判断 Task の結びつきの形式・版が違います")
+    if (doc.get("input"), doc.get("output"), doc.get("runtime")) != ("text", "label", "linear-text"):
+        raise ValueError("成果物は判断 Task（text→label・linear-text）に結ばれていません")
+
+
+# {"責務":{"judgment_train":"判断 Task（text→label）の学習: Task と Runtime を検査してから線形分類で学習し、task.json を置く（op: judgment_train）"},
+#  "処理":["判断 Task と linear-text の Capability を照らす","線形分類の学習を行う","成果物に判断 Task の結びつきを書く"],
+#  "引数":{"req":"linear_train と同じ入力（dataset・out_dir など）"},
+#  "戻り値":{"result":"linear_train の結果（task を含む）"},
+#  "エラー":"Task の矛盾・学習の誤りは ValueError"}
+def judgment_train(req):
+    check_task({"input": "text", "output": "label"}, "linear-text")
+    res = linear_text.linear_train(req)
+    bind_task(res["out_dir"])
+    res["task"] = {"input": "text", "output": "label", "runtime": "linear-text"}
+    return res

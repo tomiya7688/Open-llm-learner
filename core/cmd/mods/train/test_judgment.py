@@ -3,6 +3,7 @@
 # {"責務":{"JudgmentTest":"矛盾の拒否と、判断ラベルが学習時のラベル集合に入ることを確かめる"},
 #  "処理":["Task と Runtime の組み合わせを試す","線形分類を小さく学習し、予測がラベル集合に入ることを確かめる"],
 #  "引数":[],"戻り値":[],"副作用":{"ファイル":"一時フォルダに学習の成果物を書く"}}
+import json
 import sys
 import tempfile
 import unittest
@@ -61,6 +62,55 @@ class JudgmentTest(unittest.TestCase):
             res = judgment.judgment_evaluate({"model_dir": str(out), "dataset": str(data)})
             self.assertTrue(0.0 <= res["accuracy"] <= 1.0)
             self.assertEqual(res["rows"], 40)
+
+
+class JudgmentTrainTest(unittest.TestCase):
+    # {"責務":{"JudgmentTrainTest":"判断 Task の学習経路: 学習で結びつきが残り、予測と評価が結びつきを確かめ、違う結びつきは拒否する"},
+    #  "処理":["判断 Task で学習し task.json が残ることを確かめる","結びつきの改ざん・形式違いを拒否する"],
+    #  "引数":[],"戻り値":[],"副作用":{"ファイル":"一時フォルダに学習の成果物を書く"}}
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.data = root / "data.tsv"
+        self.data.write_text("good\tgreat product\nbad\tawful thing\ngood\tnice and fine\nbad\tbroken junk\n", encoding="utf-8")
+        self.out = root / "judge"
+        self.res = judgment.judgment_train({"dataset": str(self.data), "out_dir": str(self.out),
+                                            "dim": 64, "ngram_max": 2, "epochs": 3, "seed": 0})
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_training_binds_the_task(self):
+        # 学習の結果に判断 Task の結びつきが入り、task.json が残る
+        self.assertEqual(self.res["task"], {"input": "text", "output": "label", "runtime": "linear-text"})
+        doc = json.loads((self.out / judgment.TASK_FILE).read_text(encoding="utf-8"))
+        self.assertEqual(doc["format"], judgment.TASK_FORMAT)
+
+    def test_predict_and_evaluate_accept_the_bound_artifact(self):
+        # 結びつきの正しい成果物では予測と評価が動く
+        pred = judgment.judgment_predict({"model_dir": str(self.out), "text": "great"})
+        self.assertIn(pred["label"], ("good", "bad"))
+        ev = judgment.judgment_evaluate({"model_dir": str(self.out), "dataset": str(self.data)})
+        self.assertEqual(ev["rows"], 4)
+
+    def test_tampered_binding_is_rejected(self):
+        # 結びつきを別の Task（text→text）に書き換えると拒否
+        path = self.out / judgment.TASK_FILE
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        doc["output"] = "text"
+        path.write_text(json.dumps(doc), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            judgment.judgment_predict({"model_dir": str(self.out), "text": "great"})
+
+    def test_unknown_binding_format_is_rejected(self):
+        # 形式名が違う結びつきは拒否
+        path = self.out / judgment.TASK_FILE
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        doc["format"] = "other"
+        path.write_text(json.dumps(doc), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            judgment.judgment_evaluate({"model_dir": str(self.out), "dataset": str(self.data)})
 
 
 if __name__ == "__main__":

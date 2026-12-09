@@ -41,6 +41,7 @@ func main() {
 		"runtime_determinism":    handler("runtime_determinism"),
 		"task_check":             handler("task_check"),
 		"judgment_predict":       handler("judgment_predict"),
+		"judgment_train":         handler("judgment_train"),
 		"img2txt_train":          handler("img2txt_train"),
 		"img2txt_generate":       handler("img2txt_generate"),
 		"txt2img_request":        handler("txt2img_request"),

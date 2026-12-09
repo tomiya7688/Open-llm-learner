@@ -1215,6 +1215,13 @@ def task_check(req):
 # {"責務":{"judgment_op":"判断ラベルを予測する（op: judgment_predict）。ValueError を INVALID_INPUT にする"},
 #  "引数":{"req":"model_dir と text"},"戻り値":{"label":"予測したラベル","probability":"確率"},
 #  "エラー":"Task の矛盾・成果物の誤り・集合に無いラベルは INVALID_INPUT"}
+def judgment_train_op(req):
+    try:
+        return judgment.judgment_train(req)
+    except (ValueError, OSError) as e:
+        fail(str(e))
+
+
 def judgment_op(req):
     try:
         return judgment.judgment_predict(req)
@@ -1348,6 +1355,7 @@ OPS = {
     "runtime_evaluate": runtime_evaluate,
     "task_check": task_check,
     "judgment_predict": judgment_op,
+    "judgment_train": judgment_train_op,
     "judgment_evaluate": judgment_evaluate_op,
     "img2txt_train": img2txt_train_op,
     "img2txt_generate": img2txt_generate_op,
