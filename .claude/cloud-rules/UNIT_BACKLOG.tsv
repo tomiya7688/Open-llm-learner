@@ -2,5 +2,3 @@
 U110	5	1000	Dataset: 複数列の Contract（inputs・targets の列対応を JSONL から読み、Preflight の検査の対象にする）	docs/design/dataset-contracts.md
 U111	6	800	Dataset: 画像付きデータの Contract（image_preflight の入力を Contract の inputs.image へ接続し、欠けと形式を検査する）	docs/design/dataset-contracts.md
 U113	8	700	BPE: 符号化の高速化（統合の規則を優先順位の順に当てる方式を、現在の結果と一致するよう実装し試験で確かめる）	docs/design/first-language-model-training.md
-U116	11	800	評価の表（evaltable）: 単位（byte・char）・空の結果・欠けた評価の境界値を試験する	docs/design/first-language-model-training.md
-U117	12	800	学習の再開と LoRA の組み合わせ: 再開の分岐（arch_signature・lora_target）と、途中から学習した結果が一度の学習と一致することを試験する	docs/design/first-language-model-training.md

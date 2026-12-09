@@ -22,3 +22,5 @@ U112	7	500	エージェント: 道具の引数の検査と上限の試験を拡�
 U109	4	600	Dataset: Preflight と Split の試験拡充（境界値・空行・文字コードの誤り・画像の不正形式を網羅する）	docs/design/dataset-contracts.md
 U114	9	500	判断 Task: 境界値の試験を拡充する（正解率 0 と 1・全件が同じ正解・ラベルの欠け・Runtime との矛盾）	docs/design/multimodal-tasks.md
 U115	10	500	N-gram: 境界値の試験を拡充する（order の上限と下限・未知の文脈・空の学習データ・seed の再現）	docs/design/non-transformer-recipes.md
+U116	11	800	評価の表（evaltable）: 単位（byte・char）・空の結果・欠けた評価の境界値を試験する	docs/design/first-language-model-training.md
+U117	12	800	学習の再開と LoRA の組み合わせ: 再開の分岐（arch_signature・lora_target）と、途中から学習した結果が一度の学習と一致することを試験する	docs/design/first-language-model-training.md
