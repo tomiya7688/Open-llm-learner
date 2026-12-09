@@ -9,6 +9,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import img2txt
 import serve
+import serve_common
 
 LOOPBACK = {"127.0.0.1"}
 
@@ -22,6 +23,13 @@ def make_caption_handler(model_dir):
     class Handler(BaseHTTPRequestHandler):
         # {"責務":{"do_POST":"/caption の要求を読み、説明文を NDJSON で返す"},"引数":{},"戻り値":"なし","エラー":"誤りは 400 の JSON"}
         def do_POST(self):
+            # 生成の枠を取れた要求だけ処理する（同時の要求は 429 で返す）
+            with serve_common.slot() as got:
+                if not got:
+                    return self._error(429, "別の要求を処理中です。あとで送ってください")
+                return self._handle_post()
+
+        def _handle_post(self):
             if self.path != "/caption":
                 return self._error(404, "POST /caption だけを受け付けます")
             try:

@@ -49,3 +49,4 @@ U144	29	150	Go 入口の試験の拡充（Dataset Mapping の宛先の誤りが�
 U145	26	150	OpenAI 互換ランタイムの一致の確認（openai_compat_check）。困惑度は作れないため、期待する本文との完全一致の件数を返す	docs/design/openai-compatible-runtime.md
 U150	30	250	画像生成（txt2img）の配信（serve_image.py）。画素の行を NDJSON で返し、txt2img_generate と一致することを試験する	docs/design/multimodal-tasks.md
 U151	31	200	説明文（img2txt）の配信（serve_caption.py）。img2txt_generate と一致する説明文を NDJSON で返す	docs/design/multimodal-tasks.md
+U152	32	150	配信の堅牢化（serve_common: 生成の枠が使用中は 429、要求の大きさの上限を共通化し、全配信の入口に適用）	docs/design/runtime-native.md
