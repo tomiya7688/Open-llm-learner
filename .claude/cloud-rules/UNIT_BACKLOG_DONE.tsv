@@ -15,3 +15,4 @@ U102	2	400	Preflight の token 数検査: BPE の tokenizer.json で行ごとの
 U103	3	500	エージェントの道具の追加: N-gram の生成（ngram_generate）を道具として許可リストに登録し、試験を足す（設計の制限に従う）	docs/design/agent-runner.md
 U104	1	300	画像付きデータ（img2txt）の事前検査: 画像の形・値の範囲・4 の倍数・チャネルの混在・説明の空と重複を image_preflight で検査する	docs/design/dataset-contracts.md
 U105	1	250	データの分割（Split）の検査: train・validation・test の件数と重なりを split_check で数え、学習と評価の重なりを止める（設計 §5）	docs/design/dataset-contracts.md
+U106	1	800	Dataset Contract: 構造化 Target の JSON 検査（Preflight の未実装分。形式の誤りを阻害する誤りとして返す）	docs/design/dataset-contracts.md
