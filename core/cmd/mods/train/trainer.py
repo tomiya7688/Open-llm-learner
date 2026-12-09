@@ -14,6 +14,7 @@ import re
 import crf
 import agent
 import preflight
+import image_preflight
 import txt2img
 import hybrid
 import linear_text
@@ -1630,6 +1631,7 @@ OPS = {
     "txt2img_save": txt2img.txt2img_save,
     "agent_run": agent.agent_run,
     "preflight": preflight_op,
+    "image_preflight": image_preflight.image_preflight,
     "runtime_contract": runtime_contract_op,
     "ngram_train": ngram.ngram_train,
     "ngram_generate": ngram.ngram_generate,

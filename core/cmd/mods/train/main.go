@@ -61,6 +61,7 @@ func main() {
 		"img2txt_generate":            handler("img2txt_generate"),
 		"agent_run":                   handler("agent_run"),
 		"preflight":                   handler("preflight"),
+		"image_preflight":             handler("image_preflight"),
 		"txt2img_request":             handler("txt2img_request"),
 		"txt2img_save":                handler("txt2img_save"),
 		"judgment_evaluate":           handler("judgment_evaluate"),
