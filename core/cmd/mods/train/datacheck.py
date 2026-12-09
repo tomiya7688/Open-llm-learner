@@ -6,7 +6,7 @@ import json
 import os
 from collections import Counter
 
-KINDS = ("text", "labelled", "images")
+KINDS = ("text", "labelled", "images", "image_labelled")
 
 
 # {"責務":{"check_text":"生のテキストのデータを検査する（バイト数・使われた byte の種類・空かどうか）"},
@@ -75,6 +75,38 @@ def check_images(path):
     return {"examples": len(rows), "channels": channels}
 
 
+# {"責務":{"check_image_labelled":"画像とラベルの JSON（{pixels, label}）を検査する（件数・チャネルの揃い・縦横の倍数・ラベルの件数と警告）"},
+#  "処理":["JSON の配列かを確かめる","各組のラベルと画素の形を確かめる","チャネルの混在と縦横の倍数を見る","件数が 2 未満のラベルを警告にする"],
+#  "引数":{"path":"JSON のファイル"},
+#  "戻り値":{"examples":"組の数","channels":"1 か 3","labels":"ラベルごとの件数","warnings":"警告の一覧"},
+#  "エラー":"形・チャネルの混在・縦横の誤り・ラベルが 2 種類未満は ValueError"}
+def check_image_labelled(path):
+    with open(path, encoding="utf-8") as f:
+        rows = json.load(f)
+    if not isinstance(rows, list) or len(rows) < 2:
+        raise ValueError("JSON の配列（2 件以上の {pixels, label}）にしてください")
+    channels, labels = None, Counter()
+    for i, r in enumerate(rows):
+        if not isinstance(r, dict) or not isinstance(r.get("label"), str) or not r["label"]:
+            raise ValueError(f"{i + 1} 件目: 空でない label が必要です")
+        px = r.get("pixels")
+        if not isinstance(px, list) or not px or not isinstance(px[0], list) or not px[0]:
+            raise ValueError(f"{i + 1} 件目: pixels は行の配列にしてください")
+        h, w = len(px), len(px[0])
+        if h % 4 or w % 4:
+            raise ValueError(f"{i + 1} 件目: 画像の縦横は 4 の倍数にしてください")
+        ch = 3 if isinstance(px[0][0], list) else 1
+        if channels is None:
+            channels = ch
+        elif ch != channels:
+            raise ValueError("濃淡の画像と色の画像が混ざっています")
+        labels[r["label"]] += 1
+    if len(labels) < 2:
+        raise ValueError("ラベルは 2 種類以上にしてください")
+    warnings = [f"ラベル {lab} は {n} 件しかありません" for lab, n in sorted(labels.items()) if n < 2]
+    return {"examples": len(rows), "channels": channels, "labels": dict(sorted(labels.items())), "warnings": warnings}
+
+
 # {"責務":{"datacheck":"データの種類に応じて検査し、結果を返す（op: dataset_check）"},
 #  "引数":{"req":"kind（text・labelled・images）と path"},
 #  "戻り値":{"kind":"検査した種類","result":"種類ごとの報告"},
@@ -89,6 +121,8 @@ def dataset_check(req):
         result = check_text(path)
     elif kind == "labelled":
         result = check_labelled(path)
+    elif kind == "image_labelled":
+        result = check_image_labelled(path)
     else:
         result = check_images(path)
     return {"kind": kind, "result": result}

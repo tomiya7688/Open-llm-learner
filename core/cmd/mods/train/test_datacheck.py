@@ -69,5 +69,35 @@ class DataCheckTest(unittest.TestCase):
             datacheck.dataset_check({"kind": "audio", "path": self.write("a.txt", "x")})
 
 
+class ImageLabelledCheckTest(unittest.TestCase):
+    # {"責務":{"ImageLabelledCheckTest":"画像分類のデータ（{pixels, label}）の検査と拒否を確かめる"},
+    #  "処理":["正しいデータの件数とラベル","ラベルが 1 種類のデータと、チャネルの混在を拒否する"],"引数":[],"戻り値":[],"副作用":{"ファイル":"一時フォルダ"}}
+
+    def test_counts_labels_and_warns(self):
+        import tempfile as _tf
+        with _tf.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "img.json"
+            gray = [[0] * 4 for _ in range(4)]
+            p.write_text(json.dumps([{"pixels": gray, "label": "a"}, {"pixels": gray, "label": "a"}, {"pixels": gray, "label": "b"}]), encoding="utf-8")
+            res = datacheck.dataset_check({"kind": "image_labelled", "path": str(p)})["result"]
+            self.assertEqual(res["examples"], 3)
+            self.assertEqual(res["labels"], {"a": 2, "b": 1})
+            self.assertEqual(len(res["warnings"]), 1)
+
+    def test_one_label_and_mixed_channels_are_refused(self):
+        import tempfile as _tf
+        gray = [[0] * 4 for _ in range(4)]
+        color = [[[0, 0, 0] for _ in range(4)] for _ in range(4)]
+        with _tf.TemporaryDirectory() as tmp:
+            one = Path(tmp) / "one.json"
+            one.write_text(json.dumps([{"pixels": gray, "label": "a"}, {"pixels": gray, "label": "a"}]), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                datacheck.dataset_check({"kind": "image_labelled", "path": str(one)})
+            mix = Path(tmp) / "mix.json"
+            mix.write_text(json.dumps([{"pixels": gray, "label": "a"}, {"pixels": color, "label": "b"}]), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                datacheck.dataset_check({"kind": "image_labelled", "path": str(mix)})
+
+
 if __name__ == "__main__":
     unittest.main()
