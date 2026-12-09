@@ -194,3 +194,15 @@ def judgment_image_evaluate(req):
     check_bound_task(req.get("model_dir"), runtime="image-label", input_kind="image")
     return image_label.image_label_evaluate(req)
 
+
+# {"責務":{"judgment_image_report":"画像の判断の評価を、正解・予測の表（正解率・ラベル別の指標・混同行列）で返す。Task と結びつきを先に確かめる（op: judgment_image_report）"},
+#  "処理":["image-label の Capability と画像の判断 Task を照らす","成果物の結びつきを確かめる","画像分類の予測と正解の組を作り、report_from で表にする"],
+#  "引数":{"req":"model_dir と dataset（image_label_report と同じ）"},
+#  "戻り値":{"accuracy":"正解率","rows":"件数","labels":"ラベル別の指標","confusion":"混同行列"},
+#  "エラー":"Task の矛盾・データや成果物の誤りは ValueError"}
+def judgment_image_report(req):
+    import image_label
+    check_task({"input": "image", "output": "label"}, "image-label")
+    check_bound_task(req.get("model_dir"), runtime="image-label", input_kind="image")
+    return image_label.image_label_report(req)
+

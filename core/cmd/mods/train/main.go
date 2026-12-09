@@ -80,6 +80,7 @@ func main() {
 		"judgment_image_train":        handler("judgment_image_train"),
 		"judgment_image_evaluate":     handler("judgment_image_evaluate"),
 		"quantize":                    handler("quantize"),
+		"judgment_image_report":       handler("judgment_image_report"),
 		"runtime_contract":            handler("runtime_contract"),
 		"ngram_train":                 handler("ngram_train"),
 		"rule_build":                  handler("rule_build"),

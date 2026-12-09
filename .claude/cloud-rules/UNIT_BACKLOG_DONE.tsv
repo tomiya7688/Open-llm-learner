@@ -105,3 +105,4 @@ U224	42	400	txt2img の生成画像を色（PPM の P3）にも対応させ、�
 U225	43	300	生成画像の高解像度: max_pixels（1〜256、既定 64）で画素の上限を広げ、学習の系列を 2048 トークンで止める（試験 4 件）	docs/design/multimodal-tasks.md
 U226	44	500	判断 Task の画像入力: image-label を判断 Task の学習・予測・評価に接続し、task.json に image の結びつきを残す（試験 3 件）	docs/design/model-tasks.md
 U227	45	500	配布用の量子化版: fp16・bf16 の派生 Artifact を作り、正本を残して、サイズと損失の差を quant.json に記録する（試験 3 件）	docs/design/gguf-quantization-distribution.md
+U228	46	150	画像の判断の評価表: judgment_image_report を追加し、結びつきを確かめてから image_label の評価表を返す（試験 1 件）	docs/design/model-tasks.md

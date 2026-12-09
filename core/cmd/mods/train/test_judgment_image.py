@@ -42,6 +42,17 @@ class JudgmentImageTest(unittest.TestCase):
             self.assertEqual(acc["rows"], 4)
             self.assertGreaterEqual(acc["accuracy"], 0.0)
 
+    def test_image_report_matches_accuracy(self):
+        # 評価の表の正解率は、評価の正解率と一致する
+        with tempfile.TemporaryDirectory() as tmp:
+            data = self._dataset(tmp)
+            out = str(Path(tmp) / "img")
+            judgment.judgment_image_train({"dataset": data, "out_dir": out, "steps": 50, "seed": 0})
+            report = judgment.judgment_image_report({"model_dir": out, "dataset": data})
+            acc = judgment.judgment_image_evaluate({"model_dir": out, "dataset": data})
+            self.assertAlmostEqual(report["accuracy"], acc["accuracy"])
+            self.assertEqual(report["rows"], 4)
+
     def test_image_task_rejects_text_runtime(self):
         with self.assertRaises(ValueError):
             judgment.check_task({"input": "image", "output": "label"}, "linear-text")

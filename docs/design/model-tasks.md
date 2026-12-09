@@ -260,7 +260,7 @@ CompositionではStep全体を曖昧に渡さず、どのoutput portをどのinp
 
 - 実装済み: 判断 Task（text→label）は `judgment_train` で線形分類の Recipe を学習し、成果物に `task.json`（形式 `open-llm-learner.judgment-task` 版 1、input・output・runtime）を残します。
 - `judgment_predict` と `judgment_evaluate` は、`task.json` があれば結びつきを確かめます。形式違い・別の Task への書き換えは INVALID_INPUT で拒否します。`task.json` の無い従来の成果物は、従来どおり通します。
-- 画像の判断（U226）: 画像入力の判断 Task（image→label・image-label）は、画像分類（image_label）に接続しました。学習は `judgment_image_train`、予測は `judgment_image_predict`、評価は `judgment_image_evaluate` で、task.json に `input: image` と `runtime: image-label` を残します。入力を文字の Runtime で扱うと拒否し、結びつきを書き換えた成果物も拒否します（試験 `test_judgment_image.py` の 3 件）。限界: 画像の判断の学習データは、画素の格子（4×4 に平均）の特徴に限ります。
+- 画像の判断（U226）: 画像入力の判断 Task（image→label・image-label）は、画像分類（image_label）に接続しました。学習は `judgment_image_train`、予測は `judgment_image_predict`、評価は `judgment_image_evaluate` で、task.json に `input: image` と `runtime: image-label` を残します。入力を文字の Runtime で扱うと拒否し、結びつきを書き換えた成果物も拒否します（試験 `test_judgment_image.py` の 3 件）。評価の表は `judgment_image_report`（U228）で、結びつきを確かめてから返します（試験 `test_judgment_image.py`）。限界: 画像の判断の学習データは、画素の格子（4×4 に平均）の特徴に限ります。
 - 判断の詳細: `judgment_report` は、ラベル別の適合率・再現率・F1・混同行列を返します（同じ `task.json` の検査を通します）。試験は `JudgmentReportTest` です。
 
 ### N-gram による判断（U189・実装済み）
