@@ -1481,6 +1481,33 @@ def txt2img_request(req):
         fail(str(e))
 
 
+# {"責務":{"preflight_op":"BPE の成果物（tokenizer_dir）の統合の規則で token 数を数え、Dataset の事前検査（preflight）を行う（op: preflight）"},
+#  "処理":["tokenizer_dir が有れば統合の規則と設定を読む","文の token 数を数える関数を作る","preflight.preflight に渡して報告を返す"],
+#  "引数":{"req":"preflight と同じ引数（tokenizer_dir・max_tokens を追加できる）"},"戻り値":{"result":"preflight の報告"},"エラー":"不正な入力は INVALID_INPUT"}
+def preflight_op(req):
+    tdir = req.get("tokenizer_dir")
+    if tdir is None:
+        return preflight.preflight(req)
+    if not isinstance(tdir, str) or not tdir:
+        fail("tokenizer_dir は空でない文字列にしてください")
+    cfg_path = os.path.join(tdir, "config.json")
+    if not os.path.isfile(cfg_path):
+        fail("tokenizer_dir に config.json がありません")
+    with open(cfg_path, encoding="utf-8") as f:
+        cfg = json.load(f)
+    merges = load_merges(tdir, cfg)
+    pre = cfg.get("pre", "none")
+
+    def count_tokens(text):
+        raw = torch.tensor(list(text.encode("utf-8")), dtype=torch.long)
+        return int(encode_bpe(raw, merges, pre).numel())
+
+    try:
+        return preflight.preflight(req, count_tokens=count_tokens)
+    except ValueError as e:
+        fail(str(e))
+
+
 # {"責務":{"runtime_contract_op":"全 Runtime の Capability 宣言を返す（op: runtime_contract）。ValueError を INVALID_INPUT にする"},
 #  "引数":{"req":"（未使用）"},"戻り値":{"result":"Runtime 名から宣言への辞書"},"エラー":"宣言の検査に失敗すると INVALID_INPUT"}
 def runtime_contract_op(req):
@@ -1600,8 +1627,9 @@ OPS = {
     "img2txt_evaluate": img2txt_evaluate_op,
     "img2txt_generate": img2txt_generate_op,
     "txt2img_request": txt2img_request,
+    "txt2img_save": txt2img.txt2img_save,
     "agent_run": agent.agent_run,
-    "preflight": preflight.preflight,
+    "preflight": preflight_op,
     "runtime_contract": runtime_contract_op,
     "ngram_train": ngram.ngram_train,
     "ngram_generate": ngram.ngram_generate,

@@ -10,3 +10,6 @@ U97	8	800	判断（Decision / Judgment）Task の学習経路（分類の Recipe
 U98	9	300	判断 Task: ラベル付きデータでの評価（task の検査を通した正解率）	docs/design/multimodal-tasks.md
 U99	10	800	エージェントの実行器（Model + Tools + Flow）: 許可された道具・行動の書式・上限つきの手順を op（agent_run）で実行する	docs/design/agent-runner.md
 U100	11	600	Dataset Contract の Preflight（ラベル付きの行の形式・空の正解と文・重複・少ないラベル・評価との重なり）を op（preflight）で実行する	docs/design/dataset-contracts.md
+U101	1	500	画像生成の接続: txt2img_generate の生成結果を、画像生成 Runtime（image-gen）の要求として渡す経路を op にする（設計の未了項目）	docs/design/multimodal-tasks.md
+U102	2	400	Preflight の token 数検査: BPE の tokenizer.json で行ごとの token 数を数え、上限を超える行を阻害する誤りにする（設計の未実装項目）	docs/design/dataset-contracts.md
+U103	3	500	エージェントの道具の追加: N-gram の生成（ngram_generate）を道具として許可リストに登録し、試験を足す（設計の制限に従う）	docs/design/agent-runner.md

@@ -235,3 +235,27 @@ def build_request(req):
         raise ValueError("seed は 0 以上の整数にしてください")
     judgment.check_task({"input": "text", "output": "image"}, "image-gen")
     return {"runtime": "image-gen", "request": {"prompt": prompt, "width": width, "height": height, "seed": seed}}
+
+
+# {"責務":{"txt2img_save":"文から画像を作り、PGM（P2・灰色）の画像ファイルとして保存する（op: txt2img_save）"},
+#  "処理":["txt2img_generate の画素を得る","out_path の親フォルダを確かめる","P2 形式の文字列を組み立てて書く"],
+#  "引数":{"req":"model_dir・prompt・temperature・seed（txt2img_generate と同じ）・out_path（保存先の .pgm）"},
+#  "戻り値":{"out_path":"保存先","height":"縦","width":"横","format":"pgm"},
+#  "副作用":{"ファイル":"out_path に PGM を書く"},"エラー":"保存先が無い・書けない時は ValueError"}
+def txt2img_save(req):
+    out_path = req.get("out_path")
+    if not isinstance(out_path, str) or not out_path:
+        raise ValueError("out_path は空でない文字列にしてください")
+    folder = os.path.dirname(os.path.abspath(out_path))
+    if not os.path.isdir(folder):
+        raise ValueError("out_path の親フォルダがありません")
+    res = txt2img_generate(req)
+    pixels = res["pixels"]
+    lines = ["P2", f"{res['width']} {res['height']}", "255"]
+    lines += [" ".join(str(v) for v in row) for row in pixels]
+    try:
+        with open(out_path, "w", encoding="ascii") as f:
+            f.write("\n".join(lines) + "\n")
+    except OSError as exc:
+        raise ValueError(f"画像を書けません: {exc}") from exc
+    return {"out_path": out_path, "height": res["height"], "width": res["width"], "format": "pgm"}

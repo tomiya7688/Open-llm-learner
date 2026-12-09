@@ -73,6 +73,33 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class Txt2ImgSaveTest(unittest.TestCase):
+    # {"責務":{"Txt2ImgSaveTest":"文から作った画像が PGM として保存され、大きさと画素の数が合うことを確かめる"},"処理":["学習して保存する","ヘッダと画素の数を読んで確かめる","保存先の親が無い時は拒否する"],"引数":[],"戻り値":[],"副作用":{"ファイル":"一時フォルダに書く"}}
+
+    def test_saved_image_matches_the_generated_size(self):
+        # {"責務":{"test_saved_image_matches_the_generated_size":"PGM の大きさと画素数が一致することを確かめる"},"処理":["学習・保存する","ヘッダを読む","画素数を数える"],"引数":[],"戻り値":[],"副作用":{}}
+        with tempfile.TemporaryDirectory() as tmp:
+            data = os.path.join(tmp, "d.json")
+            with open(data, "w", encoding="utf-8") as f:
+                json.dump(_rows(), f)
+            model = os.path.join(tmp, "m")
+            txt2img.txt2img_train({"dataset": data, "out_dir": model, "steps": 20, "d_model": 16, "n_layer": 1, "n_head": 2})
+            out = os.path.join(tmp, "img.pgm")
+            res = txt2img.txt2img_save({"model_dir": model, "prompt": "sun", "temperature": 0, "out_path": out})
+            with open(out, encoding="ascii") as f:
+                tokens = f.read().split()
+        self.assertEqual(res["format"], "pgm")
+        self.assertEqual(tokens[0], "P2")
+        w, h = int(tokens[1]), int(tokens[2])
+        self.assertEqual(tokens[3], "255")
+        self.assertEqual(len(tokens) - 4, w * h)
+
+    def test_missing_folder_is_rejected(self):
+        # {"責務":{"test_missing_folder_is_rejected":"保存先の親フォルダが無い要求を拒否することを確かめる"},"処理":["存在しない親のパスを渡す"],"引数":[],"戻り値":[],"副作用":{}}
+        with self.assertRaises(ValueError):
+            txt2img.txt2img_save({"model_dir": "x", "prompt": "a", "out_path": "/nonexistent-dir-xyz/a.pgm"})
+
+
 class Txt2ImgRequestTest(unittest.TestCase):
     # {"責務":{"Txt2ImgTest":"txt2img の要求の検査"},
     #  "処理":["組み立ての成功と拒否を確かめる"],"引数":[],"戻り値":[],"副作用":{}}

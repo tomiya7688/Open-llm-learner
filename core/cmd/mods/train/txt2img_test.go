@@ -70,3 +70,14 @@ func TestTxt2ImgRequestOverGo(t *testing.T) {
 		t.Fatal("大きさ 100 が拒否されていません")
 	}
 }
+
+// {"責務":{"TestTxt2ImgSaveRejectsMissingFolderOverGo":"txt2img_save の保存先の親フォルダが無い要求を、Go の入口から拒否することを確かめる"},
+//
+//	"処理":["存在しないフォルダへの保存要求を送る","エラーになることを確かめる"],
+//	"引数":{"t":"テスト"},"戻り値":"なし","副作用":{"ファイル":"なし"}}
+func TestTxt2ImgSaveRejectsMissingFolderOverGo(t *testing.T) {
+	req, _ := json.Marshal(map[string]any{"model_dir": "x", "prompt": "a", "out_path": "/nonexistent-dir-xyz/a.pgm"})
+	if _, err := runTrainer(context.Background(), "txt2img_save", req); err == nil {
+		t.Fatal("保存先の親フォルダが無い要求が拒否されていません")
+	}
+}

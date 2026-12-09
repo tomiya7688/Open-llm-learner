@@ -74,6 +74,16 @@ class PreflightTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 preflight.preflight({"dataset": p, "max_bytes": 0})
 
+    def test_token_limit_uses_the_counter(self):
+        # {"責務":{"test_token_limit_uses_the_counter":"max_tokens が渡された数え方で判定され、数え方が無ければ拒否することを確かめる"},"処理":["文字数を token 数とみなす数え方で上限を超える行を検査する","数え方が無い要求を拒否する"],"引数":[],"戻り値":[],"副作用":{}}
+        with tempfile.TemporaryDirectory() as tmp:
+            p = write(tmp, "d.txt", "pos\tabc\nneg\tあ\n")
+            rep = preflight.preflight({"dataset": p, "max_tokens": 2}, count_tokens=len)
+            self.assertFalse(rep["ok"])
+            self.assertEqual(len(rep["errors"]), 1)
+            with self.assertRaises(ValueError):
+                preflight.preflight({"dataset": p, "max_tokens": 2})
+
     def test_missing_and_empty_data_are_rejected(self):
         # {"責務":{"test_missing_and_empty_data_are_rejected":"読めないデータと空のデータを拒否することを確かめる"},"処理":["存在しないパス","空のファイル","パスが無い要求"],"引数":[],"戻り値":[],"副作用":{}}
         with tempfile.TemporaryDirectory() as tmp:

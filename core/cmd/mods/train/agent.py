@@ -64,7 +64,8 @@ def parse_line(text):
 
 # {"責務":{"call_tool":"ACTION の本文を読み、許可された道具を呼んで観察の文字列を返す。失敗は ERROR の観察にする"},
 #  "引数":{"body":"ACTION の後ろの JSON 文字列"},"戻り値":{"observation":"観察の文字列（500 字まで）","ok":"成功したか"},"エラー":"なし（失敗は観察として返す）"}
-def call_tool(body):
+def call_tool(body, tools=None):
+    tools = TOOLS if tools is None else tools
     try:
         action = json.loads(body)
     except json.JSONDecodeError:
@@ -75,7 +76,7 @@ def call_tool(body):
     args = action.get("args", {})
     if not isinstance(args, dict):
         return {"observation": "ERROR: args は辞書で書いてください", "ok": False}
-    fn = TOOLS.get(name)
+    fn = tools.get(name)
     if fn is None:
         return {"observation": f"ERROR: 許可されていない道具です: {name}", "ok": False}
     try:
@@ -90,7 +91,7 @@ def call_tool(body):
 #  "引数":{"goal":"目標","generate":"文字列を受け取り文字列を返す関数（Model）","max_steps":"1〜8 の整数"},
 #  "戻り値":{"status":"final か max_steps","answer":"答えか null","steps":"各ステップの記録の一覧"},
 #  "エラー":"目標・上限が不正なら ValueError"}
-def run_flow(goal, generate, max_steps=DEFAULT_MAX_STEPS):
+def run_flow(goal, generate, max_steps=DEFAULT_MAX_STEPS, tools=None):
     goal = need_text(goal, "goal", MAX_GOAL)
     if not isinstance(max_steps, int) or isinstance(max_steps, bool) or not (1 <= max_steps <= MAX_STEPS_LIMIT):
         raise ValueError(f"max_steps は 1 から {MAX_STEPS_LIMIT} の整数にしてください")
@@ -107,7 +108,7 @@ def run_flow(goal, generate, max_steps=DEFAULT_MAX_STEPS):
             steps.append({"kind": "none", "action": None, "observation": obs})
             transcript.append(obs)
             continue
-        result = call_tool(line["body"])
+        result = call_tool(line["body"], tools)
         steps.append({"kind": "action", "action": line["body"], "observation": result["observation"]})
         transcript.append(f"{ACTION_PREFIX}{line['body']}")
         transcript.append(f"OBSERVATION: {result['observation']}")
@@ -134,5 +135,10 @@ def agent_run(req):
                                     "max_new_tokens": max_new, "seed": seed})
         return res["text"]
 
-    return run_flow(goal, generate, max_steps)
+    # 道具の許可リストは固定の二つに、この実行の N-gram 生成を足したもの
+    allowed = dict(TOOLS)
+    allowed["ngram_generate"] = lambda args: ngram.ngram_generate({
+        "model_dir": model_dir, "prompt": args.get("prompt"),
+        "max_new_tokens": max_new, "seed": seed})["text"]
+    return run_flow(goal, generate, max_steps, tools=allowed)
 
