@@ -268,6 +268,7 @@ These may be recommended by Model Builder and participate as normal Capability p
 | カタログの節 | Recipe の id | 版 | 構造（arch） |
 | --- | --- | --- | --- |
 | 6. Small Decoder Generator（Decoder-only Transformer） | `small-decoder-generator` | 1 | `transformer` |
-| 16. RNN / GRU / LSTM | `rnn-gru-lstm` | 1 | `lstm` |
+| 13. Linear / TF-IDF Classifier | `linear-tfidf` | 1 | `linear-text` |
+| 16. RNN / GRU / LSTM | `rnn-gru-lstm` | 1 | `lstm`・`gru` |
 
-カタログの id で arch が食い違う学習は入力の誤りとする。他の id は照合せず、成果物に版を残さない。
+カタログの id で arch が食い違う学習は入力の誤りとする。他の id は照合せず、成果物に版を残さない。照合の正は `core/cmd/mods/train/catalog.py` の表です。線形分類（linear-tfidf）は成果物の `linear.json` の `recipe_catalog` に版を残します。

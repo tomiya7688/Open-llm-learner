@@ -4,6 +4,8 @@
 #  "補足":"重みは数の表で、torch を使わない。乱数は seed で固定し、同じ入力なら同じ結果になる。"}
 import hashlib
 import json
+
+import catalog
 import math
 import os
 import random
@@ -105,7 +107,7 @@ def predict_one(model, text):
 
 # {"責務":{"save":"分類器を linear.json として保存する"},
 #  "引数":{"out_dir":"保存先","labels":"ラベル","weights":"重み","bias":"バイアス","dim":"次元","ngram_max":"n-gram 最大長"}}
-def save(out_dir, labels, weights, bias, dim, ngram_max):
+def save(out_dir, labels, weights, bias, dim, ngram_max, catalog_entry=None):
     os.makedirs(out_dir, exist_ok=True)
     body = {
         "format": FORMAT,
@@ -116,6 +118,8 @@ def save(out_dir, labels, weights, bias, dim, ngram_max):
         "bias": bias,
         "weights": weights,
     }
+    if catalog_entry is not None:
+        body["recipe_catalog"] = catalog_entry  # 公式カタログの id と版（読込みは使わない）
     with open(os.path.join(out_dir, "linear.json"), "w", encoding="utf-8") as f:
         json.dump(body, f, ensure_ascii=False)
 
@@ -166,9 +170,11 @@ def linear_train(req):
     out_dir = req.get("out_dir")
     if not isinstance(out_dir, str) or not out_dir:
         raise ValueError("out_dir を指定してください")
+    # 公式カタログ（linear-tfidf）の id が指定されたら照合し、版を成果物に残す
+    catalog_entry = catalog.match(req.get("recipe_id"), "linear-text")
     rows = read_rows(req.get("dataset"))
     labels, weights, bias = train(rows, dim, ngram_max, epochs, float(lr), seed)
-    save(out_dir, labels, weights, bias, dim, ngram_max)
+    save(out_dir, labels, weights, bias, dim, ngram_max, catalog_entry)
     model = (labels, weights, bias, dim, ngram_max)
     correct = sum(1 for label, text in rows if predict_one(model, text)[0] == label)
     return {"out_dir": out_dir, "labels": len(labels), "train_accuracy": correct / len(rows)}

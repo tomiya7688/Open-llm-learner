@@ -15,6 +15,7 @@ import linear_text
 import judgment
 import evaltable
 import datacheck
+import catalog
 import img2txt
 import txt2img
 import contract
@@ -106,10 +107,7 @@ def need_str(req, key):
 
 # {"責務":{"CATALOG":"公式カタログの言語モデルの id と版と arch（照合の表）"},
 #  "処理":["small-decoder-generator（カタログ 6・Decoder-only Transformer）は transformer と照合する","rnn-gru-lstm（カタログ 16・RNN/GRU/LSTM）は lstm と照合する"]}
-CATALOG = {
-    "small-decoder-generator": {"version": 1, "arch": "transformer"},
-    "rnn-gru-lstm": {"version": 1, "arch": "lstm"},
-}
+CATALOG = catalog.CATALOG  # 照合の正は catalog.py
 
 
 # {"責務":{"catalog_match":"Recipe の id が公式カタログの言語モデルなら、その版を返す（arch が違えば入力の誤り）"},
@@ -117,12 +115,10 @@ CATALOG = {
 #  "引数":{"recipe_id":"Recipe の id（無ければ None）","arch":"最終的な構造（transformer か lstm）"},"戻り値":{"match":"id と版の辞書、または None"},
 #  "エラー":"カタログの id と arch が食い違う時は INVALID_INPUT"}
 def catalog_match(recipe_id, arch):
-    entry = CATALOG.get(recipe_id)
-    if entry is None:
-        return None
-    if entry["arch"] != arch:
-        fail(f"Recipe {recipe_id} は arch が {entry['arch']} の言語モデルです（今の arch は {arch}）")
-    return {"id": recipe_id, "version": entry["version"]}
+    try:
+        return catalog.match(recipe_id, arch)
+    except ValueError as e:
+        fail(str(e))
 
 
 # {"責務":{"merge_recipe":"Model Recipe の設定（settings）を、要求の値より下の既定として合わせる"},
