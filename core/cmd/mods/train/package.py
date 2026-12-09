@@ -118,6 +118,35 @@ def _write_text(model_dir, prompt, max_new_tokens, temperature, seed):
     return {"continuation": res["continuation"]}
 
 
+# {"責務":{"package_describe":"パッケージの役割と、使える種類を外部アプリに伝える記述を返す（op: package_describe）"},
+#  "処理":["package.json を読み、役割の一覧を作る","各種類について、必要な役割が揃っているかを確かめる","入力と出力の形を種類ごとに書く"],
+#  "引数":{"req":"package_dir"},"戻り値":{"roles":"役割の名前の並び","kinds":"種類 → {available・input・output}"},
+#  "エラー":"パッケージの誤りは ValueError"}
+def package_describe(req):
+    roles = _load(req.get("package_dir"))
+    shapes = {
+        "text": ("conversation", {"text": "string"}, {"text": "string"}),
+        "image_generate": ("image_gen", {"text": "string", "out_path": "string（呼び出し側のファイル）"},
+                           {"prompt": "string", "out_path": "string", "width": "int", "height": "int"}),
+        "image_describe": ("image_describe", {"pixels": "int の二次元配列（0〜255）"}, {"text": "string"}),
+    }
+    kinds = {}
+    for kind, (role, inp, out) in shapes.items():
+        needed = ["conversation", role] if kind == "image_generate" else [role]
+        kinds[kind] = {"available": all(r in roles for r in needed), "input": inp, "output": out}
+    return {"roles": sorted(roles), "kinds": kinds, "http": "POST /package"}
+
+
+# {"責務":{"_fit_bytes":"文を、UTF-8 で指定のバイト数以内に切る（文字の途中では切らない）"},
+#  "処理":["UTF-8 のバイト数が上限以内ならそのまま返す","超えるなら上限で切り、途中の文字は捨てる"],
+#  "引数":{"text":"文字列","limit":"バイト数の上限"},"戻り値":{"text":"上限以内の文字列"},"副作用":{}}
+def _fit_bytes(text, limit):
+    data = text.encode("utf-8")
+    if len(data) <= limit:
+        return text
+    return data[:limit].decode("utf-8", errors="ignore").rstrip()
+
+
 # {"責務":{"package_run":"種類と入力に従って、パッケージの役割を呼び、結果を返す（op: package_run）"},
 #  "処理":["種類を確かめ、必要な役割が package.json にあるかを確かめる","text は会話モデルの返答を返す","image_generate は会話モデルに指示文を書かせ、txt2img_save で out_path に画像を書く","image_describe は画像から説明文を作る"],
 #  "引数":{"req":"package_dir・kind（text・image_generate・image_describe、既定 text）・text（text と image_generate）・pixels（image_describe）・out_path（image_generate）・max_new_tokens（既定 40）・temperature（既定 0）・seed（既定 0）"},
@@ -156,7 +185,7 @@ def package_run(req):
     written = _first_line(_write_text(roles["conversation"], INSTRUCTION.format(text=text), max_new,
                                       temperature, seed)["continuation"])
     # 指示文が空なら、利用者の文をそのまま指示文にする（黙って空の画像を作らない）
-    prompt = written or text.strip()
+    prompt = _fit_bytes(written or text.strip(), txt2img.MAX_TEXT)
     res = txt2img.txt2img_save({"model_dir": roles["image_gen"], "prompt": prompt, "out_path": out_path,
                                 "temperature": temperature, "seed": seed})
     return {"kind": kind, "prompt": prompt, "out_path": res["out_path"], "height": res["height"],

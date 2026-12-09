@@ -72,3 +72,8 @@ U191	10	260	判断 Task を Hybrid（CNN→GRU）に結びつける。Text CNN �
 U192	11	300	判断 Task を SSM（ラベルごとの状態空間モデル）に結びつける。学習はラベルごとに ssm_train を呼び、文の負の対数尤度の和で振り分ける。Runtime ssm-label を足し、語彙に無い文字は拒否する。試験と Go の入口を含む	docs/design/model-tasks.md
 U193	12	420	モデルパッケージ: 会話・画像生成・画像説明の成果物を役割に結びつけ、package_build と package_run で種類ごとに実行する（画像生成は会話モデルが指示文を書く）	docs/design/model-package.md
 U194	13	220	パッケージの HTTP 配信: ループバックの POST /package で種類を受け、画像は PGM の文字列で返す（保存先は指定させない）	docs/design/model-package.md
+U193	12	420	モデルパッケージ（会話・画像生成・画像説明の成果物を一つにまとめ、種類ごとに実行する）	docs/design/model-package.md
+U194	13	220	パッケージの HTTP 配信（ループバックの POST /package）	docs/design/model-package.md
+U196	14	260	エージェントの道具にパッケージを追加する（package_text・package_image。画像の保存先は道具の側で決める）	docs/design/model-package.md
+U197	15	160	パッケージの説明（外部アプリが使える種類と入出力を package_describe で返す）	docs/design/model-package.md
+U195	16	300	外部の画像生成 Runtime（OpenAI 互換のループバック画像 API から PNG を保存する）	docs/design/openai-compatible-runtime.md

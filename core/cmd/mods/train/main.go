@@ -109,6 +109,8 @@ func main() {
 		"ssm_label_evaluate":          handler("ssm_label_evaluate"),
 		"package_build":               handler("package_build"),
 		"package_run":                 handler("package_run"),
+		"package_describe":            handler("package_describe"),
+		"openai_image_generate":       handler("openai_image_generate"),
 		"crf_train":                   handler("crf_train"),
 		"crf_predict":                 handler("crf_predict"),
 		"crf_evaluate":                handler("crf_evaluate"),

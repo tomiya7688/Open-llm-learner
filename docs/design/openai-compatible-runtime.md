@@ -37,3 +37,13 @@
 - 実装済み（U145）: 一致の確認 `openai_compat_check`。困惑度は、ループバックの応答だけからは作れません（確率が返らないため）。代わりに、期待する本文を持つ文（最大 50 件）を送り、本文が完全に一致した件数を `passed`・`total`・不一致の番号 `failed` で返します。温度 0 と固定の seed で送るため、同じ実行環境では再現します。
 - 限界: 一致は文字列の完全一致です。意味の近さや困惑度は見ません。評価表（`eval_table`）へは載せません。
 - 試験: `openai_compat_op_test.py` の `OpenAICompatCheckTest`（6 件）。不一致の一覧は先頭 20 件で打ち切り、`max_tokens`（1〜4096 の整数）と `seed`（整数）の型の誤りは ValueError で拒否します。
+
+## 7. 外部の画像生成（U195）
+
+`openai_image.py` は、ループバックの OpenAI 互換の `POST /v1/images/generations` へ文と大きさを送り、返った `b64_json` を PNG として保存します。
+
+- 要求: `prompt`（1〜1000 字）、`size` は `WxH`（各 64〜2048）、`response_format` は `b64_json`。
+- 応答: PNG の署名で確かめ、違えば RuntimeFault。
+- 接続先は `openai_client.check_base_url` と同じく、ループバックの http だけに限ります。
+- op は `openai_image_generate`（`out_path` の親フォルダが必要）。
+- 試験は `test_openai_image.py` の 7 件（偽サーバー）。実際の外部サービスは、この環境からは到達できません（プロキシが拒否）。

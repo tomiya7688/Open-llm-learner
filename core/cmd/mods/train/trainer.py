@@ -23,6 +23,7 @@ import bpe_fast
 import contract_columns
 import dataset_map
 import openai_compat
+import openai_image
 import image_preflight
 import split_check
 import txt2img
@@ -1665,6 +1666,7 @@ OPS = {
     "dataset_map": dataset_map.dataset_map,
     "openai_compat_generate": openai_compat.openai_compat_generate,
     "openai_compat_check": openai_compat.openai_compat_check,
+    "openai_image_generate": openai_image.openai_image_generate,
     "image_label_train": image_label_op(image_label.image_label_train),
     "ngram_label_train": image_label_op(ngram_label.ngram_label_train),
     "ngram_label_predict": image_label_op(ngram_label.ngram_label_predict),
@@ -1680,6 +1682,7 @@ OPS = {
     "ssm_label_evaluate": ssm_label.ssm_label_evaluate,
     "package_build": package.package_build,
     "package_run": package.package_run,
+    "package_describe": package.package_describe,
     "image_label_predict": image_label_op(image_label.image_label_predict),
     "image_label_evaluate": image_label_op(image_label.image_label_evaluate),
     "image_label_report": image_label_op(image_label.image_label_report),

@@ -110,6 +110,20 @@ class PackageTest(unittest.TestCase):
             with self.subTest(req=req), self.assertRaises(ValueError):
                 package.package_run(req)
 
+    def test_describe_lists_available_kinds(self):
+        # 記述は役割と、三つの種類が使えるかを返す（揃ったパッケージでは全部使える）
+        res = package.package_describe({"package_dir": self.pkg})
+        self.assertEqual(res["roles"], ["conversation", "image_describe", "image_gen"])
+        self.assertTrue(all(k["available"] for k in res["kinds"].values()))
+
+    def test_describe_marks_missing_roles(self):
+        # 画像説明の役割が無いパッケージでは、その種類は使えないと書く
+        only = os.path.join(self.tmp.name, "only_conv_desc")
+        package.package_build({"out_dir": only, "roles": {"conversation": self.conv}})
+        res = package.package_describe({"package_dir": only})
+        self.assertFalse(res["kinds"]["image_describe"]["available"])
+        self.assertTrue(res["kinds"]["text"]["available"])
+
     def test_run_refuses_missing_role(self):
         # 画像説明の役割が無いパッケージに画像説明を頼むと拒否する
         only = os.path.join(self.tmp.name, "only_conv")

@@ -3,9 +3,11 @@
 #  "処理":["目標と上限を検査する","モデルに transcript を渡して出力を得る","ACTION なら許可された道具を呼び観察を追記する","FINAL なら答えを返して終わる","上限に達したら max_steps で終わる"],
 #  "引数":[],"戻り値":[],"副作用":{"ファイル":"なし（呼び出し側の成果物を読むだけ）"}}
 import json
+import os
 
 import judgment
 import ngram
+import package
 import txt2img
 
 ACTION_PREFIX = "ACTION: "
@@ -111,6 +113,38 @@ def make_dataset_tool(datasets):
         out = datacheck.dataset_check({"kind": kind, "path": path})
         return json.dumps(out, ensure_ascii=False)
     return tool
+
+
+# {"責務":{"make_package_tools":"パッケージの会話（package_text）と画像生成（package_image）の道具を作る。画像は image_out_dir の中にだけ書く"},
+#  "処理":["image_out_dir が有れば、フォルダの存在を確かめる","package_text は会話の返答の文字列を返す","package_image は image_out_dir に連番の PGM を書き、指示文と保存先を JSON で返す"],
+#  "引数":{"package_dir":"パッケージのフォルダ","image_out_dir":"画像を書くフォルダ（省略可。省略すると package_image は作らない）"},
+#  "戻り値":{"tools":"道具の名前 → 実行関数の辞書"},"副作用":{"ファイル":"package_image の呼び出し時だけ image_out_dir に PGM を書く"},
+#  "エラー":"パッケージやフォルダが不正な時は ValueError"}
+def make_package_tools(package_dir, image_out_dir=None):
+    package._load(package_dir)  # 誤りは作成の時点で分かるように、一度読む
+    counter = {"n": 0}
+
+    def package_text(args):
+        text = need_text(args.get("text"), "text", MAX_GOAL)
+        return package.package_run({"package_dir": package_dir, "kind": "text", "text": text,
+                                    "max_new_tokens": 64})["text"]
+
+    tools = {"package_text": package_text}
+    if image_out_dir is not None:
+        if not isinstance(image_out_dir, str) or not os.path.isdir(image_out_dir):
+            raise ValueError("image_out_dir は既存のフォルダにしてください")
+
+        def package_image(args):
+            text = need_text(args.get("text"), "text", MAX_GOAL)
+            counter["n"] += 1  # ファイル名は道具が決める（agent に保存先を決めさせない）
+            out_path = os.path.join(image_out_dir, f"image_{counter['n']}.pgm")
+            res = package.package_run({"package_dir": package_dir, "kind": "image_generate", "text": text,
+                                       "out_path": out_path, "max_new_tokens": 64})
+            return json.dumps({"prompt": res["prompt"], "out_path": res["out_path"],
+                               "height": res["height"], "width": res["width"]}, ensure_ascii=False)
+
+        tools["package_image"] = package_image
+    return tools
 
 
 # 許可された道具の一覧（名前 → 実行関数）。ここに無い名前は道具として呼ばない。
@@ -222,6 +256,9 @@ def agent_run(req):
     # dataset_check は、要求の datasets に書かれたファイルだけを読める（それ以外は拒否）
     allowed["dataset_check"] = make_dataset_tool(req.get("datasets", []))
     # eval_table は、要求の model_dirs と datasets の中のものだけを評価する（神経の成果物は agent からは評価しない）
+    # パッケージの道具は、package_dir が指定された時だけ加える（画像は image_out_dir の中にだけ書く）
+    if "package_dir" in req:
+        allowed.update(make_package_tools(req["package_dir"], req.get("image_out_dir")))
     if "model_dirs" in req:  # 指定された時だけ道具に加える（指定が無い要求は従来どおり）
         allowed["eval_table"] = make_eval_tool(req["model_dirs"], req.get("datasets", []))
         # 学習しない検索（rule_run・bm25_search）も、同じ model_dirs の中の成果物だけに使える
