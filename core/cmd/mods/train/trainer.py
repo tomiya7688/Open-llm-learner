@@ -15,6 +15,7 @@ import crf
 import agent
 import preflight
 import target_json
+import bpe_fast
 import contract_columns
 import image_preflight
 import split_check
@@ -329,9 +330,8 @@ def merge_pair(seq, pair, new):
 def encode_bpe(raw, merges, pre="none"):
     out = []
     for seq in pre_chunks(raw.tolist(), pre):
-        for i, pair in enumerate(merges):
-            seq = merge_pair(seq, (pair[0], pair[1]), VOCAB + i)
-        out += seq
+        # 連結リストと索引で統合する高速版（結果は規則の順に当てた逐次の結果と同じ）
+        out += bpe_fast.encode_seq_fast(seq, [(pair[0], pair[1]) for pair in merges])
     return torch.tensor(out, dtype=torch.long)
 
 

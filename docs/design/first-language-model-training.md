@@ -194,3 +194,5 @@
 - 再開と LoRA: `test_resume_lora.py`（2 件）。LoRA の対象を all にした学習を step 3 の checkpoint から再開すると、一度の学習と同じ重みになること、lora_target が違う再開は INVALID_INPUT になることを確かめる。
 
 - GGUF の書き出しの境界: Go の `TestExportGGUFEdgesAreInvalid` で、書き出し先のフォルダが無い・出力先が空・model.pt の無い成果物を INVALID_INPUT で拒否することを確かめる。
+
+- BPE の符号化の高速化: `encode_bpe` は `bpe_fast.py` の連結リストと位置の索引で統合します。結果は規則の順に当てた逐次の結果と一致し、20,000 バイト・100 規則で約 0.17 秒から約 0.014 秒になりました（同じ入力での計測）。試験は `test_bpe_fast.py`（3 件。ランダムな入力での一致、重なる対、空の入力）です。

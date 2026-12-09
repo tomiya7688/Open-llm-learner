@@ -32,3 +32,4 @@ U121	16	700	評価の表の Go 入口の試験: eval_table を Go の入口か�
 U123	18	800	画像入力の判断 Task（image-label）: 学習・予測・評価の境界値を試験する（空の画像・ラベルが一種類・画像の形の誤り・Runtime の矛盾）	docs/design/multimodal-tasks.md
 U111	6	800	Dataset: 画像付きデータの Contract（image_preflight の入力を Contract の inputs.image へ接続し、欠けと形式を検査する）	docs/design/dataset-contracts.md
 U122	17	600	判断 Task の矛盾の拒否を Go の入口でも試験する（画像入力を持たない Runtime に画像を渡すと INVALID_INPUT になる）	docs/design/multimodal-tasks.md
+U113	8	700	BPE: 符号化の高速化（統合の規則を優先順位の順に当てる方式を、現在の結果と一致するよう実装し試験で確かめる）	docs/design/first-language-model-training.md
