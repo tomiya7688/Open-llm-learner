@@ -1084,6 +1084,41 @@ def export(req):
             "parameters": sum(t.numel() for t in state.values()), "bytes": size}
 
 
+# {"責務":{"export_manifest":"成果物の一覧（形式名・版・構造・各ファイルの sha256・テンソルの名前と形）を manifest.json として書く。純正 Runtime が読み込み前に整合を確かめるための形式"},
+#  "引数":{"req":"model_dir（成果物のフォルダ）と out_path（書き出す manifest.json のパス）を持つ入力"},
+#  "戻り値":{"result":"out_path・files（記録したファイル数）・tensors（テンソル数）"},
+#  "副作用":"out_path に manifest.json を書く",
+#  "エラー":"成果物が無い・書き出し先が無い時は INVALID_INPUT"}
+# 補足: 形式名 open-llm-learner.manifest、版 1。ファイルの sha256 は読込み時の改ざん・破損の検出に使う。
+def export_manifest(req):
+    import hashlib
+    model_dir, out_path = need_str(req, "model_dir"), need_str(req, "out_path")
+    if not (os.path.isfile(os.path.join(model_dir, "config.json")) and os.path.isfile(os.path.join(model_dir, "model.pt"))):
+        fail("成果物のフォルダに config.json と model.pt がありません（train で作った out_dir を指定してください）")
+    parent = os.path.dirname(os.path.abspath(out_path))
+    if not os.path.isdir(parent):
+        fail("書き出し先のフォルダがありません")
+    with open(os.path.join(model_dir, "config.json"), encoding="utf-8") as f:
+        cfg = json.load(f)
+    files = {}
+    for name in sorted(os.listdir(model_dir)):
+        full = os.path.join(model_dir, name)
+        if not os.path.isfile(full) or name == "manifest.json":
+            continue
+        h = hashlib.sha256()
+        with open(full, "rb") as f:
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                h.update(chunk)
+        files[name] = {"sha256": h.hexdigest(), "bytes": os.path.getsize(full)}
+    state = torch.load(os.path.join(model_dir, "model.pt"), map_location="cpu", weights_only=True)
+    tensors = {k: {"shape": list(t.shape), "dtype": str(t.dtype).replace("torch.", "")} for k, t in state.items()}
+    doc = {"format": "open-llm-learner.manifest", "format_version": "1", "arch": cfg.get("arch"),
+           "config": cfg, "files": files, "tensors": tensors}
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(doc, f, ensure_ascii=False, indent=2, sort_keys=True)
+    return {"out_path": out_path, "files": len(files), "tensors": len(tensors)}
+
+
 # {"責務":{"llama_tensor_names":"Llama の構造の重みの名前（この MOD の名前→GGUF の名前）を作る"},
 #  "引数":{"layers":"層の数"},"戻り値":{"names":"（この MOD の名前, GGUF の名前）の列"}}
 def llama_tensor_names(layers):
@@ -1158,6 +1193,7 @@ OPS = {
     "evaluate": evaluate,
     "export": export,
     "export_gguf": export_gguf,
+    "export_manifest": export_manifest,
     "ngram_train": ngram.ngram_train,
     "ngram_generate": ngram.ngram_generate,
     "ngram_evaluate": ngram.ngram_evaluate,

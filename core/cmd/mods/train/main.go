@@ -34,6 +34,7 @@ func main() {
 		"evaluate":          handler("evaluate"),
 		"export":            handler("export"),
 		"export_gguf":       handler("export_gguf"),
+		"export_manifest":   handler("export_manifest"),
 		"ngram_train":       handler("ngram_train"),
 		"ngram_generate":    handler("ngram_generate"),
 		"ngram_evaluate":    handler("ngram_evaluate"),

@@ -34,12 +34,13 @@
 | `generate`（`model.language.generate`） | `model_dir`、`prompt`、`max_new_tokens`、`temperature`、`seed`、`device` | `text`（プロンプトを含む全体）、`continuation` |
 | `evaluate`（`model.language.evaluate`） | `model_dir`、`dataset`、`device` | `loss`、`perplexity`、`bytes`（バイト数）、`tokens`（統合後の語彙の数）、`chars`（UTF-8 の文字数） |
 | `export`（`model.language.export`） | `model_dir`、`out_path`（書き出す `.safetensors` のパス） | `out_path`、`tensors`（テンソル数）、`parameters`、`bytes` |
+| `export_manifest`（`model.language.export_manifest`） | `model_dir`、`out_path`（書き出す `manifest.json` のパス） | `out_path`、`files`（記録したファイル数）、`tensors`（テンソル数） |
 
 進捗は `progress` の Core イベントとして届く（学習の step と損失）。
 
 ## 使い方（入出力の例）
 
-学習MODへは、標準入力に JSON を渡す形で動作を呼ぶ。動作は `train`・`generate`・`evaluate`・`export`・`export_gguf` の五つ。
+学習MODへは、標準入力に JSON を渡す形で動作を呼ぶ。動作は `train`・`generate`・`evaluate`・`export`・`export_gguf`・`export_manifest` の六つ。
 
 例（学習）:
 
@@ -88,6 +89,7 @@
 - LoRA の境界（`lora_boundary_test.go`）: `lora_rank` が負・d_model 超えの時は INVALID_INPUT になる。LoRA で学習した成果物は、補正を重みに足し込んだ後も評価（損失が正）と生成ができる。
 - GGUF の書き出し（`export_gguf`、`gguf_test.go`・`test_gguf.py`）: arch が llama の成果物を、llama.cpp が読む GGUF（版 3、`general.architecture` は llama）へ書く。名前は llama.cpp の名前（token_embd・blk.N.attn_q など）、項目は文脈・次元・層・頭・RoPE・正規化と、GPT-2 形式の語彙（tokens・merges）。他の構造は INVALID_INPUT。公式の読み取り器（gguf パッケージ）で名前・次元・値・項目を元と照らし、さらに llama.cpp の読み込みと対数尤度の照合で確かめる（下の「llama.cpp との照合」）。
 - GRU（`gru_test.go`・`test_gru.py`）: GRU の学習・生成、出力の形、出力層の LoRA の足し込み、all の拒否。
+- 他の書き出し形式（`export_manifest`、`manifest_test.go`・`test_manifest.py`）: 成果物の一覧を `manifest.json`（形式 `open-llm-learner.manifest`、版 1）に書く。内容は arch・config（学習の設定）・各ファイルの sha256 と大きさ・テンソルの形と型。純正 Runtime は読込みの前に sha256 を照らし、破損や差し替えを検出する。重みの形式は変えない（重みは safetensors か GGUF の別の書き出しで渡す）。成果物が無い時と書き出し先が無い時は INVALID_INPUT。
 - export の試験（`export_header_test.go`）: 書き出した safetensors のヘッダーのテンソル数と、形から数えたパラメータ数が結果と一致する。成果物（config.json・model.pt）が無い書き出しは INVALID_INPUT になる（以前は PyTorch の例外で TRAIN_FAILED だったものを、読込みの前の確かめで直した）。
 - チェックポイントの境界（`checkpoint_boundary_test.go`）: `checkpoint_every` が 0 の時は `checkpoint.pt` を作らない。途中の状態が無いフォルダで `resume` を true にすると、最初からの学習と同じ結果になる。
 - Go 側の誤りの変換（`error_mapping_test.go`）: 偽の Python（`OLL_PYTHON`）で、InputError の行は INVALID_INPUT（案内の文つき）、torch が無いのは PYTHON_UNAVAILABLE（セットアップの案内つき）、想定外の失敗は TRAIN_FAILED（最後の行を理由に）、結果の無い成功は TRAIN_FAILED になることを確かめる。PyTorch が無い環境でも動く。
@@ -114,6 +116,7 @@
 | 評価（予測数・bytes と生成の境界） | `TestEvaluateCountsPredictedTokens`・`TestEvaluateBoundaries`・`TestEvaluateOutputMatchesDataset` |
 | LSTM の生成と評価 | `TestLSTMGenerateAndEvaluate` |
 | GRU の学習と生成・all の拒否 | `TestGRUTrainsAndGenerates`・`TestGRURejectsAllTarget`・`test_gru.py` |
+| 一覧（manifest）の書き出し | `TestExportManifestWritesFile`・`test_manifest.py` の 3 件 |
 | GGUF の書き出し | `TestExportGGUFWritesFile`・`TestExportGGUFMissingModelIsInvalid`・`TestExportGGUFRejectsOtherArch`・`test_gguf.py` |
 | Llama 系の構造（学習・生成・全結合と注意への LoRA・頭の次元の拒否） | `TestLlamaTrainsAndGenerates`・`TestLlamaLoRAAllAdaptersOnly`・`TestLlamaRejectsOddHeadDim`・`test_llama.py` |
 | 前処理の区切り（GPT-2 形式の既知の例・連結の一致） | `test_pre_split.py` |
