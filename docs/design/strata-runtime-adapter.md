@@ -114,3 +114,8 @@ APIキーは環境変数 `STRATA_API_KEY` から読み、ファイルには保�
 - 試験は `test_strata_image.py` の 6 件です（偽サーバー）。
 
 - Go の入口からの往復（U212）: `strata_img2txt_roundtrip_test.go` の `TestStrataDescribeOverGo`（偽の Strata に data URL の画像が届き、本文が返る）と `TestImg2txtRoundTripOverGo`（img2txt の学習・生成・評価）。
+
+## 画像入力の境界の試験（U250）
+
+画像は上限の 4 枚まで通り、5 枚は拒否します。`max_tokens` は 1 と 512 を通し、0 と 513 は拒否します。試験は `StrataImageBoundaryTest`（2 件）です。
+

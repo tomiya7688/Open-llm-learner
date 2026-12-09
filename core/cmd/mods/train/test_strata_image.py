@@ -87,3 +87,38 @@ class StrataImageTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StrataImageBoundaryTest(unittest.TestCase):
+    # {"責務":{"setUp":"偽の Strata を起動する（境界の試験用）"}}
+    def setUp(self):
+        self.srv = HTTPServer(("127.0.0.1", 0), _Strata)
+        self.srv.seen = []
+        self.srv.reply = "境界"
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.base = f"http://127.0.0.1:{self.srv.server_address[1]}"
+
+    # {"責務":{"tearDown":"偽サーバーを止める"}}
+    def tearDown(self):
+        self.srv.shutdown()
+        self.srv.server_close()
+
+    # {"責務":{"test_maximum_count_is_accepted":"上限の 4 枚はそのまま通り、5 枚は拒否される（U250）"}}
+    def test_maximum_count_is_accepted(self):
+        img = base64.b64encode(PNG).decode()
+        msg = strata_image.build_message("x", [img] * strata_image.MAX_IMAGES)
+        self.assertEqual(len(msg["content"]) - 1, strata_image.MAX_IMAGES)
+        with self.assertRaises(ValueError):
+            strata_image.build_message("x", [img] * (strata_image.MAX_IMAGES + 1))
+
+    # {"責務":{"test_max_tokens_bounds_are_enforced":"max_tokens の 1 と 512 は通り、0 と 513 は拒否される（U250）"}}
+    def test_max_tokens_bounds_are_enforced(self):
+        img = base64.b64encode(PNG).decode()
+        for ok in (1, 512):
+            r = strata_image.strata_image_describe({"base_url": self.base, "prompt": "x",
+                                                    "images": [img], "max_tokens": ok})
+            self.assertEqual(r["text"], "境界")
+        for bad in (0, 513):
+            with self.assertRaises(ValueError):
+                strata_image.strata_image_describe({"base_url": self.base, "prompt": "x",
+                                                    "images": [img], "max_tokens": bad})
