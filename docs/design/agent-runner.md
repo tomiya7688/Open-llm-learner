@@ -39,6 +39,7 @@
 ## 6. 試験
 
 - `test_agent.py`: 固定の応答を返す Model で、道具の呼出し・観察の追記・`FINAL` での終了・上限での終了・未知の道具と不正な引数の扱い・道具の出力の切り詰めを確かめる。
+- `test_agent_edges.py`: `max_steps` の 1 と 8 を通し、0・9・bool を拒否する。ACTION が配列や文字列なら観察に誤りを返す。`args` を省くと空の辞書で呼ぶ。道具の戻り値は文字列にする。目標の字数の上限ちょうどを通す。
 - `test_agent.py` の end-to-end: N-gram の成果物を Model にして `agent_run` を動かし、構造（status と steps）が正しいことを確かめる。答えの質は問わない。
 - Go の `agent_test.go`: `agent_run` を Go の入口から呼び、結果の形と不正入力の拒否を確かめる。
 
