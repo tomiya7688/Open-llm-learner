@@ -58,6 +58,7 @@ import time
 import unicodedata
 
 import torch
+import torch.utils.checkpoint
 import torch.nn as nn
 import torch.nn.functional as F
 
@@ -92,6 +93,10 @@ DEFAULTS = {
     "lr_schedule": "constant",
     "precision": "fp32",  # 学習の精度（fp32 または bf16 の自動混合精度。bf16 は CPU・GPU で速い）
     "warmup_steps": 0,
+    "threads": 0,  # CPU のスレッド数（0 は既定のまま）
+    "grad_accum": 1,  # 勾配を積む回数（実効のバッチは batch_size × grad_accum）
+    "tie_weights": False,  # 埋め込みと出力層の重みを共有する（transformer のみ、LoRA と併用不可）
+    "grad_checkpoint": False,  # 各層の途中結果を保存せず、逆伝播で計算し直して記憶を減らす（transformer のみ）
 }
 
 
@@ -187,6 +192,17 @@ def settings(req):
     cfg["recipe_id"] = recipe_id
     if cfg["precision"] not in ("fp32", "bf16"):
         raise InputError("precision は fp32 か bf16 にしてください")
+    if not is_int(cfg["threads"]) or not (0 <= cfg["threads"] <= 64):
+        fail("threads は 0 から 64 の整数で指定してください（0 は既定）")
+    if not is_int(cfg["grad_accum"]) or not (1 <= cfg["grad_accum"] <= 1024):
+        fail("grad_accum は 1 から 1024 の整数で指定してください")
+    for key in ("tie_weights", "grad_checkpoint"):
+        if not isinstance(cfg[key], bool):
+            fail(f"{key} は true か false で指定してください")
+    if cfg["tie_weights"] and cfg["lora_rank"] > 0:
+        fail("tie_weights は LoRA と併用できません（共有した重みに LoRA を当てられないため）")
+    if (cfg["tie_weights"] or cfg["grad_checkpoint"]) and cfg["arch"] != "transformer":
+        fail("tie_weights と grad_checkpoint は transformer だけで使えます")
     if cfg["lr_schedule"] not in ("constant", "warmup_cosine"):
         fail("lr_schedule は constant（一定）か warmup_cosine（ウォームアップの後にコサイン減衰）で指定してください")
     if not is_int(cfg["warmup_steps"]) or not (0 <= cfg["warmup_steps"] <= cfg["steps"]):
@@ -525,6 +541,11 @@ class TransformerLM(nn.Module):
         self.blocks = nn.ModuleList([AttnBlock(d, heads) for _ in range(layers)])
         self.norm = nn.LayerNorm(d)
         self.head = nn.Linear(d, vocab)
+        self.grad_checkpoint = False  # True の時、学習中は各層の途中結果を保存せず逆伝播で計算し直す
+
+    # {"責務":{"tie_weights":"出力層の重みを埋め込みの重みと同じ実体にする（重みの共有）"},"処理":"head.weight を tok.weight に差し替える。形は同じ（語彙 × 次元）。"}
+    def tie_weights(self):
+        self.head.weight = self.tok.weight
 
     # {"責務":{"lora_linears":"LoRA の対象（全結合）を、親の層と属性の組で挙げる"},"戻り値":{"items":"（親, 属性名）の列"},"補足":["注意の射影（qkv・proj）と全結合（linear1・linear2）を挙げる"]}
     def lora_linears(self):
@@ -538,7 +559,10 @@ class TransformerLM(nn.Module):
         t = x.size(1)
         h = self.tok(x) + self.pos(torch.arange(t, device=x.device))
         for blk in self.blocks:
-            h = blk(h)
+            if self.grad_checkpoint and self.training and torch.is_grad_enabled():
+                h = torch.utils.checkpoint.checkpoint(blk, h, use_reentrant=False)  # 途中結果を捨て、逆伝播で再計算する
+            else:
+                h = blk(h)
         return self.head(self.norm(h))
 
     # {"責務":{"step":"一つの新しい語彙を、キャッシュを使って次の語彙の予測（最後の位置のロジット）にする（推論の高速化）"},
@@ -703,7 +727,11 @@ def make_model(cfg):
         return GRULM(cfg["d_model"], cfg["n_layer"], vocab)
     if cfg["arch"] == "llama":
         return LlamaLM(cfg["d_model"], cfg["n_layer"], cfg["n_head"], vocab)
-    return TransformerLM(cfg["d_model"], cfg["n_layer"], cfg["n_head"], cfg["context"], vocab)
+    model = TransformerLM(cfg["d_model"], cfg["n_layer"], cfg["n_head"], cfg["context"], vocab)
+    if cfg.get("tie_weights"):
+        model.tie_weights()  # 埋め込みと出力層で同じ重みを使う（パラメータ数が減る）
+    model.grad_checkpoint = bool(cfg.get("grad_checkpoint"))
+    return model
 
 
 # {"責務":{"batch":"学習用の窓を、ランダムに batch 個取る"},
@@ -792,7 +820,8 @@ def arch_signature(cfg, train_bytes):
     return {"arch": cfg["arch"], "method": cfg["method"], "vocab_merges": cfg["vocab_merges"], "d_model": cfg["d_model"], "n_layer": cfg["n_layer"],
             "n_head": cfg["n_head"], "context": cfg["context"], "seed": cfg["seed"], "lr": cfg["lr"],
             "lora_rank": cfg["lora_rank"], "lora_target": cfg["lora_target"],
-            "batch_size": cfg["batch_size"], "train_bytes": train_bytes}
+            "batch_size": cfg["batch_size"], "grad_accum": cfg["grad_accum"],
+            "tie_weights": cfg["tie_weights"], "train_bytes": train_bytes}
 
 
 # {"責務":{"save_checkpoint":"学習の途中の状態を一時ファイル経由で保存する（途中で壊れないように置き換える）"},
@@ -939,6 +968,8 @@ def train(req):
     contract = check_contract(req)
     dataset, out_dir = need_str(req, "dataset"), need_str(req, "out_dir")
     torch.manual_seed(cfg["seed"])
+    if cfg["threads"]:
+        torch.set_num_threads(cfg["threads"])  # CPU の計算に使うスレッド数
     random.seed(cfg["seed"])
     gen = torch.Generator().manual_seed(cfg["seed"])
     device = pick_device(cfg["device"])
@@ -989,25 +1020,29 @@ def train(req):
         start = ckpt["step"] + 1
         emit("resume", {"from_step": ckpt["step"], "steps": cfg["steps"]})
     for step in range(start, cfg["steps"] + 1):
-        x, y = batch(train_tokens, cfg["context"], cfg["batch_size"], gen)
         for group in opt.param_groups:
             group["lr"] = lr_at(cfg, step)
-        with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=cfg["precision"] == "bf16"):
-            logits = model(x.to(device))
-        logits = logits.float()  # 損失は fp32 で計算し、bf16 の丸めで損失が狂うのを防ぐ
-        loss = F.cross_entropy(logits.reshape(-1, logits.shape[-1]), y.to(device).reshape(-1))
-        if not math.isfinite(loss.item()):
-            fail(f"損失が有限になりません（step {step}）。lr を下げてください")
         opt.zero_grad(set_to_none=True)
-        loss.backward()
+        for _ in range(cfg["grad_accum"]):  # 小さなバッチを積んで、実効のバッチを大きくする
+            x, y = batch(train_tokens, cfg["context"], cfg["batch_size"], gen)
+            with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=cfg["precision"] == "bf16"):
+                logits = model(x.to(device))
+            logits = logits.float()  # 損失は fp32 で計算し、bf16 の丸めで損失が狂うのを防ぐ
+            loss = F.cross_entropy(logits.reshape(-1, logits.shape[-1]), y.to(device).reshape(-1))
+            if not math.isfinite(loss.item()):
+                fail(f"損失が有限になりません（step {step}）。lr を下げてください")
+            (loss / cfg["grad_accum"]).backward()  # 積んだ分を平均にする
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         opt.step()
         if step % cfg["log_every"] == 0 or step == cfg["steps"]:
             curve.append({"step": step, "loss": round(loss.item(), 6)})
             elapsed = time.monotonic() - started
+            done_steps = step - start + 1
+            tokens_done = done_steps * cfg["batch_size"] * cfg["grad_accum"] * cfg["context"]
             emit("progress", {"step": step, "steps": cfg["steps"], "loss": round(loss.item(), 6),
                               "elapsed_seconds": round(elapsed, 3),
-                              "eta_seconds": eta_seconds(elapsed, step - start + 1, cfg["steps"] - start + 1)})
+                              "tokens_per_second": round(tokens_done / max(elapsed, 1e-9), 1),
+                              "eta_seconds": eta_seconds(elapsed, done_steps, cfg["steps"] - start + 1)})
         if cfg["checkpoint_every"] and step % cfg["checkpoint_every"] == 0 and step < cfg["steps"]:
             save_checkpoint(ckpt_path, model, opt, step, curve, gen, sig)
     valid_loss = evaluate_loss(model, valid_tokens, cfg["context"], cfg["batch_size"], device)

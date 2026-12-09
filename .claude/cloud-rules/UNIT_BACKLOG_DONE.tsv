@@ -120,3 +120,8 @@ U254	75	150	評価表の不正行の拒否（ラベルの欠落・真偽値と�
 U267	84	300	規模別の学習時間の実測（25.6M パラメータの一ステップの時間を記録し、設計書に載せた）	docs/design/first-language-model-training.md
 U268	85	200	学習の精度の設定（bf16 の自動混合精度。既定は fp32）と試験	docs/design/first-language-model-training.md
 U270	87	300	推論の KV キャッシュ（一つずつの計算。文脈に収まる間は約 5 倍速い。試験 3 件）	docs/design/first-language-model-training.md
+U272	89	250	勾配の積み上げ（grad_accum）とスレッド数（threads）を設定に追加し、試験を入れる（test_train_options.py）	docs/design/first-language-model-training.md
+U273	89	200	重みの共有（tie_weights）を transformer に追加し、LoRA との併用と不正値を拒否する（試験あり）	docs/design/first-language-model-training.md
+U274	89	200	途中結果の再計算（grad_checkpoint）を transformer に追加し、損失と勾配が通常の計算と一致することを試験で確かめる	docs/design/first-language-model-training.md
+U275	89	60	進捗イベントに tokens_per_second を追加する（試験あり）	docs/design/first-language-model-training.md
+U276	89	200	学習の設定の計測スクリプト（tools/cloud/measure_train_options.py）: スレッド数と再計算の時間・最大メモリを別プロセスで測る	docs/design/first-language-model-training.md
