@@ -42,6 +42,7 @@ run_item "CI と同じ検査" tools/cloud/ci_steps.sh
 run_item "学習MODの試験（race）" bash -c 'cd core && go test -race -count=1 ./cmd/mods/train/'
 run_item "停止フックの試験" python3 tools/cloud/test_unit_stop.py
 run_item "候補表の試験" python3 tools/cloud/test_pick_units.py
+run_item "評価の表の試験" python3 tools/cloud/test_render_eval_table.py
 run_item "候補表の検査の試験" python3 tools/cloud/test_check_backlog.py
 run_item "量のゲートの試験" python3 tools/cloud/test_unit_gate.py
 run_item "変更量の数え方の試験" python3 tools/cloud/test_unit_size.py
@@ -59,13 +60,8 @@ run_item "設計書の試験名の検査" python3 tools/cloud/check_design_tests
 SIZE=$(tools/cloud/unit_size.sh "$BASE" 2>&1 | tail -n 2 | tr '\n' ' ')
 printf '%s\t%s\t%s\t%s\n' "参考" "変更量（目安 5000 行）" "-" "${SIZE//|/}" >> "$ROWS"
 
-# 表: 失敗を先頭、そのあとに通過と参考の行（入れた順のまま）
-{
-  echo "| 項目 | 結果 | 時間 | 記録 |"
-  echo "| --- | --- | --- | --- |"
-  awk -F'\t' '$1=="失敗" { printf "| %s | 失敗 | %s秒 | %s |\n", $2, $3, $4 }' "$ROWS"
-  awk -F'\t' '$1!="失敗" { printf "| %s | %s | %s%s | %s |\n", $2, $1, $3, ($3=="-" ? "" : "秒"), $4 }' "$ROWS"
-} > "$REPORT"
+# 表: 失敗を先頭（作り方は render_eval_table.sh で試験する）
+"$(dirname "$0")/render_eval_table.sh" "$ROWS" > "$REPORT"
 
 # 評価の一行を、基点ごとの履歴に残す（時刻・HEAD・基点・失敗の数・証跡の場所）
 EVAL_LOG="$GIT_DIR/unit/evidence/eval-$BASE_SHA.tsv"
