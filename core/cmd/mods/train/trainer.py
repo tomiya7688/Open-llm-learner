@@ -1228,6 +1228,15 @@ def runtime_contract_op(req):
         fail(str(e))
 
 
+# {"責務":{"judgment_evaluate_op":"判断の正解率を返す（op: judgment_evaluate）。ValueError を INVALID_INPUT にする"},
+#  "引数":{"req":"judgment.judgment_evaluate の入力"},"戻り値":{"result":"正解率と行数"},"エラー":"不正な入力は INVALID_INPUT"}
+def judgment_evaluate_op(req):
+    try:
+        return judgment.judgment_evaluate(req)
+    except (ValueError, OSError) as e:
+        fail(str(e))
+
+
 # {"責務":{"llama_tensor_names":"Llama の構造の重みの名前（この MOD の名前→GGUF の名前）を作る"},
 #  "引数":{"layers":"層の数"},"戻り値":{"names":"（この MOD の名前, GGUF の名前）の列"}}
 def llama_tensor_names(layers):
@@ -1307,6 +1316,7 @@ OPS = {
     "runtime_evaluate": runtime_evaluate,
     "task_check": task_check,
     "judgment_predict": judgment_op,
+    "judgment_evaluate": judgment_evaluate_op,
     "img2txt_train": img2txt_train_op,
     "img2txt_generate": img2txt_generate_op,
     "txt2img_request": txt2img_request,

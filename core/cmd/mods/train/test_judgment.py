@@ -51,5 +51,17 @@ class JudgmentTest(unittest.TestCase):
             self.assertIn(res["label"], labels)
 
 
+    def test_evaluate_reports_accuracy_on_labelled_rows(self):
+        # ラベル付きデータの正解率が 0〜1 の数で、評価した行数が返る
+        with tempfile.TemporaryDirectory() as root:
+            data = Path(root) / "rows.tsv"
+            data.write_text("\n".join(["pos\tgood great fine", "neg\tbad awful poor"] * 20), encoding="utf-8")
+            out = Path(root) / "clf"
+            linear_text.linear_train({"dataset": str(data), "out_dir": str(out), "dim": 256, "epochs": 3})
+            res = judgment.judgment_evaluate({"model_dir": str(out), "dataset": str(data)})
+            self.assertTrue(0.0 <= res["accuracy"] <= 1.0)
+            self.assertEqual(res["rows"], 40)
+
+
 if __name__ == "__main__":
     unittest.main()

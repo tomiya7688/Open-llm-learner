@@ -7,3 +7,4 @@ U94	5	1200	Strata 連携 Runtime MOD（導入機）の実装と試験（設計�
 U95	6	1500	アプリ純正の言語モデルランタイム（設計書を作り、読込み・生成・評価の最小の実装）	docs/design/runtime-native.md
 U96	7	1500	マルチモーダルの入出力（img2txt・txt2img）: 設計書を作り、Task と Capability・入力の種類を拡張する	docs/design/multimodal-tasks.md
 U97	8	800	判断（Decision / Judgment）Task の学習経路（分類の Recipe を Task へ結ぶ）	docs/design/model-tasks.md
+U98	9	300	判断 Task: ラベル付きデータでの評価（task の検査を通した正解率）	docs/design/multimodal-tasks.md

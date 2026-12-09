@@ -51,3 +51,13 @@ def judgment_predict(req):
     if res["label"] not in labels:
         raise ValueError("予測したラベルが学習時のラベル集合にありません")
     return res
+
+
+# {"責務":{"judgment_evaluate":"ラベル付きデータで判断の正解率を返す。Task と Runtime の矛盾を先に拒否する"},
+#  "処理":["linear-text の Capability と判断 Task を照らす","線形分類の評価を行う（ラベル<TAB>文）"],
+#  "引数":{"req":"model_dir と dataset（linear_evaluate と同じ）"},
+#  "戻り値":{"accuracy":"正解率","rows":"評価した行数"},
+#  "エラー":"Task の矛盾・データや成果物の誤りは ValueError"}
+def judgment_evaluate(req):
+    check_task({"input": "text", "output": "label"}, "linear-text")
+    return linear_text.linear_evaluate(req)

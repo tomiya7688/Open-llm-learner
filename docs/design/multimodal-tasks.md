@@ -51,6 +51,7 @@ Status: **draft**
 - 段階 1 は実装済み。`judgment.py` の `check_task` が、Task の入力種別（text・image）と出力種別（text・label）を Runtime の Capability と照らし、矛盾を拒否する。op は `task_check`。未知の種別と未知の Runtime も拒否する。
 - 段階 2 は実装済み（文章→ラベルの経路）。`judgment_predict` が、線形分類の成果物で予測し、ラベルが学習時のラベル集合（`linear.json` の labels）に含まれることを確かめる。試験は `test_judgment.py`。
 - 段階 3（img2txt）は実装済み（小規模）。`img2txt.py` が、画像を 4×4 のパッチに分けて線形に埋め込み、文章の GRU の前に置く。学習は `img2txt_train`、生成は `img2txt_generate`。画像は濃淡の二次元配列（JSON）で受け取り、外部の画像ライブラリに依存しない。試験は `test_img2txt.py` の 5 件。
+- 判断 Task の評価（`judgment_evaluate`、`test_judgment.py`）: ラベル付きデータで正解率を返す。Task と Runtime の矛盾を先に拒否する（作業表 U98）。
 - 段階 3 の限界: 画像の大きさは 4 の倍数の小さな濃淡画像だけ。色・大きな画像・事前学習済みの画像エンコーダは対象外。
 - 段階 4（txt2img）は、要求の組み立てと検査まで実装済み。`txt2img.py` が、LLM の指示（1〜1000 字）と大きさ（64〜1024 の 8 の倍数）と seed を検査し、画像生成 Runtime（`image-gen`、入力 text・出力 image）へ渡す要求の辞書にする。op は `txt2img_request`。試験は `test_txt2img.py` の 4 件。
 - 段階 4 の限界: 画像そのものは生成しない（外部の画像生成 Runtime の役目）。画像生成 Runtime への実際の接続と、LLM が指示を作る経路（純正 Runtime の生成を使う）は未了。
