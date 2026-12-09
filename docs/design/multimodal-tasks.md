@@ -111,3 +111,7 @@ Status: **draft**
 - 再現: `OPEN_LLM_VIT_DIR=<重みのフォルダ> python3 tools/cloud/check_vit_real.py`。フォルダが無い時は「未実施」と出して終了コード 2 を返します（成功扱いにしない）。
 - 重みはリポジトリに入れません。取得は利用者の環境で行います。
 
+## img2txt の実行経路の試験（U245）
+
+Go の入口から、成果物の無い `img2txt_generate` を呼ぶと、エラーで止まり本文を返さないことを確かめます（`TestImg2txtMissingModelIsRefusedOverGo`）。学習・生成の往復は `TestImg2txtRoundTripOverGo` が確かめています。
+

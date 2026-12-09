@@ -95,3 +95,24 @@ func TestImg2txtRoundTripOverGo(t *testing.T) {
 		t.Fatalf("img2txt_evaluate: %v", err)
 	}
 }
+
+// {"責務":{"TestImg2txtMissingModelIsRefusedOverGo":"Go の入口から、成果物の無い画像生成を呼ぶと失敗で止まり、空の本文を返さないことを確かめる（U245）"}}
+//
+//	"処理":["存在しないモデルのフォルダを指定して img2txt_generate を呼ぶ","エラーで止まり、出力が無いことを確かめる"],
+//	"引数":{"t":"テストの実行環境"},
+//	"戻り値":"なし（失敗時は t.Fatalf）",
+//	"副作用":"一時フォルダを作る（テスト終了時に消える）",
+//	"エラー":"エラーが返らない、または本文が出た場合は失敗させる"
+func TestImg2txtMissingModelIsRefusedOverGo(t *testing.T) {
+	dir := t.TempDir()
+	missing := filepath.Join(dir, "no-such-model")
+	png := base64.StdEncoding.EncodeToString([]byte("\x89PNG\r\n\x1a\n\x00\x00\x00\x00"))
+	req, _ := json.Marshal(map[string]any{"model_dir": missing, "images": []string{png}})
+	res, err := runTrainer(context.Background(), "img2txt_generate", req)
+	if err == nil {
+		t.Fatalf("成果物が無いのに成功しました: %s", res)
+	}
+	if strings.TrimSpace(string(res)) != "" && strings.Contains(string(res), `"text"`) {
+		t.Fatalf("失敗時に本文を返しています: %s", res)
+	}
+}

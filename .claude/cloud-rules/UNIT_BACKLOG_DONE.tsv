@@ -112,3 +112,4 @@ U231	49	200	線形分類・Text CNN・CRF・SSM の学習データもフォル�
 U242	59	300	取得スクリプトの再試行・中断・大きさの上限の試験を拡充する（再試行 3 件）	docs/design/first-language-model-training.md
 U249	62	150	OpenAI 互換ランタイムの接続の試験を拡充する（時間切れ・JSON でない応答・空の choices）	docs/design/openai-compatible-runtime.md
 U250	63	150	Strata の画像入力の境界の試験を拡充する（画像の枚数上限・max_tokens の範囲）	docs/design/strata-runtime-adapter.md
+U245	64	250	img2txt の実行経路を Go の入口から往復させる試験（成果物の無い生成の拒否）	docs/design/multimodal-tasks.md
