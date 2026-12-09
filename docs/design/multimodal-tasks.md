@@ -80,7 +80,7 @@ Status: **draft**
 ## 説明文の配信（U151・実装済み）
 
 - 実装: `serve_caption.py`。`POST /caption` の要求（`pixels`・`max_new_tokens`）を `img2txt_generate` で検査して説明文を作り、`{"text": 説明文}` の行と `{"done": true}` の行を NDJSON で返します。
-- 説明文は一度に作るため、字ごとの段階的な配信ではありません（生成の途中を返す経路は、後続の候補）。
+- 説明文の逐次配信（U163）: `img2txt_generate_iter` が byte を一つずつ返し、`POST /caption` は UTF-8 として読めた分を `{"text": ...}` の行で送ります。最初の byte を取るまでは見出しを送らないため、要求の誤りは 400 のままです。`img2txt_generate` は従来どおり一度に返します。試験 `test_serve_caption.py`（行をつなげた結果が生成と一致）。
 - 成果物は起動の時点で読み込みます。要求の誤りは 400、`POST /caption` 以外は 404、配信はループバックだけです。
 - 試験: `test_serve_caption.py`（2 件）。説明文が `img2txt_generate` と一致すること、誤りの要求が 400 になること、ループバック以外を拒否することを確かめます。
 

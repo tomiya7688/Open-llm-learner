@@ -1,9 +1,11 @@
 # 説明文（img2txt）の配信（U151）。img2txt_generate と同じ規則で説明文を作り、NDJSON で返す。
 # {"責務":{"module":"img2txt の成果物を、ループバックの POST /caption で、説明文と done の行として返すサーバー"},
-#  "処理":["要求（pixels・max_new_tokens）を検査する（img2txt_generate が行う）","説明文を作り、text の行を書く","done の行を書く"],
+#  "処理":["要求（pixels・max_new_tokens）を検査する（最初の byte の取り出しで行う）","作るたびに UTF-8 として読めた分を text の行で書く","done の行を書く"],
 #  "引数":{"model_dir":"img2txt の成果物のフォルダ","host":"127.0.0.1 だけ","port":"0 なら空き"},
 #  "戻り値":{"server":"HTTPServer"},"副作用":{"通信":"ループバックへの応答のみ"},
 #  "エラー":"要求の誤りは 400 と理由の JSON、成果物の誤りは起動の時点で ValueError"}
+import codecs
+import itertools
 import json
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -42,10 +44,20 @@ def make_caption_handler(model_dir):
                 body = json.loads(self.rfile.read(length).decode("utf-8"))
                 if not isinstance(body, dict):
                     raise ValueError("要求は JSON のオブジェクトにしてください")
-                out = img2txt.img2txt_generate(dict(body, model_dir=model_dir))
-            except (ValueError, UnicodeDecodeError, TypeError) as exc:
+                pieces = img2txt.img2txt_generate_iter(dict(body, model_dir=model_dir))
+                # 最初の byte を先に取る。検査の誤りはここで起きるので、見出しを送る前に 400 にできる
+                first = next(pieces)
+            except (ValueError, UnicodeDecodeError, TypeError, StopIteration) as exc:
                 return self._error(400, str(exc))
-            self._line({"text": out["text"]})
+            decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+            for b in itertools.chain([first], pieces):
+                # 途中で切れた UTF-8 の字は、次の byte と合わせてから返す
+                text = decoder.decode(bytes([b]))
+                if text:
+                    self._line({"text": text})
+            tail = decoder.decode(b"", final=True)
+            if tail:
+                self._line({"text": tail})
             self._line({"done": True})
 
         # {"責務":{"_line":"一行の JSON を NDJSON で書く"},"引数":{"obj":"書く辞書"},"戻り値":"なし","副作用":{"通信":"応答を書く"}}

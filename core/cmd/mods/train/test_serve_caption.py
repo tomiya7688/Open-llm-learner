@@ -1,4 +1,4 @@
-# 説明文の配信の試験（U151）。説明文が img2txt_generate と一致し、誤りの要求が 400、ループバック以外が拒否されることを確かめる。
+# 説明文の配信の試験（U151・U163）。字ごとに返した説明文が img2txt_generate と一致し、誤りの要求が 400、ループバック以外が拒否されることを確かめる。
 # {"責務":{"ServeCaptionTest":"説明文の配信が生成と一致し、誤りを 400 で拒否することを確かめる"},
 #  "処理":["小さな img2txt の成果物を学習する","配信を一時ポートで起動し、説明文を受け取る","img2txt_generate と比べる","誤りの要求と外部のホストを拒否する"],
 #  "引数":[],"戻り値":[],"副作用":{"ファイル":"一時フォルダに成果物を書く","通信":"ループバックのみ"}}
@@ -38,7 +38,10 @@ class ServeCaptionTest(unittest.TestCase):
                     lines = [json.loads(x) for x in resp.read().decode("utf-8").splitlines()]
                 self.assertTrue(lines[-1].get("done"))
                 want = img2txt.img2txt_generate({"model_dir": model, "pixels": image(0), "max_new_tokens": 6})
-                self.assertEqual(lines[0]["text"], want["text"])
+                # 字ごとに返すので、text の行をつなげたものが生成の結果と一致する（行は 1 つ以上）
+                pieces = [x["text"] for x in lines if "text" in x]
+                self.assertTrue(pieces)
+                self.assertEqual("".join(pieces), want["text"])
                 bad = {"pixels": image(0), "max_new_tokens": 0}
                 req = urllib.request.Request(url, data=json.dumps(bad).encode("utf-8"),
                                              headers={"Content-Type": "application/json"}, method="POST")

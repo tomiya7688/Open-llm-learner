@@ -55,3 +55,4 @@ U160	34	500	学習しない Recipe（keyword・regex・template）: rule_build �
 U161	35	500	学習しない検索 Recipe（BM25）: bm25_build と bm25_search（文書頻度だけを数える・Go の入口）	docs/design/rule-search-recipes.md
 U164	37	300	エージェントの学習しない検索の道具（rule_run・bm25_search を model_dirs の中だけに許す）	docs/design/agent-runner.md
 U162	36	700	順位付けの Recipe（Linear Ranker）: 組の学習（ロジスティック）と順位・評価・成果物と試験	docs/design/rule-search-recipes.md
+U163	37	350	説明文（img2txt）の逐次配信: 字ごとの行で返す（img2txt_generate_iter と serve_caption）	docs/design/multimodal-tasks.md

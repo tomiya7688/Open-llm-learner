@@ -135,10 +135,11 @@ def _load(model_dir):
     return model, channels
 
 
-# {"責務":{"img2txt_generate":"画像から説明文を貪欲法で生成する（op: img2txt_generate）"},
+# {"責務":{"img2txt_generate_iter":"画像から説明文の byte を貪欲法で一つずつ作り、作るたびに返す（逐次配信の元）"},
 #  "引数":{"req":"model_dir・pixels・max_new_tokens（1〜512、既定 40）"},
-#  "戻り値":{"text":"生成した説明文（UTF-8 として読めた部分）"},"エラー":"成果物や画像の誤りは ValueError"}
-def img2txt_generate(req):
+#  "戻り値":"説明文の byte（整数）の列",
+#  "エラー":"成果物や画像の誤りは ValueError（最初の取り出しの時に分かる）"}
+def img2txt_generate_iter(req):
     model_dir = req.get("model_dir")
     model, channels = _load(model_dir)
     n = int(req.get("max_new_tokens", 40))
@@ -151,7 +152,15 @@ def img2txt_generate(req):
             x = torch.tensor([[0] + ids], dtype=torch.long)
             nxt = int(model(patches, x)[0, -1].argmax())
             ids.append(nxt)
-    return {"text": bytes(ids).decode("utf-8", errors="replace")}
+            yield nxt
+
+
+# {"責務":{"img2txt_generate":"画像から説明文を貪欲法で一度に作る（op: img2txt_generate）"},
+#  "引数":{"req":"model_dir・pixels・max_new_tokens（1〜512、既定 40）"},
+#  "戻り値":{"text":"生成した説明文（UTF-8 として読めた部分）"},"エラー":"成果物や画像の誤りは ValueError"}
+def img2txt_generate(req):
+    text = bytes(img2txt_generate_iter(req)).decode("utf-8", errors="replace")
+    return {"text": text}
 
 
 # {"責務":{"img2txt_evaluate":"画像と説明文のデータで、説明文の byte あたりの平均負の対数尤度と困惑度を返す（op: img2txt_evaluate）"},
