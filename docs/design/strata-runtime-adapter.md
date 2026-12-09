@@ -36,7 +36,7 @@ Status: **draft**
 
 ## 3. 導入機の能力
 
-導入機は、次のCapabilityを提供します。
+導入機は、次のCapabilityを提供します。 一覧はコード（`strata_client.py` の `CAPABILITIES`）にもあり、`python3 tools/strata_adapter/cli.py capabilities` で表示できます。
 
 | Capability | 意味 | Strataの接続先（公開情報に基づく。実装前に確認する） |
 | --- | --- | --- |
@@ -81,6 +81,8 @@ APIキーは環境変数 `STRATA_API_KEY` から読み、ファイルには保�
 | 接続と応答の形式 | モックサーバーで `/health`、`/v1/models`、`/v1/chat/completions` を再現する | 不要 |
 | 接続失敗時の表示 | 接続先を閉じた状態で要求する | 不要 |
 | 権限の確認 | `127.0.0.1` 以外の設定で警告が出ることを確認する | 不要 |
+| 能力の一覧 | `capabilities` の表示と、設計の表（名前・接続先）との一致を確かめる（`test_cli.py`・`test_strata_client.py`） | 不要 |
+| 同時実行の1件 | 送信の間、ロックが保持されていることを確かめる（`test_chat_holds_the_lock_while_requesting`） | 不要 |
 | 上限超過の拒否 | 模擬サーバーで入力のトークン数を大きく返し、送られないことを確認する。数えるAPIが無い時は送ることも確認する | 不要 |
 | 実モデルでの生成 | 利用者環境でStrataを起動し、生成結果を確認する | 必要 |
 

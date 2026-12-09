@@ -10,11 +10,12 @@ APIキーは環境変数 STRATA_API_KEY から読む。ファイルには保存�
 """
 
 import argparse
+import json
 import os
 import sys
 
 import preset_install
-from strata_client import DEFAULT_BASE_URL, DEFAULT_TIMEOUT, ContextTooLong, StrataClient, StrataError, StrataUnavailable, endpoint_warnings
+from strata_client import DEFAULT_BASE_URL, DEFAULT_TIMEOUT, ContextTooLong, StrataClient, StrataError, StrataUnavailable, capabilities, endpoint_warnings
 
 
 # {"責務":{"make_client":"接続先と任意のAPIキーからクライアントを作り、外部接続の警告を表示する"},
@@ -79,6 +80,14 @@ def cmd_preset_install(args):
 # {"責務":{"main":"サブコマンドを振り分ける"},
 #  "処理":["引数を解析する","サブコマンドに応じた処理を呼ぶ"],
 #  "引数":{"argv":"コマンドライン引数"},"戻り値":{"code":"終了コード"}}
+# {"責務":{"cmd_capabilities":"導入機の能力の一覧を JSON で標準出力に書く（接続は行わない）"},
+#  "処理":["能力の一覧を取る","JSON として書く"],
+#  "引数":{"args":"（未使用）"},"戻り値":{"code":"0（成功）"}}
+def cmd_capabilities(args):
+    print(json.dumps(capabilities(), ensure_ascii=False, indent=2))
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Strata導入機")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -100,6 +109,9 @@ def main(argv=None):
     p_pi.add_argument("--dest", required=True)
     p_pi.add_argument("--download", action="store_true")
     p_pi.set_defaults(func=cmd_preset_install)
+
+    p_cap = sub.add_parser("capabilities", help="導入機が提供する能力の一覧を JSON で表示")
+    p_cap.set_defaults(func=cmd_capabilities)
 
     args = parser.parse_args(argv)
     return args.func(args)

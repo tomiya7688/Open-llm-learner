@@ -163,6 +163,28 @@ class StrataClientTest(unittest.TestCase):
 
     # {"責務":{"test_endpoint_warnings":"外部の接続先で警告が出て、ループバックでは出ないことを確かめる"},
     #  "処理":["ループバックの接続先を確かめる","外部の接続先で警告が1件出ることを確かめる"],"引数":{"self":"試験"},"戻り値":{}}
+    def test_chat_holds_the_lock_while_requesting(self):
+        # 同時実行は1件: 送信の間はロックが保持されている
+        client = StrataClient("http://127.0.0.1:1")
+        held = []
+
+        def fake_request(method, path, payload=None):
+            held.append(client._lock.locked())
+            return {"choices": [{"message": {"content": "ok"}}]}
+
+        client._request = fake_request
+        client.check_context = lambda messages, max_tokens: None
+        self.assertEqual(client.chat([{"role": "user", "content": "hi"}]), "ok")
+        self.assertEqual(held, [True])
+
+    def test_capabilities_match_design(self):
+        # 能力の一覧は、設計書の表（名前・接続先）と一致する
+        from strata_client import capabilities
+        got = {(c["name"], c["method"], c["path"]) for c in capabilities()}
+        self.assertEqual(got, {("model.text.generate", "POST", "/v1/chat/completions"),
+                               ("runtime.health", "GET", "/health"),
+                               ("runtime.models", "GET", "/v1/models")})
+
     def test_endpoint_warnings(self):
         self.assertEqual(endpoint_warnings("http://127.0.0.1:8080"), [])
         self.assertEqual(endpoint_warnings("http://localhost:8080"), [])

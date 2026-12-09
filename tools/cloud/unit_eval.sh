@@ -64,6 +64,7 @@ run_item "SSM の試験" python3 core/cmd/mods/train/test_ssm.py
 run_item "Hybrid の試験" python3 core/cmd/mods/train/test_hybrid.py
 run_item "GGUF の書き出しの試験" python3 core/cmd/mods/train/test_gguf.py
 run_item "manifest の書き出しの試験" python3 core/cmd/mods/train/test_manifest.py
+run_item "Strata 導入機の試験" python3 -m unittest discover -s tools/strata_adapter
 run_item "公式カタログの照合の試験" python3 core/cmd/mods/train/test_recipe_catalog.py
 run_item "設計書の試験名の検査の試験" python3 tools/cloud/test_check_design_tests.py
 run_item "設計書の試験名の検査" python3 tools/cloud/check_design_tests.py

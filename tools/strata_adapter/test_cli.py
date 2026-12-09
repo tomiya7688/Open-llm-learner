@@ -69,6 +69,15 @@ class CliTest(unittest.TestCase):
 
     # {"責務":{"test_status_fails_cleanly_when_down":"Strataが起動していない時に終了コード1で止まることを確かめる"},
     #  "処理":["閉じた接続先でstatusを実行する","終了コード1を確かめる"],"引数":{"self":"試験"},"戻り値":{}}
+    def test_capabilities_lists_three_endpoints(self):
+        # 能力の一覧は設計どおり3件で、接続せずに表示できる
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = cli.main(["capabilities"])
+        self.assertEqual(code, 0)
+        names = [c["name"] for c in json.loads(buf.getvalue())]
+        self.assertEqual(names, ["model.text.generate", "runtime.health", "runtime.models"])
+
     def test_status_fails_cleanly_when_down(self):
         probe = ThreadingHTTPServer(("127.0.0.1", 0), _FakeStrata)
         port = probe.server_address[1]

@@ -46,6 +46,23 @@ class ContextTooLong(Exception):
         self.limit = limit
 
 
+# 導入機が提供する能力の一覧（設計書の「導入機の能力」と同じ内容）。
+# {"責務":{"CAPABILITIES":"導入機の能力（名前・意味・Strataの接続先）を、機械が読める形で持つ"},
+#  "フィールド":{"name":"能力の名前","meaning":"意味","method":"HTTPの方法","path":"Strataの接続先"}}
+CAPABILITIES = (
+    {"name": "model.text.generate", "meaning": "テキストを生成する", "method": "POST", "path": "/v1/chat/completions"},
+    {"name": "runtime.health", "meaning": "起動状態を返す", "method": "GET", "path": "/health"},
+    {"name": "runtime.models", "meaning": "利用可能なモデル一覧を返す", "method": "GET", "path": "/v1/models"},
+)
+
+
+# {"責務":{"capabilities":"導入機の能力の一覧を、名前・意味・接続先の辞書の列として返す"},
+#  "処理":["CAPABILITIES の各項目を辞書に写す"],
+#  "引数":{},"戻り値":{"capabilities":"能力の辞書の列"}}
+def capabilities():
+    return [dict(c) for c in CAPABILITIES]
+
+
 # {"責務":{"endpoint_warnings":"接続先が自分の端末（ループバック）以外の時に警告を返す"},
 #  "処理":["接続先のホスト名を取り出す","ループバック以外なら警告文を作る"],
 #  "引数":{"base_url":"接続先のURL"},"戻り値":{"warnings":"警告文の一覧（空なら問題なし）"}}
