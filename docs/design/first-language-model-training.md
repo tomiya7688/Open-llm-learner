@@ -10,9 +10,9 @@
 
 ## 範囲
 
-- 含む: 文字（バイト）単位の語彙、Transformer（因果マスク付き）、LSTM、AdamW による学習、既存の成果物からの微調整、検証データでの評価、生成（温度・乱数の種）。
+- 含む: 文字（バイト）単位の語彙、Transformer（因果マスク付き）、LSTM、GRU（`arch` が gru）、AdamW による学習、既存の成果物からの微調整、検証データでの評価、生成（温度・乱数の種）。
 - 重みの書き出し（`export`）: float32 の重みを safetensors 形式（ヘッダーの長さ・JSON のヘッダー・生データ）で書く。外部の読み込みは別の単位。
-- 含まない: 注意の出力の線形層への LoRA、大規模な事前学習、GGUF への書き出し。これらは後の単位。評価の指標のトークン数は、バイトペア符号化の単位で含めた。全結合への LoRA は、`lora_target` の all で含めた。
+- 含まない: 注意の出力の線形層への LoRA（注意の内部の重みを読むため、構造の変更が要る）、大規模な事前学習（計算資源の判断が要る）。Dataset Contract の全体は Dataset MOD の単位。評価の指標のトークン数は、バイトペア符号化の単位で含めた。全結合への LoRA は `lora_target` の all、GGUF は `export_gguf` で含めた。
 
 ## 決めたこと
 
@@ -39,7 +39,7 @@
 
 ## 使い方（入出力の例）
 
-学習MODへは、標準入力に JSON を渡す形で動作を呼ぶ。動作は `train`・`generate`・`evaluate`・`export` の四つ。
+学習MODへは、標準入力に JSON を渡す形で動作を呼ぶ。動作は `train`・`generate`・`evaluate`・`export`・`export_gguf` の五つ。
 
 例（学習）:
 
@@ -86,6 +86,8 @@
 - 生成と評価の境界（`boundary_test.go`）: `max_new_tokens` の範囲外（0・4097）と負の温度は INVALID_INPUT になる。温度 0 の生成は種によらず同じ続きになる。空のデータと存在しないデータの評価は INVALID_INPUT になる。評価の bytes はデータの大きさと一致し、予測数は正になる。
 - 不具合の修正: 存在しないデータファイルは、以前は PyTorch の例外として TRAIN_FAILED で返っていた。利用者が直せる入力の誤りなので、`load_tokens` で先に確かめ INVALID_INPUT を返すように直した（境界試験で見つけた）。
 - LoRA の境界（`lora_boundary_test.go`）: `lora_rank` が負・d_model 超えの時は INVALID_INPUT になる。LoRA で学習した成果物は、補正を重みに足し込んだ後も評価（損失が正）と生成ができる。
+- GGUF の書き出し（`export_gguf`、`gguf_test.go`・`test_gguf.py`）: GGUF 版 3 の形（先頭・版）を確かめ、公式の読み取り器（gguf パッケージ）で名前・次元（ggml の順）・値・項目を元と照らす。項目の `general.architecture` は open-llm-learner で、llama.cpp などの既存の構造には読めない（構造の定義が別に要るため）。
+- GRU（`gru_test.go`・`test_gru.py`）: GRU の学習・生成、出力の形、出力層の LoRA の足し込み、all の拒否。
 - export の試験（`export_header_test.go`）: 書き出した safetensors のヘッダーのテンソル数と、形から数えたパラメータ数が結果と一致する。成果物（config.json・model.pt）が無い書き出しは INVALID_INPUT になる（以前は PyTorch の例外で TRAIN_FAILED だったものを、読込みの前の確かめで直した）。
 - チェックポイントの境界（`checkpoint_boundary_test.go`）: `checkpoint_every` が 0 の時は `checkpoint.pt` を作らない。途中の状態が無いフォルダで `resume` を true にすると、最初からの学習と同じ結果になる。
 - Go 側の誤りの変換（`error_mapping_test.go`）: 偽の Python（`OLL_PYTHON`）で、InputError の行は INVALID_INPUT（案内の文つき）、torch が無いのは PYTHON_UNAVAILABLE（セットアップの案内つき）、想定外の失敗は TRAIN_FAILED（最後の行を理由に）、結果の無い成功は TRAIN_FAILED になることを確かめる。PyTorch が無い環境でも動く。
@@ -111,6 +113,8 @@
 | 生成の再現と入力の検査 | `TestGenerateIsReproducible`・`TestGenerateInputIsChecked`・`TestGenerateBoundaries`・`TestGreedyGenerationIsSeedFree` |
 | 評価（予測数・bytes と生成の境界） | `TestEvaluateCountsPredictedTokens`・`TestEvaluateBoundaries`・`TestEvaluateOutputMatchesDataset` |
 | LSTM の生成と評価 | `TestLSTMGenerateAndEvaluate` |
+| GRU の学習と生成・all の拒否 | `TestGRUTrainsAndGenerates`・`TestGRURejectsAllTarget`・`test_gru.py` |
+| GGUF の書き出し | `TestExportGGUFWritesFile`・`TestExportGGUFMissingModelIsInvalid`・`test_gguf.py` |
 | 書き出しの整合（ヘッダーとの一致・成果物の無い書き出し） | `TestExportHeaderMatchesResult`・`TestExportWithoutWeightsIsInvalid` |
 | 学習の記録（device・時間） | `TestTrainLogRecordsTiming` |
 | 長い prompt と境界値 | `TestLargePromptIsAccepted`・`TestWrongTypeIsInvalidInput` |

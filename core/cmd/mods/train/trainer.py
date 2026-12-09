@@ -8,6 +8,7 @@ from collections import Counter
 import math
 import os
 import random
+import struct
 import sys
 import time
 
@@ -19,7 +20,7 @@ VOCAB = 256
 BPE_SAMPLE_BYTES = 200000  # 統合の規則を学習に使う、学習データ先頭のバイト数
 # 種の上限。JSON の数を Go（float64）で正確に受け取れる範囲に収める
 MAX_SEED = 2**53 - 1
-ARCHES = ("transformer", "lstm")
+ARCHES = ("transformer", "lstm", "gru")
 # 学習手法（最適化の方法）。adamw は既定、sgd は運動量つきの確率的勾配降下
 METHODS = ("adamw", "sgd")
 DEFAULTS = {
@@ -167,7 +168,7 @@ def settings(req):
     if cfg["lora_target"] not in ("head", "all"):
         fail("lora_target は head（出力層だけ）か all（出力層と各層の全結合）で指定してください")
     if cfg["lora_target"] == "all" and cfg["arch"] != "transformer":
-        fail("lora_target が all は transformer だけで使えます（lstm は head だけ）")
+        fail("lora_target が all は transformer だけで使えます（lstm と gru は head だけ）")
     if not isinstance(cfg["resume"], bool):
         fail("resume は true か false で指定してください")
     if cfg["device"] not in ("auto", "cpu", "cuda"):
@@ -334,11 +335,28 @@ class LSTMLM(nn.Module):
         return self.head(h)
 
 
+# {"責務":{"GRULM":"GRU の言語モデル（Transformer 以外の系列モデル。LSTM と同じ役割で、ゲートが一つ少ない）"}}
+class GRULM(nn.Module):
+    # {"責務":{"__init__":"層を作る"},"引数":{"d":"埋め込みと隠れ層の次元","layers":"GRU の層の数","vocab":"語彙の数"}}
+    def __init__(self, d, layers, vocab=VOCAB):
+        super().__init__()
+        self.tok = nn.Embedding(vocab, d)
+        self.rnn = nn.GRU(d, d, num_layers=layers, batch_first=True)
+        self.head = nn.Linear(d, vocab)
+
+    # {"責務":{"forward":"語彙の列から、各位置の次の語彙の予測（ロジット）を出す"},"引数":{"x":"語彙の番号（batch, T）"},"戻り値":{"logits":"（batch, T, vocab）"}}
+    def forward(self, x):
+        h, _ = self.rnn(self.tok(x))
+        return self.head(h)
+
+
 # {"責務":{"make_model":"設定から言語モデルを作る"},"引数":{"cfg":"検査済みの設定"},"戻り値":{"model":"nn.Module"}}
 def make_model(cfg):
     vocab = VOCAB + cfg["vocab_merges"]
     if cfg["arch"] == "lstm":
         return LSTMLM(cfg["d_model"], cfg["n_layer"], vocab)
+    if cfg["arch"] == "gru":
+        return GRULM(cfg["d_model"], cfg["n_layer"], vocab)
     return TransformerLM(cfg["d_model"], cfg["n_layer"], cfg["n_head"], cfg["context"], vocab)
 
 
@@ -787,6 +805,52 @@ def write_safetensors(path, state):
 
 # {"責務":{"export":"成果物の重みを、他の実行環境で読める safetensors 形式で書き出す"},
 #  "引数":{"req":"入力（model_dir・out_path）"},"戻り値":{"result":"書き出し先・テンソル数・パラメータ数・大きさ"}}
+# {"責務":{"write_gguf":"重みを GGUF（版 3）の形で一つのファイルに書く。浮動小数（F32）の重みと、文字列・整数の項目（メタデータ）を入れる"},
+#  "処理":["ヘッダ（マジック・版・テンソルの数・項目の数）を書く","項目（キーと型と値）を書く","テンソルの名前・次元（ggml の順）・型・位置を書く","データを 32 バイトの境界に合わせて並べる"],
+#  "引数":{"out_path":"書き出すファイル","state":"重みの辞書（名前→テンソル）","meta":"項目の辞書（文字列・整数だけ）"},
+#  "戻り値":{"size":"書いたバイト数"},
+#  "補足":["ggml の次元は torch の形を逆にして書く","整列は 32 バイト（GGUF の既定の alignment）"]}
+def write_gguf(out_path, state, meta):
+    GGUF_ALIGN = 32
+    def s_(text):
+        # 文字列は長さ（uint64）と UTF-8 のバイト列で書く
+        raw = text.encode("utf-8")
+        return struct.pack("<Q", len(raw)) + raw
+    def value(v):
+        # 型（uint32）と値を書く。整数は uint64、文字列は STRING（8）
+        if isinstance(v, bool) or not isinstance(v, (int, str)):
+            raise ValueError("GGUF の項目は文字列か整数だけにしてください")
+        if isinstance(v, str):
+            return struct.pack("<I", 8) + s_(v)
+        if v < 0:
+            return struct.pack("<Ii", 5, v)
+        return struct.pack("<IQ", 10, v)
+    header = b"GGUF" + struct.pack("<IQQ", 3, len(state), len(meta))
+    kvs = b"".join(s_(k) + value(v) for k, v in meta.items())
+    names = list(state.keys())
+    offsets, data_parts, pos = {}, [], 0
+    for name in names:
+        raw = state[name].detach().to(torch.float32).contiguous().numpy().tobytes()
+        pad = (-pos) % GGUF_ALIGN
+        data_parts.append(b"\x00" * pad)
+        pos += pad
+        offsets[name] = pos
+        data_parts.append(raw)
+        pos += len(raw)
+    infos = b""
+    for name in names:
+        dims = list(reversed(state[name].shape))
+        infos += s_(name) + struct.pack("<I", len(dims)) + b"".join(struct.pack("<Q", d) for d in dims)
+        infos += struct.pack("<IQ", 0, offsets[name])  # 0 は F32
+    body = header + kvs + infos
+    body += b"\x00" * ((-len(body)) % GGUF_ALIGN)
+    with open(out_path, "wb") as f:
+        f.write(body)
+        for part in data_parts:
+            f.write(part)
+    return len(body) + pos
+
+
 def export(req):
     model_dir, out_path = need_str(req, "model_dir"), need_str(req, "out_path")
     # 成果物が無いのは利用者が直せる入力の誤りなので、読込みの前に確かめて INVALID_INPUT を返す（load_model と同じ案内）
@@ -801,7 +865,34 @@ def export(req):
             "parameters": sum(t.numel() for t in state.values()), "bytes": size}
 
 
-OPS = {"train": train, "generate": generate, "evaluate": evaluate, "export": export}
+# {"責務":{"export_gguf":"成果物の重みを GGUF（版 3）の一つのファイルへ書く。メタデータに構造とトークン化の規則を入れる"},
+#  "処理":["成果物の config.json と model.pt を読む","構造・語彙・統合の規則をメタデータにし、重みと一緒に書く"],
+#  "引数":{"req":"model_dir と out_path を持つ辞書"},"戻り値":{"result":"書いた先・テンソルの数・パラメータ数・バイト数"},
+#  "エラー":{"InputError":"成果物が無い時・書き出し先が無い時"}}
+def export_gguf(req):
+    model_dir, out_path = need_str(req, "model_dir"), need_str(req, "out_path")
+    if not (os.path.isfile(os.path.join(model_dir, "config.json")) and os.path.isfile(os.path.join(model_dir, "model.pt"))):
+        fail("成果物のフォルダに config.json と model.pt がありません（train で作った out_dir を指定してください）")
+    parent = os.path.dirname(os.path.abspath(out_path))
+    if not os.path.isdir(parent):
+        fail("書き出し先のフォルダがありません")
+    with open(os.path.join(model_dir, "config.json"), encoding="utf-8") as f:
+        cfg = json.load(f)
+    state = torch.load(os.path.join(model_dir, "model.pt"), map_location="cpu", weights_only=True)
+    merges = load_merges(model_dir, cfg)
+    meta = {
+        "general.architecture": "open-llm-learner",
+        "general.name": "open-llm-learner-" + str(cfg.get("arch", "transformer")),
+        "olm.arch": str(cfg.get("arch", "transformer")),
+        "olm.vocab_size": VOCAB + len(merges),
+        "olm.merges": json.dumps([list(m) for m in merges]),
+    }
+    size = write_gguf(out_path, state, meta)
+    return {"out_path": out_path, "tensors": len(state),
+            "parameters": sum(t.numel() for t in state.values()), "bytes": size}
+
+
+OPS = {"train": train, "generate": generate, "evaluate": evaluate, "export": export, "export_gguf": export_gguf}
 
 
 # {"責務":{"main":"入力の JSON を読み、op の処理を行い、結果を RESULT 行で出す"},
@@ -813,7 +904,7 @@ def main():
             fail("入力は JSON のオブジェクトで渡してください")
         op = req.get("op")
         if op not in OPS:
-            fail("op は train、generate、evaluate、export のどれかにしてください")
+            fail("op は train、generate、evaluate、export、export_gguf のどれかにしてください")
         result = OPS[op](req)
     except Exception as exc:  # 誤りは利用者へ分かる形で返す（Go の MOD が CodedError にする）
         print(f"{type(exc).__name__}: {exc}", file=sys.stderr, flush=True)

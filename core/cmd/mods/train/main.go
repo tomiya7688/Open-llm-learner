@@ -29,10 +29,11 @@ var trainerSource string
 //	"処理":["各動作を、同じ中継（runTrainer）へ対応づける","標準入出力で MOD プロトコルを話す"]}
 func main() {
 	modsdk.Serve("official.train", "0.1.0", map[string]modsdk.Handler{
-		"train":    handler("train"),
-		"generate": handler("generate"),
-		"evaluate": handler("evaluate"),
-		"export":   handler("export"),
+		"train":       handler("train"),
+		"generate":    handler("generate"),
+		"evaluate":    handler("evaluate"),
+		"export":      handler("export"),
+		"export_gguf": handler("export_gguf"),
 	})
 }
 
