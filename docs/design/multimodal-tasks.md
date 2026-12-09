@@ -64,7 +64,8 @@ Status: **draft**
 
 - 実装済み: 画像入力・ラベル出力の判断 Task を、`image-label` Runtime（`image_label.py`）で学習・予測・評価します。画像は 4×4 の格子に平均して特徴にするので、大きさが違う画像も同じ長さの特徴になります。濃淡と色は一つの学習に混ぜられません。
 - 予測は `runtime_image_label_predict` で、読込み前に `manifest.json` を照合します。
-- 限界: 格子の平均による線形分類なので、細かい形は捉えられません。事前学習済みの画像エンコーダは使いません。評価は正解率だけです。
+- 画像エンコーダ（U188）: `image_label_train` に `encoder`（`linear` は既定、`vit` は ViT）と `vit_dir` を渡せます。ViT の特徴はトークンの平均で、凍結して学習と予測・評価に同じものを使います。成果物には `encoder`・`vit_dir` を書き、古い成果物は線形として読みます。試験は `test_image_label_vit.py`（4 件）。
+- 限界: 格子の平均による線形分類なので、細かい形は捉えられません。ViT の特徴も平均の一つに縮めるため、トークンごとの情報は使いません。
 - 試験: `test_image_label.py`（格子の長さ・学習と予測・混在と形式違いの拒否・改ざんの拒否）。
 
 - Go の入口: `TestTaskCheckRejectsImageOnTextRuntimeOverGo` で、画像入力の Task を文章の Runtime（linear-text）に結ぶと拒否され、文章→ラベルは通ることを確かめます。

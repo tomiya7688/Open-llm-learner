@@ -66,3 +66,4 @@ U184	44	400	CPU で動く事前学習済みの ViT の特徴を vit_features で
 U185	45	400	ViT の特徴を img2txt の入口へ接続する（encoder=vit・凍結・既存の成果物は不変）	docs/design/multimodal-tasks.md
 U186	46	150	評価の表に img2txt の成果物を加える（image_dataset で画像と説明文を評価）	docs/design/first-language-model-training.md
 U187	47	120	実際の事前学習済み ViT で vit_features を動かし、結果を記録する（check_vit_real.py・未実施は終了コード 2）	docs/design/multimodal-tasks.md
+U188	48	150	画像分類（image_label）に ViT の特徴（encoder=vit）を使えるようにする	docs/design/multimodal-tasks.md

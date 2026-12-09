@@ -19,7 +19,12 @@ GRID = 4  # 格子の一辺（4×4 に平均する）
 # {"責務":{"features":"画素（濃淡 H×W か色 H×W×3）を 4×4 の格子に平均し、一列の特徴にする"},
 #  "引数":{"pixels":"画像の配列","channels":"1 か 3"},"戻り値":{"x":"(GRID*GRID*channels,) の浮動小数点"},
 #  "エラー":"画像の形が違う時は ValueError（img2txt の検査に従う）"}
-def features(pixels, channels):
+def features(pixels, channels, vit_dir=None):
+    if vit_dir is not None:
+        # ViT の特徴（トークンの平均）。ViT は凍結し、学習と予測で同じ特徴を使う（U188）
+        import vit_encoder
+        feats = vit_encoder.vit_features({"model_dir": vit_dir, "pixels": pixels})["features"]
+        return torch.tensor(feats, dtype=torch.float32).mean(dim=0)
     t = torch.tensor(pixels, dtype=torch.float32) / 255.0
     if channels == 1:
         if t.dim() != 2:
@@ -40,10 +45,10 @@ def features(pixels, channels):
 # {"責務":{"train":"画像とラベルの組から線形分類器を学習する"},
 #  "引数":{"rows":"[(pixels, label)] の並び","labels":"ラベルの一覧","channels":"1 か 3","steps":"学習の回数","lr":"学習率","seed":"乱数の種"},
 #  "戻り値":{"weight":"重み（labels × 特徴）","bias":"バイアス","final_loss":"最後の損失"}}
-def train(rows, labels, channels, steps, lr, seed):
+def train(rows, labels, channels, steps, lr, seed, vit_dir=None):
     torch.manual_seed(seed)
     index = {lab: i for i, lab in enumerate(labels)}
-    x = torch.stack([features(p, channels) for p, _ in rows])
+    x = torch.stack([features(p, channels, vit_dir) for p, _ in rows])
     y = torch.tensor([index[lab] for _, lab in rows], dtype=torch.long)
     layer = torch.nn.Linear(x.shape[1], len(labels))
     opt = torch.optim.Adam(layer.parameters(), lr=lr)
@@ -83,14 +88,17 @@ def image_label_train(req):
     labels = sorted({lab for _, lab in rows})
     if len(labels) < 2:
         raise ValueError("判断のラベルは 2 種類以上にしてください")
-    res = train(rows, labels, channels, steps, lr, int(req.get("seed", 0)))
+    encoder, vit_dir = img2txt._encoder_option(req)
+    res = train(rows, labels, channels, steps, lr, int(req.get("seed", 0)), vit_dir)
     out = req["out_dir"]
     os.makedirs(out, exist_ok=True)
     torch.save({"weight": res["weight"], "bias": res["bias"]}, os.path.join(out, "model.pt"))
     with open(os.path.join(out, "config.json"), "w", encoding="utf-8") as f:
-        json.dump({"format": FORMAT, "format_version": FORMAT_VERSION, "labels": labels,
-                   "channels": channels, "grid": GRID, "arch": "image-label"},
-                  f, ensure_ascii=False, indent=2, sort_keys=True)
+        cfg = {"format": FORMAT, "format_version": FORMAT_VERSION, "labels": labels,
+               "channels": channels, "grid": GRID, "arch": "image-label", "encoder": encoder}
+        if vit_dir:
+            cfg["vit_dir"] = vit_dir
+        json.dump(cfg, f, ensure_ascii=False, indent=2, sort_keys=True)
     return {"out_dir": out, "examples": len(rows), "labels": len(labels), "final_loss": res["final_loss"]}
 
 
@@ -103,22 +111,24 @@ def _load(model_dir):
     if cfg.get("format") != FORMAT or cfg.get("format_version") != FORMAT_VERSION:
         raise ValueError("image-label の成果物の形式・版が違います")
     state = torch.load(os.path.join(model_dir, "model.pt"), map_location="cpu", weights_only=True)
-    return cfg["labels"], state["weight"], state["bias"], int(cfg["channels"])
+    # 古い成果物は encoder が無いので線形の埋め込みとして読む
+    vit_dir = cfg.get("vit_dir") if cfg.get("encoder", "linear") == "vit" else None
+    return cfg["labels"], state["weight"], state["bias"], int(cfg["channels"]), vit_dir
 
 
 # {"責務":{"image_label_predict":"画像一つからラベルと確率を返す（op: image_label_predict）"},
 #  "引数":{"req":"model_dir・pixels"},"戻り値":{"label":"ラベル","probability":"確率"},
 #  "エラー":"成果物・画像の誤りは ValueError"}
 def image_label_predict(req):
-    labels, weight, bias, channels = _load(req.get("model_dir"))
-    return _predict(labels, weight, bias, channels, req.get("pixels"))
+    labels, weight, bias, channels, vit_dir = _load(req.get("model_dir"))
+    return _predict(labels, weight, bias, channels, req.get("pixels"), vit_dir)
 
 
 # {"責務":{"_predict":"読込み済みの重みで画像一つのラベルと確率を求める"},
 #  "引数":{"labels":"ラベル","weight":"重み","bias":"バイアス","channels":"チャネル数","pixels":"画像"},
 #  "戻り値":{"label":"ラベル","probability":"確率"},"エラー":"画像の誤りは ValueError"}
-def _predict(labels, weight, bias, channels, pixels):
-    x = features(pixels, channels)
+def _predict(labels, weight, bias, channels, pixels, vit_dir=None):
+    x = features(pixels, channels, vit_dir)
     with torch.no_grad():
         probs = F.softmax(F.linear(x, weight, bias), dim=0)
     best = int(torch.argmax(probs))
@@ -133,8 +143,8 @@ def image_label_evaluate(req):
         rows = json.load(f)
     if not isinstance(rows, list) or not rows:
         raise ValueError("dataset は {pixels, label} の配列にしてください")
-    labels, weight, bias, channels = _load(req.get("model_dir"))
-    correct = sum(1 for r in rows if _predict(labels, weight, bias, channels, r["pixels"])["label"] == r["label"])
+    labels, weight, bias, channels, vit_dir = _load(req.get("model_dir"))
+    correct = sum(1 for r in rows if _predict(labels, weight, bias, channels, r["pixels"], vit_dir)["label"] == r["label"])
     return {"accuracy": correct / len(rows), "rows": len(rows)}
 
 
@@ -149,6 +159,6 @@ def image_label_report(req):
         rows = json.load(f)
     if not isinstance(rows, list) or not rows:
         raise ValueError("dataset は {pixels, label} の配列にしてください")
-    labels, weight, bias, channels = _load(req.get("model_dir"))
-    pairs = [(r["label"], _predict(labels, weight, bias, channels, r["pixels"])["label"]) for r in rows]
+    labels, weight, bias, channels, vit_dir = _load(req.get("model_dir"))
+    pairs = [(r["label"], _predict(labels, weight, bias, channels, r["pixels"], vit_dir)["label"]) for r in rows]
     return judgment.report_from(pairs)
