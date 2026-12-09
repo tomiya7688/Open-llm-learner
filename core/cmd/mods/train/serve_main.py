@@ -10,6 +10,7 @@ import sys
 
 import serve
 import serve_neural
+import serve_package
 
 HOST = "127.0.0.1"  # 配信は常にループバック（引数で変えられない）
 
@@ -17,7 +18,7 @@ HOST = "127.0.0.1"  # 配信は常にループバック（引数で変えられ�
 # {"責務":{"build_parser":"起動口の引数の定義を作る"},"引数":{},"戻り値":"argparse.ArgumentParser","エラー":"なし"}
 def build_parser():
     p = argparse.ArgumentParser(description="純正 Runtime の配信（ループバックだけ）")
-    p.add_argument("--kind", choices=["ngram", "neural"], required=True, help="成果物の種類")
+    p.add_argument("--kind", choices=["ngram", "neural", "package"], required=True, help="成果物の種類")
     p.add_argument("--model-dir", required=True, help="成果物のフォルダ")
     p.add_argument("--port", type=int, default=0, help="ポート（0 で空き）")
     return p
@@ -33,12 +34,16 @@ def main(argv=None):
     try:
         if args.kind == "ngram":
             srv = serve.start(args.model_dir, HOST, args.port)
+        elif args.kind == "package":
+            # パッケージは会話・画像生成・画像説明の役割をまとめて配る（U204）
+            srv = serve_package.start_package(args.model_dir, HOST, args.port)
         else:
             srv = serve_neural.start_neural(args.model_dir, HOST, args.port)
     except (ValueError, OSError) as exc:
         print(f"起動できません: {exc}", file=sys.stderr)
         return 2
-    print(json.dumps({"url": f"http://{HOST}:{srv.server_address[1]}/generate"}), flush=True)
+    path = "/package" if args.kind == "package" else "/generate"
+    print(json.dumps({"url": f"http://{HOST}:{srv.server_address[1]}{path}"}), flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

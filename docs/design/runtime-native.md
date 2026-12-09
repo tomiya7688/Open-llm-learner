@@ -120,3 +120,12 @@ Status: **draft**
 - 上限: 停止の文字列は 8 件まで、各 32 文字以内、空の文字列は不可です。
 - 対応: `ngram_generate`・`generate`・`runtime_generate_stream`（応答に `stopped` を返し、`generate` と `runtime_generate_stream` は停止で生成を途中で止める）と、n-gram の配信（`POST /generate` の要求に `stop`。バイトの並びとして照合し、完了の行に `stopped` を返す）と、神経の配信（同じく `stop` と `stopped`）です。
 - 実装: `stopping.py`（`check_stops`・`cut_at_stop`・`StreamStopper`）。試験は `test_stopping.py`（部品・字の流れ・n-gram・GRU の配信）。
+
+## 12. パッケージの配信（U204・実装済み）
+
+起動口に `--kind package` を足しました。`--model-dir` にパッケージのフォルダ（`package.json` がある所）を渡すと、会話・画像生成・画像説明をまとめて `POST /package` で配ります。
+
+- 起動した URL は `…/package` です（ngram・neural は `…/generate`）。
+- 画像は PGM の文字列で返します（`serve_package.py` の規則のまま）。保存先は指定させません。
+- 試験は `test_serve_main.py` の `test_package_kind_serves_package_path` です。
+

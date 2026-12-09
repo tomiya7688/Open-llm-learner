@@ -81,3 +81,4 @@ U198	17	350	外部画像生成への経路: 会話モデルの指示文を opena
 U199	18	300	外部ランタイムの完全一致による比較（openai_compat_eval と完全一致の表）	docs/design/openai-compatible-runtime.md
 U200	19	250	画像の判断の扱いを model-tasks に明記し、一致の試験で確かめる	docs/design/model-tasks.md
 U201	20	200	non-transformer-recipes の古い記述を実装に合わせ、一致の試験で確かめる	docs/design/non-transformer-recipes.md
+U204	23	600	純正 Runtime でパッケージ（img2txt・txt2img を含む）を配る: 起動口に --kind package を足し、POST /package で配る	docs/design/runtime-native.md

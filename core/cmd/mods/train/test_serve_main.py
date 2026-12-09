@@ -55,6 +55,36 @@ class ServeMainTest(unittest.TestCase):
                 srv.shutdown()
                 srv.server_close()
 
+    def test_package_kind_serves_package_path(self):
+        # {"責務":{"test_package_kind_serves_package_path":"package の種類は /package の URL を書き、パッケージの応答を返す（U204）"}}
+        with tempfile.TemporaryDirectory() as tmp:
+            data = os.path.join(tmp, "d.txt")
+            with open(data, "w", encoding="utf-8") as f:
+                f.write("abcabc\n")
+            model = os.path.join(tmp, "m")
+            ngram.ngram_train({"dataset": data, "out_dir": model, "order": 3})
+            pkg = os.path.join(tmp, "pkg")
+            os.makedirs(pkg)
+            import package
+            package.package_build({"out_dir": pkg, "roles": {"conversation": model}})
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                # main は serve_forever で止まるため、起動の部品を直接使う
+                srv = serve_main.serve_package.start_package(pkg, serve_main.HOST, 0)
+            self.assertIsNotNone(srv)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            try:
+                url = f"http://127.0.0.1:{srv.server_address[1]}/package"
+                body = json.dumps({"kind": "text", "text": "a", "max_new_tokens": 2, "seed": 0}).encode("utf-8")
+                req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
+                with urllib.request.urlopen(req, timeout=30) as resp:
+                    self.assertEqual(json.loads(resp.read())["kind"], "text")
+            finally:
+                srv.shutdown()
+                srv.server_close()
+        self.assertEqual(serve_main.build_parser().parse_args(["--kind", "package", "--model-dir", "x"]).kind,
+                         "package")
+
 
 if __name__ == "__main__":
     unittest.main()
