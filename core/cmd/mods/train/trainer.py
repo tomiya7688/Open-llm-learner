@@ -1593,6 +1593,33 @@ def runtime_contract_op(req):
 
 # {"責務":{"judgment_evaluate_op":"判断の正解率を返す（op: judgment_evaluate）。ValueError を INVALID_INPUT にする"},
 #  "引数":{"req":"judgment.judgment_evaluate の入力"},"戻り値":{"result":"正解率と行数"},"エラー":"不正な入力は INVALID_INPUT"}
+# {"責務":{"judgment_image_op":"画像の判断ラベルを予測する（op: judgment_image_predict）。ValueError を INVALID_INPUT にする"},
+#  "引数":{"req":"judgment.judgment_image_predict の入力"},"戻り値":{"label":"予測したラベル","probability":"その確率"},"エラー":"不正な入力は INVALID_INPUT"}
+def judgment_image_predict_op(req):
+    try:
+        return judgment.judgment_image_predict(req)
+    except ValueError as e:
+        fail(str(e))
+
+
+# {"責務":{"judgment_image_train_op":"画像の判断 Task を学習する（op: judgment_image_train）。ValueError・OSError を INVALID_INPUT にする"},
+#  "引数":{"req":"judgment.judgment_image_train の入力"},"戻り値":{"result":"image_label_train の結果（task を含む）"},"エラー":"不正な入力は INVALID_INPUT"}
+def judgment_image_train_op(req):
+    try:
+        return judgment.judgment_image_train(req)
+    except (ValueError, OSError) as e:
+        fail(str(e))
+
+
+# {"責務":{"judgment_image_evaluate_op":"画像の判断の正解率を返す（op: judgment_image_evaluate）。ValueError・OSError を INVALID_INPUT にする"},
+#  "引数":{"req":"judgment.judgment_image_evaluate の入力"},"戻り値":{"result":"正解率と行数"},"エラー":"不正な入力は INVALID_INPUT"}
+def judgment_image_evaluate_op(req):
+    try:
+        return judgment.judgment_image_evaluate(req)
+    except (ValueError, OSError) as e:
+        fail(str(e))
+
+
 def judgment_evaluate_op(req):
     try:
         return judgment.judgment_evaluate(req)
@@ -1720,6 +1747,9 @@ OPS = {
     "runtime_caption": runtime_caption,
     "judgment_report": judgment_report_op,
     "judgment_evaluate": judgment_evaluate_op,
+    "judgment_image_predict": judgment_image_predict_op,
+    "judgment_image_train": judgment_image_train_op,
+    "judgment_image_evaluate": judgment_image_evaluate_op,
     "img2txt_train": img2txt_train_op,
     "model_fetch": model_fetch.model_fetch_op,
     "img2txt_evaluate": img2txt_evaluate_op,

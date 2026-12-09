@@ -81,9 +81,9 @@ TASK_FORMAT_VERSION = "1"
 # {"責務":{"bind_task":"学習した成果物に、判断 Task（text→label・linear-text）との結びつきを task.json として書く"},
 #  "引数":{"model_dir":"成果物のフォルダ"},"戻り値":{},"副作用":{"ファイル":"model_dir/task.json を書く"},
 #  "エラー":"書き込みに失敗したら OSError"}
-def bind_task(model_dir, runtime="linear-text"):
+def bind_task(model_dir, runtime="linear-text", input_kind="text"):
     doc = {"format": TASK_FORMAT, "format_version": TASK_FORMAT_VERSION,
-           "input": "text", "output": "label", "runtime": runtime}
+           "input": input_kind, "output": "label", "runtime": runtime}
     with open(os.path.join(model_dir, TASK_FILE), "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, indent=2, sort_keys=True)
 
@@ -91,7 +91,7 @@ def bind_task(model_dir, runtime="linear-text"):
 # {"責務":{"check_bound_task":"成果物に task.json があれば、判断 Task との結びつきが正しいかを確かめる（無ければ従来の成果物として通す）"},
 #  "引数":{"model_dir":"成果物のフォルダ"},"戻り値":{},"副作用":{"ファイル":"読むだけ"},
 #  "エラー":"形式・版・結びつきが違う時は ValueError"}
-def check_bound_task(model_dir, runtime="linear-text"):
+def check_bound_task(model_dir, runtime="linear-text", input_kind="text"):
     path = os.path.join(model_dir, TASK_FILE)
     if not os.path.exists(path):
         return
@@ -99,8 +99,8 @@ def check_bound_task(model_dir, runtime="linear-text"):
         doc = json.load(f)
     if doc.get("format") != TASK_FORMAT or doc.get("format_version") != TASK_FORMAT_VERSION:
         raise ValueError("判断 Task の結びつきの形式・版が違います")
-    if (doc.get("input"), doc.get("output"), doc.get("runtime")) != ("text", "label", runtime):
-        raise ValueError(f"成果物は判断 Task（text→label・{runtime}）に結ばれていません")
+    if (doc.get("input"), doc.get("output"), doc.get("runtime")) != (input_kind, "label", runtime):
+        raise ValueError(f"成果物は判断 Task（{input_kind}→label・{runtime}）に結ばれていません")
 
 
 # {"責務":{"judgment_train":"判断 Task（text→label）の学習: Task と Runtime を検査してから線形分類で学習し、task.json を置く（op: judgment_train）"},
@@ -151,3 +151,46 @@ def judgment_report(req):
     model = linear_text.load(req.get("model_dir"))
     rows = linear_text.read_rows(req.get("dataset"))
     return report_from([(truth, linear_text.predict_one(model, text)[0]) for truth, text in rows])
+
+
+# {"責務":{"judgment_image_train":"画像の判断 Task（image→label・image-label）の学習: Task と Runtime を検査してから画像分類で学習し、task.json を置く（op: judgment_image_train）"},
+#  "処理":["判断 Task と image-label の Capability を照らす","画像分類の学習を行う","成果物に画像の判断 Task の結びつきを書く"],
+#  "引数":{"req":"image_label_train と同じ入力（dataset・out_dir など）"},
+#  "戻り値":{"result":"image_label_train の結果（task を含む）"},
+#  "エラー":"Task の矛盾・学習の誤りは ValueError"}
+def judgment_image_train(req):
+    import image_label
+    check_task({"input": "image", "output": "label"}, "image-label")
+    res = image_label.image_label_train(req)
+    bind_task(res["out_dir"], runtime="image-label", input_kind="image")
+    res["task"] = {"input": "image", "output": "label", "runtime": "image-label"}
+    return res
+
+
+# {"責務":{"judgment_image_predict":"画像の判断ラベルを予測する。Task と Runtime の矛盾を先に拒否し、ラベルが学習時の集合にあることを確かめる（op: judgment_image_predict）"},
+#  "処理":["image-label の Capability と画像の判断 Task を照らす","成果物の結びつきを確かめる","画像分類の予測を行い、学習時のラベル集合を確かめる"],
+#  "引数":{"req":"model_dir と pixels（image_label_predict と同じ）"},
+#  "戻り値":{"label":"予測したラベル","probability":"その確率"},
+#  "エラー":"Task の矛盾・学習時の集合に無いラベル・入力の誤りは ValueError"}
+def judgment_image_predict(req):
+    import image_label
+    check_task({"input": "image", "output": "label"}, "image-label")
+    check_bound_task(req.get("model_dir"), runtime="image-label", input_kind="image")
+    res = image_label.image_label_predict(req)
+    labels = image_label._load(req.get("model_dir"))[0]
+    if res["label"] not in labels:
+        raise ValueError("予測したラベルが学習時のラベル集合にありません")
+    return res
+
+
+# {"責務":{"judgment_image_evaluate":"画像とラベルの組で判断の正解率を返す。Task と Runtime の矛盾を先に拒否する（op: judgment_image_evaluate）"},
+#  "処理":["image-label の Capability と画像の判断 Task を照らす","成果物の結びつきを確かめる","画像分類の評価を行う"],
+#  "引数":{"req":"model_dir と dataset（image_label_evaluate と同じ）"},
+#  "戻り値":{"accuracy":"正解率","rows":"評価した行数"},
+#  "エラー":"Task の矛盾・データや成果物の誤りは ValueError"}
+def judgment_image_evaluate(req):
+    import image_label
+    check_task({"input": "image", "output": "label"}, "image-label")
+    check_bound_task(req.get("model_dir"), runtime="image-label", input_kind="image")
+    return image_label.image_label_evaluate(req)
+
