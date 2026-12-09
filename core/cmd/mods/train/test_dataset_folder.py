@@ -43,6 +43,20 @@ class DatasetFolderTest(unittest.TestCase):
             res = trainer.evaluate({"model_dir": out, "dataset": data, "device": "cpu"})
             self.assertTrue(res["loss"] > 0)
 
+    def test_training_log_lists_the_folder_files(self):
+        # 学習の記録に、フォルダの .txt の一覧と大きさが残る（どの文書から学習したかを確かめられる）
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            data = os.path.join(tmp, "corpus")
+            os.makedirs(os.path.join(data, "sub"))
+            Path(data, "b.txt").write_text("bbbb " * 20, encoding="utf-8")
+            Path(data, "sub", "a.txt").write_text("aaaa " * 20, encoding="utf-8")
+            out = os.path.join(tmp, "model")
+            trainer.train(dict(BASE, dataset=data, out_dir=out))
+            log = json.loads(Path(out, "train_log.json").read_text(encoding="utf-8"))
+            self.assertEqual([f["path"] for f in log["dataset_files"]], ["b.txt", "sub/a.txt"])
+            self.assertEqual(log["dataset_files"][0]["bytes"], len("bbbb " * 20))
+
     def test_empty_or_no_txt_folder_is_refused(self):
         # .txt の無いフォルダは、入力の誤りとして拒否する
         with tempfile.TemporaryDirectory() as tmp:

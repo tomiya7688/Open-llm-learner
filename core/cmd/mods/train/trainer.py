@@ -242,6 +242,23 @@ def pick_device(name):
 
 # {"責務":{"load_tokens":"テキストのファイルを読み、バイト列を語彙の番号の列にする"},
 #  "引数":{"path":"UTF-8 のテキストファイル"},"戻り値":{"tokens":"語彙の番号（long）の1次元テンソル"}}
+def dataset_listing(path):
+    # {"責務":{"dataset_listing":"フォルダのデータに使った .txt の一覧（相対パスと大きさ）を返す。ファイルの指定なら空の一覧"},
+    #  "処理":["フォルダなら read_dataset_bytes と同じ規則で .txt を集める","相対パスと大きさを昇順に並べる"],
+    #  "引数":{"path":"データのファイルまたはフォルダ"},"戻り値":{"files":"[{path, bytes}] の並び（ファイル指定なら空）"},
+    #  "副作用":{"ファイル":"読むだけ"}}
+    if not os.path.isdir(path):
+        return []
+    files = []
+    for root, _dirs, names in os.walk(path):
+        for name in names:
+            if name.endswith(".txt"):
+                full = os.path.join(root, name)
+                rel = os.path.relpath(full, path).replace(os.sep, "/")
+                files.append({"path": rel, "bytes": os.path.getsize(full)})
+    return sorted(files, key=lambda f: f["path"])
+
+
 def read_dataset_bytes(path):
     # {"責務":{"read_dataset_bytes":"学習・評価のデータを、一つのファイルかフォルダ（中の .txt を相対パスの順に連結）から読む"},
     #  "処理":["フォルダなら中の .txt を再帰的に集め、相対パスの昇順に並べる","各ファイルの内容を、区切りの改行を挟んで連結する","ファイルなら中身をそのまま読む"],
@@ -974,6 +991,7 @@ def train(req):
         json.dump(meta, f, ensure_ascii=False, indent=2)
     seconds = round(time.monotonic() - started, 3)
     log = {"curve": curve, "valid_loss": valid_loss, "torch": torch.__version__, "dataset_contract": contract,
+           "dataset_files": dataset_listing(req.get("dataset", "")),
            "device": str(device), "seconds": seconds, "trainable_parameters": trainable,
            "steps_per_second": round(cfg["steps"] / seconds, 3) if seconds > 0 else None,
            "train_bytes": len(raw_train), "valid_bytes": len(raw_valid), "train_tokens": len(train_tokens),
