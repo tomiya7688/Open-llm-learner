@@ -1463,6 +1463,7 @@ OPS = {
     "image_label_train": image_label_op(image_label.image_label_train),
     "image_label_predict": image_label_op(image_label.image_label_predict),
     "image_label_evaluate": image_label_op(image_label.image_label_evaluate),
+    "image_label_report": image_label_op(image_label.image_label_report),
     "runtime_image_label_predict": runtime_image_label_predict,
     "runtime_judgment_predict": runtime_judgment_predict,
     "runtime_caption": runtime_caption,

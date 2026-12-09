@@ -136,3 +136,19 @@ def image_label_evaluate(req):
     labels, weight, bias, channels = _load(req.get("model_dir"))
     correct = sum(1 for r in rows if _predict(labels, weight, bias, channels, r["pixels"])["label"] == r["label"])
     return {"accuracy": correct / len(rows), "rows": len(rows)}
+
+
+# {"責務":{"image_label_report":"画像とラベルの組で、判断の詳細（正解率・ラベル別の指標・混同行列）を返す（op: image_label_report）"},
+#  "処理":["成果物を読み、各画像を予測する","judgment.report_from で指標を組む"],
+#  "引数":{"req":"model_dir と dataset（{pixels, label} の JSON 配列）"},
+#  "戻り値":{"accuracy":"正解率","rows":"行数","labels":"ラベルごとの指標","confusion":"混同行列"},
+#  "エラー":"成果物・データの誤りは ValueError"}
+def image_label_report(req):
+    import judgment
+    with open(req.get("dataset"), encoding="utf-8") as f:
+        rows = json.load(f)
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("dataset は {pixels, label} の配列にしてください")
+    labels, weight, bias, channels = _load(req.get("model_dir"))
+    pairs = [(r["label"], _predict(labels, weight, bias, channels, r["pixels"])["label"]) for r in rows]
+    return judgment.report_from(pairs)

@@ -50,6 +50,7 @@ func main() {
 		"image_label_train":           handler("image_label_train"),
 		"image_label_predict":         handler("image_label_predict"),
 		"image_label_evaluate":        handler("image_label_evaluate"),
+		"image_label_report":          handler("image_label_report"),
 		"runtime_image_label_predict": handler("runtime_image_label_predict"),
 		"runtime_judgment_predict":    handler("runtime_judgment_predict"),
 		"runtime_caption":             handler("runtime_caption"),

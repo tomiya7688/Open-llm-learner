@@ -95,5 +95,26 @@ class ImageLabelRuntimeTest(unittest.TestCase):
                 trainer.runtime_image_label_predict({"model_dir": str(out), "pixels": gray(20)})
 
 
+class ImageLabelReportTest(unittest.TestCase):
+    # {"責務":{"ImageLabelReportTest":"画像分類の詳細（混同行列と指標）が正解率と整合することを確かめる"},
+    #  "処理":["学習して詳細を読む","混同行列の合計と正解率を確かめる"],"引数":[],"戻り値":[],"副作用":{"ファイル":"一時フォルダ"}}
+
+    def test_report_is_consistent_with_accuracy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = root / "img.json"
+            rows = [{"pixels": gray(20), "label": "dark"}, {"pixels": gray(240), "label": "light"},
+                    {"pixels": gray(25), "label": "dark"}, {"pixels": gray(235), "label": "light"}]
+            data.write_text(json.dumps(rows), encoding="utf-8")
+            out = root / "m"
+            image_label.image_label_train({"dataset": str(data), "out_dir": str(out), "steps": 200})
+            rep = image_label.image_label_report({"model_dir": str(out), "dataset": str(data)})
+            total = sum(sum(row.values()) for row in rep["confusion"].values())
+            self.assertEqual(total, 4)
+            correct = sum(rep["confusion"][t].get(t, 0) for t in rep["confusion"])
+            self.assertAlmostEqual(rep["accuracy"], correct / 4)
+            self.assertEqual(set(rep["labels"]), {"dark", "light"})
+
+
 if __name__ == "__main__":
     unittest.main()

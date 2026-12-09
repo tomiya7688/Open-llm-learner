@@ -72,3 +72,62 @@ func TestJudgmentAndTableFlowOverGo(t *testing.T) {
 		t.Fatalf("評価の表の最良が違う: %s (%v)", raw, err)
 	}
 }
+
+// {"責務":{"TestImageLabelAndPipelineOverGo":"Go の入口から、画像分類の学習と予測・詳細と、手順の実行器（n-gram の学習を評価へ連結）が通ることを確かめる"},
+//
+//	"処理":["画像分類を学習し、予測と詳細を読む","手順の実行器で n-gram の学習と評価の表を連結する"],
+//	"引数":{"t":"Go の試験の管理者"},"戻り値":{},"副作用":{"ファイル":"一時フォルダに成果物を書く"}}
+func TestImageLabelAndPipelineOverGo(t *testing.T) {
+	dir := t.TempDir()
+	gray := func(v int) [][]int {
+		g := make([][]int, 8)
+		for i := range g {
+			g[i] = make([]int, 8)
+			for j := range g[i] {
+				g[i][j] = v
+			}
+		}
+		return g
+	}
+	rows := []map[string]any{{"pixels": gray(20), "label": "dark"}, {"pixels": gray(240), "label": "light"}}
+	data, _ := json.Marshal(rows)
+	dataPath := filepath.Join(dir, "img.json")
+	if err := os.WriteFile(dataPath, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(dir, "imglabel")
+	train, _ := json.Marshal(map[string]any{"dataset": dataPath, "out_dir": out, "steps": 100})
+	if _, err := runTrainer(context.Background(), "image_label_train", train); err != nil {
+		t.Fatalf("画像分類の学習に失敗: %v", err)
+	}
+	pred, _ := json.Marshal(map[string]any{"model_dir": out, "pixels": gray(25)})
+	raw, err := runTrainer(context.Background(), "runtime_image_label_predict", pred)
+	if err != nil {
+		t.Fatalf("照合を通す画像分類の予測に失敗: %v", err)
+	}
+	var p struct {
+		Label string `json:"label"`
+	}
+	if err := json.Unmarshal(raw, &p); err != nil || p.Label != "dark" {
+		t.Fatalf("暗い画像が dark にならない: %s (%v)", raw, err)
+	}
+
+	corpus := filepath.Join(dir, "corpus.txt")
+	if err := os.WriteFile(corpus, []byte("the quick brown fox jumps over the lazy dog. "), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	spec, _ := json.Marshal(map[string]any{"spec": map[string]any{"steps": []map[string]any{
+		{"op": "ngram_train", "args": map[string]any{"dataset": corpus, "out_dir": filepath.Join(dir, "ng"), "order": 3}, "save_as": "ng"},
+		{"op": "eval_table", "args": map[string]any{"dataset": corpus, "model_dirs": []string{"${ng.out_dir}"}}},
+	}}})
+	raw, err = runTrainer(context.Background(), "pipeline_run", spec)
+	if err != nil {
+		t.Fatalf("手順の実行に失敗: %v", err)
+	}
+	var run struct {
+		OK bool `json:"ok"`
+	}
+	if err := json.Unmarshal(raw, &run); err != nil || !run.OK {
+		t.Fatalf("手順の結果が成功ではない: %s (%v)", raw, err)
+	}
+}
