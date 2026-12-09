@@ -16,4 +16,3 @@ U263	79	500	入出力の補正層と調整スクリプト: 後処理・整形の
 U264	80	700	エージェントの組み立てと周辺スクリプト: 道具の登録、行動の記録、利用者の設定ファイルからの起動を実装する	docs/design/agent-runner.md
 U265	81	500	Markdown・コードの入力: 拡張子ごとの扱いを決め、構造（見出し・コードブロック）を保った読み込みを実装する	docs/design/dataset-pipeline.md
 U266	82	600	言語ルール・文書ルールの教師データ: 教師データの形式、ルール違反の評価、学習と評価の試験を実装する	docs/design/dataset-contracts.md
-U267	83	300	規模別の学習時間の実測: 規模を段階的に上げ、一ステップの時間と総時間を記録して、設計書に載せる	docs/design/first-language-model-training.md

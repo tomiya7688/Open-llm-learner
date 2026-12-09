@@ -90,6 +90,7 @@ DEFAULTS = {
     "lora_rank": 0,
     "lora_target": "head",
     "lr_schedule": "constant",
+    "precision": "fp32",  # 学習の精度（fp32 または bf16 の自動混合精度。bf16 は CPU・GPU で速い）
     "warmup_steps": 0,
 }
 
@@ -184,6 +185,8 @@ def settings(req):
         if key in req:
             cfg[key] = req[key]
     cfg["recipe_id"] = recipe_id
+    if cfg["precision"] not in ("fp32", "bf16"):
+        raise InputError("precision は fp32 か bf16 にしてください")
     if cfg["lr_schedule"] not in ("constant", "warmup_cosine"):
         fail("lr_schedule は constant（一定）か warmup_cosine（ウォームアップの後にコサイン減衰）で指定してください")
     if not is_int(cfg["warmup_steps"]) or not (0 <= cfg["warmup_steps"] <= cfg["steps"]):
@@ -955,7 +958,9 @@ def train(req):
         x, y = batch(train_tokens, cfg["context"], cfg["batch_size"], gen)
         for group in opt.param_groups:
             group["lr"] = lr_at(cfg, step)
-        logits = model(x.to(device))
+        with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=cfg["precision"] == "bf16"):
+            logits = model(x.to(device))
+        logits = logits.float()  # 損失は fp32 で計算し、bf16 の丸めで損失が狂うのを防ぐ
         loss = F.cross_entropy(logits.reshape(-1, logits.shape[-1]), y.to(device).reshape(-1))
         if not math.isfinite(loss.item()):
             fail(f"損失が有限になりません（step {step}）。lr を下げてください")
