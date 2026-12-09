@@ -3,6 +3,8 @@
 #  "処理":["build: 種類と params を検査して rule.json を書く（学習の手順は無い）","run: rule.json を読み、種類に応じて照合または整形する"],
 #  "補足":"成果物は小さな JSON。神経の重みは使わない。正規表現は時間の上限を持たないため、パターンと入力の長さで抑える。"}
 import json
+
+import artifact_size
 import os
 import re
 import string
@@ -79,8 +81,7 @@ def _load(model_dir):
     path = os.path.join(model_dir, "rule.json")
     if not os.path.isfile(path):
         raise ValueError("rule.json が見つかりません")
-    with open(path, encoding="utf-8") as f:
-        doc = json.load(f)
+    doc = json.loads(artifact_size.read_artifact_text(path))
     if doc.get("format") != FORMAT or doc.get("version") != FORMAT_VERSION:
         raise ValueError("rule.json の形式または版が違います")
     if doc.get("kind") not in KINDS:

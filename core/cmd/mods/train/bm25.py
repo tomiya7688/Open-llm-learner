@@ -3,6 +3,8 @@
 #  "処理":["build: 1 行 1 文書を読み、語ごとの出現数と文書の長さを数える","search: 検索語ごとの idf と文書の tf を合わせて得点を出し、上位を返す"],
 #  "補足":"語は単語文字の連なりで区切り、空白の無い日本語は文字ごとに分ける。形態素解析や同義語は扱わない。"}
 import json
+
+import artifact_size
 import math
 import os
 import re
@@ -86,8 +88,7 @@ def _load(model_dir):
     path = os.path.join(model_dir, "bm25.json")
     if not os.path.isfile(path):
         raise ValueError("bm25.json が見つかりません")
-    with open(path, encoding="utf-8") as f:
-        doc = json.load(f)
+    doc = json.loads(artifact_size.read_artifact_text(path))
     if doc.get("format") != FORMAT or doc.get("version") != FORMAT_VERSION:
         raise ValueError("bm25.json の形式または版が違います")
     return doc

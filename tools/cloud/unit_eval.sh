@@ -67,6 +67,7 @@ run_item "BM25 の試験" python3 core/cmd/mods/train/test_bm25.py
 run_item "エージェントの検索の道具の試験" python3 core/cmd/mods/train/test_agent_rule_tools.py
 run_item "線形の順位付けの試験" python3 core/cmd/mods/train/test_ranker.py
 run_item "生成の停止条件の試験" python3 core/cmd/mods/train/test_stopping.py
+run_item "成果物の大きさの上限の試験" python3 core/cmd/mods/train/test_artifact_size.py
 run_item "op の対応の検査" python3 tools/cloud/check_ops.py
 run_item "N-gram の操作の試験" python3 core/cmd/mods/train/test_ngram_ops.py
 run_item "線形分類の試験" python3 core/cmd/mods/train/test_linear_text.py

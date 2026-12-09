@@ -3,6 +3,8 @@
 #  "処理":["train: 組の特徴（共通の語を番号に写像した二値の特徴）でロジスティック回帰を SGD で学習する","rank: 問いと候補の特徴から得点を出し、高い順に並べる","evaluate: 問いごとに得点の一番の候補が正解かを数える"],
 #  "補足":"重みは固定長の表（4096）で、torch を使わない。特徴は語の一致だけなので、意味の近さは見ない。"}
 import json
+
+import artifact_size
 import math
 import os
 import random
@@ -122,8 +124,7 @@ def _load(model_dir):
     path = os.path.join(model_dir, "ranker.json")
     if not os.path.isfile(path):
         raise ValueError("ranker.json が見つかりません")
-    with open(path, encoding="utf-8") as f:
-        doc = json.load(f)
+    doc = json.loads(artifact_size.read_artifact_text(path))
     if doc.get("format") != FORMAT or doc.get("version") != FORMAT_VERSION:
         raise ValueError("ranker.json の形式または版が違います")
     if doc.get("buckets") != BUCKETS or len(doc.get("weights", [])) != BUCKETS:
