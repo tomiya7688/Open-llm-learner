@@ -28,9 +28,9 @@ class LoraTargetTest(unittest.TestCase):
         self.assertEqual(trainer.apply_lora(m, 2, "head"), 1)
 
     def test_all_wraps_feedforward_and_head(self):
-        # all は、各層の linear1・linear2 と出力層を包む（2 層なら 2 × 2 + 1 = 5）
+        # all は、各層の qkv・proj・linear1・linear2 と出力層を包む（2 層なら 2 × 4 + 1 = 9）
         m = self.make()
-        self.assertEqual(trainer.apply_lora(m, 2, "all"), 5)
+        self.assertEqual(trainer.apply_lora(m, 2, "all"), 9)
         trainable = [n for n, p in m.named_parameters() if p.requires_grad]
         self.assertTrue(all(("lora_" in n) for n in trainable))
 

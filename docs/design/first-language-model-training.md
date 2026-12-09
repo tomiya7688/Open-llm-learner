@@ -12,7 +12,7 @@
 
 - 含む: 文字（バイト）単位の語彙、Transformer（因果マスク付き）、LSTM、GRU（`arch` が gru）、Llama 系（`arch` が llama、RMSNorm・RoPE・SwiGLU の因果的な Transformer。llama.cpp が読む構造と同じ名前）、AdamW による学習、既存の成果物からの微調整、検証データでの評価、生成（温度・乱数の種）。
 - 重みの書き出し（`export`）: float32 の重みを safetensors 形式（ヘッダーの長さ・JSON のヘッダー・生データ）で書く。外部の読み込みは別の単位。
-- 含まない: 旧 Transformer（`arch` が transformer）の注意への LoRA（旧構造は変えない。注意への LoRA は llama の構造で行う）、大規模な事前学習の本格的な規模（GPU が要る。小さな規模で同じ規則を試験する）。Dataset Contract の全体は Dataset MOD の単位。評価の指標のトークン数は、バイトペア符号化の単位で含めた。全結合への LoRA は `lora_target` の all、GGUF は `export_gguf` で含めた。
+- 含まない: 大規模な事前学習の本格的な規模（GPU が要る。小さな規模で同じ規則を試験する）。Dataset Contract の全体は Dataset MOD の単位。評価の指標のトークン数は、バイトペア符号化の単位で含めた。全結合への LoRA は `lora_target` の all、GGUF は `export_gguf` で含めた。
 
 ## 決めたこと
 
@@ -80,7 +80,7 @@
 
 - Go（`core/cmd/mods/train/main_test.go`）: Transformer と LSTM の学習と成果物、生成の続き、長い prompt（300KB）、入力の誤り（INVALID_INPUT・型の誤りを含む）、オブジェクトでない入力の拒否、Python が無い時の PYTHON_UNAVAILABLE、再開が一度の学習と一致すること、構造の違う再開の拒否、lr の違う再開の拒否、新規の学習で古い checkpoint.pt が消えること、safetensors の書き出し（ヘッダーの型・形・データの範囲と、結果の数）、データ契約が成果物に記録されること、型の違う契約の拒否。LoRA で学習する数が全体より少ないこと・補正を足し込んだ成果物が評価できること、同じ seed と温度で生成が一致し seed を変えると違うこと、学習の記録に device と時間が残ること、評価の予測数。成果物の不整合（構造の違う config.json・model.pt の無い成果物）の拒否、境界値（空のデータ・batch_size 0・steps の上限超え・存在しない成果物）の拒否。学習の試験は PyTorch が無い環境では飛ばす（PYTHON_UNAVAILABLE の試験は飛ばさない）。
 - データ契約（`dataset_contract`、任意）: `inputs.text` が `type: string` で、`id` が空でない文字列の契約だけを受け付ける。学習は文章（text）だけを使うため、他の入力は拒否する。受け付けた契約の `id` と入力の名前は、`config.json` の `dataset_contract` と `train_log.json` に記録する。契約が無い学習は、これまでどおり動く。Dataset Contract の全体（Mapping・Preflight・Split）は Dataset MOD の単位であり、ここでは学習の入り口の検査だけを行う。
-- LoRA（`lora_rank` が 1 以上）: 低ランクの補正（A・B の二つの行列）を足し、他の重みは固定して、補正だけを学習する。`lora_rank` は d_model 以下。対象は `lora_target` で選ぶ。`head`（既定）は出力層だけ、`all` は出力層と各層の全結合（linear1・linear2）。`all` は transformer だけで使え、lstm は INVALID_INPUT になる。注意の出力の線形層は対象外（注意の計算が重みを直接読むため）。`all` の評価は、高速経路が補正を通さないため train の状態で行う（ドロップアウトは 0 なので結果は同じ）。LSTM でも出力層に当てる（LSTM の内部の重みは対象外）。LSTM の LoRA は試験（TestLSTMWithLoRA）で確かめる。保存の前に補正を基の重みへ足し込むので、成果物の形と読み込み側は変わらない。`train_log.json` に学習する数（`trainable_parameters`）を残す。`config.json` に `lora_target` を残す。
+- LoRA（`lora_rank` が 1 以上）: 低ランクの補正（A・B の二つの行列）を足し、他の重みは固定して、補正だけを学習する。`lora_rank` は d_model 以下。対象は `lora_target` で選ぶ。`head`（既定）は出力層だけ、`all` は出力層と各層の注意の射影（qkv・proj）と全結合（linear1・linear2）。`all` は transformer と llama で使え、lstm は INVALID_INPUT になる。Transformer の注意は、独立の線形層（qkv・proj）で計算するため、補正が注意に効く。旧 Transformer の成果物（`nn.TransformerEncoder` の名前）は、読み込み時に `remap_legacy_state` で今の名前へ読み替える（出力は同じになることを `test_attn_lora.py` で確かめる）。LSTM でも出力層に当てる（LSTM の内部の重みは対象外）。LSTM の LoRA は試験（TestLSTMWithLoRA）で確かめる。保存の前に補正を基の重みへ足し込むので、成果物の形と読み込み側は変わらない。`train_log.json` に学習する数（`trainable_parameters`）を残す。`config.json` に `lora_target` を残す。
 - 成果物の整合: `evaluate`・`generate`・`export` の前に、`config.json` の形式と構造、`model.pt` の有無と重みの形を確かめる。合わない時は入力の誤り（INVALID_INPUT）として返す。
 - 微調整: `init_model_dir` を渡すと、既存の成果物の重みを出発点にして学習する。構造（arch・次元・層・頭・文脈）が違えば INVALID_INPUT で止める。再開（`resume`）は、途中の状態を優先する。
 - LSTM の再開と微調整（`lstm_resume_test.go`）: LSTM でも、途中から再開した学習が一度の学習と一致すること、構造の違う再開が INVALID_INPUT になること、Transformer の構造で LSTM の成果物を微調整しようとすると INVALID_INPUT になることを確かめる。Transformer と同じ粒度に揃えた。
@@ -119,6 +119,7 @@
 | 一覧（manifest）の書き出し | `TestExportManifestWritesFile`・`test_manifest.py` の 3 件 |
 | GGUF の書き出し | `TestExportGGUFWritesFile`・`TestExportGGUFMissingModelIsInvalid`・`TestExportGGUFRejectsOtherArch`・`test_gguf.py` |
 | Llama 系の構造（学習・生成・全結合と注意への LoRA・頭の次元の拒否） | `TestLlamaTrainsAndGenerates`・`TestLlamaLoRAAllAdaptersOnly`・`TestLlamaRejectsOddHeadDim`・`test_llama.py` |
+| Transformer の注意への LoRA（旧成果物の読替え・出力の一致・補正が注意に効くこと・勾配） | `test_attn_lora.py`（`test_remapped_old_weights_give_the_same_logits` ほか 4 件）・`test_lora_target.py` |
 | 前処理の区切り（GPT-2 形式の既知の例・連結の一致） | `test_pre_split.py` |
 | 書き出しの整合（ヘッダーとの一致・成果物の無い書き出し） | `TestExportHeaderMatchesResult`・`TestExportWithoutWeightsIsInvalid` |
 | 学習の記録（device・時間） | `TestTrainLogRecordsTiming` |

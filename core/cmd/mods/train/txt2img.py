@@ -1,10 +1,216 @@
-# txt2img（LLM による画像生成）の要求の組み立てと検査。LLM が作った指示（prompt）を、画像生成の Runtime へ渡す要求にする。
-# 画像そのものは生成しない（生成は外部の画像生成 Runtime の役目）。Task と Capability の矛盾は judgment.check_task で拒否する。
-# {"責務":{"txt2img":"LLM の指示を、画像生成 Runtime へ渡す要求（JSON）に組み立てて検査する"},
-#  "処理":["指示の長さと空でないことを確かめる","大きさ（64〜1024 の 8 の倍数）と seed を確かめる","text→image の Task が image-gen の Capability に合うか確かめる","要求の辞書を作る"],
-#  "引数":[],"戻り値":[],"副作用":{"ファイル":"なし（要求の辞書を返すだけ）"}}
+# 文字から画像を作る（txt2img）。文字の列の後に区切りを置き、画像を量子化した画素の列を順に予測する（自己回帰）。
+# {"責務":{"module":"文から小さな灰色画像を作る言語モデル。学習・生成・評価と成果物の保存を持つ"},
+#  "処理":["文のバイト・区切り・画素（量子化した濃淡）を一列にし、次の値を予測する Transformer で学習する","生成は、文と区切りの後の画素を一つずつ選ぶ"]}
 import judgment
+import json
+import math
+import os
+import random
 
+import torch
+import torch.nn.functional as F
+
+FORMAT = "open-llm-learner.txt2img"  # 成果物の形式名（config.json の format）
+FORMAT_VERSION = "1"
+SEP = 256  # 文と画像の区切り
+LEVELS = 8  # 画素の段階数（0〜255 を 8 段階に量子化する）
+PIX0 = 257  # 画素の最初の番号（PIX0 + 段階）
+VOCAB = PIX0 + LEVELS
+MAX_TEXT = 64  # 文のバイト数の上限
+MAX_PIXELS = 64  # 画素の数（縦 × 横）の上限
+
+
+def _quantize(v):
+    # {"責務":{"_quantize":"0〜255 の濃淡を段階（0〜LEVELS-1）に写す"},"引数":{"v":"濃淡（0〜255 の整数）"},"戻り値":"段階（int）"}
+    return min(LEVELS - 1, v * LEVELS // 256)
+
+
+def _dequantize(q):
+    # {"責務":{"_dequantize":"段階を、その段階の中央の濃淡（0〜255）に戻す"},"引数":{"q":"段階"},"戻り値":"濃淡（int）"}
+    return int((q + 0.5) * 256 / LEVELS)
+
+
+def _check_pixels(pixels):
+    # {"責務":{"_check_pixels":"画素の形（縦 × 横の 2 次元の整数配列）を確かめ、縦と横を返す"},"引数":{"pixels":"画素の 2 次元配列"},
+    #  "戻り値":{"h":"縦","w":"横"},"エラー":"形や値が違えば ValueError"}
+    if not isinstance(pixels, list) or not pixels or not all(isinstance(r, list) for r in pixels):
+        raise ValueError("pixels は空でない 2 次元配列にしてください")
+    h, w = len(pixels), len(pixels[0])
+    if w == 0 or any(len(r) != w for r in pixels):
+        raise ValueError("pixels の行の長さが揃っていません")
+    if h * w > MAX_PIXELS:
+        raise ValueError(f"画素は {MAX_PIXELS} 個までです")
+    for r in pixels:
+        for v in r:
+            if not isinstance(v, int) or isinstance(v, bool) or not (0 <= v <= 255):
+                raise ValueError("画素は 0〜255 の整数にしてください")
+    return h, w
+
+
+def _rows(path):
+    # {"責務":{"_rows":"JSON の配列（{text, pixels} の並び）を読み、検査して返す"},"引数":{"path":"データのパス"},
+    #  "戻り値":"検査済みの行の配列（空なら ValueError）","エラー":"形式が違えば ValueError"}
+    if not isinstance(path, str) or not os.path.isfile(path):
+        raise ValueError("dataset は存在するファイルのパスにしてください")
+    with open(path, encoding="utf-8") as f:
+        rows = json.load(f)
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("dataset は {text, pixels} の配列にしてください")
+    shape = None
+    for r in rows:
+        if not isinstance(r, dict) or not isinstance(r.get("text"), str) or not r["text"]:
+            raise ValueError("各行には空でない text が必要です")
+        if len(r["text"].encode("utf-8")) > MAX_TEXT:
+            raise ValueError(f"text は {MAX_TEXT} バイトまでです")
+        h, w = _check_pixels(r.get("pixels"))
+        if shape is None:
+            shape = (h, w)
+        elif shape != (h, w):
+            raise ValueError("画像の大きさ（縦 × 横）は、すべての行で同じにしてください")
+    return rows, shape
+
+
+def _sequence(text, pixels):
+    # {"責務":{"_sequence":"文のバイト・区切り・量子化した画素を一列にする"},"引数":{"text":"文","pixels":"画素の 2 次元配列"},
+    #  "戻り値":{"ids":"番号の列","start":"画素の最初の位置"}}
+    ids = list(text.encode("utf-8")) + [SEP]
+    start = len(ids)
+    for r in pixels:
+        for v in r:
+            ids.append(PIX0 + _quantize(v))
+    return ids, start
+
+
+def _model(d_model, n_layer, n_head, context):
+    # {"責務":{"_model":"設定から言語モデル（Transformer）を作る"},"引数":{"d_model":"次元","n_layer":"層数","n_head":"頭数","context":"文脈の長さ"},
+    #  "戻り値":"モデル"}
+    import trainer
+    return trainer.TransformerLM(d_model, n_layer, n_head, context, VOCAB)
+
+
+def txt2img_train(req):
+    # {"責務":{"txt2img_train":"{text, pixels} の行で、文から画像を作る言語モデルを学習し、成果物を保存する（op: txt2img_train）"},
+    #  "処理":["行を検査し、各行を一列にする","行を順に、画素の位置だけを損失の対象にして学習する","config.json と model.pt を保存する"],
+    #  "引数":{"req":"dataset（{text, pixels} の配列の JSON）・out_dir・d_model（8〜64）・n_layer（1〜4）・n_head（d_model で割り切れる）・steps（1〜2000）・lr（正の有限数）・seed"},
+    #  "戻り値":{"out_dir":"成果物のフォルダ","final_loss":"最後の損失（画素の予測の平均）","size":"画像の（縦, 横）"},
+    #  "副作用":{"ファイル":"out_dir に config.json と model.pt を書く"},"エラー":"入力の誤りは ValueError"}
+    rows, (h, w) = _rows(req.get("dataset"))
+    out_dir = req.get("out_dir")
+    if not isinstance(out_dir, str) or not out_dir:
+        raise ValueError("out_dir を指定してください")
+    d_model = int(req.get("d_model", 32))
+    n_layer = int(req.get("n_layer", 2))
+    n_head = int(req.get("n_head", 2))
+    steps = int(req.get("steps", 200))
+    lr = float(req.get("lr", 3e-3))
+    if not (8 <= d_model <= 64) or d_model % n_head != 0 or not (1 <= n_layer <= 4) or not (1 <= n_head <= 8):
+        raise ValueError("d_model は 8〜64（n_head で割り切れる）、n_layer は 1〜4、n_head は 1〜8 にしてください")
+    if not (1 <= steps <= 2000) or not (lr > 0 and math.isfinite(lr)):
+        raise ValueError("steps は 1〜2000、lr は正の有限な数にしてください")
+    seqs = [_sequence(r["text"], r["pixels"]) for r in rows]
+    context = max(len(ids) for ids, _ in seqs) - 1
+    torch.manual_seed(int(req.get("seed", 0)))
+    model = _model(d_model, n_layer, n_head, context)
+    opt = torch.optim.AdamW(model.parameters(), lr=lr)
+    rng = random.Random(int(req.get("seed", 0)))
+    final = float("nan")
+    model.train()
+    for step in range(steps):
+        ids, start = seqs[rng.randrange(len(seqs))]
+        x = torch.tensor([ids[:-1]], dtype=torch.long)
+        y = torch.tensor([ids[1:]], dtype=torch.long)
+        logits = model(x)[0, start - 1:]
+        loss = F.cross_entropy(logits, y[0, start - 1:])
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+        final = float(loss.item())
+    os.makedirs(out_dir, exist_ok=True)
+    cfg = {"format": FORMAT, "format_version": FORMAT_VERSION, "d_model": d_model, "n_layer": n_layer,
+           "n_head": n_head, "context": context, "levels": LEVELS, "height": h, "width": w, "vocab": VOCAB}
+    with open(os.path.join(out_dir, "config.json"), "w", encoding="utf-8") as f:
+        json.dump(cfg, f, ensure_ascii=False)
+    torch.save(model.state_dict(), os.path.join(out_dir, "model.pt"))
+    return {"out_dir": out_dir, "final_loss": final, "size": [h, w]}
+
+
+def _load(model_dir):
+    # {"責務":{"_load":"成果物を読み、設定とモデルを返す"},"引数":{"model_dir":"成果物のフォルダ"},
+    #  "戻り値":{"model":"モデル","cfg":"設定"},"エラー":"形式・構造が違えば ValueError"}
+    import trainer
+    cfg_path = os.path.join(model_dir, "config.json")
+    weights = os.path.join(model_dir, "model.pt")
+    if not os.path.isfile(cfg_path) or not os.path.isfile(weights):
+        raise ValueError("成果物のフォルダに config.json と model.pt がありません")
+    with open(cfg_path, encoding="utf-8") as f:
+        cfg = json.load(f)
+    if cfg.get("format") != FORMAT or cfg.get("format_version") != FORMAT_VERSION:
+        raise ValueError("config.json の形式が、txt2img の成果物と違います")
+    model = _model(cfg["d_model"], cfg["n_layer"], cfg["n_head"], cfg["context"])
+    try:
+        model.load_state_dict(trainer.remap_legacy_state(torch.load(weights, map_location="cpu", weights_only=True)))
+    except RuntimeError as exc:
+        raise ValueError("model.pt の重みと config.json の構造が合いません") from exc
+    return model.eval(), cfg
+
+
+def txt2img_generate(req):
+    # {"責務":{"txt2img_generate":"文から画像を作る。文と区切りの後の画素を、確率に比例して一つずつ選ぶ（op: txt2img_generate）"},
+    #  "処理":["文を一列にし、区切りまでを文脈にする","画素の位置ごとに、画素の番号だけから次を選ぶ（temperature 0 なら最大）","段階を濃淡に戻して縦 × 横の配列にする"],
+    #  "引数":{"req":"model_dir・prompt（文字列）・temperature（0 以上、既定 1.0）・seed（整数、既定 0）"},
+    #  "戻り値":{"pixels":"縦 × 横の濃淡（0〜255）の配列","height":"縦","width":"横"},"副作用":{"ファイル":"成果物を読む"},
+    #  "エラー":"入力や成果物の誤りは ValueError"}
+    model, cfg = _load(req.get("model_dir"))
+    prompt = req.get("prompt")
+    if not isinstance(prompt, str) or not prompt or len(prompt.encode("utf-8")) > MAX_TEXT:
+        raise ValueError(f"prompt は 1〜{MAX_TEXT} バイトの文字列にしてください")
+    temperature = float(req.get("temperature", 1.0))
+    if not (temperature >= 0 and math.isfinite(temperature)):
+        raise ValueError("temperature は 0 以上の有限な数にしてください")
+    gen = torch.Generator().manual_seed(int(req.get("seed", 0)))
+    ids = list(prompt.encode("utf-8")) + [SEP]
+    ctx = cfg["context"]
+    h, w = cfg["height"], cfg["width"]
+    levels = []
+    with torch.no_grad():
+        for _ in range(h * w):
+            x = torch.tensor([ids[-ctx:]], dtype=torch.long)
+            logits = model(x)[0, -1, PIX0:PIX0 + LEVELS]
+            if temperature == 0:
+                q = int(torch.argmax(logits).item())
+            else:
+                probs = F.softmax(logits / temperature, dim=-1)
+                q = int(torch.multinomial(probs, 1, generator=gen).item())
+            levels.append(q)
+            ids.append(PIX0 + q)
+    grid = [[_dequantize(levels[r * w + c]) for c in range(w)] for r in range(h)]
+    return {"pixels": grid, "height": h, "width": w}
+
+
+def txt2img_evaluate(req):
+    # {"責務":{"txt2img_evaluate":"データの画素の予測について、平均の負の対数尤度と困惑度を返す（op: txt2img_evaluate）"},
+    #  "処理":["行を一列にし、画素の位置だけを評価する","画素の数で割った平均の負の対数尤度を求め、その指数を困惑度にする"],
+    #  "引数":{"req":"model_dir と dataset（txt2img_train と同じ形式）"},
+    #  "戻り値":{"nll_per_pixel":"画素あたりの平均の負の対数尤度","perplexity":"困惑度","pixels":"評価した画素の数","rows":"行数"},
+    #  "エラー":"入力や成果物の誤りは ValueError"}
+    model, cfg = _load(req.get("model_dir"))
+    rows, (h, w) = _rows(req.get("dataset"))
+    if (h, w) != (cfg["height"], cfg["width"]):
+        raise ValueError("データの画像の大きさが、成果物と違います")
+    total, count = 0.0, 0
+    with torch.no_grad():
+        for r in rows:
+            ids, start = _sequence(r["text"], r["pixels"])
+            x = torch.tensor([ids[:-1]], dtype=torch.long)
+            y = torch.tensor([ids[1:]], dtype=torch.long)
+            logits = model(x)[0, start - 1:]
+            total += float(F.cross_entropy(logits, y[0, start - 1:], reduction="sum"))
+            count += len(ids) - start
+    nll = total / count
+    return {"nll_per_pixel": nll, "perplexity": math.exp(nll), "pixels": count, "rows": len(rows)}
+
+
+# ---- 画像生成 Runtime への要求（段階 4）----
 MAX_PROMPT = 1000
 SIZE_MIN, SIZE_MAX = 64, 1024
 

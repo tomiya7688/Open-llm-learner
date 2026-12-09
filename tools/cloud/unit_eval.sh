@@ -59,6 +59,7 @@ run_item "保存の失敗の試験" python3 core/cmd/mods/train/test_checkpoint_
 run_item "評価の数えの試験" python3 core/cmd/mods/train/test_eval_count.py
 run_item "バイトペア符号化の試験" python3 core/cmd/mods/train/test_bpe.py
 run_item "LoRA の対象の試験" python3 core/cmd/mods/train/test_lora_target.py
+run_item "注意の射影への LoRA の試験" python3 core/cmd/mods/train/test_attn_lora.py
 run_item "GRU の試験" python3 core/cmd/mods/train/test_gru.py
 run_item "N-gram の試験" python3 core/cmd/mods/train/test_ngram.py
 run_item "N-gram の操作の試験" python3 core/cmd/mods/train/test_ngram_ops.py

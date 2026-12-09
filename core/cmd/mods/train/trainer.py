@@ -9,8 +9,10 @@ import codecs
 import math
 import os
 import random
+import re
 
 import crf
+import txt2img
 import hybrid
 import linear_text
 import judgment
@@ -378,34 +380,81 @@ def split(tokens, valid_fraction, context):
 
 # {"責務":{"TransformerLM":"decoder-only の Transformer の言語モデル（因果マスク付き）"},
 #  "フィールド":{"tok":"語彙の埋め込み","pos":"位置の埋め込み","blocks":"Transformer の層","head":"次の語彙の予測"}}
+# {"責務":{"AttnBlock":"前層正規化の Transformer の一層（因果的な自己注意と、ゲルの全結合）を作る。注意の射影を独立の線形層にし、LoRA を当てられるようにする"},
+#  "引数":{"d":"埋め込みの次元","heads":"注意の頭の数（d で割り切れること）"},
+#  "フィールド":{"ln1":"注意の前の正規化","qkv":"問い・鍵・値を一度に作る線形層","proj":"注意の出力の線形層","ln2":"全結合の前の正規化","linear1":"d から 4d への全結合","linear2":"4d から d への全結合"},
+#  "補足":["旧構造（nn.TransformerEncoderLayer）と同じ計算。旧の成果物は remap_legacy_state で読み替える"]}
+class AttnBlock(nn.Module):
+    # {"責務":{"__init__":"層の部品を作る"},"引数":{"d":"埋め込みの次元","heads":"注意の頭の数"}}
+    def __init__(self, d, heads):
+        super().__init__()
+        self.heads = heads
+        self.ln1 = nn.LayerNorm(d)
+        self.qkv = nn.Linear(d, 3 * d)
+        self.proj = nn.Linear(d, d)
+        self.ln2 = nn.LayerNorm(d)
+        self.linear1 = nn.Linear(d, 4 * d)
+        self.linear2 = nn.Linear(4 * d, d)
+
+    # {"責務":{"forward":"因果的な自己注意と全結合を通し、同じ形の出力を返す"},"引数":{"x":"（batch, T, d）"},"戻り値":{"y":"（batch, T, d）"}}
+    def forward(self, x):
+        b, t, d = x.shape
+        q, k, v = self.qkv(self.ln1(x)).split(d, dim=-1)
+        hd = d // self.heads
+
+        def heads_first(z):
+            # 頭ごとに分けた（batch, 頭, T, hd）の形にする
+            return z.view(b, t, self.heads, hd).transpose(1, 2)
+
+        a = F.scaled_dot_product_attention(heads_first(q), heads_first(k), heads_first(v), is_causal=True)
+        x = x + self.proj(a.transpose(1, 2).reshape(b, t, d))
+        return x + self.linear2(F.gelu(self.linear1(self.ln2(x))))
+
+
 class TransformerLM(nn.Module):
     # {"責務":{"__init__":"層を作る"},"引数":{"d":"埋め込みの次元","layers":"層の数","heads":"注意の頭の数","ctx":"最大の文脈長"}}
     def __init__(self, d, layers, heads, ctx, vocab=VOCAB):
         super().__init__()
         self.tok = nn.Embedding(vocab, d)
         self.pos = nn.Embedding(ctx, d)
-        layer = nn.TransformerEncoderLayer(
-            d, heads, dim_feedforward=4 * d, dropout=0.0,
-            activation="gelu", batch_first=True, norm_first=True,
-        )
-        self.blocks = nn.TransformerEncoder(layer, layers, enable_nested_tensor=False)
+        self.blocks = nn.ModuleList([AttnBlock(d, heads) for _ in range(layers)])
         self.norm = nn.LayerNorm(d)
         self.head = nn.Linear(d, vocab)
-        self.register_buffer("mask", nn.Transformer.generate_square_subsequent_mask(ctx), persistent=False)
 
-    # {"責務":{"forward":"語彙の列から、各位置の次の語彙の予測（ロジット）を出す"},"引数":{"x":"語彙の番号（batch, T）"},"戻り値":{"logits":"（batch, T, VOCAB）"}}
-    # {"責務":{"lora_linears":"LoRA の対象（全結合）を、親の層と属性の組で挙げる"},"戻り値":{"items":"（親, 属性名）の列"},"補足":["注意の出力の線形層は対象外（注意の計算が重みを直接読むため）"]}
+    # {"責務":{"lora_linears":"LoRA の対象（全結合）を、親の層と属性の組で挙げる"},"戻り値":{"items":"（親, 属性名）の列"},"補足":["注意の射影（qkv・proj）と全結合（linear1・linear2）を挙げる"]}
     def lora_linears(self):
         items = []
-        for layer in self.blocks.layers:
-            items += [(layer, "linear1"), (layer, "linear2")]
+        for blk in self.blocks:
+            items += [(blk, "qkv"), (blk, "proj"), (blk, "linear1"), (blk, "linear2")]
         return items
 
+    # {"責務":{"forward":"語彙の列から、各位置の次の語彙の予測（ロジット）を出す"},"引数":{"x":"語彙の番号（batch, T）"},"戻り値":{"logits":"（batch, T, VOCAB）"}}
     def forward(self, x):
         t = x.size(1)
         h = self.tok(x) + self.pos(torch.arange(t, device=x.device))
-        h = self.blocks(h, mask=self.mask[:t, :t], is_causal=True)
+        for blk in self.blocks:
+            h = blk(h)
         return self.head(self.norm(h))
+
+
+# {"責務":{"remap_legacy_state":"旧構造（nn.TransformerEncoder）の重みの名前を、今の構造の名前に読み替える。旧の成果物を読めるようにするため"},
+#  "処理":["旧の名前（blocks.layers.N.self_attn.in_proj_* など）を、今の名前（blocks.N.qkv など）へ写す","旧の名前が無い重みは、そのまま残す"],
+#  "引数":{"state":"読み込んだ state_dict"},"戻り値":{"state":"今の構造の名前の state_dict（旧の名前が無ければ同じ物）"}}
+def remap_legacy_state(state):
+    if not any(".self_attn." in k or k.startswith("blocks.layers.") for k in state):
+        return state
+    names = {"self_attn.in_proj_weight": "qkv.weight", "self_attn.in_proj_bias": "qkv.bias",
+             "self_attn.out_proj.weight": "proj.weight", "self_attn.out_proj.bias": "proj.bias",
+             "norm1.weight": "ln1.weight", "norm1.bias": "ln1.bias",
+             "norm2.weight": "ln2.weight", "norm2.bias": "ln2.bias"}
+    out = {}
+    for key, value in state.items():
+        m = re.match(r"blocks\.layers\.(\d+)\.(.*)$", key)
+        if m:
+            out[f"blocks.{m.group(1)}." + names.get(m.group(2), m.group(2))] = value
+        else:
+            out[key] = value
+    return out
 
 
 # {"責務":{"RMSNorm":"二乗平均の平方根で割る正規化（Llama 系の層の正規化。平均を引かず、重みだけを持つ）"},
@@ -703,10 +752,10 @@ class LoRALinear(nn.Module):
         return self.base(x) + F.linear(F.linear(x, self.lora_a), self.lora_b)
 
 
-# {"責務":{"apply_lora":"LoRA を当てる。対象は出力層（head）だけ、または各層の全結合（linear1・linear2）と出力層にする"},
+# {"責務":{"apply_lora":"LoRA を当てる。対象は出力層（head）だけ、または各層の注意の射影・全結合と出力層にする"},
 #  "引数":{"model":"モデル","rank":"低ランクの大きさ","target":"head か all"},"戻り値":{"count":"包んだ層の数"},
 #  "エラー":{"InputError":"出力層が線形層でない時"},
-#  "補足":["注意の出力の線形層は包まない。注意の計算が重みを直接読み、補正を通さないため","全結合の層を包むと、PyTorch の高速経路（評価時）は補正を通らないため、評価は train モードで行う（ドロップアウトは 0 なので結果は同じ）"]}
+#  "補足":["all は注意の射影（qkv・proj）と全結合（linear1・linear2）と出力層を包む。注意は独立の線形層で計算するため、補正が通る","評価は set_eval_mode の規則（補正があれば train の状態）で行う。ドロップアウトは 0 なので結果は同じ"]}
 def apply_lora(model, rank, target="head"):
     for p in model.parameters():
         p.requires_grad = False
@@ -745,7 +794,7 @@ def load_initial_weights(model, model_dir, cfg, device):
         old = json.load(f)
     if any(old.get(k) != cfg[k] for k in ("arch", "d_model", "n_layer", "n_head", "context")):
         fail("既存のモデルと構造（arch・次元・層・頭・文脈）が違うため、微調整の出発点にできません")
-    state = torch.load(os.path.join(model_dir, "model.pt"), map_location=device, weights_only=True)
+    state = remap_legacy_state(torch.load(os.path.join(model_dir, "model.pt"), map_location=device, weights_only=True))
     model.load_state_dict(state)
 
 
@@ -800,7 +849,7 @@ def train(req):
             fail("チェックポイントの構造（arch・次元・層・頭・文脈・データの大きさ）が、今の設定と違います")
         if ckpt["step"] > cfg["steps"]:
             fail(f"steps は、チェックポイントの step（{ckpt['step']}）以上にしてください")
-        model.load_state_dict(ckpt["model"])
+        model.load_state_dict(remap_legacy_state(ckpt["model"]))
         opt.load_state_dict(ckpt["optim"])
         gen.set_state(ckpt["gen_state"])
         torch.set_rng_state(ckpt["cpu_rng"])
@@ -877,7 +926,7 @@ def load_model(model_dir, device):
         if key not in cfg:
             fail(f"config.json に {key} がありません")
     model = make_model(cfg)
-    state = torch.load(weights_path, map_location=device, weights_only=True)
+    state = remap_legacy_state(torch.load(weights_path, map_location=device, weights_only=True))
     try:
         model.load_state_dict(state)
     except RuntimeError:
@@ -896,10 +945,10 @@ def generate(req):
 
 # {"責務":{"_generate_core":"generate と stream の共通の準備。入力を検査し、モデルを読み、履歴を作って生成を行う"},
 #  "処理":["入力（model_dir・prompt・max_new_tokens・temperature・seed・device）を検査する","モデルを読み、プロンプトを BPE で符号化する","_sample_ids で続きを生成し、履歴に足す"],
-#  "引数":{"req":"generate と同じ入力"},
+#  "引数":{"req":"generate と同じ入力","on_token":"トークンを一つ選ぶたびに（ids, prompt_len, merges）を受け取る関数（省略可）"},
 #  "戻り値":"(ids, merges, prompt_len, max_new)。ids は生成後の全履歴",
 #  "エラー":"入力の誤りは INVALID_INPUT"}
-def _generate_core(req):
+def _generate_core(req, on_token=None):
     model_dir, prompt = need_str(req, "model_dir"), need_str(req, "prompt")
     max_new = req.get("max_new_tokens", 100)
     if not is_int(max_new) or not (1 <= max_new <= 4096):
@@ -924,6 +973,8 @@ def _generate_core(req):
     ids, prompt_len = prompt_ids.tolist(), len(prompt_ids)
     for nxt in _sample_ids(model, ids, ctx, max_new, temperature, gen, device):
         ids.append(nxt)
+        if on_token is not None:
+            on_token(ids, prompt_len, merges)
     return ids, merges, prompt_len, max_new
 
 
@@ -1220,19 +1271,26 @@ def runtime_generate(req):
 #  "エラー":"照合の失敗・入力の誤りは INVALID_INPUT。計算量は生成したトークン数の二乗に比例する（トークンごとに続き全体を復号するため）"}
 def runtime_generate_stream(req):
     verify_manifest(need_str(req, "model_dir"))
-    ids, merges, prompt_len, max_new = _generate_core(req)
-    cont = ids[prompt_len:]
     dec = codecs.getincrementaldecoder("utf-8")(errors="replace")
-    chunks, prev = [], b""
-    for k in range(1, len(cont) + 1):
-        cur = decode_bpe(cont[:k], merges)
-        text = dec.decode(cur[len(prev):])
-        prev = cur
+    chunks, prev = [], [b""]
+
+    def on_token(ids, prompt_len, merges):
+        # 選んだ一つごとに、増えた文字列を EVENT として送る（Core へ逐次届く）
+        cont = ids[prompt_len:]
+        cur = decode_bpe(cont, merges)
+        text = dec.decode(cur[len(prev[0]):])
+        prev[0] = cur
         if text:
-            chunks.append({"index": k, "text": text})
+            chunk = {"index": len(cont), "text": text}
+            chunks.append(chunk)
+            emit("token", chunk)
+
+    ids, merges, prompt_len, max_new = _generate_core(req, on_token=on_token)
     tail = dec.decode(b"", final=True)
     if tail:
-        chunks.append({"index": len(cont), "text": tail})
+        chunk = {"index": len(ids) - prompt_len, "text": tail}
+        chunks.append(chunk)
+        emit("token", chunk)
     return {"chunks": chunks, "text": "".join(c["text"] for c in chunks), "new_tokens": max_new}
 
 
@@ -1544,6 +1602,9 @@ OPS = {
     "ngram_train": ngram.ngram_train,
     "ngram_generate": ngram.ngram_generate,
     "ngram_evaluate": ngram.ngram_evaluate,
+    "txt2img_train": txt2img.txt2img_train,
+    "txt2img_generate": txt2img.txt2img_generate,
+    "txt2img_evaluate": txt2img.txt2img_evaluate,
     "ngram_report": ngram.ngram_report,
     "linear_train": linear_text.linear_train,
     "linear_predict": linear_text.linear_predict,

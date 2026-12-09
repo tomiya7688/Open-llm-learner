@@ -95,6 +95,22 @@ class RuntimeNativeTest(unittest.TestCase):
         self.assertEqual(indexes, sorted(indexes))
         self.assertTrue(all(c["text"] for c in res["chunks"]))
 
+    def test_stream_emits_each_chunk_as_an_event(self):
+        # 逐次生成は、選んだ文字列ごとに EVENT 行を出す（Core へ逐次届く）。最後の結果は連結と一致する
+        import io
+        import contextlib
+        import json as _json
+        req = {"model_dir": str(self.model_dir), "prompt": "the ", "max_new_tokens": 10,
+               "temperature": 0.0, "device": "cpu"}
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            res = trainer.runtime_generate_stream(req)
+        events = [_json.loads(line[len("EVENT: "):]) for line in buf.getvalue().splitlines()
+                  if line.startswith("EVENT: ")]
+        self.assertEqual([e["name"] for e in events], ["token"] * len(events))
+        self.assertEqual(len(events), len(res["chunks"]))
+        self.assertEqual("".join(e["data"]["text"] for e in events), res["text"])
+
     def test_stream_rejects_tampered_weights(self):
         # 逐次生成も、読込み前の照合で改ざんを拒否する
         path = self.model_dir / "model.pt"

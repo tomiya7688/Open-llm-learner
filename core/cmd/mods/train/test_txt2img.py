@@ -1,18 +1,79 @@
-#!/usr/bin/env python3
-# txt2img の要求の試験: 指示の検査、大きさと seed の検査、Task と Runtime の矛盾の拒否。
-# {"責務":{"Txt2ImgTest":"LLM の指示を画像生成 Runtime への要求にする時の検査を確かめる"},
-#  "処理":["正しい要求が組み立つことを確かめる","指示・大きさ・seed の範囲外を拒否する","画像の出力を文章の Runtime に割り当てると拒否する"],
-#  "引数":[],"戻り値":[],"副作用":{"ファイル":"なし"}}
-import sys
+# 文から画像を作る（txt2img）の試験。学習・生成の形・再現性・評価・不正入力を確かめる。
+# {"責務":{"module":"txt2img の学習と生成と評価を、小さな例で確かめる"}}
+import json
+import os
+import tempfile
 import unittest
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import judgment  # noqa: E402
-import txt2img  # noqa: E402
+import judgment
+import txt2img
+
+
+def _rows():
+    # 明るい画像と暗い画像を、文と結び付けたデータ（2×2）
+    bright = [[250, 250], [250, 250]]
+    dark = [[5, 5], [5, 5]]
+    return [{"text": "sun", "pixels": bright}, {"text": "night", "pixels": dark}] * 4
 
 
 class Txt2ImgTest(unittest.TestCase):
+    # {"責務":{"test_train_generate_and_evaluate":"学習・生成・評価が往復し、生成した画像の形と値の範囲を確かめる"}}
+    def test_train_generate_and_evaluate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = os.path.join(tmp, "data.json")
+            with open(data, "w", encoding="utf-8") as f:
+                json.dump(_rows(), f)
+            out = os.path.join(tmp, "model")
+            res = txt2img.txt2img_train({"dataset": data, "out_dir": out, "steps": 150, "d_model": 16,
+                                         "n_layer": 1, "n_head": 2, "lr": 0.01, "seed": 0})
+            self.assertEqual(res["size"], [2, 2])
+            img = txt2img.txt2img_generate({"model_dir": out, "prompt": "sun", "temperature": 0, "seed": 0})
+            self.assertEqual((img["height"], img["width"]), (2, 2))
+            self.assertEqual(len(img["pixels"]), 2)
+            self.assertTrue(all(0 <= v <= 255 for r in img["pixels"] for v in r))
+            ev = txt2img.txt2img_evaluate({"model_dir": out, "dataset": data})
+            self.assertEqual(ev["pixels"], 4 * 2 * 4)
+            self.assertGreater(ev["perplexity"], 1.0)
+
+    # {"責務":{"test_generation_is_reproducible":"同じ seed と温度 0 の生成が一致することを確かめる"}}
+    def test_generation_is_reproducible(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = os.path.join(tmp, "data.json")
+            with open(data, "w", encoding="utf-8") as f:
+                json.dump(_rows(), f)
+            out = os.path.join(tmp, "model")
+            txt2img.txt2img_train({"dataset": data, "out_dir": out, "steps": 20, "d_model": 16, "n_layer": 1, "n_head": 2})
+            a = txt2img.txt2img_generate({"model_dir": out, "prompt": "sun", "seed": 7})
+            b = txt2img.txt2img_generate({"model_dir": out, "prompt": "sun", "seed": 7})
+            self.assertEqual(a, b)
+
+    # {"責務":{"test_invalid_inputs":"不正な画素・大きさの違う行・文の長さ・成果物なしを ValueError にすることを確かめる"}}
+    def test_invalid_inputs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = os.path.join(tmp, "bad.json")
+            with open(bad, "w", encoding="utf-8") as f:
+                json.dump([{"text": "a", "pixels": [[300]]}], f)
+            with self.assertRaises(ValueError):
+                txt2img.txt2img_train({"dataset": bad, "out_dir": tmp})
+            mixed = os.path.join(tmp, "mixed.json")
+            with open(mixed, "w", encoding="utf-8") as f:
+                json.dump([{"text": "a", "pixels": [[1, 2]]}, {"text": "b", "pixels": [[1], [2]]}], f)
+            with self.assertRaises(ValueError):
+                txt2img.txt2img_train({"dataset": mixed, "out_dir": tmp})
+            long_text = os.path.join(tmp, "long.json")
+            with open(long_text, "w", encoding="utf-8") as f:
+                json.dump([{"text": "x" * 100, "pixels": [[1]]}], f)
+            with self.assertRaises(ValueError):
+                txt2img.txt2img_train({"dataset": long_text, "out_dir": tmp})
+            with self.assertRaises(ValueError):
+                txt2img.txt2img_generate({"model_dir": os.path.join(tmp, "none"), "prompt": "a"})
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class Txt2ImgRequestTest(unittest.TestCase):
     # {"責務":{"Txt2ImgTest":"txt2img の要求の検査"},
     #  "処理":["組み立ての成功と拒否を確かめる"],"引数":[],"戻り値":[],"副作用":{}}
 
