@@ -73,3 +73,4 @@ Status: **draft**
 - `export_manifest` は、重み（`model.pt`）の無い線形分類の成果物も扱えるようにしました。その場合はファイルの sha256 だけを書きます。
 - 試験: `test_runtime_verified.py`（正しい成果物での動作と、重みの改ざんの拒否）。
 - 照合の対象: `export_manifest` は n-gram（`ngram.json`）と SSM（`ssm.json`）の成果物も書き出せ、`verify_manifest` は書き換えを拒否します（`test_runtime_verified.py` の `test_manifest_detects_edited_ngram_and_ssm`）。
+- manifest の構造名: `config.json` が無い成果物（n-gram など）は、フォルダの JSON の `format`（例 `open-llm-learner.ngram`）を `arch` に記録します（`_artifact_format`）。試験は Go の `TestNgramManifestOverGo`。

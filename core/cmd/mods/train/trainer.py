@@ -1112,6 +1112,25 @@ def export(req):
             "parameters": sum(t.numel() for t in state.values()), "bytes": size}
 
 
+
+# {"責務":{"_artifact_format":"config.json が無い成果物（n-gram・SSM など）の形式名を、成果物の JSON の format から読む"},
+#  "処理":["フォルダの直下の JSON ファイルを名前順に見る","format を持つ最初のファイルの値を返す"],
+#  "引数":{"model_dir":"成果物のフォルダ"},
+#  "戻り値":"形式名（str）。無ければ None",
+#  "副作用":{"ファイル":"JSON を読む（書かない）"}}
+def _artifact_format(model_dir):
+    for name in sorted(os.listdir(model_dir)):
+        if not name.endswith(".json") or name == "manifest.json":
+            continue
+        try:
+            with open(os.path.join(model_dir, name), encoding="utf-8") as f:
+                doc = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(doc, dict) and isinstance(doc.get("format"), str):
+            return doc["format"]
+    return None
+
 # {"責務":{"export_manifest":"成果物の一覧（形式名・版・構造・各ファイルの sha256・テンソルの名前と形）を manifest.json として書く。純正 Runtime が読み込み前に整合を確かめるための形式"},
 #  "引数":{"req":"model_dir（成果物のフォルダ）と out_path（書き出す manifest.json のパス）を持つ入力"},
 #  "戻り値":{"result":"out_path・files（記録したファイル数）・tensors（テンソル数）"},
@@ -1145,7 +1164,7 @@ def export_manifest(req):
     if os.path.isfile(os.path.join(model_dir, "model.pt")):
         state = torch.load(os.path.join(model_dir, "model.pt"), map_location="cpu", weights_only=True)
         tensors = {k: {"shape": list(t.shape), "dtype": str(t.dtype).replace("torch.", "")} for k, t in state.items()}
-    arch = cfg.get("arch") or cfg.get("format")
+    arch = cfg.get("arch") or cfg.get("format") or _artifact_format(model_dir)
     doc = {"format": "open-llm-learner.manifest", "format_version": "1", "arch": arch,
            "config": cfg, "files": files, "tensors": tensors}
     with open(out_path, "w", encoding="utf-8") as f:
