@@ -45,7 +45,7 @@ Input: word/character n-gram、TF-IDF、optional external embedding。
 
 Model: logistic regression、linear SVM等。
 
-実装状況（Text CNN）: 4 節の「Text CNN」の系統は `core/cmd/mods/train/text_cnn.py` に実装しました。文字の埋め込み・幅の違う 1 次元畳み込み・最大値プーリング・線形層です。op は `text_cnn_train`・`text_cnn_predict`・`text_cnn_evaluate`、成果物は `cnn.json`（format `open-llm-learner.text-cnn`、版 1）と `cnn.pt` です。試験は `test_text_cnn.py`（3 件）です。CRF・SSM・Hybrid は未実装です。
+実装状況（Text CNN）: 4 節の「Text CNN」の系統は `core/cmd/mods/train/text_cnn.py` に実装しました。文字の埋め込み・幅の違う 1 次元畳み込み・最大値プーリング・線形層です。op は `text_cnn_train`・`text_cnn_predict`・`text_cnn_evaluate`、成果物は `cnn.json`（format `open-llm-learner.text-cnn`、版 1）と `cnn.pt` です。試験は `test_text_cnn.py`（3 件）です。CRF（系列ラベル）は `core/cmd/mods/train/crf.py` に、文字単位の特徴（文字・前後の文字）と線形連鎖の遷移を持つ実装として追加しました。学習は前向き・後ろ向きの周辺確率による対数尤度の勾配、復号は Viterbi です。op は `crf_train`・`crf_predict`・`crf_evaluate`、成果物は `crf.json`（format `open-llm-learner.crf`、版 1）です。試験は `test_crf.py`（4 件）です。SSM・Hybrid は未実装です。
 
 ## 7. State Space Language Model Recipe
 

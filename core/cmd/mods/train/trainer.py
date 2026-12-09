@@ -9,6 +9,7 @@ import math
 import os
 import random
 
+import crf
 import linear_text
 import text_cnn
 import ngram
@@ -1164,6 +1165,9 @@ OPS = {
     "text_cnn_train": text_cnn.text_cnn_train,
     "text_cnn_predict": text_cnn.text_cnn_predict,
     "text_cnn_evaluate": text_cnn.text_cnn_evaluate,
+    "crf_train": crf.crf_train,
+    "crf_predict": crf.crf_predict,
+    "crf_evaluate": crf.crf_evaluate,
 }
 
 

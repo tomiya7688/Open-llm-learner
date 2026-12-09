@@ -43,6 +43,9 @@ func main() {
 		"text_cnn_train":    handler("text_cnn_train"),
 		"text_cnn_predict":  handler("text_cnn_predict"),
 		"text_cnn_evaluate": handler("text_cnn_evaluate"),
+		"crf_train":         handler("crf_train"),
+		"crf_predict":       handler("crf_predict"),
+		"crf_evaluate":      handler("crf_evaluate"),
 	})
 }
 
