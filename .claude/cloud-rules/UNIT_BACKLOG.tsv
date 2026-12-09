@@ -1,12 +1,4 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U90	1	900	非Transformer: N-gram Recipe（重みは神経のテンソルでなくてよい・学習・生成・評価・成果物）	docs/design/non-transformer-recipes.md
-U91	2	900	非Transformer: 線形テキスト分類（word/character n-gram・ロジスティック回帰・判断 Task の入口）	docs/design/non-transformer-recipes.md
-U92	3	1200	非Transformer: Text CNN・CRF（系列ラベル）・状態空間モデル（SSM）・Hybrid の Recipe	docs/design/non-transformer-recipes.md
-U93	4	1000	Runtime 出力: llama.cpp 読み込みの照合（GGUF の tokenize・対数尤度の一致）と他の書き出し形式の定義	docs/design/first-language-model-training.md
-U94	5	1200	Strata 連携 Runtime MOD（導入機）の実装と試験（設計の範囲・権限・試験に従う）	docs/design/strata-runtime-adapter.md
-U95	6	1500	アプリ純正の言語モデルランタイム（設計書を作り、読込み・生成・評価の最小の実装）	docs/design/runtime-native.md
-U96	7	1500	マルチモーダルの入出力（img2txt・txt2img）: 設計書を作り、Task と Capability・入力の種類を拡張する	docs/design/multimodal-tasks.md
-U97	8	800	判断（Decision / Judgment）Task の学習経路（分類の Recipe を Task へ結ぶ）	docs/design/model-tasks.md
-U98	9	300	判断 Task: ラベル付きデータでの評価（task の検査を通した正解率）	docs/design/multimodal-tasks.md
-U99	10	800	エージェントの実行器（Model + Tools + Flow）: 許可された道具・行動の書式・上限つきの手順を op（agent_run）で実行する	docs/design/agent-runner.md
-U100	11	600	Dataset Contract の Preflight（ラベル付きの行の形式・空の正解と文・重複・少ないラベル・評価との重なり）を op（preflight）で実行する	docs/design/dataset-contracts.md
+U101	1	500	画像生成の接続: txt2img_generate の生成結果を、画像生成 Runtime（image-gen）の要求として渡す経路を op にする（設計の未了項目）	docs/design/multimodal-tasks.md
+U102	2	400	Preflight の token 数検査: BPE の tokenizer.json で行ごとの token 数を数え、上限を超える行を阻害する誤りにする（設計の未実装項目）	docs/design/dataset-contracts.md
+U103	3	500	エージェントの道具の追加: N-gram の生成（ngram_generate）を道具として許可リストに登録し、試験を足す（設計の制限に従う）	docs/design/agent-runner.md
