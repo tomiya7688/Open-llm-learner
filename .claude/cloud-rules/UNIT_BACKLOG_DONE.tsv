@@ -102,3 +102,4 @@ U221	39	200	Go 入口の往復試験を ssm（学習・生成・評価）に広�
 U222	40	150	Go 入口の往復試験を judgment のレポートと評価の一致に広げる	docs/design/model-tasks.md
 U223	41	150	画像説明の入力を色（RGB）にも対応させ、説明の書き方を実装と揃える	docs/design/model-package.md
 U224	42	400	txt2img の生成画像を色（PPM の P3）にも対応させ、設計書の制限（PGM だけ）を外す	docs/design/model-package.md
+U225	43	300	生成画像の高解像度: max_pixels（1〜256、既定 64）で画素の上限を広げ、学習の系列を 2048 トークンで止める（試験 4 件）	docs/design/multimodal-tasks.md

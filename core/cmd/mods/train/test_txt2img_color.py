@@ -59,3 +59,53 @@ class Txt2ImgColorTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Txt2ImgLimitTest(unittest.TestCase):
+    # {"責務":{"test_limit_lets_larger_grid_train":"max_pixels を広げると 16×16 の濃淡画像が学習でき、config に上限が残ることを確かめる",
+    #  "test_default_limit_refuses_larger_grid":"既定の上限（64）を超える画像は拒否されることを確かめる",
+    #  "test_limit_out_of_range_refused":"max_pixels の範囲外（0・257・真偽値）は拒否されることを確かめる",
+    #  "test_sequence_guard_refuses_huge_colour":"学習の系列が上限（2048）を超える大きな色画像は拒否されることを確かめる"}}
+
+    def _grey(self, size, v):
+        return [[(v + r * size + c) % 256 for c in range(size)] for r in range(size)]
+
+    def _write(self, tmp, pixels_list):
+        data = os.path.join(tmp, "rows.json")
+        with open(data, "w", encoding="utf-8") as f:
+            json.dump([{"text": "t%d" % i, "pixels": p} for i, p in enumerate(pixels_list)], f)
+        return data
+
+    def test_limit_lets_larger_grid_train(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = self._write(tmp, [self._grey(16, 5)])
+            model = os.path.join(tmp, "t2i")
+            res = txt2img.txt2img_train({"dataset": data, "out_dir": model, "d_model": 8, "steps": 2,
+                                         "seed": 0, "max_pixels": 256})
+            self.assertTrue(res)
+            with open(os.path.join(model, "config.json"), encoding="utf-8") as f:
+                cfg = json.load(f)
+            self.assertEqual(cfg["max_pixels"], 256)
+
+    def test_default_limit_refuses_larger_grid(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = self._write(tmp, [self._grey(16, 5)])
+            with self.assertRaises(ValueError):
+                txt2img.txt2img_train({"dataset": data, "out_dir": os.path.join(tmp, "t2i"),
+                                       "d_model": 8, "steps": 2, "seed": 0})
+
+    def test_limit_out_of_range_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = self._write(tmp, [self._grey(2, 1)])
+            for bad in (0, 257, True, "64"):
+                with self.assertRaises(ValueError):
+                    txt2img.txt2img_train({"dataset": data, "out_dir": os.path.join(tmp, "t2i"),
+                                           "d_model": 8, "steps": 2, "seed": 0, "max_pixels": bad})
+
+    def test_sequence_guard_refuses_huge_colour(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rgb32 = [[[(r + c) % 256, r % 256, c % 256] for c in range(32)] for r in range(32)]
+            data = self._write(tmp, [rgb32])
+            with self.assertRaises(ValueError):
+                txt2img.txt2img_train({"dataset": data, "out_dir": os.path.join(tmp, "t2i"),
+                                       "d_model": 8, "steps": 2, "seed": 0, "max_pixels": 256})

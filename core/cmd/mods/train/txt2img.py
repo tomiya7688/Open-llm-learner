@@ -17,7 +17,9 @@ LEVELS = 8  # 画素の段階数（0〜255 を 8 段階に量子化する）
 PIX0 = 257  # 画素の最初の番号（PIX0 + 段階）
 VOCAB = PIX0 + LEVELS
 MAX_TEXT = 64  # 文のバイト数の上限
-MAX_PIXELS = 64  # 画素の数（縦 × 横）の上限
+MAX_PIXELS = 64  # 画素の数（縦 × 横）の既定の上限
+MAX_PIXELS_LIMIT = 256  # 学習で指定できる画素の上限（U225）
+MAX_SEQ = 2048  # 学習の系列（文・区切り・画素のトークン）の長さの上限（計算量の上限）
 
 
 def _quantize(v):
@@ -30,7 +32,7 @@ def _dequantize(q):
     return int((q + 0.5) * 256 / LEVELS)
 
 
-def _check_pixels(pixels):
+def _check_pixels(pixels, limit=MAX_PIXELS):
     # {"責務":{"_check_pixels":"画素の形を確かめ、縦・横・チャネル数を返す（濃淡は 2 次元、色は各画素 3 要素の 3 次元）"},"引数":{"pixels":"画素の 2 次元配列"},
     #  "戻り値":{"h":"縦","w":"横","channels":"1（濃淡）か 3（RGB）"},"エラー":"形や値が違えば ValueError"}
     if not isinstance(pixels, list) or not pixels or not all(isinstance(r, list) for r in pixels):
@@ -38,8 +40,8 @@ def _check_pixels(pixels):
     h, w = len(pixels), len(pixels[0])
     if w == 0 or any(len(r) != w for r in pixels):
         raise ValueError("pixels の行の長さが揃っていません")
-    if h * w > MAX_PIXELS:
-        raise ValueError(f"画素は {MAX_PIXELS} 個までです")
+    if h * w > limit:
+        raise ValueError(f"画素は {limit} 個までです")
     channels = 3 if isinstance(pixels[0][0], list) else 1
     for r in pixels:
         for v in r:
@@ -55,7 +57,7 @@ def _check_pixels(pixels):
     return h, w, channels
 
 
-def _rows(path):
+def _rows(path, limit=MAX_PIXELS):
     # {"責務":{"_rows":"JSON の配列（{text, pixels} の並び）を読み、検査して返す"},"引数":{"path":"データのパス"},
     #  "戻り値":"検査済みの行の配列（空なら ValueError）","エラー":"形式が違えば ValueError"}
     if not isinstance(path, str) or not os.path.isfile(path):
@@ -71,7 +73,7 @@ def _rows(path):
             raise ValueError("各行には空でない text が必要です")
         if len(r["text"].encode("utf-8")) > MAX_TEXT:
             raise ValueError(f"text は {MAX_TEXT} バイトまでです")
-        h, w, ch = _check_pixels(r.get("pixels"))
+        h, w, ch = _check_pixels(r.get("pixels"), limit)
         if shape is None:
             shape, channels = (h, w), ch
         elif shape != (h, w):
@@ -106,7 +108,10 @@ def txt2img_train(req):
     #  "引数":{"req":"dataset（{text, pixels} の配列の JSON）・out_dir・d_model（8〜64）・n_layer（1〜4）・n_head（d_model で割り切れる）・steps（1〜2000）・lr（正の有限数）・seed"},
     #  "戻り値":{"out_dir":"成果物のフォルダ","final_loss":"最後の損失（画素の予測の平均）","size":"画像の（縦, 横）"},
     #  "副作用":{"ファイル":"out_dir に config.json と model.pt を書く"},"エラー":"入力の誤りは ValueError"}
-    rows, (h, w, channels) = _rows(req.get("dataset"))
+    limit = req.get("max_pixels", MAX_PIXELS)
+    if not isinstance(limit, int) or isinstance(limit, bool) or not (1 <= limit <= MAX_PIXELS_LIMIT):
+        raise ValueError(f"max_pixels は 1 から {MAX_PIXELS_LIMIT} の整数にしてください")
+    rows, (h, w, channels) = _rows(req.get("dataset"), limit)
     out_dir = req.get("out_dir")
     if not isinstance(out_dir, str) or not out_dir:
         raise ValueError("out_dir を指定してください")
@@ -121,6 +126,8 @@ def txt2img_train(req):
         raise ValueError("steps は 1〜2000、lr は正の有限な数にしてください")
     seqs = [_sequence(r["text"], r["pixels"], channels) for r in rows]
     context = max(len(ids) for ids, _ in seqs) - 1
+    if context + 1 > MAX_SEQ:
+        raise ValueError(f"学習の系列は {MAX_SEQ} トークンまでです（画素を減らすか、文を短くしてください）")
     torch.manual_seed(int(req.get("seed", 0)))
     model = _model(d_model, n_layer, n_head, context)
     opt = torch.optim.AdamW(model.parameters(), lr=lr)
@@ -140,7 +147,7 @@ def txt2img_train(req):
     os.makedirs(out_dir, exist_ok=True)
     cfg = {"format": FORMAT, "format_version": FORMAT_VERSION, "d_model": d_model, "n_layer": n_layer,
            "n_head": n_head, "context": context, "levels": LEVELS, "height": h, "width": w, "vocab": VOCAB,
-           "channels": channels}
+           "channels": channels, "max_pixels": limit}
     with open(os.path.join(out_dir, "config.json"), "w", encoding="utf-8") as f:
         json.dump(cfg, f, ensure_ascii=False)
     torch.save(model.state_dict(), os.path.join(out_dir, "model.pt"))
