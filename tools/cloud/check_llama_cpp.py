@@ -21,6 +21,18 @@ import trainer  # noqa: E402
 SAMPLE = "the quick brown fox jumps over the lazy dog. The end!\n"
 
 
+def make_corpus():
+    # {"責務":{"make_corpus":"種類の多い単語の列を、seed 固定の乱数で作る（統合の規則を十分な数作れるように）"},"戻り値":"文字列"}
+    import random
+    rng = random.Random(0)
+    letters = "abcdefghijklmnopqrstuvwxyz"
+    words = ["".join(rng.choice(letters) for _ in range(rng.randint(2, 7))) for _ in range(400)]
+    lines = []
+    for _ in range(300):
+        lines.append(" ".join(rng.choice(words) for _ in range(8)) + ".\n")
+    return "".join(lines) + SAMPLE
+
+
 def run(cmd):
     # {"責務":{"run":"道具を実行し、標準出力を返す（失敗は例外）"},"引数":{"cmd":"実行する引数の列"},"戻り値":{"out":"標準出力と標準エラーを合わせた文字列"}}
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
@@ -41,8 +53,9 @@ def main():
         print("llama-tokenize か llama-perplexity が見つかりません", file=sys.stderr)
         return 2
     work = Path(args.work or tempfile.mkdtemp())
+    work.mkdir(parents=True, exist_ok=True)  # 作業のフォルダが無い時も作る
     corpus = work / "corpus.txt"
-    corpus.write_text(SAMPLE * 60, encoding="utf-8")
+    corpus.write_text(make_corpus(), encoding="utf-8")
     out_dir = work / "llama"
     trainer.train({"dataset": str(corpus), "out_dir": str(out_dir), "arch": "llama", "d_model": 32,
                    "n_head": 2, "n_layer": 2, "context": 32, "batch_size": 8, "steps": 30,
@@ -51,27 +64,33 @@ def main():
     trainer.export_gguf({"model_dir": str(out_dir), "out_path": str(gguf)})
 
     # 1) トークン化: llama.cpp の番号と、この MOD の符号化の番号が一致するか
-    ours = trainer.encode_bpe(torch.tensor(list(SAMPLE.encode("utf-8")), dtype=torch.long),
+    # 比べる文章はコーパス全体（対数尤度と同じ列を使うため）
+    ours = trainer.encode_bpe(torch.tensor(list(corpus.read_bytes()), dtype=torch.long),
                               trainer.load_merges(str(out_dir), json.load(open(out_dir / "config.json"))),
                               "gpt2").tolist()
-    theirs_out = run([str(tokenize), "-m", str(gguf), "-p", SAMPLE, "--ids", "--no-bos"])
+    theirs_out = run([str(tokenize), "-m", str(gguf), "-f", str(corpus), "--ids", "--no-bos"])
     theirs = json.loads(theirs_out[theirs_out.index("["):theirs_out.rindex("]") + 1])
     tok_ok = ours == theirs
     print(f"トークン化の一致: {tok_ok}（この MOD {len(ours)} 個 / llama.cpp {len(theirs)} 個）")
 
     # 2) 対数尤度: llama-perplexity の値と、この MOD の損失（同じ列）を比べる
     text_ids = theirs if tok_ok else ours
-    ids = torch.tensor(text_ids, dtype=torch.long)[None, :]
+    # llama-perplexity と同じ区切り（n_ctx ごとの非重複の窓。各窓は先頭を除いた位置を採点する）で、この MOD の値を出す
+    ctx = 32
     model = trainer.make_model(json.load(open(out_dir / "config.json")))
     model.load_state_dict(torch.load(out_dir / "model.pt", weights_only=True))
     model.eval()
+    nlls = []
     with torch.no_grad():
-        logits = model(ids[:, :-1])
-        nll = torch.nn.functional.cross_entropy(logits[0], ids[0, 1:], reduction="mean").item()
-    ours_ppl = math.exp(nll)
-    prompt = work / "sample.txt"
-    prompt.write_text(SAMPLE, encoding="utf-8")
-    ppl_out = run([str(perplexity), "-m", str(gguf), "-f", str(prompt), "-c", str(len(text_ids))])
+        for start in range(0, len(text_ids) - ctx + 1, ctx):
+            window = torch.tensor(text_ids[start : start + ctx], dtype=torch.long)[None, :]
+            logits = model(window[:, :-1])
+            nlls.append(torch.nn.functional.cross_entropy(logits[0], window[0, 1:], reduction="sum").item())
+    scored = len(nlls) * (ctx - 1)
+    ours_ppl = math.exp(sum(nlls) / scored)
+    prompt = work / "prompt.txt"
+    prompt.write_text(corpus.read_text(encoding="utf-8"), encoding="utf-8")
+    ppl_out = run([str(perplexity), "-m", str(gguf), "-f", str(prompt), "-c", str(ctx)])
     theirs_ppl = None
     for line in ppl_out.splitlines():
         if "PPL =" in line:
