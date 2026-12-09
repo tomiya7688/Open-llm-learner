@@ -132,3 +132,21 @@ def hybrid_evaluate(req):
             pred = cfg["labels"][int(model(torch.tensor([ids], dtype=torch.long))[0].argmax())]
             correct += pred == label
     return {"accuracy": correct / len(rows), "rows": len(rows)}
+
+
+# {"責務":{"hybrid_report":"ラベル付きデータで Hybrid の判断の詳細（正解率・ラベル別の指標・混同行列）を返す（op: hybrid_report）"},
+#  "処理":["成果物を読み、各行の予測を求める","judgment.report_from で指標を組む"],
+#  "引数":{"req":"model_dir と dataset（ラベル<TAB>文）"},
+#  "戻り値":{"accuracy":"正解率","rows":"行数","labels":"ラベルごとの指標","confusion":"混同行列"},
+#  "エラー":"成果物・データの誤りは ValueError"}
+def hybrid_report(req):
+    import judgment
+    model, cfg = load_hybrid(req.get("model_dir"))
+    rows = text_cnn.read_rows(req.get("dataset"))
+    pairs = []
+    with torch.no_grad():
+        for label, text in rows:
+            ids = text_cnn.encode(text, cfg["vocab"], KERNEL)
+            pred = cfg["labels"][int(model(torch.tensor([ids], dtype=torch.long))[0].argmax())]
+            pairs.append((label, pred))
+    return judgment.report_from(pairs)

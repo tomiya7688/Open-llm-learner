@@ -38,5 +38,25 @@ class HybridTest(unittest.TestCase):
                 hybrid.hybrid_predict({"model_dir": tmp, "text": ""})
 
 
+class HybridReportTest(unittest.TestCase):
+    # {"責務":{"HybridReportTest":"Hybrid の判断の詳細が正解率と整合し、学習データの二つのラベルを当てることを確かめる"},
+    #  "処理":["学習して詳細を読む","混同行列の合計と正解率を確かめる"],"引数":[],"戻り値":[],"副作用":{"ファイル":"一時フォルダ"}}
+
+    def test_report_matches_accuracy_and_labels(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = os.path.join(tmp, "data.tsv")
+            with open(data, "w", encoding="utf-8") as f:
+                for _ in range(6):
+                    f.write("sports\tthe team won the match\n")
+                    f.write("food\tfresh bread and warm soup\n")
+            out = os.path.join(tmp, "model")
+            hybrid.hybrid_train({"dataset": data, "out_dir": out, "emb": 8, "filters": 8, "hidden": 8, "epochs": 20, "lr": 0.02})
+            rep = hybrid.hybrid_report({"model_dir": out, "dataset": data})
+            self.assertEqual(rep["rows"], 12)
+            correct = sum(rep["confusion"][t].get(t, 0) for t in rep["confusion"])
+            self.assertAlmostEqual(rep["accuracy"], correct / 12)
+            self.assertEqual(set(rep["labels"]), {"sports", "food"})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -55,5 +55,24 @@ class TextCNNTest(unittest.TestCase):
             tc.load_model(self.out)
 
 
+class TextCnnReportTest(unittest.TestCase):
+    # {"責務":{"TextCnnReportTest":"Text CNN の判断の詳細が正解率と整合することを確かめる"},
+    #  "処理":["学習して詳細を読む","混同行列の合計と正解率を確かめる"],"引数":[],"戻り値":[],"副作用":{"ファイル":"一時フォルダ"}}
+
+    def test_report_matches_accuracy(self):
+        import tempfile as _tf
+        from pathlib import Path as _P
+        with _tf.TemporaryDirectory() as tmp:
+            root = _P(tmp)
+            data = root / "d.tsv"
+            data.write_text("sports\tthe team won the match\nfood\tbake the bread with salt\nsports\tthe player scored a goal\nfood\tcook the soup and rice\n", encoding="utf-8")
+            out = root / "m"
+            tc.text_cnn_train({"dataset": str(data), "out_dir": str(out), "emb": 8, "filters": 8, "widths": [2, 3], "epochs": 20, "lr": 0.02})
+            rep = tc.text_cnn_report({"model_dir": str(out), "dataset": str(data)})
+            self.assertEqual(rep["rows"], 4)
+            correct = sum(rep["confusion"][t].get(t, 0) for t in rep["confusion"])
+            self.assertAlmostEqual(rep["accuracy"], correct / 4)
+
+
 if __name__ == "__main__":
     unittest.main()

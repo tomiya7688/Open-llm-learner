@@ -186,3 +186,20 @@ def text_cnn_evaluate(req):
 # {"責務":{"_int_in":"値が整数で、範囲の中にあるかを確かめる"},"引数":{"v":"値","lo":"下限","hi":"上限"},"戻り値":"真偽値"}
 def _int_in(v, lo, hi):
     return isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi
+
+
+# {"責務":{"text_cnn_report":"ラベル付きデータで Text CNN の判断の詳細（正解率・ラベル別の指標・混同行列）を返す（op: text_cnn_report）"},
+#  "処理":["成果物を読み、各行の予測を求める","judgment.report_from で指標を組む"],
+#  "引数":{"req":"model_dir と dataset（ラベル<TAB>文）"},
+#  "戻り値":{"accuracy":"正解率","rows":"行数","labels":"ラベルごとの指標","confusion":"混同行列"},
+#  "エラー":"成果物・データの誤りは ValueError"}
+def text_cnn_report(req):
+    import judgment
+    model, cfg = load_model(req.get("model_dir"))
+    rows = read_rows(req.get("dataset"))
+    min_len = max(cfg["widths"])
+    pairs = []
+    for label, text in rows:
+        best, _ = _predict_ids(model, encode(text, cfg["vocab"], min_len))
+        pairs.append((label, cfg["labels"][best]))
+    return judgment.report_from(pairs)

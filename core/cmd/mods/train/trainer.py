@@ -1483,6 +1483,7 @@ OPS = {
     "text_cnn_train": text_cnn.text_cnn_train,
     "text_cnn_predict": text_cnn.text_cnn_predict,
     "text_cnn_evaluate": text_cnn.text_cnn_evaluate,
+    "text_cnn_report": text_cnn.text_cnn_report,
     "crf_train": crf.crf_train,
     "crf_predict": crf.crf_predict,
     "crf_evaluate": crf.crf_evaluate,
@@ -1491,6 +1492,7 @@ OPS = {
     "hybrid_train": hybrid.hybrid_train,
     "hybrid_predict": hybrid.hybrid_predict,
     "hybrid_evaluate": hybrid.hybrid_evaluate,
+    "hybrid_report": hybrid.hybrid_report,
 }
 
 

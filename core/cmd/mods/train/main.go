@@ -70,6 +70,7 @@ func main() {
 		"text_cnn_train":              handler("text_cnn_train"),
 		"text_cnn_predict":            handler("text_cnn_predict"),
 		"text_cnn_evaluate":           handler("text_cnn_evaluate"),
+		"text_cnn_report":             handler("text_cnn_report"),
 		"crf_train":                   handler("crf_train"),
 		"crf_predict":                 handler("crf_predict"),
 		"crf_evaluate":                handler("crf_evaluate"),
@@ -78,6 +79,7 @@ func main() {
 		"hybrid_train":                handler("hybrid_train"),
 		"hybrid_predict":              handler("hybrid_predict"),
 		"hybrid_evaluate":             handler("hybrid_evaluate"),
+		"hybrid_report":               handler("hybrid_report"),
 	})
 }
 

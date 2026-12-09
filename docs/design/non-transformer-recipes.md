@@ -88,3 +88,9 @@ Trainingという言葉が不自然な方式はBuild/Fitでも、Model Creation 
 5. LLM
 
 この順でCore/Model BuilderがTransformer固有でないことを早期に検証できます。
+
+## 判断の詳細（非Transformer の分類 Recipe）
+
+- 実装済み: Text CNN（`text_cnn_report`）と Hybrid（`hybrid_report`）は、線形分類の `judgment_report` と同じ形（正解率・ラベル別の適合率・再現率・F1・混同行列）で、判断の詳細を返します。指標の計算は `judgment.report_from` を共有します。
+- 試験: `test_text_cnn.py`（`TextCnnReportTest`）と `test_hybrid.py`（`HybridReportTest`）。
+- 限界: 系列ラベル（CRF）と状態空間モデル（SSM）の詳細はまだありません。
