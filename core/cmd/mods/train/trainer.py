@@ -10,6 +10,7 @@ import os
 import random
 
 import crf
+import hybrid
 import linear_text
 import ssm
 import text_cnn
@@ -1171,6 +1172,9 @@ OPS = {
     "crf_evaluate": crf.crf_evaluate,
     "ssm_train": ssm.ssm_train,
     "ssm_generate": ssm.ssm_generate,
+    "hybrid_train": hybrid.hybrid_train,
+    "hybrid_predict": hybrid.hybrid_predict,
+    "hybrid_evaluate": hybrid.hybrid_evaluate,
 }
 
 
