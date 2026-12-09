@@ -50,7 +50,7 @@ class ServeMainTest(unittest.TestCase):
                 req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
                 with urllib.request.urlopen(req, timeout=30) as resp:
                     last = resp.read().decode("utf-8").splitlines()[-1]
-                self.assertEqual(json.loads(last), {"done": True, "tokens": 2})
+                self.assertEqual(json.loads(last), {"done": True, "tokens": 2, "stopped": False})
             finally:
                 srv.shutdown()
                 srv.server_close()

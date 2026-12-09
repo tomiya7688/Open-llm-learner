@@ -61,3 +61,4 @@ U170	39	150	学習しない検索の op（rule・bm25・ranker）の Go 入口�
 U173	40	150	 op の対応の検査（OPS と Go の入口と試験の対応を自動で確かめる）	docs/design/cloud-unit-workflow.md
 U180	41	120	検索系の成果物の読込みに大きさの上限（64 MiB）を設ける（堅牢化）	docs/design/rule-search-recipes.md
 U182	42	120	OpenAI 互換の op の堅牢化（不一致の一覧の打ち切り、max_tokens と seed の型と範囲の拒否を試験する）	docs/design/openai-compatible-runtime.md
+U183	43	120	学習しない recipe と n-gram の不正入力の拒否を、文言で試験する（未試験の検査の分岐を埋める）	docs/design/rule-search-recipes.md
