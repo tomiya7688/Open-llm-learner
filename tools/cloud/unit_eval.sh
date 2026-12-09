@@ -106,6 +106,7 @@ run_item "判断 Task の試験" python3 core/cmd/mods/train/test_judgment.py
 run_item "画像の判断 Task の試験" python3 core/cmd/mods/train/test_judgment_image.py
 run_item "配布用の量子化版の試験" python3 core/cmd/mods/train/test_quantize.py
 run_item "フォルダの学習データの試験" python3 core/cmd/mods/train/test_dataset_folder.py
+run_item "フォルダの学習データ（レシピ）の試験" python3 core/cmd/mods/train/test_dataset_folder_recipes.py
 run_item "img2txt の試験" python3 core/cmd/mods/train/test_img2txt.py
 run_item "評価の表の試験" python3 core/cmd/mods/train/test_evaltable.py
 run_item "データ検査の試験" python3 core/cmd/mods/train/test_datacheck.py

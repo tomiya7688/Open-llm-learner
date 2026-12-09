@@ -9,6 +9,7 @@ import catalog
 import math
 import os
 import random
+import datasets
 
 FORMAT = "open-llm-learner.linear-text"  # 成果物の形式名（linear.json の format）
 FORMAT_VERSION = "1"
@@ -54,7 +55,7 @@ def scores(weights, bias, feats):
 #  "エラー":"タブが無い行・空のファイル・読めない時は ValueError"}
 def read_rows(path):
     try:
-        with open(path, encoding="utf-8") as f:
+        with datasets.open_dataset(path) as f:
             lines = [ln.rstrip("\n") for ln in f if ln.strip()]
     except (OSError, UnicodeDecodeError, TypeError) as exc:
         raise ValueError(f"データを読めません: {exc}") from exc

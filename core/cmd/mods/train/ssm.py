@@ -10,6 +10,7 @@ import random
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+import datasets
 
 FORMAT = "open-llm-learner.ssm"  # 成果物の形式名（ssm.json の format）
 FORMAT_VERSION = "1"
@@ -42,7 +43,7 @@ def read_lines(path):
     if not isinstance(path, str) or not path:
         raise ValueError("dataset を指定してください")
     try:
-        with open(path, encoding="utf-8") as f:
+        with datasets.open_dataset(path) as f:
             lines = [ln.rstrip("\n") for ln in f if ln.strip()]
     except (OSError, UnicodeDecodeError) as exc:
         raise ValueError(f"データを読めません: {exc}") from exc

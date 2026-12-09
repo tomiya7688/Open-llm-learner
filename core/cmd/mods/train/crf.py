@@ -6,6 +6,7 @@ import json
 import math
 import os
 import random
+import datasets
 
 FORMAT = "open-llm-learner.crf"  # 成果物の形式名（crf.json の format）
 FORMAT_VERSION = "1"
@@ -26,7 +27,7 @@ def read_sequences(path):
     if not isinstance(path, str) or not path:
         raise ValueError("dataset を指定してください")
     try:
-        with open(path, encoding="utf-8") as f:
+        with datasets.open_dataset(path) as f:
             lines = f.read().split("\n")
     except (OSError, UnicodeDecodeError) as exc:
         raise ValueError(f"データを読めません: {exc}") from exc

@@ -9,6 +9,7 @@ import random
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+import datasets
 
 FORMAT = "open-llm-learner.text-cnn"  # 成果物の形式名（cnn.json の format）
 FORMAT_VERSION = "1"
@@ -50,7 +51,7 @@ def read_rows(path):
     if not isinstance(path, str) or not path:
         raise ValueError("dataset を指定してください")
     try:
-        with open(path, encoding="utf-8") as f:
+        with datasets.open_dataset(path) as f:
             lines = [ln.rstrip("\n") for ln in f if ln.strip()]
     except (OSError, UnicodeDecodeError) as exc:
         raise ValueError(f"データを読めません: {exc}") from exc
