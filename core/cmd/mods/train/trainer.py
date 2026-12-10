@@ -2070,6 +2070,13 @@ def detokenize_op(req):
     return {"text": tok.decode(ids)}
 
 
+# {"責務":{"benchmark_suite_op":"評価のまとめ実行を行う（op: benchmark_suite）。処理は benchsuite に置く"},
+#  "引数":{"req":"benchsuite.benchmark_suite と同じ入力"},"戻り値":"benchsuite.benchmark_suite の結果","エラー":"入力の誤りは INVALID_INPUT"}
+def benchmark_suite_op(req):
+    import benchsuite
+    return benchsuite.benchmark_suite(req)
+
+
 # {"責務":{"bench_table_op":"評価の固定表を測る（op: bench_table）。処理は benchtable に置く"},
 #  "引数":{"req":"benchtable.bench_table と同じ入力"},"戻り値":"benchtable.bench_table の結果","エラー":"入力の誤りは INVALID_INPUT"}
 def bench_table_op(req):
@@ -2141,6 +2148,7 @@ OPS = {
     "int8_export": int8_export_op,
     "tokenize": tokenize_op,
     "bench_table": bench_table_op,
+    "benchmark_suite": benchmark_suite_op,
     "generation_agreement": generation_agreement_op,
     "detokenize": detokenize_op,
     "generate": generate,
