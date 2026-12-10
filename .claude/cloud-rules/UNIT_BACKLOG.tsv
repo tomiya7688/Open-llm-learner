@@ -1,3 +1,2 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U304	151	150	純正Runtime の int8 読込み: load_model が model_int8.pt（int8_store）を読み、fp32 に戻して推論する。	docs/design/runtime-specific-training.md
 U305	152	200	ids の成果物の token-id 推論: tokenizer が ids の成果物を、ID を直接渡して生成・評価する（文字列の入出力は拒否のまま）。	docs/design/first-language-model-training.md

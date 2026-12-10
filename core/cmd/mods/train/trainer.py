@@ -1138,6 +1138,9 @@ def load_model(model_dir, device):
     sparse_path = os.path.join(model_dir, "sparse.pt")  # 枝刈りの疎な保存（U280）。密な model.pt が無い時だけ使う
     if not os.path.isfile(weights_path) and os.path.isfile(sparse_path):
         weights_path = sparse_path
+    int8_path = os.path.join(model_dir, "model_int8.pt")  # int8 の保存（U269b）。密な model.pt も疎な保存も無い時だけ使う
+    if not os.path.isfile(weights_path) and not os.path.isfile(sparse_path) and os.path.isfile(int8_path):
+        weights_path = int8_path
     if not os.path.isfile(config_path) or not os.path.isfile(weights_path):
         fail("成果物のフォルダに config.json と model.pt がありません（train で作った out_dir を指定してください）")
     with open(config_path, encoding="utf-8") as f:
@@ -1155,6 +1158,9 @@ def load_model(model_dir, device):
     if os.path.basename(weights_path) == "sparse.pt":  # 疎な保存は読み戻して密な重みに組み直す
         import sparse_store
         state = sparse_store.load(weights_path)
+    elif os.path.basename(weights_path) == "model_int8.pt":  # int8 の保存は fp32 に戻して計算する（U304）
+        import int8_store
+        state = int8_store.load(weights_path)
     else:
         state = torch.load(weights_path, map_location=device, weights_only=True)
     state = remap_legacy_state(state)

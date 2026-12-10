@@ -164,3 +164,4 @@ U300	120	120	語彙 ids の取り込みの Go 入口の往復: import_open_weigh
 U269	86	900	ランタイム専用の学習: 純正ランタイムの制約（小さな構造・固定の文脈長・整数の重み）に合わせて学習し、推論を速くする。速さは実測で示す	docs/design/runtime-native.md
 U269b	140	300	純正Runtime 向けの int8 書き出しと profile.json（次の単位）: 学習後に int8 の重みを保存し、計測結果を profile.json に記録する。	docs/design/runtime-specific-training.md
 U303	150	120	計測の記録: inference_speed の結果を、成果物の profile.json に書く（runtime-specific-training の §3・§5）。	docs/design/runtime-specific-training.md
+U304	151	150	純正Runtime の int8 読込み: load_model が model_int8.pt（int8_store）を読み、fp32 に戻して推論する。	docs/design/runtime-specific-training.md
