@@ -79,6 +79,7 @@ run_item "計測の記録 profile.json の試験（U303）" python3 core/cmd/mod
 run_item "int8 だけの成果物の読込みの試験（U304）" python3 core/cmd/mods/train/test_load_int8.py
 run_item "ID の入出力の試験（U305）" python3 core/cmd/mods/train/test_token_ids.py
 run_item "HF の BPE トークナイザの試験（U307）" python3 core/cmd/mods/train/test_hf_tokenizer.py
+run_item "HF の固定の対応表（ゴールデン）試験（U321）" python3 core/cmd/mods/train/test_hf_golden.py
 run_item "tokenize / detokenize の試験（U311）" python3 core/cmd/mods/train/test_tokenize_ops.py
 run_item "HF 語彙の成果物に文字列で生成する試験（U312）" python3 core/cmd/mods/train/test_text_prompt_ids.py
 run_item "stream での文字列の prompt の試験（U313）" python3 core/cmd/mods/train/test_stream_text_prompt.py
