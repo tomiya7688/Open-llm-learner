@@ -77,6 +77,7 @@ run_item "純正Runtime 向けの学習の制約の試験（U269）" python3 cor
 run_item "int8 の保存の往復の試験（U269b）" python3 core/cmd/mods/train/test_int8_store.py
 run_item "計測の記録 profile.json の試験（U303）" python3 core/cmd/mods/train/test_profile_record.py
 run_item "int8 だけの成果物の読込みの試験（U304）" python3 core/cmd/mods/train/test_load_int8.py
+run_item "ID の入出力の試験（U305）" python3 core/cmd/mods/train/test_token_ids.py
 run_item "生成の補正の試験" python3 core/cmd/mods/train/test_generate_postprocess.py
 run_item "語彙の整合の試験" python3 core/cmd/mods/train/test_vocab_integrity.py
 run_item "枝刈りの割合ごとの計測の試験" python3 core/cmd/mods/train/test_prune_sweep.py

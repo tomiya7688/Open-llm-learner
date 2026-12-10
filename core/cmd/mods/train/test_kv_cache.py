@@ -55,8 +55,8 @@ class KvCacheTest(unittest.TestCase):
                 return self.inner(x)
 
         prompt = [3, 7, 1, 9]
-        cached = list(trainer._sample_ids(model, prompt, 16, 30, 0, torch.Generator().manual_seed(0), "cpu"))
-        plain = list(trainer._sample_ids(Plain(model), prompt, 16, 30, 0, torch.Generator().manual_seed(0), "cpu"))
+        cached = list(trainer._sample_ids(model, prompt, 16, 30, 0, torch.Generator().manual_seed(0), torch.device("cpu")))
+        plain = list(trainer._sample_ids(Plain(model), prompt, 16, 30, 0, torch.Generator().manual_seed(0), torch.device("cpu")))
         self.assertEqual(cached, plain)
 
 

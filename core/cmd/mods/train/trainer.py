@@ -465,9 +465,11 @@ def decode_bpe(ids, merges):
 #  "処理":["統合の数が 0 なら空を返す","tokenizer.json を読み、統合の数と合うか確かめる"],
 #  "引数":{"model_dir":"成果物のフォルダ","cfg":"config.json の設定"},"戻り値":{"merges":"統合の規則の list"},
 #  "エラー":"tokenizer.json が無い・読めない・形式や規則の形が合わない時は INVALID_INPUT"}
-def load_merges(model_dir, cfg):
-    if cfg.get("tokenizer") == "ids":  # HF の語彙を ID のまま持つ成果物は、文字列の入出力に使えない（U283）
+def load_merges(model_dir, cfg, ids_ok=False):
+    if cfg.get("tokenizer") == "ids" and not ids_ok:  # HF の語彙を ID のまま持つ成果物は、文字列の入出力に使えない（U283）
         fail("この成果物はトークン ID 専用です（tokenizer が ids）。文字列の入出力には使えません")
+    if cfg.get("tokenizer") == "ids":  # ID の入出力（U305）。統合の規則は持たない
+        return []
     n = cfg.get("vocab_merges", 0)
     if n == 0:
         return []
@@ -744,7 +746,7 @@ class GRULM(nn.Module):
 
 # {"責務":{"make_model":"設定から言語モデルを作る"},"引数":{"cfg":"検査済みの設定"},"戻り値":{"model":"nn.Module"}}
 def make_model(cfg):
-    vocab = VOCAB + cfg["vocab_merges"]
+    vocab = cfg["vocab_size"] if cfg.get("tokenizer") == "ids" else VOCAB + cfg["vocab_merges"]  # ids は HF の語彙の大きさ（U305）
     if cfg["arch"] == "lstm":
         return LSTMLM(cfg["d_model"], cfg["n_layer"], vocab)
     if cfg["arch"] == "gru":
@@ -1132,7 +1134,7 @@ def train(req):
 
 # {"責務":{"load_model":"成果物のフォルダから、設定と重みを読んで言語モデルを作る"},
 #  "引数":{"model_dir":"成果物のフォルダ","device":"計算装置"},"戻り値":{"model":"重みを読んだモデル","cfg":"設定"}}
-def load_model(model_dir, device):
+def load_model(model_dir, device, ids_ok=False):
     # 成果物の整合を先に確かめ、壊れた成果物は入力の誤り（INVALID_INPUT）として返す
     config_path, weights_path = os.path.join(model_dir, "config.json"), os.path.join(model_dir, "model.pt")
     sparse_path = os.path.join(model_dir, "sparse.pt")  # 枝刈りの疎な保存（U280）。密な model.pt が無い時だけ使う
@@ -1147,8 +1149,10 @@ def load_model(model_dir, device):
         cfg = json.load(f)
     # 統合の数が無い古い成果物はバイト語彙として扱う
     n_merges = cfg.get("vocab_merges", 0)
+    ids_vocab = cfg.get("tokenizer") == "ids"  # HF の語彙を ID のまま持つ成果物は、語彙の大きさを config に従う（U305）
     if (cfg.get("format") != "open-llm-learner.language-model" or not is_int(n_merges) or n_merges < 0
-            or cfg.get("vocab_size") != VOCAB + n_merges):
+            or (ids_vocab and not (is_int(cfg.get("vocab_size")) and cfg["vocab_size"] >= 2))
+            or (not ids_vocab and cfg.get("vocab_size") != VOCAB + n_merges)):
         fail("config.json の形式が、この MOD の言語モデルの成果物と違います")
     cfg["vocab_merges"] = n_merges
     for key in ("arch", "d_model", "n_layer", "n_head", "context"):
@@ -1168,12 +1172,15 @@ def load_model(model_dir, device):
         model.load_state_dict(state)
     except RuntimeError:
         fail("model.pt の重みと config.json の構造が合いません（成果物が別の設定で作られた可能性があります）")
-    return model.to(device).eval(), cfg, load_merges(model_dir, cfg)
+    return model.to(device).eval(), cfg, load_merges(model_dir, cfg, ids_ok)
 
 
 # {"責務":{"generate":"成果物の言語モデルで、与えた文の続きを作る"},
 #  "引数":{"req":"入力（model_dir・prompt・max_new_tokens・temperature・seed・device）"},"戻り値":{"result":"続きの文（生成した部分と全体）"}}
 def generate(req):
+    if "prompt_ids" in req:  # ID の生成は、続きの ID を返す（文字列には変換しない。U305）
+        ids, _, prompt_len, max_new = _generate_core(req)
+        return {"ids": ids, "continuation_ids": ids[prompt_len:], "new_tokens": max_new, "stopped": False}
     stops = stopping.check_stops(req.get("stop"))
     ids, merges, prompt_len, max_new = _generate_core(req)
     cont = decode_bpe(ids[prompt_len:], merges).decode("utf-8", errors="replace")
@@ -1194,7 +1201,9 @@ def generate(req):
 #  "戻り値":"(ids, merges, prompt_len, max_new)。ids は生成後の全履歴",
 #  "エラー":"入力の誤りは INVALID_INPUT"}
 def _generate_core(req, on_token=None):
-    model_dir, prompt = need_str(req, "model_dir"), need_str(req, "prompt")
+    model_dir = need_str(req, "model_dir")
+    by_ids = "prompt_ids" in req  # ID の入出力（U305）。文字列の代わりに語彙の ID を直接渡す
+    prompt = None if by_ids else need_str(req, "prompt")
     max_new = req.get("max_new_tokens", 100)
     if not is_int(max_new) or not (1 <= max_new <= 4096):
         fail("max_new_tokens は 1 から 4096 の整数にしてください")
@@ -1211,10 +1220,17 @@ def _generate_core(req, on_token=None):
     if not is_int(seed) or not (0 <= seed <= MAX_SEED):
         fail(f"seed は 0 から {MAX_SEED} までの整数にしてください")
     device = pick_device(req.get("device", "auto"))
-    model, cfg, merges = load_model(model_dir, device)
+    model, cfg, merges = load_model(model_dir, device, ids_ok=by_ids)
     ctx = cfg["context"]
     gen = torch.Generator().manual_seed(seed)
-    prompt_ids = encode_bpe(torch.tensor(list(prompt.encode("utf-8")), dtype=torch.long), merges, cfg.get("pre_tokenizer", "none"))
+    if by_ids:
+        raw = req["prompt_ids"]
+        if not isinstance(raw, list) or not raw or len(raw) > ctx or \
+                not all(is_int(v) and 0 <= v < cfg["vocab_size"] for v in raw):
+            fail("prompt_ids は、文脈以内の 1 以上の語彙の ID の列にしてください")
+        prompt_ids = torch.tensor(raw, dtype=torch.long)
+    else:
+        prompt_ids = encode_bpe(torch.tensor(list(prompt.encode("utf-8")), dtype=torch.long), merges, cfg.get("pre_tokenizer", "none"))
     ids, prompt_len = prompt_ids.tolist(), len(prompt_ids)
     precision = req.get("precision", "fp32")
     if precision not in ("fp32", "bf16"):
