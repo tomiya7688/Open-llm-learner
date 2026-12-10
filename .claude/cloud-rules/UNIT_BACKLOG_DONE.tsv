@@ -162,3 +162,4 @@ U301	121	100	早期終了の再開の試験の拡充: 再開を二回に分け�
 U302	122	100	学習率の規則の再開の一致: warmup_cosine の途中で再開しても学習率の列が一度に走らせた場合と一致することを確かめる。	docs/design/first-language-model-training.md
 U300	120	120	語彙 ids の取り込みの Go 入口の往復: import_open_weights を Go の入口から呼び、ids の成果物が文字列の生成で拒否されることを確かめる。	docs/design/first-language-model-training.md
 U269	86	900	ランタイム専用の学習: 純正ランタイムの制約（小さな構造・固定の文脈長・整数の重み）に合わせて学習し、推論を速くする。速さは実測で示す	docs/design/runtime-native.md
+U269b	140	300	純正Runtime 向けの int8 書き出しと profile.json（次の単位）: 学習後に int8 の重みを保存し、計測結果を profile.json に記録する。	docs/design/runtime-specific-training.md

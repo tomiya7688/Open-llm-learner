@@ -1,2 +1,1 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U269b	140	300	純正Runtime 向けの int8 書き出しと profile.json（次の単位）: 学習後に int8 の重みを保存し、計測結果を profile.json に記録する。	docs/design/runtime-specific-training.md

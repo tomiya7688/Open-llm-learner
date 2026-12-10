@@ -1956,6 +1956,19 @@ def compile_check_op(req):
     return speedup.compile_check(req)
 
 
+# {"責務":{"int8_export_op":"学習済みの重みを int8 で保存する（op: int8_export）。処理は int8_store に置く"},
+#  "引数":{"req":"model_dir（成果物のフォルダ）・out_dir（出力先）"},"戻り値":"int8_store.save の記録",
+#  "エラー":"成果物が無い時は入力の誤り"}
+def int8_export_op(req):
+    import int8_store
+    model_dir, out_dir = need_str(req, "model_dir"), need_str(req, "out_dir")
+    path = os.path.join(model_dir, "model.pt")
+    if not os.path.isfile(path):
+        fail("成果物のフォルダに model.pt がありません（密な重みの成果物だけ int8 にできます）")
+    state = torch.load(path, map_location="cpu", weights_only=True)
+    return int8_store.save(out_dir, state, os.path.getsize(path))
+
+
 # {"責務":{"inference_speed_op":"推論の速さと出力の一致を測る（op: inference_speed）。計測の処理は speedup に置く"},
 #  "引数":{"req":"speedup.bench と同じ入力"},"戻り値":"speedup.bench の結果","エラー":"入力の誤りは InputError"}
 def inference_speed_op(req):
@@ -2010,6 +2023,7 @@ OPS = {
     "train": train,
     "inference_speed": inference_speed_op,
     "compile_check": compile_check_op,
+    "int8_export": int8_export_op,
     "generate": generate,
     "evaluate": evaluate,
     "export": export,
