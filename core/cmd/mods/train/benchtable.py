@@ -26,3 +26,33 @@ def bench_table(req):
     tokens = torch.tensor(list(raw), dtype=torch.long)
     loss, count = trainer.evaluate_loss_counted(model, tokens, cfg["context"], 8, device)
     return {"loss": loss, "perplexity": math.exp(loss), "count": count, "dataset_sha256": digest}
+
+
+def generation_agreement(req):
+    # {"責務":{"generation_agreement":"固定の文頭ごとに温度 0 で二回生成し、同じ続きになった割合（再現率）を返す。期待の続きが与えられれば、それとの一致率も返す"},
+    #  "処理":["文頭の一覧を読み、各文頭を温度 0 で二回生成する","二回の続きが同じなら再現、期待の続きと同じなら一致として数える","割合を計算して返す"],
+    #  "引数":{"req":"model_dir・prompts（文頭の一覧）・max_new_tokens・device・expected（省略可。文頭と同じ順の期待の続き）"},
+    #  "戻り値":{"cases":"件数","reproducible_rate":"再現率（0〜1）","expected_match_rate":"期待との一致率（expected がある時だけ）"},
+    #  "エラー":"文頭が空の一覧・期待の件数が合わない・型が違う時は INVALID_INPUT"}
+    prompts = req.get("prompts")
+    if not isinstance(prompts, list) or not prompts or not all(isinstance(p, str) and p for p in prompts):
+        trainer.fail("prompts は 1 つ以上の空でない文字列の配列にしてください")
+    expected = req.get("expected")
+    if expected is not None and (not isinstance(expected, list) or len(expected) != len(prompts)
+                                 or not all(isinstance(e, str) for e in expected)):
+        trainer.fail("expected は prompts と同じ数の文字列の配列にしてください")
+    max_new = req.get("max_new_tokens", 16)
+    base = {"model_dir": trainer.need_str(req, "model_dir"), "temperature": 0, "max_new_tokens": max_new,
+            "device": req.get("device", "cpu")}
+    reproduced, matched = 0, 0
+    for i, prompt in enumerate(prompts):
+        first = trainer.generate(dict(base, prompt=prompt))["continuation"]
+        second = trainer.generate(dict(base, prompt=prompt))["continuation"]
+        if first == second:
+            reproduced += 1
+        if expected is not None and first == expected[i]:
+            matched += 1
+    out = {"cases": len(prompts), "reproducible_rate": reproduced / len(prompts)}
+    if expected is not None:
+        out["expected_match_rate"] = matched / len(prompts)
+    return out

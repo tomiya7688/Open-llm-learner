@@ -2077,6 +2077,13 @@ def bench_table_op(req):
     return benchtable.bench_table(req)
 
 
+# {"責務":{"generation_agreement_op":"固定の文頭での生成の再現率と、期待との一致率を測る（op: generation_agreement）。処理は benchtable に置く"},
+#  "引数":{"req":"benchtable.generation_agreement と同じ入力"},"戻り値":"benchtable.generation_agreement の結果","エラー":"入力の誤りは INVALID_INPUT"}
+def generation_agreement_op(req):
+    import benchtable
+    return benchtable.generation_agreement(req)
+
+
 # {"責務":{"inference_speed_op":"推論の速さと出力の一致を測る（op: inference_speed）。計測の処理は speedup に置く"},
 #  "引数":{"req":"speedup.bench と同じ入力"},"戻り値":"speedup.bench の結果","エラー":"入力の誤りは InputError"}
 def inference_speed_op(req):
@@ -2134,6 +2141,7 @@ OPS = {
     "int8_export": int8_export_op,
     "tokenize": tokenize_op,
     "bench_table": bench_table_op,
+    "generation_agreement": generation_agreement_op,
     "detokenize": detokenize_op,
     "generate": generate,
     "evaluate": evaluate,

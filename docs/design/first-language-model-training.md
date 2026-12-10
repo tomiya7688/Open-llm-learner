@@ -358,3 +358,4 @@ CPU 4 コア・メモリ 15 GB・GPU なしで、約 2561 万パラメータ（d
 - stream での文字列の prompt（U313）: HF 語彙の成果物では、`stream` でも文字列の prompt を渡せます。増えた文字列は、UTF-8 の途中で切れていない分だけ送ります。本文は `generate` の続き（`continuation`）と一致します（試験 `test_stream_text_prompt.py`）。
 - 学習データの種類の絞り込み（U314）: フォルダの学習データは、既定では `.txt`・Markdown・主なコードを読みます。`dataset_kinds`（`text`・`markdown`・`code` の配列）を渡すと、その種類のファイルだけを読みます。知らない種類や配列でない指定は拒否します（試験 `test_dataset_kinds.py`）。
 - 評価の固定表（U315）: `bench_table` は、学習に入れていない固定の文章で、バイトの語彙の成果物の損失と困惑度を測ります。文章の sha256 を一緒に返すため、同じ成果物と同じ文章なら同じ値になることを確かめられます（試験 `test_bench_table.py`）。生成の一致率のベンチマークは未実装です。
+- 生成の再現率と一致率（U316）: `generation_agreement` は、固定の文頭の一覧ごとに温度 0 で二回生成し、同じ続きになった割合（再現率）を返します。期待の続き（`expected`）を渡すと、それとの一致率も返します。試験は `test_bench_table.py` の `GenerationAgreementTest` です。

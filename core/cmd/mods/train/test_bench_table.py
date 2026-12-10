@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # 評価の固定表（U315）を確かめる試験。同じ成果物と同じ文章で同じ値が出ること、文章の sha256 が文章と一致すること、
 # 短すぎる文章を拒否すること。
-# {"責務":{"BenchTableTest":"固定表の値が再現すること、困惑度が損失の指数になること、文章の sha256 が合うこと、短い文章を拒否すること"},
+# {"責務":{"BenchTableTest":"固定表の値が再現すること、困惑度が損失の指数になること、文章の sha256 が合うこと、短い文章を拒否すること。生成の再現率と一致率（GenerationAgreementTest）を含む"},
 #  "処理":["バイトの語彙の成果物と固定の文章を作る","二回測って同じ値になることを見る","困惑度と sha256 を確かめる","短い文章を拒否されることを見る"],
 #  "引数":[],"戻り値":[],"副作用":{"ファイル":"一時フォルダに書く"}}
 import hashlib
@@ -63,6 +63,30 @@ class BenchTableTest(unittest.TestCase):
         short.write_text("abc", encoding="utf-8")
         with self.assertRaises(trainer.InputError):
             benchtable.bench_table({"model_dir": str(self.model_dir), "dataset": str(short), "device": "cpu"})
+
+
+class GenerationAgreementTest(BenchTableTest):
+    def test_reproducibility_and_expected_match(self):
+        # {"責務":{"test_reproducibility_and_expected_match":"温度 0 の続きは毎回同じで再現率は 1、期待の続きとの一致率は期待の値で決まる"}}
+        req = {"model_dir": str(self.model_dir), "prompts": ["abc", "xyz"], "max_new_tokens": 4, "device": "cpu"}
+        res = benchtable.generation_agreement(dict(req))
+        self.assertEqual(res["cases"], 2)
+        self.assertEqual(res["reproducible_rate"], 1.0)
+        self.assertNotIn("expected_match_rate", res)
+        # 期待の続きは、実際の続きと一致させたものと、ずらしたものを一つずつ用意する
+        first = trainer.generate({"model_dir": str(self.model_dir), "prompt": "abc", "max_new_tokens": 4,
+                                  "temperature": 0, "device": "cpu"})["continuation"]
+        res2 = benchtable.generation_agreement(dict(req, expected=[first, first + "!"]))
+        self.assertEqual(res2["expected_match_rate"], 0.5)
+
+    def test_bad_inputs_are_refused(self):
+        # {"責務":{"test_bad_inputs_are_refused":"空の文頭の一覧・期待の件数の違いを拒否する"}}
+        for bad in ([], [""], "abc"):
+            with self.assertRaises(trainer.InputError):
+                benchtable.generation_agreement({"model_dir": str(self.model_dir), "prompts": bad, "device": "cpu"})
+        with self.assertRaises(trainer.InputError):
+            benchtable.generation_agreement({"model_dir": str(self.model_dir), "prompts": ["a", "b"],
+                                             "expected": ["x"], "device": "cpu"})
 
 
 if __name__ == "__main__":
