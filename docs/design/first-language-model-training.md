@@ -363,6 +363,8 @@ CPU 4 コア・メモリ 15 GB・GPU なしで、約 2561 万パラメータ（d
 - 評価の結果（benchmark_suite）は、モデルのフォルダの `bench_history.jsonl` に1行ずつ追記し、合否・困惑度・再現率・データの指紋を読み戻せるようにします（benchhistory）。
 - トークナイザの往復検査（tokenizer_roundtrip）は、データの非空の行を符号化して復号し、元に戻らない行を数えて報告します。語彙に無い文字の行は不一致として扱い、学習前に tokenizer の抜けを見つけられるようにします。
 - 比較表（compare_benchmarks）の結果は、`benchcsv.write_csv` で CSV ファイルに書き出せます。見出しは `rank,model_dir,perplexity,loss,count,dataset_sha256` で、困惑度と損失は丸めずに書きます。既存のファイルは上書きせず、拡張子が .csv でない場合や親フォルダが無い場合は入力の誤りとして拒否します。
+- trainer の op に tokenizer_roundtrip（tokenizer.json の往復検査）と benchcsv_export（比較表の CSV 書き出し、既存ファイルは上書きしない）を追加しました。Go の入口は埋め込みの trainer.py を一時ファイルから起動し、本体が 1 引数の上限（128KiB）を超えても動くようにしています。
+- 評価の履歴の操作（benchhistory_ops）は、benchmark_history_append と benchmark_history_read の入口と、評価のまとめ実行の履歴つき版（suite_with_history）を提供します。読み戻しの件数は 1 から benchhistory の LIMIT_MAX（100）です。
 - 評価のまとめ実行（benchsuite・U324）: `benchmark_suite` は、固定の文章の困惑度と、固定の文頭の再現率（期待があれば一致率）を一つの報告にまとめ、閾値（`thresholds`）との比較で合否（`pass`）と項目ごとの結果を返す。閾値は未知の項目・型の誤り・範囲外を拒否する。期待の一致率の閾値は、期待の続きが無いと拒否する。試験は `test_benchsuite.py` の 3 件。
 - 生成の再現率と一致率（U316）: `generation_agreement` は、固定の文頭の一覧ごとに温度 0 で二回生成し、同じ続きになった割合（再現率）を返します。期待の続き（`expected`）を渡すと、それとの一致率も返します。試験は `test_bench_table.py` の `GenerationAgreementTest` です。
 - llama.cpp との照合（U320）: ビルドした `llama-tokenize` と `llama-perplexity` で `tools/cloud/check_llama_cpp.py` を実行した。トークン数は一致（この MOD 10945 個 / llama.cpp 10945 個）、損失は一致（51.1990 / 51.1989）。検査の結果は exit 0。今回は小さな llama 構造の成果物で確かめた。

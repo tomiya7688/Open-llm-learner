@@ -38,6 +38,8 @@ func main() {
 		"benchmark_suite":             handler("benchmark_suite"),
 		"generation_agreement":        handler("generation_agreement"),
 		"detokenize":                  handler("detokenize"),
+		"tokenizer_roundtrip":         handler("tokenizer_roundtrip"),
+		"benchcsv_export":             handler("benchcsv_export"),
 		"generate":                    handler("generate"),
 		"evaluate":                    handler("evaluate"),
 		"export":                      handler("export"),
@@ -169,6 +171,33 @@ func pythonCommand() string {
 	return "python3"
 }
 
+// trainerBootstrap は一時ファイルの trainer.py を読んで実行する、短い起動文。引数の先頭の要素がスクリプトのパス。
+const trainerBootstrap = `import sys; exec(compile(open(sys.argv[1], encoding="utf-8").read(), sys.argv[1], "exec"))`
+
+// {"責務":{"writeTrainerScript":"埋め込みの trainer.py を一時ファイルに書き、そのパスと後始末の関数を返す"},
+//
+//	"処理":["os.CreateTemp で一時ファイルを作る","trainerSource を書いて閉じる","パスと、ファイルを消す関数を返す"],
+//	"戻り値":{"path":"一時ファイルのパス","cleanup":"一時ファイルを消す関数","err":"作成や書き込みの失敗"},
+//	"副作用":{"ファイル":"一時ファイルを作る（cleanup で消す）"}}
+func writeTrainerScript() (string, func(), error) {
+	f, err := os.CreateTemp("", "oll-trainer-*.py")
+	if err != nil {
+		return "", nil, err
+	}
+	path := f.Name()
+	remove := func() { _ = os.Remove(path) }
+	if _, err := f.WriteString(trainerSource); err != nil {
+		_ = f.Close()
+		remove()
+		return "", nil, err
+	}
+	if err := f.Close(); err != nil {
+		remove()
+		return "", nil, err
+	}
+	return path, remove, nil
+}
+
 // {"責務":{"runTrainer":"学習の本体を Python で動かし、進捗を Core へ送って結果を返す"},
 //
 //	"処理":["入力の JSON に op を足して、Python の引数にする","標準出力の EVENT 行は進捗として送り、RESULT 行を結果にする",
@@ -186,8 +215,14 @@ func runTrainer(ctx context.Context, op string, input json.RawMessage) (json.Raw
 	if err != nil {
 		return nil, &modsdk.CodedError{Code: "INVALID_INPUT", Message: "入力を JSON にできません"}
 	}
+	// trainer.py は引数に載せると 1 引数の上限（128KiB）を超えうるため、一時ファイルにしてパスだけを渡す
+	scriptPath, cleanup, err := writeTrainerScript()
+	if err != nil {
+		return nil, &modsdk.CodedError{Code: "TRAIN_FAILED", Message: "学習の本体を一時ファイルに書けません: " + err.Error()}
+	}
+	defer cleanup()
 	// 入力は標準入力で渡す（長い prompt を含みうるため、引数の長さの上限にかからないようにする）
-	cmd := exec.CommandContext(ctx, pythonCommand(), "-c", trainerSource)
+	cmd := exec.CommandContext(ctx, pythonCommand(), "-c", trainerBootstrap, scriptPath)
 	cmd.Stdin = bytes.NewReader(payload)
 	stderr := &tailBuffer{max: tailMax}
 	cmd.Stderr = stderr

@@ -2070,6 +2070,33 @@ def detokenize_op(req):
     return {"text": tok.decode(ids)}
 
 
+# {"責務":{"tokenizer_roundtrip_op":"tokenizer.json の往復検査を行う（op: tokenizer_roundtrip）。処理は tokenizer_roundtrip に置く"},
+#  "処理":["model_dir と dataset を文字列で必須に検査する","tokenizer_roundtrip.check_roundtrip に要求を渡す"],
+#  "引数":{"req":"model_dir（tokenizer.json のあるフォルダ・必須）・dataset（UTF-8 のテキストファイル・必須）・max_lines・max_mismatches_reported（省略可）"},
+#  "戻り値":{"lines_checked":"検査した行数","mismatches":"不一致の総数","ok":"不一致が 0 件なら true","examples":"先頭の不一致の配列"},
+#  "副作用":"読み取りのみ",
+#  "エラー":"入力の誤りは INVALID_INPUT（trainer.InputError）"}
+def tokenizer_roundtrip_op(req):
+    import tokenizer_roundtrip
+    need_str(req, "model_dir")
+    need_str(req, "dataset")
+    return tokenizer_roundtrip.check_roundtrip(req)
+
+
+# {"責務":{"benchcsv_op":"比較表の結果を CSV ファイルに書き出す（op: benchcsv_export）。処理は benchcsv に置く"},
+#  "処理":["path を空でない文字列で必須に検査する","result を辞書で必須に検査する","benchcsv.write_csv で新規のファイルに書く"],
+#  "引数":{"req":"result（compare_benchmarks の戻り値・必須）と path（.csv で終わる新規の出力先・必須）"},
+#  "戻り値":{"path":"書き出したファイルのパス","rows":"書き出した行数"},
+#  "副作用":{"ファイル":"path に新しく書く（既存のファイルは上書きしない）"},
+#  "エラー":"入力の誤りや既存のファイルは INVALID_INPUT（trainer.InputError）"}
+def benchcsv_op(req):
+    import benchcsv
+    need_str(req, "path")
+    if not isinstance(req.get("result"), dict):
+        fail("result は compare_benchmarks の戻り値（辞書）で指定してください")
+    return benchcsv.write_csv({"result": req["result"], "path": req["path"]})
+
+
 # {"責務":{"benchmark_suite_op":"評価のまとめ実行を行う（op: benchmark_suite）。処理は benchsuite に置く"},
 #  "引数":{"req":"benchsuite.benchmark_suite と同じ入力"},"戻り値":"benchsuite.benchmark_suite の結果","エラー":"入力の誤りは INVALID_INPUT"}
 def benchmark_suite_op(req):
@@ -2151,6 +2178,8 @@ OPS = {
     "benchmark_suite": benchmark_suite_op,
     "generation_agreement": generation_agreement_op,
     "detokenize": detokenize_op,
+    "tokenizer_roundtrip": tokenizer_roundtrip_op,
+    "benchcsv_export": benchcsv_op,
     "generate": generate,
     "evaluate": evaluate,
     "export": export,

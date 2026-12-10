@@ -89,6 +89,8 @@ run_item "評価のまとめ実行（閾値と合否）の試験（benchsuite）
 run_item "評価の比較表（benchcompare）の試験" python3 core/cmd/mods/train/test_benchcompare.py
 run_item "評価の履歴（benchmark_history）の試験" python3 core/cmd/mods/train/test_benchhistory.py
 run_item "トークナイザの往復検査（tokenizer_roundtrip）の試験" python3 core/cmd/mods/train/test_tokenizer_roundtrip.py
+run_item "評価の履歴の op（benchhistory_ops）の試験" python3 core/cmd/mods/train/test_benchhistory_ops.py
+run_item "trainer op の配線（tokenizer_roundtrip / benchcsv_export）の試験" python3 core/cmd/mods/train/test_ops_wiring.py
 run_item "比較表のCSV書き出し（benchcsv）の試験" python3 core/cmd/mods/train/test_benchcsv.py
 run_item "生成の補正の試験" python3 core/cmd/mods/train/test_generate_postprocess.py
 run_item "語彙の整合の試験" python3 core/cmd/mods/train/test_vocab_integrity.py
