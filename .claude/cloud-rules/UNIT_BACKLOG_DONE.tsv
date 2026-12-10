@@ -141,3 +141,4 @@ U265	81	300	Markdown・コードの入力（学習データのフォルダで .m
 U262	62	260	推論の軽量化のうち枝刈り（prune op。線形層の小さい重みを 0 にした派生。正本は変えない。損失の差を記録）。KV キャッシュは既存（U27x）。蒸留は U262b として残す	docs/design/gguf-quantization-distribution.md
 U282	102	60	データセットの共通読込み（datasets.open_dataset）を Markdown・コードの規則に揃えた（textinput を使う）。試験を一件追加	docs/design/dataset-pipeline.md
 U262b	62	420	蒸留（distill op）: 教師の確率（温度つき KL）と正解の混合で生徒を学習し、成果物として残す。損失の低下と読込みを試験で確かめる	docs/design/gguf-quantization-distribution.md
+U281	101	500	学習率の探索の早期終了: rungs による逐次半減法（段階ごとに候補の半分を打ち切る）。打ち切りと学習した反復数を表に記録する	docs/design/first-language-model-training.md

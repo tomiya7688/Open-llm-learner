@@ -52,6 +52,26 @@ class TuneTest(unittest.TestCase):
             tune.lr_search({**BASE, "dataset": str(self.data), "out_dir": str(self.root / "y"),
                             "lrs": [0.01], "steps": 0})
 
+    def test_halving_stops_bad_candidates_early(self):
+        # 段階を増やすと、後半の候補は打ち切られ、最終の段階まで残った候補だけが best になる
+        out = self.root / "halve"
+        res = tune.lr_search({**BASE, "dataset": str(self.data), "out_dir": str(out),
+                              "lrs": [0.001, 0.01, 0.1, 0.2], "steps": 40, "rungs": 2})
+        trained = {row["lr"]: row["steps_trained"] for row in res["table"]}
+        stopped = [row for row in res["table"] if row["stopped_early"]]
+        self.assertEqual(len(stopped), 2)
+        self.assertTrue(all(row["steps_trained"] == 20 for row in stopped))
+        self.assertTrue(all(row["steps_trained"] == 40 for row in res["table"] if not row["stopped_early"]))
+        self.assertIn(res["best_lr"], [row["lr"] for row in res["table"] if not row["stopped_early"]])
+        self.assertEqual(sorted(trained.values()), [20, 20, 40, 40])
+
+    def test_refuses_bad_rungs(self):
+        # 段階の数は 1 から 4 の整数に限る
+        for rungs in [0, 5, True, 1.5]:
+            with self.subTest(rungs=rungs), self.assertRaises(trainer.InputError):
+                tune.lr_search({**BASE, "dataset": str(self.data), "out_dir": str(self.root / "r"),
+                                "lrs": [0.01, 0.1], "steps": 8, "rungs": rungs})
+
 
 if __name__ == "__main__":
     unittest.main()

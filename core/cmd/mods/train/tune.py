@@ -8,6 +8,7 @@ import trainer
 
 MAX_CANDIDATES = 6
 MAX_STEPS = 500
+MAX_RUNGS = 4  # 段階（rung）の最大数。各段階で候補の半分を打ち切る
 
 
 def _candidates(req):
@@ -25,31 +26,56 @@ def _candidates(req):
     return out
 
 
+def _rung_steps(steps, rungs):
+    # {"責務":{"_rung_steps":"段階ごとの反復数を返す（最後は steps、前は半分ずつ小さくする）"},"引数":{"steps":"最終の反復数","rungs":"段階の数"},"戻り値":{"steps_list":"段階ごとの反復数の列（小さい順）"}}
+    out = []
+    for k in range(rungs):
+        out.append(max(1, steps // (2 ** (rungs - 1 - k))))
+    return out
+
+
 def lr_search(req):
-    # {"責務":{"lr_search":"学習率の候補を同じ条件で学習し、検証の損失の表と最良の成果物を返す（op: lr_search）"},
-    #  "処理":["候補と反復数を検査する","候補ごとに学習し、検証の損失と perplexity を記録する","最も小さい検証の損失の候補を best に残す"],
-    #  "引数":{"req":"dataset・out_dir・lrs（候補）・steps（既定 200、最大 500）と学習の設定（arch など）"},
-    #  "戻り値":{"table":"候補ごとの（lr・検証の損失・perplexity）の列（損失の小さい順）","best_lr":"最良の学習率","best_dir":"最良の成果物のフォルダ"},
-    #  "エラー":{"InputError":"候補・反復数・入力が不正な時"}}
+    # {"責務":{"lr_search":"学習率の候補を同じ条件で学習し、検証の損失の表と最良の成果物を返す（op: lr_search）。rungs を 2 以上にすると、段階ごとに候補の半分を打ち切る（早期終了）"},
+    #  "処理":["候補・反復数・段階数を検査する","段階ごとに生存候補を学習し、検証の損失の小さい半分だけを次の段階へ残す","最終段階の生存候補のうち検証の損失が最小のものを best に残す"],
+    #  "引数":{"req":"dataset・out_dir・lrs（候補）・steps（既定 200、最大 500）・rungs（段階の数、既定 1、最大 4）と学習の設定（arch など）"},
+    #  "戻り値":{"table":"候補ごとの（lr・検証の損失・perplexity・学習した反復数・打ち切りか）の列（生存を先、損失の小さい順）","best_lr":"最良の学習率","best_dir":"最良の成果物のフォルダ"},
+    #  "エラー":{"InputError":"候補・反復数・段階数・入力が不正な時"}}
     lrs = _candidates(req)
     steps = req.get("steps", 200)
     if isinstance(steps, bool) or not isinstance(steps, int) or not 1 <= steps <= MAX_STEPS:
         raise trainer.InputError(f"steps は 1 から {MAX_STEPS} の整数にしてください")
+    rungs = req.get("rungs", 1)
+    if isinstance(rungs, bool) or not isinstance(rungs, int) or not 1 <= rungs <= MAX_RUNGS:
+        raise trainer.InputError(f"rungs は 1 から {MAX_RUNGS} の整数にしてください")
     dataset = trainer.need_str(req, "dataset")
     out_dir = trainer.need_str(req, "out_dir")
-    base = {k: v for k, v in req.items() if k not in ("lrs", "steps", "dataset", "out_dir")}
-    rows = []
-    for lr in lrs:
-        trial = os.path.join(out_dir, f"lr-{lr:g}")
-        res = trainer.train({**base, "dataset": dataset, "out_dir": trial, "lr": lr, "steps": steps})
-        rows.append({"lr": lr, "valid_loss": res["valid_loss"], "perplexity": res["valid_perplexity"],
-                     "out_dir": trial})
-    rows.sort(key=lambda r: (r["valid_loss"], r["lr"]))  # 同じ損失なら小さい学習率を先に
-    best = rows[0]
+    base = {k: v for k, v in req.items() if k not in ("lrs", "steps", "rungs", "dataset", "out_dir")}
+    rung_list = _rung_steps(steps, rungs)
+    alive = list(lrs)
+    last = {}  # 学習率ごとの最後に学習した結果
+    for k, rung in enumerate(rung_list):
+        results = []
+        for lr in alive:
+            trial = os.path.join(out_dir, f"lr-{lr:g}")
+            res = trainer.train({**base, "dataset": dataset, "out_dir": trial, "lr": lr, "steps": rung})
+            row = {"lr": lr, "valid_loss": res["valid_loss"], "perplexity": res["valid_perplexity"],
+                   "out_dir": trial, "steps_trained": rung}
+            last[lr] = row
+            results.append(row)
+        results.sort(key=lambda r: (r["valid_loss"], r["lr"]))  # 同じ損失なら小さい学習率を先に
+        if k < len(rung_list) - 1:
+            keep = max(1, (len(results) + 1) // 2)  # 半分（切り上げ）を次の段階へ残す
+            alive = [r["lr"] for r in results[:keep]]
+    final = [last[lr] for lr in alive]
+    final.sort(key=lambda r: (r["valid_loss"], r["lr"]))
+    best = final[0]
     best_dir = os.path.join(out_dir, "best")
     import shutil
     if os.path.isdir(best_dir):
         shutil.rmtree(best_dir)
     shutil.copytree(best["out_dir"], best_dir)
-    table = [{k: r[k] for k in ("lr", "valid_loss", "perplexity")} for r in rows]
+    survivors = set(alive)
+    rows = sorted(last.values(), key=lambda r: (r["lr"] not in survivors, r["valid_loss"], r["lr"]))
+    table = [{"lr": r["lr"], "valid_loss": r["valid_loss"], "perplexity": r["perplexity"],
+              "steps_trained": r["steps_trained"], "stopped_early": r["lr"] not in survivors} for r in rows]
     return {"table": table, "best_lr": best["lr"], "best_dir": best_dir}
