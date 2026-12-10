@@ -839,9 +839,10 @@ def arch_signature(cfg, train_bytes):
 # {"責務":{"save_checkpoint":"学習の途中の状態を一時ファイル経由で保存する（途中で壊れないように置き換える）"},
 #  "引数":{"path":"保存先","model":"モデル","opt":"オプティマイザ","step":"完了した step","curve":"損失の推移",
 #    "gen":"データの乱数の生成器","sig":"構造の要約"}}
-def save_checkpoint(path, model, opt, step, curve, gen, sig):
+def save_checkpoint(path, model, opt, step, curve, gen, sig, early=None):
+    # {"責務":{"save_checkpoint":"学習の途中の状態を一時ファイル経由で原子的に保存する（早期終了の状態も含む、U298）"},"引数":{"path":"保存先","model":"モデル","opt":"最適化器","step":"反復","curve":"損失の曲線","gen":"乱数","sig":"構造の署名","early":"早期終了の状態（省略可）"},"戻り値":{"none":"なし"},"副作用":{"ファイル":"path を書く"}}
     state = {"model": model.state_dict(), "optim": opt.state_dict(), "step": step, "curve": curve,
-             "gen_state": gen.get_state(), "cpu_rng": torch.get_rng_state(), "signature": sig}
+             "gen_state": gen.get_state(), "cpu_rng": torch.get_rng_state(), "signature": sig, "early": early}
     tmp = path + ".tmp"
     try:
         torch.save(state, tmp)
@@ -1013,6 +1014,7 @@ def train(req):
     os.makedirs(out_dir, exist_ok=True)
     ckpt_path = os.path.join(out_dir, "checkpoint.pt")
     sig = arch_signature(cfg, len(train_tokens))
+    early_saved = None
     if not cfg["resume"] and os.path.exists(ckpt_path):
         # 新しく学習する時は、前の学習の途中の状態を残さない（後で再開した時に混ざらないように）
         os.remove(ckpt_path)
@@ -1029,10 +1031,14 @@ def train(req):
         gen.set_state(ckpt["gen_state"])
         torch.set_rng_state(ckpt["cpu_rng"])
         curve = ckpt["curve"]
+        early_saved = ckpt.get("early")  # 早期終了の状態（U298）。古い保存には無いので、無ければ初めから数える
         start = ckpt["step"] + 1
         emit("resume", {"from_step": ckpt["step"], "steps": cfg["steps"]})
     # 早期終了（U293）: 検証の損失を eval_every 反復ごとに測り、patience 回続けて改善しなければ止める。最良の重みを残す
     best_loss, best_state, best_step, bad, stopped_step = float("inf"), None, None, 0, None
+    if early_saved:  # 再開した時は、保存された早期終了の状態を引き継ぐ
+        best_loss, best_step, bad = early_saved["best_loss"], early_saved["best_step"], early_saved["bad"]
+        best_state = early_saved["best_state"]
     for step in range(start, cfg["steps"] + 1):
         for group in opt.param_groups:
             group["lr"] = lr_at(cfg, step)
@@ -1057,8 +1063,7 @@ def train(req):
                               "elapsed_seconds": round(elapsed, 3),
                               "tokens_per_second": round(tokens_done / max(elapsed, 1e-9), 1),
                               "eta_seconds": eta_seconds(elapsed, done_steps, cfg["steps"] - start + 1)})
-        if cfg["checkpoint_every"] and step % cfg["checkpoint_every"] == 0 and step < cfg["steps"]:
-            save_checkpoint(ckpt_path, model, opt, step, curve, gen, sig)
+        # 早期終了の判定を先に済ませてから保存する。保存時の状態に同じ反復の評価を含めるため（U298）
         if cfg["patience"] and step % cfg["eval_every"] == 0:
             now = evaluate_loss(model, valid_tokens, cfg["context"], cfg["batch_size"], device)
             if now < best_loss - 1e-9:
@@ -1069,6 +1074,10 @@ def train(req):
                 if bad >= cfg["patience"]:
                     stopped_step = step
                     break
+        if cfg["checkpoint_every"] and step % cfg["checkpoint_every"] == 0 and step < cfg["steps"]:
+            save_checkpoint(ckpt_path, model, opt, step, curve, gen, sig,
+                            early={"best_loss": best_loss, "best_step": best_step, "bad": bad,
+                                   "best_state": best_state})
     if cfg["patience"] and best_state is not None:
         model.load_state_dict(best_state)  # 早期終了の時も、途中で最良だった重みを成果物にする
     valid_loss = evaluate_loss(model, valid_tokens, cfg["context"], cfg["batch_size"], device)

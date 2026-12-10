@@ -70,6 +70,7 @@ run_item "言語・文書ルールの教師データの試験" python3 core/cmd/
 run_item "エージェントの設定と記録の試験" python3 core/cmd/mods/train/test_agent_config.py
 run_item "エージェントの周辺スクリプトの試験" python3 core/cmd/mods/train/test_agent_script.py
 run_item "学習の早期終了の試験" python3 core/cmd/mods/train/test_early_stop.py
+run_item "早期終了の途中再開の試験（U298）" python3 core/cmd/mods/train/test_resume_early_stop.py
 run_item "生成の補正の試験" python3 core/cmd/mods/train/test_generate_postprocess.py
 run_item "語彙の整合の試験" python3 core/cmd/mods/train/test_vocab_integrity.py
 run_item "枝刈りの割合ごとの計測の試験" python3 core/cmd/mods/train/test_prune_sweep.py
