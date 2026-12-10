@@ -296,7 +296,21 @@ def dataset_listing(path):
     return sorted(files, key=lambda f: f["path"])
 
 
-def read_dataset_bytes(path):
+# {"責務":{"dataset_kinds":"学習データの種類の絞り込みを、要求から読む（省略時は全部）。text・markdown・code のどれかだけを許す"},
+#  "引数":{"req":"学習・評価の入力（dataset_kinds を見る）"},
+#  "戻り値":"種類の集合（set）、または None（絞り込み無し）",
+#  "エラー":"種類が配列でない・知らない種類を含む時は INVALID_INPUT"}
+def dataset_kinds(req):
+    kinds = req.get("dataset_kinds")
+    if kinds is None:
+        return None
+    allowed = {"text", "markdown", "code"}
+    if not isinstance(kinds, list) or not kinds or not all(isinstance(k, str) and k in allowed for k in kinds):
+        fail("dataset_kinds は text・markdown・code から選んだ、1 つ以上の配列にしてください")
+    return set(kinds)
+
+
+def read_dataset_bytes(path, kinds=None):
     # {"責務":{"read_dataset_bytes":"学習・評価のデータを、一つのファイルかフォルダ（中の .txt を相対パスの順に連結）から読む"},
     #  "処理":["フォルダなら中の .txt を再帰的に集め、相対パスの昇順に並べる","各ファイルの内容を、区切りの改行を挟んで連結する","ファイルなら中身をそのまま読む"],
     #  "引数":{"path":"データのファイルまたはフォルダ"},"戻り値":{"raw":"バイト列"},
@@ -306,7 +320,8 @@ def read_dataset_bytes(path):
         names = []
         for root, _dirs, files in os.walk(path):
             for name in files:
-                if textinput.accepted_kind(name):
+                kind = textinput.accepted_kind(name)
+                if kind and (kinds is None or kind in kinds):
                     names.append(os.path.relpath(os.path.join(root, name), path))
         if not names:
             fail(f"フォルダに学習に使えるファイル（.txt・.md・主なコード）がありません: {path}")
@@ -329,9 +344,9 @@ def read_dataset_bytes(path):
     return raw
 
 
-def load_tokens(path):
+def load_tokens(path, kinds=None):
     # {"責務":{"load_tokens":"学習・評価のデータを、バイトの ID（0〜255）の列にする"},"引数":{"path":"ファイルまたはフォルダ"},"戻り値":{"tokens":"long のテンソル"},"エラー":"read_dataset_bytes と同じ"}
-    raw = read_dataset_bytes(path)
+    raw = read_dataset_bytes(path, kinds)
     return torch.tensor(list(raw), dtype=torch.long)
 
 
@@ -1003,7 +1018,7 @@ def train(req):
     random.seed(cfg["seed"])
     gen = torch.Generator().manual_seed(cfg["seed"])
     device = pick_device(cfg["device"])
-    raw = load_tokens(dataset)
+    raw = load_tokens(dataset, dataset_kinds(req))
     raw_train, raw_valid = split(raw, cfg["valid_fraction"], cfg["context"])
     # 統合の規則は学習用の部分だけから決める（検証用の情報を使わないため）
     cfg["pre_tokenizer"] = PRE_TOKENIZER  # 新しい成果物は GPT-2 形式の区切りで統合する（古い成果物は none のまま）
@@ -1326,7 +1341,7 @@ def evaluate(req):
     model_dir, dataset = need_str(req, "model_dir"), need_str(req, "dataset")
     device = pick_device(req.get("device", "auto"))
     model, cfg, merges = load_model(model_dir, device)
-    raw = load_tokens(dataset)
+    raw = load_tokens(dataset, dataset_kinds(req))
     tokens = encode_bpe(raw, merges, cfg.get("pre_tokenizer", "none"))
     if len(tokens) <= cfg["context"] + 1:
         fail("評価データが短すぎます（context より長いデータにしてください）")

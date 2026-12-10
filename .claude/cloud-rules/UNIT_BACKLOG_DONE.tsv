@@ -174,3 +174,4 @@ U310	157	80	HF の BPE 統合を、ヒープと連結リストで概ね線形に
 U311	158	300	tokenize / detokenize の op: tokenizer.json で文字列と ID を往復させる（trainer.py・main.go・op_entry_reject_test.go・test_tokenize_ops.py・tokenize_roundtrip_test.go）。
 U312	159	150	文字列の prompt での生成（ids の成果物）: HF の tokenizer.json で prompt を ID にし、続きを文字列で返す（trainer.py・hf_tokenizer.py・test_text_prompt_ids.py）。
 U313	160	150	stream での文字列の prompt（HF 語彙の成果物）: 増えた文字列を UTF-8 の切れ目で送り、本文が generate の続きと一致することを試験で確かめる（trainer.py・test_stream_text_prompt.py）。
+U314	161	250	学習データの種類の絞り込み（dataset_kinds）: Markdown とコードを含む既定の読込に加えて、種類を指定して読む（trainer.py・test_dataset_kinds.py）。

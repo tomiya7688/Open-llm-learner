@@ -82,6 +82,7 @@ run_item "HF の BPE トークナイザの試験（U307）" python3 core/cmd/mod
 run_item "tokenize / detokenize の試験（U311）" python3 core/cmd/mods/train/test_tokenize_ops.py
 run_item "HF 語彙の成果物に文字列で生成する試験（U312）" python3 core/cmd/mods/train/test_text_prompt_ids.py
 run_item "stream での文字列の prompt の試験（U313）" python3 core/cmd/mods/train/test_stream_text_prompt.py
+run_item "学習データの種類の絞り込みの試験（U314）" python3 core/cmd/mods/train/test_dataset_kinds.py
 run_item "生成の補正の試験" python3 core/cmd/mods/train/test_generate_postprocess.py
 run_item "語彙の整合の試験" python3 core/cmd/mods/train/test_vocab_integrity.py
 run_item "枝刈りの割合ごとの計測の試験" python3 core/cmd/mods/train/test_prune_sweep.py
