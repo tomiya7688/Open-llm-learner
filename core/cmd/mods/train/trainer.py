@@ -835,7 +835,10 @@ def arch_signature(cfg, train_bytes):
             "n_head": cfg["n_head"], "context": cfg["context"], "seed": cfg["seed"], "lr": cfg["lr"],
             "lora_rank": cfg["lora_rank"], "lora_target": cfg["lora_target"],
             "batch_size": cfg["batch_size"], "grad_accum": cfg["grad_accum"],
-            "tie_weights": cfg["tie_weights"], "train_bytes": train_bytes}
+            "tie_weights": cfg["tie_weights"], "train_bytes": train_bytes,
+            # 学習率の規則が減衰を含む時は、全体の反復数で減衰の形が決まるため、再開でも同じ反復数を求める（U302）
+            "lr_schedule": cfg["lr_schedule"], "warmup_steps": cfg["warmup_steps"],
+            "schedule_steps": cfg["steps"] if cfg["lr_schedule"] != "constant" else None}
 
 
 # {"責務":{"save_checkpoint":"学習の途中の状態を一時ファイル経由で保存する（途中で壊れないように置き換える）"},

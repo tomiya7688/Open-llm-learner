@@ -158,3 +158,5 @@ U295	111	200	規則の評価の Go 入口の試験（rules_build → train → r
 U271	88	700	残りの軽量化: torch.compile の確認（compile_check）を追加。データ読み込みの並列化は効果が無いため対象外と記録	docs/design/gguf-quantization-distribution.md
 U298	112	120	早期終了の途中再開: チェックポイントに早期終了の状態を保存し、再開で引き継ぐ（保存は同じ反復の評価の後）。	docs/design/first-language-model-training.md
 U283	112	250	語彙 ids の取り込み（一部）: HF の語彙を ID のまま取り込み、文字列の入出力を拒否する。トークナイザの変換は未対応（次の単位）。	docs/design/first-language-model-training.md
+U301	121	100	早期終了の再開の試験の拡充: 再開を二回に分けても一度に走らせた結果と一致することを確かめる（区切りの位置を変える）。	docs/design/first-language-model-training.md
+U302	122	100	学習率の規則の再開の一致: warmup_cosine の途中で再開しても学習率の列が一度に走らせた場合と一致することを確かめる。	docs/design/first-language-model-training.md

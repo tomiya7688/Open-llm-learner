@@ -1,2 +1,3 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U269	86	900	ランタイム専用の学習: 純正ランタイムの制約（小さな構造・固定の文脈長・整数の重み）に合わせて学習し、推論を速くする。速さは実測で示す	docs/design/runtime-native.md
+U300	120	120	語彙 ids の取り込みの Go 入口の往復: import_open_weights を Go の入口から呼び、ids の成果物が文字列の生成で拒否されることを確かめる。	docs/design/first-language-model-training.md
