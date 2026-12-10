@@ -31,6 +31,7 @@ func main() {
 	modsdk.Serve("official.train", "0.1.0", map[string]modsdk.Handler{
 		"train":                       handler("train"),
 		"inference_speed":             handler("inference_speed"),
+		"compile_check":               handler("compile_check"),
 		"generate":                    handler("generate"),
 		"evaluate":                    handler("evaluate"),
 		"export":                      handler("export"),

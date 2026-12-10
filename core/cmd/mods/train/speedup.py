@@ -69,3 +69,34 @@ def bench(req):
     return {"recompute_sec": round(t_re, 3), "cache_sec": round(t_kv, 3),
             "int8_cache_sec": round(t_q, 3), "top1_agreement": round(agree, 3),
             "same_as_recompute": out_re == out_kv}
+
+
+# {"責務":{"compile_check":"Transformer の順伝播を torch.compile でまとめ、結果が通常の実行と一致することと、初回のコンパイル時間を返す（op: compile_check）"},
+#  "処理":["成果物を読み、入力の列を作る","通常の実行の結果を取る","torch.compile した順伝播の結果と比べ、最大の差と初回の時間を返す"],
+#  "引数":{"req":"model_dir・length（既定 16）"},
+#  "戻り値":{"compile_first_sec":"初回（コンパイルを含む）の秒","max_abs_diff":"通常の実行との最大の差","same":"差が 1e-4 以下か"},
+#  "エラー":{"InputError":"成果物が無い・長さが文脈を超える時。コンパイルできない環境では compiled=false と理由を返す"}}
+def compile_check(req):
+    model_dir = req.get("model_dir")
+    if not isinstance(model_dir, str) or not model_dir:
+        raise trainer.InputError("model_dir を指定してください")
+    model, cfg, _ = trainer.load_model(model_dir, torch.device("cpu"))
+    if not isinstance(model, trainer.TransformerLM):
+        raise trainer.InputError("compile の確認は Transformer の成果物だけです")
+    length = req.get("length", 16)
+    if not trainer.is_int(length) or not 1 <= length <= cfg["context"]:
+        raise trainer.InputError("length は 1 から文脈の長さまでの整数にしてください")
+    vocab = trainer.VOCAB + cfg.get("vocab_merges", 0)
+    x = torch.tensor([[(i * 5 + 1) % vocab for i in range(length)]], dtype=torch.long)
+    model.eval()
+    with torch.no_grad():
+        ref = model(x)
+        try:
+            compiled = torch.compile(model)
+            t = time.perf_counter()
+            out = compiled(x)
+            first = time.perf_counter() - t
+        except Exception as exc:  # コンパイルできない環境では、失敗を理由つきで返す（通常の実行は使える）
+            return {"compiled": False, "reason": f"{type(exc).__name__}", "same": None}
+    diff = float((out - ref).abs().max())
+    return {"compiled": True, "compile_first_sec": round(first, 3), "max_abs_diff": diff, "same": diff <= 1e-4}

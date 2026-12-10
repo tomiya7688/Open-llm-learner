@@ -155,3 +155,4 @@ U294	110	300	枝刈りの割合ごとの計測（大きさと損失の差の表�
 U296	112	300	語彙の整合の試験（統合の数・語彙の大きさ・tokenizer.json の改ざんを読込みで拒否）	docs/design/first-language-model-training.md
 U290	106	300	疎な成果物の量子化（sparse.pt を読んで密な fp16 の成果物にする）	docs/design/gguf-quantization-distribution.md
 U295	111	200	規則の評価の Go 入口の試験（rules_build → train → rules_evaluate）	docs/design/dataset-contracts.md
+U271	88	700	残りの軽量化: torch.compile の確認（compile_check）を追加。データ読み込みの並列化は効果が無いため対象外と記録	docs/design/gguf-quantization-distribution.md

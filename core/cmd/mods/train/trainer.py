@@ -1926,6 +1926,12 @@ def export_gguf(req):
 
 
 # n-gram の op は ngram.py に任せる（torch を使わない経路）
+# {"責務":{"compile_check_op":"torch.compile の結果が通常の実行と一致するかを確かめる（op: compile_check）。計測の処理は speedup に置く"},"引数":{"req":"要求"},"戻り値":{"result":"compile_check の結果"}}
+def compile_check_op(req):
+    import speedup
+    return speedup.compile_check(req)
+
+
 # {"責務":{"inference_speed_op":"推論の速さと出力の一致を測る（op: inference_speed）。計測の処理は speedup に置く"},
 #  "引数":{"req":"speedup.bench と同じ入力"},"戻り値":"speedup.bench の結果","エラー":"入力の誤りは InputError"}
 def inference_speed_op(req):
@@ -1979,6 +1985,7 @@ def agent_config_run_op(req):
 OPS = {
     "train": train,
     "inference_speed": inference_speed_op,
+    "compile_check": compile_check_op,
     "generate": generate,
     "evaluate": evaluate,
     "export": export,
