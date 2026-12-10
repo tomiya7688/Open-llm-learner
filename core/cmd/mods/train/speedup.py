@@ -58,7 +58,7 @@ def bench(req):
 
     def gen(mod):
         return list(trainer._sample_ids(mod, prompt, cfg["context"], n_new, 0,
-                                        torch.Generator().manual_seed(0), "cpu"))
+                                        torch.Generator().manual_seed(0), torch.device("cpu")))
 
     with torch.no_grad():
         t_re, out_re = _timed(lambda: gen(Plain(model)))
@@ -66,9 +66,16 @@ def bench(req):
         q = quantize_int8(model)
         t_q, out_q = _timed(lambda: gen(q))
     agree = sum(a == b for a, b in zip(out_kv, out_q)) / max(1, len(out_kv))
-    return {"recompute_sec": round(t_re, 3), "cache_sec": round(t_kv, 3),
-            "int8_cache_sec": round(t_q, 3), "top1_agreement": round(agree, 3),
-            "same_as_recompute": out_re == out_kv}
+    result = {"recompute_sec": round(t_re, 3), "cache_sec": round(t_kv, 3),
+              "int8_cache_sec": round(t_q, 3), "top1_agreement": round(agree, 3),
+              "same_as_recompute": out_re == out_kv, "new_tokens": n_new, "prompt_len": n_prompt}
+    if req.get("record"):  # 計測の結果を成果物の profile.json に残す（U303）
+        import json
+        import os
+        with open(os.path.join(model_dir, "profile.json"), "w", encoding="utf-8") as f:
+            json.dump({"format": "open-llm-learner.profile", "format_version": 1, **result}, f,
+                      ensure_ascii=False, indent=2)
+    return result
 
 
 # {"責務":{"compile_check":"Transformer の順伝播を torch.compile でまとめ、結果が通常の実行と一致することと、初回のコンパイル時間を返す（op: compile_check）"},

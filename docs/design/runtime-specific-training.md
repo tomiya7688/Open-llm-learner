@@ -11,7 +11,7 @@ Status: **draft**
 
 学習の時点で `runtime_profile: "native"` を指定すると、構造と文脈長を純正Runtime の上限に収めます。既定（`generic`）の学習は変えません。速さの計測（fp32 と int8 の比較）は、既存の `inference_speed` が担います。
 
-実装の範囲: 制約の検査（§4）と、int8 の書き出し（`int8_export`、§3）です。`profile.json` への記録は未実装です（§5）。
+実装の範囲: 制約の検査（§4）、int8 の書き出し（`int8_export`、§3）、計測の記録（`profile.json`、§3・§4）です。
 
 ## 2. 制約（`runtime_profile: "native"`）
 
@@ -32,7 +32,7 @@ Status: **draft**
 
 - 制約の検査（実装済み）: 範囲外の `n_layer`・`d_model`・`context`・構造と、不明な `runtime_profile` を拒否する。範囲内の学習が完了し、`generic` は制約を受けない（`test_runtime_profile.py`）。
 - int8 の往復（実装済み）: 行ごとの誤差が scale の半分以内、全部 0 の行、保存と読込みの往復、記録の形式（`test_int8_store.py`）。Go の入口からの書き出し（`TestInt8ExportOverGo`）。
-- 計測の記録（未実装）: `profile.json`。
+- 計測の記録（実装済み）: `speedup.bench` に `record: true` を付けると、結果を成果物の `profile.json`（形式 `open-llm-learner.profile`）に書く（`test_profile_record.py`）。
 
 ## 5. 制限
 
