@@ -171,3 +171,4 @@ U308	155	80	早期終了の Go 入口の試験: patience と eval_every を Go �
 U309	156	80	int8 だけの成果物の Go 入口の試験: model_int8.pt だけの成果物を generate で読み、続きが返ることを Go の入口から確かめる。	docs/design/runtime-specific-training.md
 U307	154	400	HF の BPE トークナイザの読込と符号化・復号（バイトフォールバック）。試験 3 件（hf_tokenizer.py・test_hf_tokenizer.py）で確認。
 U310	157	80	HF の BPE 統合を、ヒープと連結リストで概ね線形にする。素朴な統合と同じ結果になることを試験で確かめる（hf_tokenizer.py・test_hf_tokenizer.py）。
+U311	158	300	tokenize / detokenize の op: tokenizer.json で文字列と ID を往復させる（trainer.py・main.go・op_entry_reject_test.go・test_tokenize_ops.py・tokenize_roundtrip_test.go）。

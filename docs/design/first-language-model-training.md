@@ -353,3 +353,4 @@ CPU 4 コア・メモリ 15 GB・GPU なしで、約 2561 万パラメータ（d
 - BPE の成果物は、config.json の語彙の大きさと統合の数、tokenizer.json の統合の数が合わない時、読み込みで拒否します。試験 `test_vocab_integrity.py` で、改ざんした成果物が拒否されることを確かめています。
 
 - HF の BPE トークナイザ（U307）: `hf_tokenizer.py` は HF の tokenizer.json（BPE の vocab と merges、`<0xXX>` のバイトフォールバック）を読み、文字列を ID の列にします。文字を全体で一列にしてから統合するため、語をまたいだ統合も優先度どおりに行われます。復号はバイトの列を UTF-8 として戻します。試験は `test_hf_tokenizer.py` の 3 件です。統合はヒープと連結リストで行い、語の長さに対して概ね線形の計算量です（素朴な統合と同じ結果になることを試験で確かめています）。ID の生成への接続は未実装です。
+- tokenize / detokenize の op（U311）: 成果物のフォルダの `tokenizer.json` を使い、文字列を ID の列にしたり、ID の列を文字列に戻したりします（`tokenize`・`detokenize`）。Go の入口から往復を確かめる試験（`TestTokenizeOverGo`）と、Python の試験 `test_tokenize_ops.py` があります。ID の生成（`prompt_ids`）の前段として使えますが、文字列から直接生成する経路への接続は未実装です。

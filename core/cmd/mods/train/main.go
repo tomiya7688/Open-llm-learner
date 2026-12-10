@@ -33,6 +33,8 @@ func main() {
 		"inference_speed":             handler("inference_speed"),
 		"compile_check":               handler("compile_check"),
 		"int8_export":                 handler("int8_export"),
+		"tokenize":                    handler("tokenize"),
+		"detokenize":                  handler("detokenize"),
 		"generate":                    handler("generate"),
 		"evaluate":                    handler("evaluate"),
 		"export":                      handler("export"),

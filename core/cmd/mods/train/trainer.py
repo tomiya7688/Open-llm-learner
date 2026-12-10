@@ -1991,6 +1991,29 @@ def int8_export_op(req):
     return int8_store.save(out_dir, state, os.path.getsize(path))
 
 
+# {"責務":{"tokenize_op":"成果物のフォルダの tokenizer.json で文字列を ID の列にする（op: tokenize）。処理は hf_tokenizer に置く"},
+#  "引数":{"req":"model_dir（tokenizer.json のあるフォルダ）と text（文字列）"},"戻り値":{"ids":"ID の列"},
+#  "エラー":"tokenizer.json が無い・形式が違う・語彙に無い文字の時は INVALID_INPUT"}
+def tokenize_op(req):
+    import hf_tokenizer
+    model_dir, text = need_str(req, "model_dir"), need_str(req, "text")
+    tok = hf_tokenizer.load(os.path.join(model_dir, "tokenizer.json"))
+    return {"ids": tok.encode(text)}
+
+
+# {"責務":{"detokenize_op":"成果物のフォルダの tokenizer.json で ID の列を文字列に戻す（op: detokenize）。処理は hf_tokenizer に置く"},
+#  "引数":{"req":"model_dir（tokenizer.json のあるフォルダ）と ids（ID の列）"},"戻り値":{"text":"文字列"},
+#  "エラー":"tokenizer.json が無い・形式が違う・ID が語彙に無い時は INVALID_INPUT"}
+def detokenize_op(req):
+    import hf_tokenizer
+    model_dir = need_str(req, "model_dir")
+    ids = req.get("ids")
+    if not isinstance(ids, list) or not all(isinstance(i, int) and not isinstance(i, bool) for i in ids):
+        fail("ids は整数の列で指定してください")
+    tok = hf_tokenizer.load(os.path.join(model_dir, "tokenizer.json"))
+    return {"text": tok.decode(ids)}
+
+
 # {"責務":{"inference_speed_op":"推論の速さと出力の一致を測る（op: inference_speed）。計測の処理は speedup に置く"},
 #  "引数":{"req":"speedup.bench と同じ入力"},"戻り値":"speedup.bench の結果","エラー":"入力の誤りは InputError"}
 def inference_speed_op(req):
@@ -2046,6 +2069,8 @@ OPS = {
     "inference_speed": inference_speed_op,
     "compile_check": compile_check_op,
     "int8_export": int8_export_op,
+    "tokenize": tokenize_op,
+    "detokenize": detokenize_op,
     "generate": generate,
     "evaluate": evaluate,
     "export": export,
