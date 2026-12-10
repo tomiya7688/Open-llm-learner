@@ -1,1 +1,5 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
+U316	163	250	生成の一致率の評価: 固定の文頭（prompt）ごとに、温度 0 の続きが同じ値になることと、期待の続きとの一致率を bench_table に足す。試験は一致率の計算と再現性を確かめる。	docs/design/first-language-model-training.md
+U317	164	600	GGUF 書き出し（llama.cpp 互換）の最小実装: 重みの名前・形の対応表を作り、対応できない構造は拒否する。試験は対応表の形式と、対応外の構造の拒否を確かめる。	docs/design/first-language-model-training.md
+U318	165	500	既存モデルの取り込みの対応表: HF の構造（Llama 系）の名前と、この MOD の構造の対応を作り、一致しない部分は拒否する。試験は対応表の形式と拒否を確かめる。	docs/design/first-language-model-training.md
+U319	166	200	Strata 接続の検査: 接続先がループバックの http だけであることと、禁止ホストの拒否を、Strata の接続設定で確かめる。実機の接続は行わない。	docs/design/strata-runtime-adapter.md
