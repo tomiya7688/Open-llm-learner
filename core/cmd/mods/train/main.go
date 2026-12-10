@@ -125,6 +125,7 @@ func main() {
 		"import_open_weights":         handler("import_open_weights"),
 		"lr_search":                   handler("lr_search"),
 		"prune":                       handler("prune"),
+		"postprocess":                 handler("postprocess"),
 		"distill":                     handler("distill"),
 		"crf_train":                   handler("crf_train"),
 		"crf_predict":                 handler("crf_predict"),

@@ -25,6 +25,7 @@ import dataset_map
 import openai_compat
 import openai_image
 import strata_image
+import postprocess
 import presets
 import textinput
 import image_preflight
@@ -1962,6 +1963,7 @@ OPS = {
     "import_open_weights": import_open_weights_op,
     "lr_search": lr_search_op,
     "prune": prune_op,
+    "postprocess": postprocess.postprocess,
     "distill": distill_op,
     "openai_image_generate": openai_image.openai_image_generate,
     "image_label_train": image_label_op(image_label.image_label_train),
