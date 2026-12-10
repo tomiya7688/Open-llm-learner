@@ -177,3 +177,4 @@ U313	160	150	stream での文字列の prompt（HF 語彙の成果物）: 増え
 U314	161	250	学習データの種類の絞り込み（dataset_kinds）: Markdown とコードを含む既定の読込に加えて、種類を指定して読む（trainer.py・test_dataset_kinds.py）。
 U315	162	250	評価の固定表（bench_table）: 学習に入れていない固定の文章で損失と困惑度を測り、文章の sha256 を返す。同じ値が出ることを試験で確かめる（benchtable.py・test_bench_table.py）。生成の一致率は未実装。
 U316	163	250	生成の再現率と一致率（generation_agreement）: 固定の文頭で温度 0 の続きが二回とも同じかを見る。期待の続きがあれば一致率も返す（benchtable.py・test_bench_table.py）。
+U320	167	700	llama.cpp との照合の実行: ビルドした llama-tokenize と llama-perplexity で tools/cloud/check_llama_cpp.py を実行し、トークン ID と損失の一致（または不一致の原因）を記録する。不一致なら export_gguf の対応を直し、試験を足す。	docs/design/first-language-model-training.md
