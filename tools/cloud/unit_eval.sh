@@ -73,6 +73,7 @@ run_item "エージェントの周辺スクリプトの試験" python3 core/cmd/
 run_item "学習の早期終了の試験" python3 core/cmd/mods/train/test_early_stop.py
 run_item "早期終了の途中再開の試験（U298）" python3 core/cmd/mods/train/test_resume_early_stop.py
 run_item "学習率の規則と途中再開の試験（U301・U302）" python3 core/cmd/mods/train/test_resume_schedule.py
+run_item "純正Runtime 向けの学習の制約の試験（U269）" python3 core/cmd/mods/train/test_runtime_profile.py
 run_item "生成の補正の試験" python3 core/cmd/mods/train/test_generate_postprocess.py
 run_item "語彙の整合の試験" python3 core/cmd/mods/train/test_vocab_integrity.py
 run_item "枝刈りの割合ごとの計測の試験" python3 core/cmd/mods/train/test_prune_sweep.py

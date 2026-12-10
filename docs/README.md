@@ -34,6 +34,7 @@
 | [判断記録（ADR）](design/decisions/README.md) | 重要な設計判断と却下案 |
 | [Strata連携Runtime MOD（導入機）](design/strata-runtime-adapter.md) | Strataへ接続する導入機の範囲・権限・試験 |
 | [アプリ純正の言語モデルRuntime](design/runtime-native.md) | アプリだけで学習済みモデルを読み込み生成・評価する純正Runtime |
+| [アプリ純正Runtime専用の学習](design/runtime-specific-training.md) | 純正Runtime の上限に収めて学習する（制約の検査まで実装） |
 | [OpenAI互換ローカルランタイム](design/openai-compatible-runtime.md) | 手元のOpenAI互換サーバー（ループバックだけ）へ文を送り本文を受け取る通信部分 |
 | [マルチモーダル入出力](design/multimodal-tasks.md) | 画像から文章・文章から画像・判断モデルの入出力の範囲と段階 |
 | [モデルパッケージ](design/model-package.md) | 会話モデルと画像の成果物を役割に結びつけ、種類ごとに実行する |

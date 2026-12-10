@@ -95,6 +95,7 @@ DEFAULTS = {
     "lora_rank": 0,
     "lora_target": "head",
     "lr_schedule": "constant",
+    "runtime_profile": "generic",  # generic（既定）か native（純正Runtime専用の制約で学習する。U269）
     "precision": "fp32",  # 学習の精度（fp32 または bf16 の自動混合精度。bf16 は CPU・GPU で速い）
     "warmup_steps": 0,
     "threads": 0,  # CPU のスレッド数（0 は既定のまま）
@@ -196,6 +197,15 @@ def settings(req):
     cfg["recipe_id"] = recipe_id
     if cfg["precision"] not in ("fp32", "bf16"):
         raise InputError("precision は fp32 か bf16 にしてください")
+    if cfg["runtime_profile"] not in ("generic", "native"):
+        raise InputError("runtime_profile は generic か native にしてください")
+    if cfg["runtime_profile"] == "native":  # 純正Runtime の上限に収める（U269）
+        if cfg["arch"] not in ("transformer", "llama"):
+            raise InputError("純正Runtime 向けの学習は transformer か llama だけです")
+        if not (1 <= cfg["n_layer"] <= 4) or not (1 <= cfg["d_model"] <= 512):
+            raise InputError("純正Runtime 向けは n_layer を 1 から 4、d_model を 512 以下にしてください")
+        if cfg["context"] != 256:
+            raise InputError("純正Runtime 向けの文脈長は 256 にしてください")
     if not is_int(cfg["threads"]) or not (0 <= cfg["threads"] <= 64):
         fail("threads は 0 から 64 の整数で指定してください（0 は既定）")
     if not is_int(cfg["grad_accum"]) or not (1 <= cfg["grad_accum"] <= 1024):
