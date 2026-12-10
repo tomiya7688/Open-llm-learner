@@ -60,9 +60,20 @@ def prune(req):
         path = os.path.join(src, name)
         if os.path.isfile(path):
             shutil.copy2(path, os.path.join(dst, name))
-    torch.save(pruned, os.path.join(dst, quantize.WEIGHTS))
-    result = {"zero_fraction": zeros / total, "pruned_tensors": count, "ratio": float(ratio)}
-    record = {"format": PRUNE_FORMAT, "format_version": "1", "ratio": float(ratio),
+    sparse = req.get("sparse", False)
+    if not isinstance(sparse, bool):
+        raise ValueError("sparse は true か false で指定してください")
+    if sparse:  # 疎な形で保存し、密な model.pt は残さない（ファイルを小さくする）
+        import sparse_store
+        nbytes = sparse_store.save(pruned, os.path.join(dst, sparse_store.SPARSE_FILE))
+        if os.path.exists(os.path.join(dst, quantize.WEIGHTS)):
+            os.remove(os.path.join(dst, quantize.WEIGHTS))
+    else:
+        torch.save(pruned, os.path.join(dst, quantize.WEIGHTS))
+        nbytes = os.path.getsize(os.path.join(dst, quantize.WEIGHTS))
+    result = {"zero_fraction": zeros / total, "pruned_tensors": count, "ratio": float(ratio),
+              "sparse": sparse, "weights_bytes": nbytes}
+    record = {"format": PRUNE_FORMAT, "format_version": "1", "ratio": float(ratio), "sparse": sparse,
               "zero_fraction": result["zero_fraction"], "pruned_tensors": count}
     dataset = req.get("dataset")
     if dataset:

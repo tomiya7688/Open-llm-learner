@@ -1089,6 +1089,9 @@ def train(req):
 def load_model(model_dir, device):
     # 成果物の整合を先に確かめ、壊れた成果物は入力の誤り（INVALID_INPUT）として返す
     config_path, weights_path = os.path.join(model_dir, "config.json"), os.path.join(model_dir, "model.pt")
+    sparse_path = os.path.join(model_dir, "sparse.pt")  # 枝刈りの疎な保存（U280）。密な model.pt が無い時だけ使う
+    if not os.path.isfile(weights_path) and os.path.isfile(sparse_path):
+        weights_path = sparse_path
     if not os.path.isfile(config_path) or not os.path.isfile(weights_path):
         fail("成果物のフォルダに config.json と model.pt がありません（train で作った out_dir を指定してください）")
     with open(config_path, encoding="utf-8") as f:
@@ -1103,7 +1106,12 @@ def load_model(model_dir, device):
         if key not in cfg:
             fail(f"config.json に {key} がありません")
     model = make_model(cfg)
-    state = remap_legacy_state(torch.load(weights_path, map_location=device, weights_only=True))
+    if os.path.basename(weights_path) == "sparse.pt":  # 疎な保存は読み戻して密な重みに組み直す
+        import sparse_store
+        state = sparse_store.load(weights_path)
+    else:
+        state = torch.load(weights_path, map_location=device, weights_only=True)
+    state = remap_legacy_state(state)
     try:
         model.load_state_dict(state)
     except RuntimeError:
