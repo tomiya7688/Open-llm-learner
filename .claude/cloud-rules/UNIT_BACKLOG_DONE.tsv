@@ -147,3 +147,4 @@ U280	100	600	枝刈りの疎な保存: ビットマップと 0 以外の値で�
 U263	79	500	入出力の補正層と調整スクリプト: 入力の正規化と出力の停止文字列・空白・最大字数の補正（postprocess op）、設定ファイルから学習率の探索を実行する tools/cloud/tune_run.py	docs/design/first-language-model-training.md
 U266	82	600	言語ルール・文書ルールの教師データ: ルールに合う例だけの教師データ（rules_build）と、生成の適合率の評価（rules_evaluate）	docs/design/dataset-contracts.md
 U264	80	700	エージェントの組み立てと周辺スクリプト: 設定ファイル（JSON）から道具を絞って実行し、行動の記録を JSONL で残す（agent_config_run）	docs/design/agent-runner.md
+U285	105	800	エージェントの周辺スクリプトの実行: 設定ファイルから道具と目標を読み、実行し、記録と結果を表示する（tools/cloud/agent_run.py）	docs/design/agent-runner.md
