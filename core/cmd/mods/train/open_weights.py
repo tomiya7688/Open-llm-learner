@@ -104,6 +104,8 @@ def import_open_weights(req):
     #  "エラー":{"InputError":"構造・語彙・形が合わない、または重みの形式が読めない時"}}
     hf_dir, out_dir = trainer.need_str(req, "hf_dir"), trainer.need_str(req, "out_dir")
     tokenizer = req.get("tokenizer", "bytes")
+    if tokenizer not in TOKENIZERS:  # 重みを読む前に、指定の誤りを先に知らせる（U300）
+        raise trainer.InputError("tokenizer は bytes か ids にしてください")
     context = req.get("context", 128)
     if not isinstance(context, int) or isinstance(context, bool) or not 1 <= context <= 1024:
         raise trainer.InputError("context は 1 から 1024 の整数にしてください")
@@ -112,6 +114,7 @@ def import_open_weights(req):
         raise trainer.InputError("HF のフォルダに config.json がありません")
     with open(cfg_path, encoding="utf-8") as f:
         hf = json.load(f)
+    check_config(hf, tokenizer)  # 設定の誤りは、重みを読む前に知らせる（U300）
     hf_state = _read_weights(hf_dir)
     state = hf_to_llama(hf_state, hf, tokenizer)
     d, n_layer, heads, _, vocab = check_config(hf, tokenizer)
