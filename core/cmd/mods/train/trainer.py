@@ -1893,6 +1893,13 @@ def inference_speed_op(req):
     return speedup.bench(req)
 
 
+# {"責務":{"import_open_weights_op":"オープンウェイトの取り込み（op: import_open_weights）を、循環の読込みを避けて呼ぶ"},
+#  "引数":{"req":"open_weights.import_open_weights の入力"},"戻り値":{"result":"取り込んだ成果物の情報"}}
+def import_open_weights_op(req):
+    import open_weights  # 循環の読込みを避けるため、使う時に読む
+    return open_weights.import_open_weights(req)
+
+
 OPS = {
     "train": train,
     "inference_speed": inference_speed_op,
@@ -1921,6 +1928,7 @@ OPS = {
     "strata_image_describe": strata_image.strata_image_describe,
     "preset_list": presets.preset_list,
     "preset_apply": presets.preset_apply,
+    "import_open_weights": import_open_weights_op,
     "openai_image_generate": openai_image.openai_image_generate,
     "image_label_train": image_label_op(image_label.image_label_train),
     "ngram_label_train": image_label_op(ngram_label.ngram_label_train),

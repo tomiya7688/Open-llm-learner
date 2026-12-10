@@ -305,3 +305,11 @@ CPU 4 コア・メモリ 15 GB・GPU なしで、約 2561 万パラメータ（d
 
 - データの読み込みの並列化（U271 の残り）。
 - 大きなモデルでの grad_checkpoint の効果の実測。
+
+## オープンウェイトの取り込み（U260）
+
+- 実装: `open_weights.py`。Hugging Face の Llama 形式（`model_type` が `llama`、`model.safetensors` か `pytorch_model.bin`）を、この MOD の `llama` 構造の成果物（`config.json`・`model.pt`）に読み替えます。op は `import_open_weights` です。
+- 写し方: `model.layers.N.*` の名前を `blocks.N.*` に写します。q・k の行は、HF の半分割の RoPE に合わせた並びから、この MOD の隣り合う対の並びに並べ替えます。並べ替えた後の回転は、HF の回転と数値で一致することを試験で確かめています。
+- 検査: 語彙・中間次元（4 倍）・頭の割り切れ・GQA（頭の数と同じ）・RoPE の拡張を検査し、対応しない場合は理由つきで拒否します。必要な重みや形が違う時も拒否します。
+- 微調整: 取り込んだ成果物は `init_model_dir` に渡して学習できます（試験で確認）。
+- 制限: 語彙はこの MOD のバイト語彙（256）だけに対応します。実際の Llama（語彙 32000 など）は、トークナイザの変換を伴うため未対応で、理由つきで拒否します。RMSNorm の値（eps）は既定の 1e-5 を使い、HF の値は写しません。

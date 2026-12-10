@@ -122,6 +122,7 @@ func main() {
 		"strata_image_describe":       handler("strata_image_describe"),
 		"preset_list":                 handler("preset_list"),
 		"preset_apply":                handler("preset_apply"),
+		"import_open_weights":         handler("import_open_weights"),
 		"crf_train":                   handler("crf_train"),
 		"crf_predict":                 handler("crf_predict"),
 		"crf_evaluate":                handler("crf_evaluate"),
