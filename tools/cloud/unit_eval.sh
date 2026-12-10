@@ -86,6 +86,7 @@ run_item "stream での文字列の prompt の試験（U313）" python3 core/cmd
 run_item "学習データの種類の絞り込みの試験（U314）" python3 core/cmd/mods/train/test_dataset_kinds.py
 run_item "評価の固定表の試験（U315）" python3 core/cmd/mods/train/test_bench_table.py
 run_item "評価のまとめ実行（閾値と合否）の試験（benchsuite）" python3 core/cmd/mods/train/test_benchsuite.py
+run_item "評価の比較表（benchcompare）の試験" python3 core/cmd/mods/train/test_benchcompare.py
 run_item "生成の補正の試験" python3 core/cmd/mods/train/test_generate_postprocess.py
 run_item "語彙の整合の試験" python3 core/cmd/mods/train/test_vocab_integrity.py
 run_item "枝刈りの割合ごとの計測の試験" python3 core/cmd/mods/train/test_prune_sweep.py
