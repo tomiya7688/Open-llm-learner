@@ -179,3 +179,6 @@ U315	162	250	評価の固定表（bench_table）: 学習に入れていない固
 U316	163	250	生成の再現率と一致率（generation_agreement）: 固定の文頭で温度 0 の続きが二回とも同じかを見る。期待の続きがあれば一致率も返す（benchtable.py・test_bench_table.py）。
 U320	167	700	llama.cpp との照合の実行: ビルドした llama-tokenize と llama-perplexity で tools/cloud/check_llama_cpp.py を実行し、トークン ID と損失の一致（または不一致の原因）を記録する。不一致なら export_gguf の対応を直し、試験を足す。	docs/design/first-language-model-training.md
 U322	169	500	Go 入口の generation_agreement・bench_table の拒否の往復試験（bench_roundtrip_test.go）。
+U317	164	600	GGUF 書き出し（llama.cpp 互換）の最小実装: 重みの名前・形の対応表を作り、対応できない構造は拒否する。試験は対応表の形式と、対応外の構造の拒否を確かめる。	docs/design/first-language-model-training.md
+U318	165	500	既存モデルの取り込みの対応表: HF の構造（Llama 系）の名前と、この MOD の構造の対応を作り、一致しない部分は拒否する。試験は対応表の形式と拒否を確かめる。	docs/design/first-language-model-training.md
+U319	166	200	Strata 接続の検査: 接続先がループバックの http だけであることと、禁止ホストの拒否を、Strata の接続設定で確かめる。実機の接続は行わない。	docs/design/strata-runtime-adapter.md
