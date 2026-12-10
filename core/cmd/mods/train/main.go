@@ -34,6 +34,7 @@ func main() {
 		"compile_check":               handler("compile_check"),
 		"int8_export":                 handler("int8_export"),
 		"tokenize":                    handler("tokenize"),
+		"bench_table":                 handler("bench_table"),
 		"detokenize":                  handler("detokenize"),
 		"generate":                    handler("generate"),
 		"evaluate":                    handler("evaluate"),

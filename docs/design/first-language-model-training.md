@@ -357,3 +357,4 @@ CPU 4 コア・メモリ 15 GB・GPU なしで、約 2561 万パラメータ（d
 - 文字列の prompt での生成（U312）: `tokenizer` が `ids` の成果物でも、`prompt`（文字列）を渡せば、フォルダの `tokenizer.json` で ID にして生成し、続きを文字列で返します（`generate` のみ。`stream` は未対応のままです）。文脈より長い prompt は拒否します。
 - stream での文字列の prompt（U313）: HF 語彙の成果物では、`stream` でも文字列の prompt を渡せます。増えた文字列は、UTF-8 の途中で切れていない分だけ送ります。本文は `generate` の続き（`continuation`）と一致します（試験 `test_stream_text_prompt.py`）。
 - 学習データの種類の絞り込み（U314）: フォルダの学習データは、既定では `.txt`・Markdown・主なコードを読みます。`dataset_kinds`（`text`・`markdown`・`code` の配列）を渡すと、その種類のファイルだけを読みます。知らない種類や配列でない指定は拒否します（試験 `test_dataset_kinds.py`）。
+- 評価の固定表（U315）: `bench_table` は、学習に入れていない固定の文章で、バイトの語彙の成果物の損失と困惑度を測ります。文章の sha256 を一緒に返すため、同じ成果物と同じ文章なら同じ値になることを確かめられます（試験 `test_bench_table.py`）。生成の一致率のベンチマークは未実装です。

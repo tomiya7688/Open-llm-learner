@@ -2070,6 +2070,13 @@ def detokenize_op(req):
     return {"text": tok.decode(ids)}
 
 
+# {"責務":{"bench_table_op":"評価の固定表を測る（op: bench_table）。処理は benchtable に置く"},
+#  "引数":{"req":"benchtable.bench_table と同じ入力"},"戻り値":"benchtable.bench_table の結果","エラー":"入力の誤りは INVALID_INPUT"}
+def bench_table_op(req):
+    import benchtable
+    return benchtable.bench_table(req)
+
+
 # {"責務":{"inference_speed_op":"推論の速さと出力の一致を測る（op: inference_speed）。計測の処理は speedup に置く"},
 #  "引数":{"req":"speedup.bench と同じ入力"},"戻り値":"speedup.bench の結果","エラー":"入力の誤りは InputError"}
 def inference_speed_op(req):
@@ -2126,6 +2133,7 @@ OPS = {
     "compile_check": compile_check_op,
     "int8_export": int8_export_op,
     "tokenize": tokenize_op,
+    "bench_table": bench_table_op,
     "detokenize": detokenize_op,
     "generate": generate,
     "evaluate": evaluate,
