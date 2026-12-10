@@ -1,2 +1,1 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U307	154	400	HF のトークナイザの変換（ids の前段）: HF の tokenizer.json（BPE・バイトフォールバック）を読み、文字列を ID の列にする。文字列の入出力を ids の成果物でも使えるようにする。	docs/design/first-language-model-training.md
