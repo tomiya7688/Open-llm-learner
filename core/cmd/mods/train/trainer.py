@@ -1911,6 +1911,12 @@ def lr_search_op(req):
     return tune.lr_search(req)
 
 
+# {"責務":{"prune_op":"枝刈り（op: prune）を、循環の読込みを避けて呼ぶ"},"引数":{"req":"prune.prune の入力"},"戻り値":{"result":"0 の割合と損失の差"}}
+def prune_op(req):
+    import prune  # 循環の読込みを避けるため、使う時に読む
+    return prune.prune(req)
+
+
 OPS = {
     "train": train,
     "inference_speed": inference_speed_op,
@@ -1941,6 +1947,7 @@ OPS = {
     "preset_apply": presets.preset_apply,
     "import_open_weights": import_open_weights_op,
     "lr_search": lr_search_op,
+    "prune": prune_op,
     "openai_image_generate": openai_image.openai_image_generate,
     "image_label_train": image_label_op(image_label.image_label_train),
     "ngram_label_train": image_label_op(ngram_label.ngram_label_train),
