@@ -183,3 +183,4 @@ U317	164	600	GGUF 書き出し（llama.cpp 互換）の最小実装: 重みの�
 U318	165	500	既存モデルの取り込みの対応表: HF の構造（Llama 系）の名前と、この MOD の構造の対応を作り、一致しない部分は拒否する。試験は対応表の形式と拒否を確かめる。	docs/design/first-language-model-training.md
 U319	166	200	Strata 接続の検査: 接続先がループバックの http だけであることと、禁止ホストの拒否を、Strata の接続設定で確かめる。実機の接続は行わない。	docs/design/strata-runtime-adapter.md
 U323	170	300	データ読み込みの先読み（U271 の残り）: 学習の次のバッチを別スレッドで用意し、学習と並べる。同じ seed で損失が一致し、一ステップの時間を実測で示す。	docs/design/first-language-model-training.md
+U324	171	300	評価のまとめ実行（benchsuite）: 困惑度と再現率・一致率を、閾値との比較で一つの合否にまとめる。	docs/design/first-language-model-training.md
