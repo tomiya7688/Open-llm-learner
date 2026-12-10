@@ -90,6 +90,7 @@ run_item "外部ランタイムの比較の試験" python3 core/cmd/mods/train/t
 run_item "設計書と実装の記述の一致の試験" python3 core/cmd/mods/train/test_doc_consistency.py
 run_item "Strata の画像入力の試験" python3 core/cmd/mods/train/test_strata_image.py
 run_item "用途プリセットと学習規則の試験" python3 core/cmd/mods/train/test_presets.py
+run_item "プリセット × 規則 × 境界の全組み合わせの試験" python3 core/cmd/mods/train/test_preset_matrix.py
 run_item "オープンウェイトの取得の試験" python3 core/cmd/mods/train/test_model_fetch.py
 run_item "学習率の規則の試験" python3 core/cmd/mods/train/test_lr_schedule.py
 run_item "エージェントのパッケージ道具の試験" python3 core/cmd/mods/train/test_agent_package.py

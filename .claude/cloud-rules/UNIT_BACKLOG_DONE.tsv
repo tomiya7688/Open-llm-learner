@@ -134,3 +134,4 @@ U248	58	80	BPE の区切り（gpt2）を挟んだ往復の試験（日本語・�
 U246	56	90	エージェント実行器の試験の拡充。道具の内部の失敗（ValueError 以外）を ERROR の観察にする修正と、その試験	docs/design/agent-runner.md
 U244	54	0	txt2img の学習データをフォルダに対応させる（384f1d6 で実装済み。新規の行は無し。test_txt2img_folder 3 件）	docs/design/multimodal-tasks.md
 U257	74	0	配信の起動口の不正な種類・ポートの拒否は既存の test_serve_main（test_bad_arguments_return_2・test_unknown_kind_is_rejected_by_the_parser）で確認済み。新規の行は無し	docs/design/runtime-native.md
+U256	72	110	プリセット × 規則 × 境界の全組み合わせの試験（受理される最小・最大、拒否される範囲外と未知のキー、頭の割り切れは Transformer だけ）	docs/design/first-language-model-training.md
