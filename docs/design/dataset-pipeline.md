@@ -155,3 +155,10 @@ Dataset MODは:
 
 照合の表の行は、ラベルが空でない文字列で、passed と total は整数（真偽値と小数を除く）で、0 ≤ passed ≤ total・total ≥ 1 でなければ拒否します。ラベルの欠落は、KeyError ではなく入力の誤り（ValueError）にしました。試験は `MatchTableRowTest`（`test_evaltable_edges.py`）です。
 
+
+## Markdown とコードの入力（U265）
+
+- 実装: `core/cmd/mods/train/textinput.py`。学習データのフォルダ（`trainer.read_dataset_bytes`）は、`.txt`・`.md`・`.markdown`・主なコード（`.py`・`.go`・`.js`・`.ts`・`.c`・`.h`・`.java`・`.rs`・`.sh`・`.rb`・`.sql`）を相対パスの順に連結します。画像などその他の拡張子は含めません。
+- 揃え方: `.txt` は中身を変えません（既存の成果物の大きさと一致させるため）。Markdown と コードは、BOM を取り、CRLF を LF にします。Markdown のコードブロックの中は、行末の空白も含めてそのまま残します。コードは行末の空白だけを取り、字下げは変えません。
+- 拒否: UTF-8 でないファイルは入力の誤りとして拒否します。学習に使えるファイルが一つも無いフォルダも拒否します。
+- 制限: データセットの共通読込み（`datasets.py`）は、まだ `.txt` だけを扱います。学習データのフォルダと揃えるのは、データセット契約の改訂と同時に行います。

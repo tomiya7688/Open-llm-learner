@@ -60,7 +60,7 @@ class DatasetFolderTest(unittest.TestCase):
     def test_empty_or_no_txt_folder_is_refused(self):
         # .txt の無いフォルダは、入力の誤りとして拒否する
         with tempfile.TemporaryDirectory() as tmp:
-            Path(tmp, "x.md").write_text("not used", encoding="utf-8")
+            Path(tmp, "x.png").write_bytes(b"\x89PNG")  # 学習に使えない拡張子だけのフォルダ
             with self.assertRaises(trainer.InputError):
                 trainer.read_dataset_bytes(tmp)
 

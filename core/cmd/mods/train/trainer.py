@@ -26,6 +26,7 @@ import openai_compat
 import openai_image
 import strata_image
 import presets
+import textinput
 import image_preflight
 import split_check
 import txt2img
@@ -271,7 +272,7 @@ def dataset_listing(path):
     files = []
     for root, _dirs, names in os.walk(path):
         for name in names:
-            if name.endswith(".txt"):
+            if textinput.accepted_kind(name):
                 full = os.path.join(root, name)
                 rel = os.path.relpath(full, path).replace(os.sep, "/")
                 files.append({"path": rel, "bytes": os.path.getsize(full)})
@@ -288,14 +289,18 @@ def read_dataset_bytes(path):
         names = []
         for root, _dirs, files in os.walk(path):
             for name in files:
-                if name.endswith(".txt"):
+                if textinput.accepted_kind(name):
                     names.append(os.path.relpath(os.path.join(root, name), path))
         if not names:
-            fail(f"フォルダに .txt のファイルがありません: {path}")
+            fail(f"フォルダに学習に使えるファイル（.txt・.md・主なコード）がありません: {path}")
         parts = []
         for rel in sorted(names, key=lambda r: r.replace(os.sep, "/")):
             with open(os.path.join(path, rel), "rb") as f:
-                parts.append(f.read())
+                raw = f.read()
+            try:
+                parts.append(textinput.normalize(raw, textinput.accepted_kind(rel)))
+            except UnicodeDecodeError:
+                fail(f"UTF-8 でないファイルがあります: {rel}")
         raw = b"\n".join(parts)
     elif os.path.isfile(path):
         with open(path, "rb") as f:
