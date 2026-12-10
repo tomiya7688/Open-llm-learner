@@ -1932,6 +1932,18 @@ def distill_op(req):
     return distill.distill(req)
 
 
+def rules_build_op(req):
+    # {"責務":{"rules_build_op":"rules_teach.build_dataset を遅延して呼ぶ（循環の import を避ける）"},"引数":{"req":"要求"},"戻り値":{"result":"build_dataset の結果"}}
+    import rules_teach
+    return rules_teach.build_dataset(req)
+
+
+def rules_evaluate_op(req):
+    # {"責務":{"rules_evaluate_op":"rules_teach.evaluate を遅延して呼ぶ（循環の import を避ける）"},"引数":{"req":"要求"},"戻り値":{"result":"evaluate の結果"}}
+    import rules_teach
+    return rules_teach.evaluate(req)
+
+
 OPS = {
     "train": train,
     "inference_speed": inference_speed_op,
@@ -1964,6 +1976,8 @@ OPS = {
     "lr_search": lr_search_op,
     "prune": prune_op,
     "postprocess": postprocess.postprocess,
+    "rules_build": rules_build_op,
+    "rules_evaluate": rules_evaluate_op,
     "distill": distill_op,
     "openai_image_generate": openai_image.openai_image_generate,
     "image_label_train": image_label_op(image_label.image_label_train),

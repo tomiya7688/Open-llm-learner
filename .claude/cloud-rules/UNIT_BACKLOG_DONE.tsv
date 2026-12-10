@@ -145,3 +145,4 @@ U281	101	500	学習率の探索の早期終了: rungs による逐次半減法�
 U284	104	700	枝刈りと量子化の入口の統合試験: Go の入口から train→prune→quantize→evaluate を通し、記録と損失を確かめる	docs/design/gguf-quantization-distribution.md
 U280	100	600	枝刈りの疎な保存: ビットマップと 0 以外の値で保存し、読込みで密な重みに戻す。ファイルの大きさと損失の一致を試験で確かめる	docs/design/gguf-quantization-distribution.md
 U263	79	500	入出力の補正層と調整スクリプト: 入力の正規化と出力の停止文字列・空白・最大字数の補正（postprocess op）、設定ファイルから学習率の探索を実行する tools/cloud/tune_run.py	docs/design/first-language-model-training.md
+U266	82	600	言語ルール・文書ルールの教師データ: ルールに合う例だけの教師データ（rules_build）と、生成の適合率の評価（rules_evaluate）	docs/design/dataset-contracts.md

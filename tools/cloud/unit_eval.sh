@@ -66,6 +66,7 @@ run_item "枝刈りの試験" python3 core/cmd/mods/train/test_prune.py
 run_item "疎な保存の試験" python3 core/cmd/mods/train/test_sparse_store.py
 run_item "入出力の補正の試験" python3 core/cmd/mods/train/test_postprocess.py
 run_item "設定ファイルからの探索の試験" python3 core/cmd/mods/train/test_tune_run.py
+run_item "言語・文書ルールの教師データの試験" python3 core/cmd/mods/train/test_rules_teach.py
 run_item "蒸留の試験" python3 core/cmd/mods/train/test_distill.py
 run_item "注意の射影への LoRA の試験" python3 core/cmd/mods/train/test_attn_lora.py
 run_item "GRU の試験" python3 core/cmd/mods/train/test_gru.py

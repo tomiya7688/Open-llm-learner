@@ -126,6 +126,8 @@ func main() {
 		"lr_search":                   handler("lr_search"),
 		"prune":                       handler("prune"),
 		"postprocess":                 handler("postprocess"),
+		"rules_build":                 handler("rules_build"),
+		"rules_evaluate":              handler("rules_evaluate"),
 		"distill":                     handler("distill"),
 		"crf_train":                   handler("crf_train"),
 		"crf_predict":                 handler("crf_predict"),

@@ -128,3 +128,11 @@ Task/Recipe側は対応Contract Versionを宣言できます。
 - 型の変換（明示のみ）: 宛先を `{"to": "inputs.名前", "as": "number"}` の形で書いた列だけ変換します。`number` は数と数字の文字列（有限な値）、`boolean` は `true`・`false`（大文字小文字は問わない）、`string` は文字列だけを受け付けます（変換はしません）。bool は number にしません。
 - 変換できない行は `bad_types` に行番号（先頭 20 件）で報告し、書き出しません。`as` に未知の型名・`to` と `as` 以外のキーは拒否します。
 - 限界: 変換しない列の型は、Contract の検査（`check`）で報告します。
+
+## 言語ルール・文書ルールの教師データ（U266）
+
+- 実装: `core/cmd/mods/train/rules_teach.py`。ops は `rules_build` と `rules_evaluate` です。
+- ルール: `max_line_chars`（行の最大字数）、`must_start_with`・`must_end_with`（先頭・末尾）、`must_contain`（含む文字列）、`forbidden`（禁止の文字列）を使えます。未知の規則と型の誤りは拒否します。
+- 教師データ（`rules_build`）: 例のうち、ルールに違反するものは入れず、件数を `rejected` に数えます。合う例が 1 つも無い時は拒否します。例は空行で区切って書きます。
+- 評価（`rules_evaluate`）: プロンプトごとに生成し、適合した割合（`pass_rate`）と違反の種類ごとの件数（`violations`）を返します。
+- 制限: 規則は、文字列の検査に限ります。文法や文書の構造の検査は含みません。教えたルールが生成に効くかは、学習の量と評価の結果で判断します。
