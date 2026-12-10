@@ -5,3 +5,8 @@ U264	80	700	エージェントの組み立てと周辺スクリプト: 道具の
 U266	82	600	言語ルール・文書ルールの教師データ: 教師データの形式、ルール違反の評価、学習と評価の試験を実装する	docs/design/dataset-contracts.md
 U269	86	900	ランタイム専用の学習: 純正ランタイムの制約（小さな構造・固定の文脈長・整数の重み）に合わせて学習し、推論を速くする。速さは実測で示す	docs/design/runtime-native.md
 U271	88	700	残りの軽量化と高速化: 勾配チェックポイント（メモリ）、データの読み込みの並列化、torch.compile、int8 の動的量子化（推論）、スレッド数の調整を実装し、それぞれ実測する	docs/design/first-language-model-training.md
+U280	100	600	枝刈りの疎な保存: 0 を除いた形（インデックスと値）で派生を保存し、ファイルの大きさが減ることを実測する	docs/design/gguf-quantization-distribution.md
+U281	101	500	学習率の探索の早期終了: 検証の損失を反復の途中で測り、改善が止まったら候補を打ち切る	docs/design/first-language-model-training.md
+U283	103	500	語彙 32000 の取り込み: トークナイザの統合の規則を変換し、オープンウェイトの語彙と合わせる（対応できない形式は理由つきで拒否）	docs/design/first-language-model-training.md
+U284	104	700	枝刈りと量子化の入口の統合試験: Go の入口から prune → quantize → evaluate の順に通し、記録を確かめる	docs/design/gguf-quantization-distribution.md
+U285	105	800	エージェントの周辺スクリプトの実行（利用者の設定ファイルから道具と目標を読み、実行結果を記録する）	docs/design/agent-runner.md

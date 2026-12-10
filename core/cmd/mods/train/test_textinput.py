@@ -69,5 +69,20 @@ class TextInputTest(unittest.TestCase):
                 trainer.read_dataset_bytes(tmp)
 
 
+    def test_dataset_reader_uses_the_same_rules(self):
+        # データセットの共通読込み（datasets.open_dataset）も、同じ拡張子と揃えの規則で読む
+        import datasets
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "a.md").write_text("# 題\r\n\r\n```\r\n  字下げ  \r\n```\r\n", encoding="utf-8")
+            (root / "b.png").write_bytes(b"\x89PNG")
+            with datasets.open_dataset(str(root)) as f:
+                text = f.read()
+            self.assertIn("# 題\n", text)
+            self.assertIn("  字下げ  \n", text)
+            self.assertNotIn("\r", text)
+            self.assertNotIn("PNG", text)
+
+
 if __name__ == "__main__":
     unittest.main()

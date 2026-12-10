@@ -139,3 +139,4 @@ U260	76	520	オープンウェイトの取り込み（HF の Llama 形式を lla
 U261	77	260	学習率の探索（lr_search op）: 候補ごとに学習し、検証の損失と perplexity の表を作り、最良を best に残す。早期終了は未対応として設計書に明記	docs/design/first-language-model-training.md
 U265	81	300	Markdown・コードの入力（学習データのフォルダで .md と主なコードを扱う。コードブロックと字下げを保つ。UTF-8 でないものは拒否）	docs/design/dataset-pipeline.md
 U262	62	260	推論の軽量化のうち枝刈り（prune op。線形層の小さい重みを 0 にした派生。正本は変えない。損失の差を記録）。KV キャッシュは既存（U27x）。蒸留は U262b として残す	docs/design/gguf-quantization-distribution.md
+U282	102	60	データセットの共通読込み（datasets.open_dataset）を Markdown・コードの規則に揃えた（textinput を使う）。試験を一件追加	docs/design/dataset-pipeline.md
