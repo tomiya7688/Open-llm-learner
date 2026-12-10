@@ -196,6 +196,8 @@ def call_tool(body, tools=None):
         out = str(fn(args))
     except ValueError as e:
         return {"observation": f"ERROR: {e}", "ok": False}
+    except Exception as e:  # 道具の内部の失敗（ファイルの読込みなど）も観察にし、実行全体は止めない
+        return {"observation": f"ERROR: 道具の実行に失敗しました（{type(e).__name__}）", "ok": False}
     return {"observation": out[:OBSERVATION_LIMIT], "ok": True}
 
 

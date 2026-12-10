@@ -131,3 +131,4 @@ U240	50	0	注意の線形層（qkv・proj）への LoRA: 既に実装済みと�
 U247	57	60	GGUF 書き出しの対象の確認: GRU・LSTM は llama.cpp に対応する構造が無いため照合の対象にしない。書き出しが非 llama の構造（gru・lstm・transformer）を拒否する試験を追加（test_gguf.GgufArchRejectTest）	docs/design/gguf-quantization-distribution.md
 U255	72	90	量子化の境界の試験を拡充（水準が文字列でない時の拒否、重みが辞書でない正本の拒否、派生の作成で正本が変わらないこと）。水準の型の誤りを ValueError にする修正を含む	docs/design/gguf-quantization-distribution.md
 U248	58	80	BPE の区切り（gpt2）を挟んだ往復の試験（日本語・絵文字・壊れた UTF-8、統合の数 0・20・60、統合を増やしても長さが増えないこと）	docs/design/first-language-model-training.md
+U246	56	90	エージェント実行器の試験の拡充。道具の内部の失敗（ValueError 以外）を ERROR の観察にする修正と、その試験	docs/design/agent-runner.md

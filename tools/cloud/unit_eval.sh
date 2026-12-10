@@ -116,6 +116,7 @@ run_item "画像分類の判断の試験" python3 core/cmd/mods/train/test_image
 run_item "手順の実行器の試験" python3 core/cmd/mods/train/test_pipeline.py
 run_item "txt2img の要求の試験" python3 core/cmd/mods/train/test_txt2img.py
 run_item "エージェントの実行器の試験" python3 core/cmd/mods/train/test_agent.py
+run_item "エージェントの道具の内部の失敗の試験" python3 core/cmd/mods/train/test_agent_tool_failure.py
 run_item "Dataset の事前検査の試験" python3 core/cmd/mods/train/test_preflight.py
 run_item "Dataset の事前検査の境界値の試験" python3 core/cmd/mods/train/test_preflight_edges.py
 run_item "構造化 Target の検査の試験" python3 core/cmd/mods/train/test_target_json.py
