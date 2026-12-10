@@ -314,6 +314,7 @@ CPU 4 コア・メモリ 15 GB・GPU なしで、約 2561 万パラメータ（d
 - 微調整: 取り込んだ成果物は `init_model_dir` に渡して学習できます（試験で確認）。
 - 語彙の扱い（U283）: 既定の `tokenizer: "bytes"` は語彙 256 だけを取り込みます。`tokenizer: "ids"` は HF の語彙（例: 32000）を ID のまま取り込み、成果物の `config.json` に `tokenizer: "ids"` を書きます。ids の成果物は、文字列の入出力（`load_merges` を通る生成・評価）を拒否します。ID を直接渡す推論と、HF のトークナイザの変換（BPE・バイトフォールバック）は未対応です。試験は `test_open_weights_ids.py` です。
 - 検査の順（U300）: 取り込みは、`tokenizer` の値と HF の設定を、重みを読む前に検査します。Go の入口からの拒否（重みの無いフォルダ・不明な tokenizer・範囲外の語彙）は `open_weights_roundtrip_test.go` で確かめます。
+- Go の入口の試験（U308・U309）: 早期終了（patience・eval_every）の学習が止めた段階と最良の段階を返すこと、int8 だけの成果物を generate で読めることを、`early_int8_roundtrip_test.go` で Go の入口から確かめます。
 - ID の入出力（U305）: ids の成果物は、要求の `prompt_ids`（語彙の範囲内の整数の列、文脈以内）で生成でき、続きの ID（`continuation_ids`・`ids`）を返します。文字列の `prompt` は拒否します。試験は `test_token_ids.py` です。
 - 制限: HF のトークナイザの変換（BPE・バイトフォールバック）は未対応です。ID の列は利用者が作って渡します。
 

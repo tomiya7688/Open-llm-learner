@@ -167,3 +167,5 @@ U303	150	120	計測の記録: inference_speed の結果を、成果物の profil
 U304	151	150	純正Runtime の int8 読込み: load_model が model_int8.pt（int8_store）を読み、fp32 に戻して推論する。	docs/design/runtime-specific-training.md
 U305	152	200	ids の成果物の token-id 推論: tokenizer が ids の成果物を、ID を直接渡して生成・評価する（文字列の入出力は拒否のまま）。	docs/design/first-language-model-training.md
 U306	153	80	ID の生成の Go 入口の試験: 語彙 256 の成果物を ids として、prompt_ids で生成し、文字列の prompt の拒否を Go の入口から確かめる。	docs/design/first-language-model-training.md
+U308	155	80	早期終了の Go 入口の試験: patience と eval_every を Go の入口から渡し、止めた段階と最良の段階が返ることを確かめる。	docs/design/first-language-model-training.md
+U309	156	80	int8 だけの成果物の Go 入口の試験: model_int8.pt だけの成果物を generate で読み、続きが返ることを Go の入口から確かめる。	docs/design/runtime-specific-training.md
