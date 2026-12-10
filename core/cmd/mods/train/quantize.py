@@ -46,9 +46,14 @@ def quantize(req):
     if os.path.realpath(src) == os.path.realpath(dst):
         raise ValueError("派生の出力先は正本と別のフォルダにしてください（正本を消さないため）")
     weights = os.path.join(src, WEIGHTS)
-    if not os.path.isfile(weights):
+    sparse_path = os.path.join(src, "sparse.pt")  # 疎な保存の枝刈り（U290）。密な model.pt が無い時は、読み戻して量子化する
+    if os.path.isfile(weights):
+        state = torch.load(weights, map_location="cpu", weights_only=True)
+    elif os.path.isfile(sparse_path):
+        import sparse_store
+        state = sparse_store.load(sparse_path)
+    else:
         raise ValueError("神経の成果物（model.pt）が見つかりません")
-    state = torch.load(weights, map_location="cpu", weights_only=True)
     if not isinstance(state, dict) or not state:
         raise ValueError("model.pt の中身が重みの辞書ではありません")
     target = getattr(torch, LEVELS[level])
@@ -56,7 +61,7 @@ def quantize(req):
 
     os.makedirs(dst, exist_ok=True)
     for name in os.listdir(src):
-        if name in (WEIGHTS, RECORD):
+        if name in (WEIGHTS, RECORD, "sparse.pt"):  # 量子化の出力は密な model.pt（疎な保存の元ファイルは残さない）
             continue
         path = os.path.join(src, name)
         if os.path.isfile(path):

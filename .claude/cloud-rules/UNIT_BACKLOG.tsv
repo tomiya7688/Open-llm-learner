@@ -2,5 +2,3 @@
 U269	86	900	ランタイム専用の学習: 純正ランタイムの制約（小さな構造・固定の文脈長・整数の重み）に合わせて学習し、推論を速くする。速さは実測で示す	docs/design/runtime-native.md
 U271	88	700	残りの軽量化と高速化: 勾配チェックポイント（メモリ）、データの読み込みの並列化、torch.compile、int8 の動的量子化（推論）、スレッド数の調整を実装し、それぞれ実測する	docs/design/first-language-model-training.md
 U283	103	500	語彙 32000 の取り込み: トークナイザの統合の規則を変換し、オープンウェイトの語彙と合わせる（対応できない形式は理由つきで拒否）	docs/design/first-language-model-training.md
-U290	106	300	疎な成果物の量子化: sparse.pt の重みを読み、fp16 に変換して保存できるようにする（量子化の入口の対応）	docs/design/gguf-quantization-distribution.md
-U295	111	200	規則の評価の Go 入口の試験: rules_build → rules_evaluate を Go の入口から通し、適合率と違反の件数が返ることを確かめる	docs/design/dataset-contracts.md

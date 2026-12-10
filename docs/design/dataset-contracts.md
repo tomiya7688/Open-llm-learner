@@ -136,3 +136,7 @@ Task/Recipe側は対応Contract Versionを宣言できます。
 - 教師データ（`rules_build`）: 例のうち、ルールに違反するものは入れず、件数を `rejected` に数えます。合う例が 1 つも無い時は拒否します。例は空行で区切って書きます。
 - 評価（`rules_evaluate`）: プロンプトごとに生成し、適合した割合（`pass_rate`）と違反の種類ごとの件数（`violations`）を返します。
 - 制限: 規則は、文字列の検査に限ります。文法や文書の構造の検査は含みません。教えたルールが生成に効くかは、学習の量と評価の結果で判断します。
+
+## 規則の評価の Go 入口の試験（U295）
+
+- 試験 `core/cmd/mods/train/rules_roundtrip_test.go` の `TestRulesRoundTripOverGo` で、Go の入口から rules_build → train → rules_evaluate を通します。違反の例が教師データに入らないこと、適合率と総数が返ることを確かめます。

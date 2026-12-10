@@ -73,6 +73,7 @@ run_item "学習の早期終了の試験" python3 core/cmd/mods/train/test_early
 run_item "生成の補正の試験" python3 core/cmd/mods/train/test_generate_postprocess.py
 run_item "語彙の整合の試験" python3 core/cmd/mods/train/test_vocab_integrity.py
 run_item "枝刈りの割合ごとの計測の試験" python3 core/cmd/mods/train/test_prune_sweep.py
+run_item "疎な成果物の量子化の試験" python3 core/cmd/mods/train/test_quantize_sparse.py
 run_item "蒸留の試験" python3 core/cmd/mods/train/test_distill.py
 run_item "注意の射影への LoRA の試験" python3 core/cmd/mods/train/test_attn_lora.py
 run_item "GRU の試験" python3 core/cmd/mods/train/test_gru.py
