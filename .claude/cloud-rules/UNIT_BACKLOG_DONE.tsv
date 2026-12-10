@@ -136,3 +136,4 @@ U244	54	0	txt2img の学習データをフォルダに対応させる（384f1d6 
 U257	74	0	配信の起動口の不正な種類・ポートの拒否は既存の test_serve_main（test_bad_arguments_return_2・test_unknown_kind_is_rejected_by_the_parser）で確認済み。新規の行は無し	docs/design/runtime-native.md
 U256	72	110	プリセット × 規則 × 境界の全組み合わせの試験（受理される最小・最大、拒否される範囲外と未知のキー、頭の割り切れは Transformer だけ）	docs/design/first-language-model-training.md
 U260	76	520	オープンウェイトの取り込み（HF の Llama 形式を llama 成果物へ。RoPE の並び替え、検査、微調整の入口への接続。語彙 32000 のトークナイザ変換は未対応として拒否）	docs/design/first-language-model-training.md
+U261	77	260	学習率の探索（lr_search op）: 候補ごとに学習し、検証の損失と perplexity の表を作り、最良を best に残す。早期終了は未対応として設計書に明記	docs/design/first-language-model-training.md

@@ -1900,6 +1900,12 @@ def import_open_weights_op(req):
     return open_weights.import_open_weights(req)
 
 
+# {"責務":{"lr_search_op":"学習率の探索（op: lr_search）を、循環の読込みを避けて呼ぶ"},"引数":{"req":"tune.lr_search の入力"},"戻り値":{"result":"探索の表と最良の成果物"}}
+def lr_search_op(req):
+    import tune  # 循環の読込みを避けるため、使う時に読む
+    return tune.lr_search(req)
+
+
 OPS = {
     "train": train,
     "inference_speed": inference_speed_op,
@@ -1929,6 +1935,7 @@ OPS = {
     "preset_list": presets.preset_list,
     "preset_apply": presets.preset_apply,
     "import_open_weights": import_open_weights_op,
+    "lr_search": lr_search_op,
     "openai_image_generate": openai_image.openai_image_generate,
     "image_label_train": image_label_op(image_label.image_label_train),
     "ngram_label_train": image_label_op(ngram_label.ngram_label_train),
