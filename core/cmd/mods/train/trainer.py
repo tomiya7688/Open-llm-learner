@@ -1944,6 +1944,12 @@ def rules_evaluate_op(req):
     return rules_teach.evaluate(req)
 
 
+def agent_config_run_op(req):
+    # {"責務":{"agent_config_run_op":"agent_config.agent_config_op を遅延して呼ぶ（循環の import を避ける）"},"引数":{"req":"要求"},"戻り値":{"result":"エージェントの結果"}}
+    import agent_config
+    return agent_config.agent_config_op(req)
+
+
 OPS = {
     "train": train,
     "inference_speed": inference_speed_op,
@@ -1978,6 +1984,7 @@ OPS = {
     "postprocess": postprocess.postprocess,
     "rules_build": rules_build_op,
     "rules_evaluate": rules_evaluate_op,
+    "agent_config_run": agent_config_run_op,
     "distill": distill_op,
     "openai_image_generate": openai_image.openai_image_generate,
     "image_label_train": image_label_op(image_label.image_label_train),

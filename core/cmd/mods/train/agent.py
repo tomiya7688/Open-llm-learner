@@ -265,5 +265,14 @@ def agent_run(req):
         allowed["eval_table"] = make_eval_tool(req["model_dirs"], req.get("datasets", []))
         # 学習しない検索（rule_run・bm25_search）も、同じ model_dirs の中の成果物だけに使える
         allowed.update(make_rule_tools(req["model_dirs"]))
+    # tools が指定された時は、その名前の道具だけに絞る（知らない名前は拒否する）
+    if "tools" in req:
+        wanted = req["tools"]
+        if not isinstance(wanted, list) or not all(isinstance(n, str) for n in wanted):
+            raise ValueError("tools は道具の名前の配列にしてください")
+        unknown = [n for n in wanted if n not in allowed]
+        if unknown:
+            raise ValueError(f"この要求では使えない道具です: {', '.join(unknown)}")
+        allowed = {n: allowed[n] for n in wanted}
     return run_flow(goal, generate, max_steps, tools=allowed)
 

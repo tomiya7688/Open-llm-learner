@@ -24,7 +24,7 @@ func TestUntestedOpsRejectEmptyRequestOverGo(t *testing.T) {
 		"runtime_generate", "runtime_judgment_predict",
 		"img2txt_evaluate", "img2txt_generate", "img2txt_train",
 		"openai_compat_check", "openai_compat_eval", "openai_image_generate",
-		"package_describe", "preset_apply", "model_fetch", "import_open_weights", "lr_search", "prune", "distill", "postprocess", "rules_build", "rules_evaluate",
+		"package_describe", "preset_apply", "model_fetch", "import_open_weights", "lr_search", "prune", "distill", "postprocess", "rules_build", "rules_evaluate", "agent_config_run",
 		"ranker_evaluate",
 		"strata_evaluate", "strata_image_describe", "strata_judge",
 		"text_cnn_evaluate", "text_cnn_predict",

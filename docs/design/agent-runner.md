@@ -57,3 +57,11 @@
 - 実装済み: 要求に `model_dirs` が書かれた時だけ、`rule_run`（キーワード・正規表現・テンプレート）と `bm25_search`（BM25 の検索）を道具に加えます。使えるのは要求の `model_dirs` に書いた成果物だけです。
 - 外のフォルダ、空の一覧、文字列でない値は ValueError になり、観察の `ERROR:` として返ります。
 - 試験: `test_agent_rule_tools.py`（許された成果物で結果を返すこと、外のフォルダの拒否、一覧の形の誤り）。
+
+## 組み立てと周辺スクリプト（U264）
+
+- 設定ファイル: `core/cmd/mods/train/agent_config.py`。JSON の鍵は goal・model_dir・max_steps・max_new_tokens・seed・tools・datasets・model_dirs・package_dir・image_out_dir だけです。未知の鍵、空の目標、道具の数の超過は拒否します。
+- 道具の絞り込み: `tools` を指定すると、その名前の道具だけを使えます。この要求で使えない名前（存在しない道具や、指定の無い道具）は拒否します。
+- 行動の記録: `log` を指定すると、1 行 1 件の JSONL で書きます。行動（`kind: step`）は番号・行動の種類・行動の内容・観察を含み、最後の行（`kind: summary`）に最終の状態と答えを残します。
+- op: `agent_config_run`（config と任意の log）。
+- 制限: 道具は既存の固定の一覧に限ります。利用者が任意の道具を登録する仕組みはまだありません。
