@@ -1619,17 +1619,28 @@ def generate_text_iter(req):
 def runtime_generate_stream(req):
     verify_manifest(need_str(req, "model_dir"))
     dec = codecs.getincrementaldecoder("utf-8")(errors="replace")
-    chunks, prev = [], [b""]
+    chunks = []
     stopper = stopping.StreamStopper(stopping.check_stops(req.get("stop")))
     count = [0]
+
+    hf = _hf_tokenizer_for_prompt(req)  # HF 語彙の成果物への文字列の prompt（U313）
+    prev = [b"" if hf is None else ""]
 
     def on_token(ids, prompt_len, merges):
         # 選んだ一つごとに、増えた文字列を EVENT として送る（Core へ逐次届く）。停止の文字列が出たら生成を止める
         cont = ids[prompt_len:]
         count[0] = len(cont)
-        cur = decode_bpe(cont, merges)
-        text = stopper.feed(dec.decode(cur[len(prev[0]):]))
-        prev[0] = cur
+        if hf is not None:
+            # HF の語彙は、decode の結果が前回の結果の続きになった時だけ増えた分を送る（途中の不完全な文字は次に送る）
+            cur = hf.decode(cont)
+            if not cur.startswith(prev[0]):
+                return
+            text = stopper.feed(cur[len(prev[0]):])
+            prev[0] = cur
+        else:
+            cur = decode_bpe(cont, merges)
+            text = stopper.feed(dec.decode(cur[len(prev[0]):]))
+            prev[0] = cur
         if text:
             chunk = {"index": len(cont), "text": text}
             chunks.append(chunk)
@@ -1638,8 +1649,8 @@ def runtime_generate_stream(req):
             raise stopping.StopGeneration()
 
     try:
-        ids, merges, prompt_len, max_new = _generate_core(req, on_token=on_token)
-        tail = stopper.finish() + dec.decode(b"", final=True)
+        ids, merges, prompt_len, max_new = _generate_core(req, on_token=on_token, hf=hf)
+        tail = stopper.finish() + ("" if hf is not None else dec.decode(b"", final=True))
     except stopping.StopGeneration:
         tail = ""
         max_new = count[0]
