@@ -456,6 +456,8 @@ def decode_bpe(ids, merges):
 #  "引数":{"model_dir":"成果物のフォルダ","cfg":"config.json の設定"},"戻り値":{"merges":"統合の規則の list"},
 #  "エラー":"tokenizer.json が無い・読めない・形式や規則の形が合わない時は INVALID_INPUT"}
 def load_merges(model_dir, cfg):
+    if cfg.get("tokenizer") == "ids":  # HF の語彙を ID のまま持つ成果物は、文字列の入出力に使えない（U283）
+        fail("この成果物はトークン ID 専用です（tokenizer が ids）。文字列の入出力には使えません")
     n = cfg.get("vocab_merges", 0)
     if n == 0:
         return []

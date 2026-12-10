@@ -42,9 +42,12 @@ def rope_row_order(d, heads):
     return order
 
 
-def check_config(hf):
+TOKENIZERS = ("bytes", "ids")  # 語彙の扱い: bytes はこの MOD のバイト語彙、ids は HF の語彙を ID のまま持つ（U283）
+
+
+def check_config(hf, tokenizer="bytes"):
     # {"責務":{"check_config":"HF の設定を読み、この MOD の llama 構造で扱えるかを検査する"},
-    #  "引数":{"hf":"HF の config.json の辞書"},"戻り値":{"dims":"（d, 層, 頭, 中間, 語彙）"},
+    #  "引数":{"hf":"HF の config.json の辞書","tokenizer":"bytes（既定）か ids（HF の語彙を ID のまま取り込む）"},"戻り値":{"dims":"（d, 層, 頭, 中間, 語彙）"},
     #  "エラー":{"InputError":"Llama 系でない・中間次元が 4d でない・語彙が合わない時"}}
     if hf.get("model_type") != "llama":
         raise trainer.InputError("Llama の形式（model_type が llama）だけ取り込めます")
@@ -58,18 +61,23 @@ def check_config(hf):
     if hf.get("num_key_value_heads", heads) != heads:
         raise trainer.InputError("グループ化された注意（GQA）の重みは取り込めません")
     vocab = hf["vocab_size"]
-    if vocab != trainer.VOCAB:
+    if tokenizer not in TOKENIZERS:
+        raise trainer.InputError("tokenizer は bytes か ids にしてください")
+    if tokenizer == "ids":  # 語彙は HF のまま。ID の範囲だけ確かめる（文字列の入出力には使えない）
+        if not isinstance(vocab, int) or isinstance(vocab, bool) or not 2 <= vocab <= 262144:
+            raise trainer.InputError("ids の取り込みでは、語彙（vocab_size）は 2 から 262144 の整数にしてください")
+    elif vocab != trainer.VOCAB:
         raise trainer.InputError(
             f"語彙が合いません（HF の {vocab} に対し、この MOD のバイト語彙は {trainer.VOCAB}）。"
-            "トークナイザの変換を伴う取り込みは未対応です")
+            "HF の語彙のまま取り込むには tokenizer に ids を指定してください（文字列の入出力は未対応）")
     return d, hf["num_hidden_layers"], heads, hf["intermediate_size"], vocab
 
 
-def hf_to_llama(hf_state, hf):
+def hf_to_llama(hf_state, hf, tokenizer="bytes"):
     # {"責務":{"hf_to_llama":"HF の重みを、この MOD の llama の名前と並びに写す"},
-    #  "引数":{"hf_state":"HF の重みの辞書","hf":"HF の設定"},"戻り値":{"state":"この MOD の重みの辞書"},
+    #  "引数":{"hf_state":"HF の重みの辞書","hf":"HF の設定","tokenizer":"bytes か ids"},"戻り値":{"state":"この MOD の重みの辞書"},
     #  "エラー":{"InputError":"必要な重みが無い・形が違う時"}}
-    d, n_layer, heads, _, vocab = check_config(hf)
+    d, n_layer, heads, _, vocab = check_config(hf, tokenizer)
     pairs = list(HF_NAMES) + [(f"model.layers.{i}.{h}", f"blocks.{i}.{m}")
                               for i in range(n_layer) for h, m in HF_LAYER_NAMES]
     state = {}
@@ -95,6 +103,7 @@ def import_open_weights(req):
     #  "戻り値":{"out_dir":"出力先","n_layer":"層の数","d_model":"次元"},
     #  "エラー":{"InputError":"構造・語彙・形が合わない、または重みの形式が読めない時"}}
     hf_dir, out_dir = trainer.need_str(req, "hf_dir"), trainer.need_str(req, "out_dir")
+    tokenizer = req.get("tokenizer", "bytes")
     context = req.get("context", 128)
     if not isinstance(context, int) or isinstance(context, bool) or not 1 <= context <= 1024:
         raise trainer.InputError("context は 1 から 1024 の整数にしてください")
@@ -104,12 +113,12 @@ def import_open_weights(req):
     with open(cfg_path, encoding="utf-8") as f:
         hf = json.load(f)
     hf_state = _read_weights(hf_dir)
-    state = hf_to_llama(hf_state, hf)
-    d, n_layer, heads, _, vocab = check_config(hf)
+    state = hf_to_llama(hf_state, hf, tokenizer)
+    d, n_layer, heads, _, vocab = check_config(hf, tokenizer)
     os.makedirs(out_dir, exist_ok=True)
     config = {"format": "open-llm-learner.language-model", "arch": "llama", "d_model": d, "n_layer": n_layer,
               "n_head": heads, "context": context, "vocab_size": vocab, "vocab_merges": 0,
-              "pre_tokenizer": "none", "source": "open-weights-import"}
+              "pre_tokenizer": "none", "source": "open-weights-import", "tokenizer": tokenizer}
     with open(os.path.join(out_dir, "config.json"), "w", encoding="utf-8") as f:
         json.dump(config, f, ensure_ascii=False, indent=2)
     torch.save(state, os.path.join(out_dir, "model.pt"))

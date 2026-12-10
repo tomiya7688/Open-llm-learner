@@ -60,6 +60,7 @@ run_item "評価の数えの試験" python3 core/cmd/mods/train/test_eval_count.
 run_item "バイトペア符号化の試験" python3 core/cmd/mods/train/test_bpe.py
 run_item "LoRA の対象の試験" python3 core/cmd/mods/train/test_lora_target.py
 run_item "オープンウェイトの取り込みの試験（HF の Llama 形式）" python3 core/cmd/mods/train/test_open_weights.py
+run_item "オープンウェイトの語彙 ids の試験（U283）" python3 core/cmd/mods/train/test_open_weights_ids.py
 run_item "学習率の探索の試験" python3 core/cmd/mods/train/test_tune.py
 run_item "Markdown・コードの入力の試験" python3 core/cmd/mods/train/test_textinput.py
 run_item "枝刈りの試験" python3 core/cmd/mods/train/test_prune.py
