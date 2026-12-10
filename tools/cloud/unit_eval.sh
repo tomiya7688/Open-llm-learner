@@ -69,6 +69,7 @@ run_item "設定ファイルからの探索の試験" python3 core/cmd/mods/trai
 run_item "言語・文書ルールの教師データの試験" python3 core/cmd/mods/train/test_rules_teach.py
 run_item "エージェントの設定と記録の試験" python3 core/cmd/mods/train/test_agent_config.py
 run_item "エージェントの周辺スクリプトの試験" python3 core/cmd/mods/train/test_agent_script.py
+run_item "学習の早期終了の試験" python3 core/cmd/mods/train/test_early_stop.py
 run_item "蒸留の試験" python3 core/cmd/mods/train/test_distill.py
 run_item "注意の射影への LoRA の試験" python3 core/cmd/mods/train/test_attn_lora.py
 run_item "GRU の試験" python3 core/cmd/mods/train/test_gru.py

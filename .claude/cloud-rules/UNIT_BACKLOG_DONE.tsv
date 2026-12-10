@@ -148,3 +148,4 @@ U263	79	500	入出力の補正層と調整スクリプト: 入力の正規化と
 U266	82	600	言語ルール・文書ルールの教師データ: ルールに合う例だけの教師データ（rules_build）と、生成の適合率の評価（rules_evaluate）	docs/design/dataset-contracts.md
 U264	80	700	エージェントの組み立てと周辺スクリプト: 設定ファイル（JSON）から道具を絞って実行し、行動の記録を JSONL で残す（agent_config_run）	docs/design/agent-runner.md
 U285	105	800	エージェントの周辺スクリプトの実行: 設定ファイルから道具と目標を読み、実行し、記録と結果を表示する（tools/cloud/agent_run.py）	docs/design/agent-runner.md
+U293	109	400	学習の途中の早期終了: 検証の損失を eval_every ごとに測り、改善が patience 回止まったら止め、最良の重みを残す	docs/design/first-language-model-training.md

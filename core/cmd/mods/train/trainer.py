@@ -87,6 +87,8 @@ DEFAULTS = {
     "seed": 0,
     "valid_fraction": 0.1,
     "log_every": 50,
+    "patience": 0,
+    "eval_every": 50,
     "device": "auto",
     "checkpoint_every": 0,
     "resume": False,
@@ -230,6 +232,10 @@ def settings(req):
         fail("lr は 0 より大きく 1 未満の数にしてください")
     if not is_number(cfg["valid_fraction"]) or not (0.0 <= cfg["valid_fraction"] < 0.5):
         fail("valid_fraction は 0 以上 0.5 未満にしてください")
+    if not is_int(cfg["patience"]) or cfg["patience"] < 0:
+        fail("patience は 0 以上の整数で指定してください（0 は早期終了しない）")
+    if not is_int(cfg["eval_every"]) or cfg["eval_every"] < 1:
+        fail("eval_every は 1 以上の整数で指定してください")
     if not is_int(cfg["checkpoint_every"]) or cfg["checkpoint_every"] < 0:
         fail("checkpoint_every は 0 以上の整数で指定してください（0 は保存しない）")
     if not is_int(cfg["lora_rank"]) or not (0 <= cfg["lora_rank"] <= cfg["d_model"]):
@@ -1025,6 +1031,8 @@ def train(req):
         curve = ckpt["curve"]
         start = ckpt["step"] + 1
         emit("resume", {"from_step": ckpt["step"], "steps": cfg["steps"]})
+    # 早期終了（U293）: 検証の損失を eval_every 反復ごとに測り、patience 回続けて改善しなければ止める。最良の重みを残す
+    best_loss, best_state, best_step, bad, stopped_step = float("inf"), None, None, 0, None
     for step in range(start, cfg["steps"] + 1):
         for group in opt.param_groups:
             group["lr"] = lr_at(cfg, step)
@@ -1051,6 +1059,18 @@ def train(req):
                               "eta_seconds": eta_seconds(elapsed, done_steps, cfg["steps"] - start + 1)})
         if cfg["checkpoint_every"] and step % cfg["checkpoint_every"] == 0 and step < cfg["steps"]:
             save_checkpoint(ckpt_path, model, opt, step, curve, gen, sig)
+        if cfg["patience"] and step % cfg["eval_every"] == 0:
+            now = evaluate_loss(model, valid_tokens, cfg["context"], cfg["batch_size"], device)
+            if now < best_loss - 1e-9:
+                best_loss, best_step, bad = now, step, 0
+                best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
+            else:
+                bad += 1
+                if bad >= cfg["patience"]:
+                    stopped_step = step
+                    break
+    if cfg["patience"] and best_state is not None:
+        model.load_state_dict(best_state)  # 早期終了の時も、途中で最良だった重みを成果物にする
     valid_loss = evaluate_loss(model, valid_tokens, cfg["context"], cfg["batch_size"], device)
     if not math.isfinite(valid_loss):
         fail("検証の損失が有限になりません。lr を下げてください")
@@ -1082,7 +1102,8 @@ def train(req):
     write_model_card(out_dir, meta, log)
     return {"out_dir": out_dir, "arch": cfg["arch"], "parameters": n_params, "steps": cfg["steps"],
             "device": str(device), "final_train_loss": curve[-1]["loss"] if curve else None,
-            "valid_loss": valid_loss, "valid_perplexity": valid_ppl, "torch": torch.__version__}
+            "valid_loss": valid_loss, "valid_perplexity": valid_ppl, "torch": torch.__version__,
+            "stopped_early": stopped_step is not None, "best_step": best_step, "stopped_step": stopped_step}
 
 
 # {"責務":{"load_model":"成果物のフォルダから、設定と重みを読んで言語モデルを作る"},

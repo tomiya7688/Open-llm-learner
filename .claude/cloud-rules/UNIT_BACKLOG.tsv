@@ -2,3 +2,9 @@
 U269	86	900	ランタイム専用の学習: 純正ランタイムの制約（小さな構造・固定の文脈長・整数の重み）に合わせて学習し、推論を速くする。速さは実測で示す	docs/design/runtime-native.md
 U271	88	700	残りの軽量化と高速化: 勾配チェックポイント（メモリ）、データの読み込みの並列化、torch.compile、int8 の動的量子化（推論）、スレッド数の調整を実装し、それぞれ実測する	docs/design/first-language-model-training.md
 U283	103	500	語彙 32000 の取り込み: トークナイザの統合の規則を変換し、オープンウェイトの語彙と合わせる（対応できない形式は理由つきで拒否）	docs/design/first-language-model-training.md
+U290	106	300	疎な成果物の量子化: sparse.pt の重みを読み、fp16 に変換して保存できるようにする（量子化の入口の対応）	docs/design/gguf-quantization-distribution.md
+U291	107	250	生成の出力に補正層を通す: generate の要求に postprocess の規則（任意）を渡せるようにし、停止と補正を一つの応答にまとめる	docs/design/first-language-model-training.md
+U292	108	200	エージェントの予算: 道具の呼び出しの回数と時間の上限を要求で指定でき、超えたら理由つきで止める	docs/design/agent-runner.md
+U294	110	300	疎な保存と密な保存の大きさの比較の計測: 枝刈りの割合ごとに、ファイルの大きさと損失を表にして残す（測定スクリプト）	docs/design/gguf-quantization-distribution.md
+U295	111	200	規則の評価の Go 入口の試験: rules_build → rules_evaluate を Go の入口から通し、適合率と違反の件数が返ることを確かめる	docs/design/dataset-contracts.md
+U296	112	300	語彙の統合の規則の検査: 統合の数と語彙の大きさが合わない成果物を読み込み時に拒否する試験を追加する	docs/design/first-language-model-training.md
