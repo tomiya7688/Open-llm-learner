@@ -151,3 +151,5 @@ U285	105	800	エージェントの周辺スクリプトの実行: 設定ファ�
 U293	109	400	学習の途中の早期終了: 検証の損失を eval_every ごとに測り、改善が patience 回止まったら止め、最良の重みを残す	docs/design/first-language-model-training.md
 U291	107	250	生成の出力に補正層を通す（postprocess 規則を generate に渡す）	docs/design/first-language-model-training.md
 U292	108	200	エージェントの予算（時間の上限、max_seconds）	docs/design/agent-runner.md
+U294	110	300	枝刈りの割合ごとの計測（大きさと損失の差の表）	docs/design/gguf-quantization-distribution.md
+U296	112	300	語彙の整合の試験（統合の数・語彙の大きさ・tokenizer.json の改ざんを読込みで拒否）	docs/design/first-language-model-training.md
