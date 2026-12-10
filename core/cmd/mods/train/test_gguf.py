@@ -55,5 +55,25 @@ class GgufTest(unittest.TestCase):
         self.assertEqual(int.from_bytes(head[4:8], "little"), 3)
 
 
+
+class GgufArchRejectTest(unittest.TestCase):
+    # {"責務":{"test_non_llama_arch_is_rejected":"llama.cpp に対応する構造が無い GRU・LSTM・Transformer 系の成果物を、書き出しで拒否することを確かめる"},
+    #  "処理":["arch を変えた設定だけの成果物フォルダを作る","export_gguf が拒否し、GGUF を作らないことを確かめる"],
+    #  "引数":[],"戻り値":[],"副作用":{"ファイル":"一時フォルダに書く"}}
+    def test_non_llama_arch_is_rejected(self):
+        import json
+        for arch in ("gru", "lstm", "transformer"):
+            with self.subTest(arch=arch), tempfile.TemporaryDirectory() as tmp:
+                model_dir = Path(tmp) / "model"
+                model_dir.mkdir()
+                (model_dir / "config.json").write_text(json.dumps({"arch": arch}), encoding="utf-8")
+                (model_dir / "model.pt").write_bytes(b"")
+                out = Path(tmp) / "out.gguf"
+                with self.assertRaises(Exception) as cm:
+                    trainer.export_gguf({"model_dir": str(model_dir), "out_path": str(out)})
+                self.assertIn("llama", str(cm.exception))
+                self.assertFalse(out.exists())
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,7 +1,6 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U244	54	300	txt2img の学習データをフォルダに対応させる（画像の行形式を既存の規則のまま読む）	docs/design/multimodal-tasks.md
 U246	56	250	エージェント実行器の試験を拡充する（上限到達・不正な行動書式・道具の失敗）	docs/design/agent-runner.md
-U247	57	500	GGUF 書き出しの llama.cpp 照合を GRU・LSTM にも広げる	docs/design/gguf-quantization-distribution.md
 U248	58	300	BPE 符号化の計測を広げ、既存の試験を拡充する	docs/design/first-language-model-training.md
 U255	72	150	量子化の境界の試験を拡充する（対応しない形式・同じフォルダへの書き出しの拒否）	docs/design/gguf-quantization-distribution.md
 U256	73	200	プリセットと学習規則の組み合わせの試験を拡充する（境界の設定値を含む全組み合わせの検査）	docs/design/first-language-model-training.md
