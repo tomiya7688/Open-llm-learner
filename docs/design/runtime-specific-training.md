@@ -26,7 +26,7 @@ Status: **draft**
 
 1. 学習（実装済み）: 既定の学習と同じ経路で、制約を検査してから学習する。範囲外の設定は入力の誤りとして拒否する。
 2. 書き出し（実装済み）: `int8_export` は、密な `model.pt` の 2 次元の重みを行ごとの int8 と scale（fp32）で `model_int8.pt` に保存し、`quant.json` に形式・大きさ・元の大きさ・最大の誤差を書く。2 次元以外（バイアス・正規化）は fp32 のまま残す。読込みは `int8_store.load` で fp32 に戻す（計算は fp32）。
-3. 計測（一部実装）: `inference_speed` が fp32・キャッシュ・int8 の生成時間と先頭の語の一致を返す。成果物の `profile.json` への記録は未実装。
+3. 計測（一部実装）: `inference_speed` が fp32・キャッシュ・int8 の生成時間と先頭の語の一致を返す。成果物の `profile.json` への記録は実装済みです（`speedup.py`・試験は `test_profile_record.py`）。
 
 ## 4. 試験
 
