@@ -1175,6 +1175,27 @@ def load_model(model_dir, device, ids_ok=False):
     return model.to(device).eval(), cfg, load_merges(model_dir, cfg, ids_ok)
 
 
+# {"責務":{"_hf_tokenizer_for_prompt":"HF の語彙（tokenizer が ids）の成果物に、文字列の prompt を渡す時だけ、その tokenizer.json を読んで返す"},
+#  "引数":{"req":"generate の入力（model_dir と prompt を見る）"},
+#  "戻り値":"HFTokenizer、または None（文字列の prompt でない・ids の成果物でない時）",
+#  "エラー":"config.json や tokenizer.json が読めない時は INVALID_INPUT"}
+def _hf_tokenizer_for_prompt(req):
+    import hf_tokenizer
+    if "prompt" not in req or "prompt_ids" in req or not isinstance(req.get("model_dir"), str):
+        return None
+    cfg_path = os.path.join(req["model_dir"], "config.json")
+    if not os.path.isfile(cfg_path):
+        return None
+    try:
+        with open(cfg_path, encoding="utf-8") as f:
+            cfg = json.load(f)
+    except ValueError:
+        fail("config.json が JSON として読めません")
+    if not isinstance(cfg, dict) or cfg.get("tokenizer") != "ids":
+        return None
+    return hf_tokenizer.load(os.path.join(req["model_dir"], "tokenizer.json"))
+
+
 # {"責務":{"generate":"成果物の言語モデルで、与えた文の続きを作る"},
 #  "引数":{"req":"入力（model_dir・prompt・max_new_tokens・temperature・seed・device）"},"戻り値":{"result":"続きの文（生成した部分と全体）"}}
 def generate(req):
@@ -1182,10 +1203,14 @@ def generate(req):
         ids, _, prompt_len, max_new = _generate_core(req)
         return {"ids": ids, "continuation_ids": ids[prompt_len:], "new_tokens": max_new, "stopped": False}
     stops = stopping.check_stops(req.get("stop"))
-    ids, merges, prompt_len, max_new = _generate_core(req)
-    cont = decode_bpe(ids[prompt_len:], merges).decode("utf-8", errors="replace")
+    hf = _hf_tokenizer_for_prompt(req)  # HF の語彙の成果物に文字列の prompt を渡す時（U312）
+    ids, merges, prompt_len, max_new = _generate_core(req, hf=hf)
+    if hf is not None:
+        head, cont = hf.decode(ids[:prompt_len]), hf.decode(ids[prompt_len:])
+    else:
+        cont = decode_bpe(ids[prompt_len:], merges).decode("utf-8", errors="replace")
+        head = decode_bpe(ids[:prompt_len], merges).decode("utf-8", errors="replace")
     cut = stopping.cut_at_stop(cont, stops)  # 停止の文字列の手前までを続きとして返す
-    head = decode_bpe(ids[:prompt_len], merges).decode("utf-8", errors="replace")
     body = cut["text"]
     if req.get("postprocess") is not None:  # 出力の補正（U291）。規則は postprocess と同じ辞書
         import postprocess
@@ -1200,7 +1225,7 @@ def generate(req):
 #  "引数":{"req":"generate と同じ入力","on_token":"トークンを一つ選ぶたびに（ids, prompt_len, merges）を受け取る関数（省略可）"},
 #  "戻り値":"(ids, merges, prompt_len, max_new)。ids は生成後の全履歴",
 #  "エラー":"入力の誤りは INVALID_INPUT"}
-def _generate_core(req, on_token=None):
+def _generate_core(req, on_token=None, hf=None):
     model_dir = need_str(req, "model_dir")
     by_ids = "prompt_ids" in req  # ID の入出力（U305）。文字列の代わりに語彙の ID を直接渡す
     prompt = None if by_ids else need_str(req, "prompt")
@@ -1220,10 +1245,15 @@ def _generate_core(req, on_token=None):
     if not is_int(seed) or not (0 <= seed <= MAX_SEED):
         fail(f"seed は 0 から {MAX_SEED} までの整数にしてください")
     device = pick_device(req.get("device", "auto"))
-    model, cfg, merges = load_model(model_dir, device, ids_ok=by_ids)
+    model, cfg, merges = load_model(model_dir, device, ids_ok=by_ids or hf is not None)
     ctx = cfg["context"]
     gen = torch.Generator().manual_seed(seed)
-    if by_ids:
+    if hf is not None:  # 文字列の prompt を HF の語彙で ID にする（U312）
+        prompt_ids = torch.tensor(hf.encode(prompt), dtype=torch.long)
+        if len(prompt_ids) == 0 or len(prompt_ids) > ctx or \
+                not bool(((prompt_ids >= 0) & (prompt_ids < cfg["vocab_size"])).all()):
+            fail("prompt は、文脈以内で 1 以上の ID になる文字列にしてください")
+    elif by_ids:
         raw = req["prompt_ids"]
         if not isinstance(raw, list) or not raw or len(raw) > ctx or \
                 not all(is_int(v) and 0 <= v < cfg["vocab_size"] for v in raw):

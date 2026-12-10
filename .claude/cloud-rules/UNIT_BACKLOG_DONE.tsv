@@ -172,3 +172,4 @@ U309	156	80	int8 だけの成果物の Go 入口の試験: model_int8.pt だけ�
 U307	154	400	HF の BPE トークナイザの読込と符号化・復号（バイトフォールバック）。試験 3 件（hf_tokenizer.py・test_hf_tokenizer.py）で確認。
 U310	157	80	HF の BPE 統合を、ヒープと連結リストで概ね線形にする。素朴な統合と同じ結果になることを試験で確かめる（hf_tokenizer.py・test_hf_tokenizer.py）。
 U311	158	300	tokenize / detokenize の op: tokenizer.json で文字列と ID を往復させる（trainer.py・main.go・op_entry_reject_test.go・test_tokenize_ops.py・tokenize_roundtrip_test.go）。
+U312	159	150	文字列の prompt での生成（ids の成果物）: HF の tokenizer.json で prompt を ID にし、続きを文字列で返す（trainer.py・hf_tokenizer.py・test_text_prompt_ids.py）。

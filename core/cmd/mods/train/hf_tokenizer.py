@@ -3,8 +3,12 @@
 import heapq
 import json
 import os
+import re
 
 from trainer import InputError
+
+# 語の中の <0xXX>（バイト）か、それ以外の一文字に分ける
+_PIECE = re.compile(r"<0x([0-9A-Fa-f]{2})>|(.)", re.DOTALL)
 
 
 class HFTokenizer:
@@ -90,14 +94,15 @@ class HFTokenizer:
         return out
 
     def decode(self, ids):
-        # {"責務":{"decode":"ID の列を文字列にする。バイトの ID は、続けて UTF-8 として戻す"},"引数":{"ids":"ID の列"},"戻り値":{"text":"文字列"}}
+        # {"責務":{"decode":"ID の列を文字列にする。語の中の <0xXX> はバイトとして集め、それ以外は UTF-8 の文字として扱う（統合された語にも対応）"},"引数":{"ids":"ID の列"},"戻り値":{"text":"文字列"}}
         raw = bytearray()
         for i in ids:
             tok = self.inv.get(int(i), "")
-            if tok.startswith("<0x") and tok.endswith(">") and len(tok) == 6:
-                raw.append(int(tok[3:5], 16))
-            else:
-                raw.extend(tok.replace("▁", " ").encode("utf-8"))
+            for m in _PIECE.finditer(tok):
+                if m.group(1) is not None:
+                    raw.append(int(m.group(1), 16))
+                else:
+                    raw.extend(m.group(2).replace("▁", " ").encode("utf-8"))
         return raw.decode("utf-8", errors="replace")
 
 

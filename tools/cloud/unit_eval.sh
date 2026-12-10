@@ -80,6 +80,7 @@ run_item "int8 だけの成果物の読込みの試験（U304）" python3 core/c
 run_item "ID の入出力の試験（U305）" python3 core/cmd/mods/train/test_token_ids.py
 run_item "HF の BPE トークナイザの試験（U307）" python3 core/cmd/mods/train/test_hf_tokenizer.py
 run_item "tokenize / detokenize の試験（U311）" python3 core/cmd/mods/train/test_tokenize_ops.py
+run_item "HF 語彙の成果物に文字列で生成する試験（U312）" python3 core/cmd/mods/train/test_text_prompt_ids.py
 run_item "生成の補正の試験" python3 core/cmd/mods/train/test_generate_postprocess.py
 run_item "語彙の整合の試験" python3 core/cmd/mods/train/test_vocab_integrity.py
 run_item "枝刈りの割合ごとの計測の試験" python3 core/cmd/mods/train/test_prune_sweep.py
