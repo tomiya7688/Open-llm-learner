@@ -149,3 +149,5 @@ U266	82	600	言語ルール・文書ルールの教師データ: ルールに合
 U264	80	700	エージェントの組み立てと周辺スクリプト: 設定ファイル（JSON）から道具を絞って実行し、行動の記録を JSONL で残す（agent_config_run）	docs/design/agent-runner.md
 U285	105	800	エージェントの周辺スクリプトの実行: 設定ファイルから道具と目標を読み、実行し、記録と結果を表示する（tools/cloud/agent_run.py）	docs/design/agent-runner.md
 U293	109	400	学習の途中の早期終了: 検証の損失を eval_every ごとに測り、改善が patience 回止まったら止め、最良の重みを残す	docs/design/first-language-model-training.md
+U291	107	250	生成の出力に補正層を通す（postprocess 規則を generate に渡す）	docs/design/first-language-model-training.md
+U292	108	200	エージェントの予算（時間の上限、max_seconds）	docs/design/agent-runner.md

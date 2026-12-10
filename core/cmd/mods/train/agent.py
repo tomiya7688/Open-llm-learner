@@ -2,6 +2,7 @@
 # {"責務":{"agent":"言語モデルに道具を選ばせ、観察を見て次の行動を決める手順を、上限付きで実行する"},
 #  "処理":["目標と上限を検査する","モデルに transcript を渡して出力を得る","ACTION なら許可された道具を呼び観察を追記する","FINAL なら答えを返して終わる","上限に達したら max_steps で終わる"],
 #  "引数":[],"戻り値":[],"副作用":{"ファイル":"なし（呼び出し側の成果物を読むだけ）"}}
+import time
 import json
 import os
 
@@ -206,13 +207,17 @@ def call_tool(body, tools=None):
 #  "引数":{"goal":"目標","generate":"文字列を受け取り文字列を返す関数（Model）","max_steps":"1〜8 の整数"},
 #  "戻り値":{"status":"final か max_steps","answer":"答えか null","steps":"各ステップの記録の一覧"},
 #  "エラー":"目標・上限が不正なら ValueError"}
-def run_flow(goal, generate, max_steps=DEFAULT_MAX_STEPS, tools=None):
+def run_flow(goal, generate, max_steps=DEFAULT_MAX_STEPS, tools=None, max_seconds=None):
+    # {"責務":{"run_flow":"目標を行動の列で解く。手数の上限と、任意の時間の上限（予算）を守る"},"引数":{"goal":"目標","generate":"次の行を作る関数","max_steps":"手数の上限","tools":"道具の許可","max_seconds":"時間の上限（省略可）"},"戻り値":{"result":"状態（final・max_steps・budget）と答え・行動の列"}}
+    started = time.monotonic()
     goal = need_text(goal, "goal", MAX_GOAL)
     if not isinstance(max_steps, int) or isinstance(max_steps, bool) or not (1 <= max_steps <= MAX_STEPS_LIMIT):
         raise ValueError(f"max_steps は 1 から {MAX_STEPS_LIMIT} の整数にしてください")
     transcript = [f"GOAL: {goal}"]
     steps = []
     for _ in range(max_steps):
+        if max_seconds is not None and time.monotonic() - started > max_seconds:  # 時間の予算（U292）
+            return {"status": "budget", "answer": None, "steps": steps}
         out = generate("\n".join(transcript) + "\n")
         line = parse_line(out)
         if line["kind"] == "final":
@@ -274,5 +279,9 @@ def agent_run(req):
         if unknown:
             raise ValueError(f"この要求では使えない道具です: {', '.join(unknown)}")
         allowed = {n: allowed[n] for n in wanted}
-    return run_flow(goal, generate, max_steps, tools=allowed)
+    max_seconds = req.get("max_seconds")
+    if max_seconds is not None and (isinstance(max_seconds, bool) or not isinstance(max_seconds, (int, float))
+                                    or not 0 < max_seconds <= 600):
+        raise ValueError("max_seconds は 0 より大きく 600 以下の数にしてください")
+    return run_flow(goal, generate, max_steps, tools=allowed, max_seconds=max_seconds)
 

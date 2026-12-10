@@ -1149,7 +1149,12 @@ def generate(req):
     cont = decode_bpe(ids[prompt_len:], merges).decode("utf-8", errors="replace")
     cut = stopping.cut_at_stop(cont, stops)  # 停止の文字列の手前までを続きとして返す
     head = decode_bpe(ids[:prompt_len], merges).decode("utf-8", errors="replace")
-    return {"text": head + cut["text"], "continuation": cut["text"],
+    body = cut["text"]
+    if req.get("postprocess") is not None:  # 出力の補正（U291）。規則は postprocess と同じ辞書
+        import postprocess
+        fixed = postprocess.correct_output(body, req["postprocess"])
+        body = fixed["text"]
+    return {"text": head + body, "continuation": body,
             "new_tokens": max_new, "stopped": cut["stopped"]}
 
 

@@ -68,6 +68,18 @@ class AgentConfigTest(unittest.TestCase):
         self.assertEqual(rows[-1]["kind"], "summary")
         self.assertTrue(all(r["kind"] in ("step", "summary") for r in rows))
 
+    def test_budget_stops_the_flow(self):
+        # 時間の予算を超えたら、理由（budget）つきで止まる。範囲外の予算は拒否する
+        import time as _t
+
+        def slow(prompt):
+            _t.sleep(0.05)
+            return "ACTION: txt2img_request {}"
+        res = agent.run_flow("x", slow, max_steps=8, tools={}, max_seconds=0.01)
+        self.assertEqual(res["status"], "budget")
+        with self.assertRaises(ValueError):
+            agent.agent_run({"goal": "x", "model_dir": str(self.model), "max_seconds": 0})
+
 
 if __name__ == "__main__":
     unittest.main()
