@@ -78,5 +78,30 @@ class QuantizeTest(unittest.TestCase):
             quantize.quantize({"model_dir": empty, "out_dir": os.path.join(self.root, "y")})
 
 
+
+class QuantizeEdgeTest(QuantizeTest):
+    # {"責務":{"QuantizeEdgeTest":"量子化の境界（水準の型・重みの形式・正本の不変）を確かめる"},"処理":["既存の正本の成果物を使う"],"引数":[],"戻り値":[]}
+
+    def test_level_must_be_a_string_from_the_list(self):
+        # 水準が文字列でない・既知でない場合は拒否する
+        for bad in (None, 4, ["fp16"], "FP16"):
+            with self.subTest(level=bad), self.assertRaises(ValueError):
+                quantize.quantize({"model_dir": self.src, "out_dir": os.path.join(self.root, "z"), "level": bad})
+
+    def test_weights_file_that_is_not_a_dict_is_refused(self):
+        # model.pt の中身が重みの辞書でない時は拒否する（壊れた正本を派生しない）
+        broken = os.path.join(self.root, "broken")
+        os.makedirs(broken)
+        torch.save([1, 2, 3], os.path.join(broken, "model.pt"))
+        with self.assertRaises(ValueError):
+            quantize.quantize({"model_dir": broken, "out_dir": os.path.join(self.root, "w")})
+
+    def test_source_is_unchanged_after_a_derived_write(self):
+        # 派生を作っても正本の model.pt の内容（sha256）は変わらない
+        before = _digest(os.path.join(self.src, "model.pt"))
+        quantize.quantize({"model_dir": self.src, "out_dir": os.path.join(self.root, "d16"), "level": "fp16"})
+        self.assertEqual(before, _digest(os.path.join(self.src, "model.pt")))
+
+
 if __name__ == "__main__":
     unittest.main()

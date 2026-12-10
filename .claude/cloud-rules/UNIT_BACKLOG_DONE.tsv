@@ -129,3 +129,4 @@ U277	90	400	チェックポイントの専用ブランチ保存（分割・sha25
 U243	90	400	パッケージ配信の段階応答（stream: true で NDJSON、会話の文を逐次返す。N-gram と神経の会話モデル）	docs/design/model-package.md
 U240	50	0	注意の線形層（qkv・proj）への LoRA: 既に実装済みと確認（AttnBlock の qkv・proj を lora_linears が挙げ、apply_lora が包む。test_attn_lora 等 8 件 OK）。新規の行は無し	docs/design/first-language-model-training.md
 U247	57	60	GGUF 書き出しの対象の確認: GRU・LSTM は llama.cpp に対応する構造が無いため照合の対象にしない。書き出しが非 llama の構造（gru・lstm・transformer）を拒否する試験を追加（test_gguf.GgufArchRejectTest）	docs/design/gguf-quantization-distribution.md
+U255	72	90	量子化の境界の試験を拡充（水準が文字列でない時の拒否、重みが辞書でない正本の拒否、派生の作成で正本が変わらないこと）。水準の型の誤りを ValueError にする修正を含む	docs/design/gguf-quantization-distribution.md

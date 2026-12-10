@@ -38,7 +38,8 @@ def quantize(req):
     import trainer
 
     level = req.get("level", "fp16")
-    if level not in LEVELS:
+    # 文字列でない水準（リストなど）は、集合の照合で型の誤りにせず、入力の誤りとして拒否する
+    if not isinstance(level, str) or level not in LEVELS:
         raise ValueError(f"水準は {', '.join(LEVELS)} のどれかにしてください")
     src = _need(req, "model_dir")
     dst = _need(req, "out_dir")
