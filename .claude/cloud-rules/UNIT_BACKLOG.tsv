@@ -1,7 +1,5 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U244	54	300	txt2img の学習データをフォルダに対応させる（画像の行形式を既存の規則のまま読む）	docs/design/multimodal-tasks.md
 U256	73	200	プリセットと学習規則の組み合わせの試験を拡充する（境界の設定値を含む全組み合わせの検査）	docs/design/first-language-model-training.md
-U257	74	150	配信の起動口（serve_main）の不正な種類・ポートの拒否を試験で確かめる	docs/design/runtime-native.md
 U260	76	1200	既存モデルの取り込み: 取得したオープンウェイトを読み込み、微調整の入口（init_model_dir）に渡せる形にする。対応しない構造は理由つきで拒否する	docs/design/first-language-model-training.md
 U261	77	900	用途特化のベンチマークと精度向上: 評価セットの作成、困惑度の追跡、早期終了、学習率の探索を、学習 MOD の op として実装する	docs/design/first-language-model-training.md
 U262	78	900	推論の軽量化: KV キャッシュ、蒸留、枝刈りを実装し、量子化の対象を広げる	docs/design/gguf-quantization-distribution.md
