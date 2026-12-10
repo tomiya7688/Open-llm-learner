@@ -1,5 +1,6 @@
 # HF の BPE の tokenizer.json を読み、文字列を ID の列にする（U307）。バイトフォールバック（<0xXX>）に対応する。
 # {"責務":{"module":"HF の BPE（vocab と merges）を読み、文字列の符号化と復号を行う。未知の文字はバイトの ID に分ける"}}
+import heapq
 import json
 import os
 
@@ -48,18 +49,45 @@ class HFTokenizer:
         return self._merge(parts)
 
     def _merge(self, toks):
-        # {"責務":{"_merge":"一つの語の中で、優先度の高い隣り合う対から順に統合する"},"引数":{"toks":"語の部分の列"},"戻り値":{"ids":"統合後の ID の列"}}
-        toks = list(toks)
-        while len(toks) > 1:
-            best, at = None, None
-            for i in range(len(toks) - 1):
-                r = self.ranks.get((toks[i], toks[i + 1]))
-                if r is not None and (best is None or r < best):
-                    best, at = r, i
-            if at is None:
-                break
-            toks[at:at + 2] = [toks[at] + toks[at + 1]]
-        return [self.vocab[t] for t in toks]
+        # {"責務":{"_merge":"部分の列を、優先度の高い隣り合う対から順に統合する。優先度の小さい対を先に、同じ優先度なら左から選ぶ（ヒープと連結リストで、語の長さに対して概ね線形の計算量）"},
+        #  "引数":{"toks":"語の部分の列"},"戻り値":{"ids":"統合後の ID の列"}}
+        n = len(toks)
+        val = list(toks)
+        nxt = list(range(1, n + 1))  # 右隣の添字（n は末尾）
+        prv = list(range(-1, n - 1))  # 左隣の添字（-1 は先頭）
+        alive = [True] * n
+        heap = []
+        for i in range(n - 1):
+            r = self.ranks.get((val[i], val[i + 1]))
+            if r is not None:
+                heapq.heappush(heap, (r, i, val[i], val[i + 1]))
+        while heap:
+            _, i, a, b = heapq.heappop(heap)
+            j = nxt[i] if alive[i] else n
+            # 古くなった候補（既に統合された・隣が変わった）は捨てる
+            if j >= n or val[i] != a or val[j] != b:
+                continue
+            val[i] = a + b
+            alive[j] = False
+            nxt[i] = nxt[j]
+            if nxt[j] < n:
+                prv[nxt[j]] = i
+            p = prv[i]
+            if p >= 0:
+                r = self.ranks.get((val[p], val[i]))
+                if r is not None:
+                    heapq.heappush(heap, (r, p, val[p], val[i]))
+            k = nxt[i]
+            if k < n:
+                r = self.ranks.get((val[i], val[k]))
+                if r is not None:
+                    heapq.heappush(heap, (r, i, val[i], val[k]))
+        out = []
+        i = 0
+        while i < n:
+            out.append(self.vocab[val[i]])
+            i = nxt[i]
+        return out
 
     def decode(self, ids):
         # {"責務":{"decode":"ID の列を文字列にする。バイトの ID は、続けて UTF-8 として戻す"},"引数":{"ids":"ID の列"},"戻り値":{"text":"文字列"}}

@@ -58,6 +58,35 @@ class HFTokenizerTest(unittest.TestCase):
         with self.assertRaises(trainer.InputError):
             hf_tokenizer.load(str(Path(self._tmp.name) / "none.json"))
 
+    def test_heap_merge_matches_the_naive_merge(self):
+        # {"責務":{"test_heap_merge_matches_the_naive_merge":"ヒープの統合が、左から最小の優先度を選ぶ素朴な統合と同じ結果になること"}}
+        import random
+        rnd = random.Random(7)
+        alphabet = "abcde"
+        pieces = list(alphabet) + ["ab", "cd", "abc", "de", "bcd"]
+        merges = [("a", "b"), ("c", "d"), ("ab", "c"), ("d", "e"), ("b", "c"), ("ab", "cd"), ("cd", "e")]
+        vocab = {p: i for i, p in enumerate(sorted(set(pieces) | {m[0] + m[1] for m in merges}))}
+        data = {"model": {"type": "BPE", "vocab": vocab, "merges": [f"{a} {b}" for a, b in merges]}}
+        tok = hf_tokenizer.HFTokenizer(data)
+
+        def naive(toks):
+            toks = list(toks)
+            while len(toks) > 1:
+                best, at = None, None
+                for i in range(len(toks) - 1):
+                    r = tok.ranks.get((toks[i], toks[i + 1]))
+                    if r is not None and (best is None or r < best):
+                        best, at = r, i
+                if at is None:
+                    break
+                toks[at:at + 2] = [toks[at] + toks[at + 1]]
+            return [tok.vocab[t] for t in toks]
+
+        for _ in range(50):
+            text = "".join(rnd.choice(alphabet) for _ in range(rnd.randint(1, 60)))
+            parts = list(text)
+            self.assertEqual(tok._merge(parts), naive(parts), text)
+
 
 if __name__ == "__main__":
     unittest.main()
