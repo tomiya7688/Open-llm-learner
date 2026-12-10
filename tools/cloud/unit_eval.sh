@@ -63,6 +63,7 @@ run_item "オープンウェイトの取り込みの試験（HF の Llama 形式
 run_item "学習率の探索の試験" python3 core/cmd/mods/train/test_tune.py
 run_item "Markdown・コードの入力の試験" python3 core/cmd/mods/train/test_textinput.py
 run_item "枝刈りの試験" python3 core/cmd/mods/train/test_prune.py
+run_item "蒸留の試験" python3 core/cmd/mods/train/test_distill.py
 run_item "注意の射影への LoRA の試験" python3 core/cmd/mods/train/test_attn_lora.py
 run_item "GRU の試験" python3 core/cmd/mods/train/test_gru.py
 run_item "N-gram の試験" python3 core/cmd/mods/train/test_ngram.py

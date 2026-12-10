@@ -1917,6 +1917,12 @@ def prune_op(req):
     return prune.prune(req)
 
 
+# {"責務":{"distill_op":"蒸留（op: distill）を、循環の読込みを避けて呼ぶ"},"引数":{"req":"distill.distill の入力"},"戻り値":{"result":"教師と生徒の損失"}}
+def distill_op(req):
+    import distill  # 循環の読込みを避けるため、使う時に読む
+    return distill.distill(req)
+
+
 OPS = {
     "train": train,
     "inference_speed": inference_speed_op,
@@ -1948,6 +1954,7 @@ OPS = {
     "import_open_weights": import_open_weights_op,
     "lr_search": lr_search_op,
     "prune": prune_op,
+    "distill": distill_op,
     "openai_image_generate": openai_image.openai_image_generate,
     "image_label_train": image_label_op(image_label.image_label_train),
     "ngram_label_train": image_label_op(ngram_label.ngram_label_train),
