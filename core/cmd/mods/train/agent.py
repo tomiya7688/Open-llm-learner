@@ -369,8 +369,8 @@ def run_flow(goal, generate, max_steps=DEFAULT_MAX_STEPS, tools=None, max_second
 
 
 # {"責務":{"agent_run":"N-gram の成果物を Model にして、目標を Flow で実行する（op: agent_run）"},
-#  "引数":{"req":"goal・model_dir・max_steps・max_new_tokens・seed"},"戻り値":{"result":"run_flow の結果"},
-#  "エラー":"不正な入力は ValueError（INVALID_INPUT）","副作用":{"ファイル":"なし"}}
+#  "引数":{"req":"goal・model_dir・max_steps・max_new_tokens・seed・tools_declaration（道具の宣言ファイルのパス、省略可。U466）"},"戻り値":{"result":"run_flow の結果"},
+#  "エラー":"不正な入力は ValueError（INVALID_INPUT）。宣言の誤り（未知の handler・同名など）も ValueError","副作用":{"ファイル":"tools_declaration の宣言ファイルを読むだけ"}}
 def agent_run(req):
     goal = req.get("goal")
     max_steps = req.get("max_steps", DEFAULT_MAX_STEPS)
@@ -389,7 +389,14 @@ def agent_run(req):
         return res["text"]
 
     # 道具の許可リストは固定の二つに、この実行の N-gram 生成を足したもの
-    allowed = dict(TOOLS)
+    # 宣言の道具（tools_declaration の指定が有った時だけ）は、既存の TOOLS へ合流させた辞書を許可の基にする（U466）
+    if "tools_declaration" in req:
+        decl_path = req["tools_declaration"]
+        if not isinstance(decl_path, str) or not decl_path:
+            raise ValueError("tools_declaration は空でない文字列（宣言ファイルのパス）にしてください")
+        allowed = merge_declared_tools(TOOLS, load_tool_declarations(decl_path))
+    else:
+        allowed = dict(TOOLS)
     allowed["ngram_generate"] = lambda args: ngram.ngram_generate({
         "model_dir": model_dir, "prompt": args.get("prompt"),
         "max_new_tokens": max_new, "seed": seed})["text"]

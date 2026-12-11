@@ -60,7 +60,7 @@
 
 ## 組み立てと周辺スクリプト（U264）
 
-- 設定ファイル: `core/cmd/mods/train/agent_config.py`。JSON の鍵は goal・model_dir・max_steps・max_new_tokens・seed・tools・datasets・model_dirs・package_dir・image_out_dir だけです。未知の鍵、空の目標、道具の数の超過は拒否します。
+- 設定ファイル: `core/cmd/mods/train/agent_config.py`。JSON の鍵は goal・model_dir・max_steps・max_new_tokens・seed・tools・datasets・model_dirs・package_dir・image_out_dir・tools_declaration だけです。未知の鍵、空の目標、道具の数の超過は拒否します。tools_declaration は宣言ファイルのパスで、相対パスは設定ファイルの場所を基にします（U466）。
 - 道具の絞り込み: `tools` を指定すると、その名前の道具だけを使えます。この要求で使えない名前（存在しない道具や、指定の無い道具）は拒否します。
 - 行動の記録: `log` を指定すると、1 行 1 件の JSONL で書きます。行動（`kind: step`）は番号・行動の種類・行動の内容・観察を含み、最後の行（`kind: summary`）に最終の状態と答えを残します。
 - op: `agent_config_run`（config と任意の log）。
@@ -94,3 +94,11 @@
 - 書式: `{"tools": [{"name": "echo_text", "description": "文をそのまま返す", "handler": "judgment_check", "inputs": [{"name": "runtime", "type": "string", "default": "ngram"}]}]}`。`inputs` の各項目は `name`・`type`・省略可の `default` です。既定値の無い項目は必須です。
 - 検査: 名前は英小文字・数字・アンダースコアだけ。型は `string`・`integer`・`number`・`boolean`（bool は整数・数に含めない）。`handler` は合流前の `TOOLS` にある名前だけ。同名（既存・宣言どうし）は拒否。一件でも誤れば全体を拒否します。
 - 既存の `txt2img_request` と `judgment_check` の挙動は変えません。試験は `test_agent_tools_declared.py`。
+
+### 設定からの宣言の利用（U466）
+
+- 設定の `tools_declaration`（宣言ファイルのパス）を指定すると、`agent_run` は `load_tool_declarations` で読み、`merge_declared_tools(TOOLS, 宣言)` で合流させた辞書を、その実行の許可の基にします。宣言の道具は `tools` の名前に書いた時だけ使えます。
+- 周辺スクリプト `tools/cloud/agent_run.py` は設定を `run_config` へ渡すので、設定ファイルに鍵を足すだけで使えます。
+- 拒否: 未知の handler（TOOLS にも OPS にも無い名前）、組み込みと同名の道具、読めない・JSON でない・形の違う宣言は、実行の前に `ValueError` で拒否します。空や文字列以外の `tools_declaration` も拒否します。
+- 試験は `test_agent_config_declared.py`。
+- 未確定: 宣言の道具から TOOLS へ永続的に登録する経路（`register_tool_declarations`）は、この設定の経路では使いません。

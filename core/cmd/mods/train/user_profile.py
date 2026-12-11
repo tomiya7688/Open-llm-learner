@@ -1,6 +1,6 @@
 # 類型の既定の選択（U422）。機器の判定から類型 A〜I を選び、資源の既定の値を返し、利用者の上書きを検査する。
 # {"責務":{"module":"類型を選ぶ規則、類型ごとの既定の値、上書きの範囲検査と警告"},
-#  "処理":["select_type: 機器・ストレージ・意図から類型を選ぶ","defaults_for: 類型の割合を threads・ram_limit_mb に直す","apply_overrides: 上書きを検査して警告を付ける","profile_defaults: 上をまとめる（op の本体）"],
+#  "処理":["select_type: 機器・ストレージ・意図から類型を選ぶ","defaults_for: 類型の割合を threads・ram_limit_mb に直す","overlay_types: 利用者が選んだ L・M・N を厳しい側の値で重ねる（U464）","apply_overrides: 上書きを検査して警告を付ける","profile_defaults: 上をまとめる（op の本体）"],
 #  "副作用":{"ファイル":"profile_defaults の storage_path の空きを読むだけ"}}
 import math
 import shutil
@@ -19,6 +19,12 @@ TABLE = {
     "G": (0.25, 19, 0.3, True), "H": (0.75, 0, 0.7, True), "I": (0.75, 5, 0.7, True),
 }
 BUSY_TYPES = ("D", "E", "F", "G")  # 他の作業と同居する類型。nice を 0 に下げると警告する
+OVERLAY_TYPES = ("L", "M", "N")  # 利用者が選ぶ重ねる型（U464）。J・K・O は機器から判定する（profile_detect.py）
+# 重ねる型の値（スレッド割合・nice・RAM 割合・pause の組）。設計書「類型の追加 J〜O」の表と同じ。
+# L は推論のみ、M は夜（H の値）と昼（F の値）、N は既定の値を変えない（取得の再開は別の作業）
+OVERLAY_ROWS = {"L": [(0.25, 5, 0.3, False)],
+                "M": [(0.75, 0, 0.7, True), (0.25, 5, 0.3, False)],
+                "N": []}
 
 
 # {"責務":{"ProfileError":"意図・上書きの型や範囲の誤りを表す例外"}}
@@ -46,14 +52,21 @@ def select_type(hw, storage_free_bytes, intent="none", oversize=False):
     return {"type": final, "resource_type": base, "reason": why + ("" if final == base else f"。意図 {intent} を重ねた")}
 
 
-# {"責務":{"defaults_for":"類型の割合を、機器の値に直した既定にする"},
+# {"責務":{"_values_of":"割合の組（スレッド割合・nice・RAM 割合・pause）を、機器の値に直した既定にする（defaults_for と overlay_types で共用）"},
 #  "処理":["threads = max(1, floor(コア数 × 割合))。コア数が不明なら 0","ram_limit_mb = floor(RAM × 割合 / 2^20)。RAM が不明なら 0"],
-#  "引数":{"ptype":"類型 A〜I","hw":"detect の結果の形"},"戻り値":{"result":"threads・nice・ram_limit_mb・pause の辞書"}}
-def defaults_for(ptype, hw):
-    t_ratio, nice, r_ratio, pause = TABLE[ptype]
+#  "引数":{"row":"割合の組の 4 要素の列","hw":"detect の結果の形"},"戻り値":{"result":"threads・nice・ram_limit_mb・pause の辞書"}}
+def _values_of(row, hw):
+    t_ratio, nice, r_ratio, pause = row
     cores, ram = hw.get("cores"), hw.get("ram_bytes")
     return {"threads": max(1, math.floor(cores * t_ratio)) if cores else 0, "nice": nice,
             "ram_limit_mb": math.floor(ram * r_ratio / 2**20) if ram else 0, "pause": pause}
+
+
+# {"責務":{"defaults_for":"類型の割合を、機器の値に直した既定にする"},
+#  "処理":["類型の割合の組を TABLE から引き、_values_of で機器の値に直す"],
+#  "引数":{"ptype":"類型 A〜I","hw":"detect の結果の形"},"戻り値":{"result":"threads・nice・ram_limit_mb・pause の辞書"}}
+def defaults_for(ptype, hw):
+    return _values_of(TABLE[ptype], hw)
 
 
 # {"責務":{"_is_int":"真偽値を除いた整数かを調べる"},"引数":{"v":"値"},"戻り値":{"ok":"整数なら True"}}
@@ -107,10 +120,71 @@ def apply_overrides(values, over, ptype, hw):
     return out, warnings
 
 
-# {"責務":{"profile_defaults":"類型を選び、既定と上書きの結果を返す（op: profile_defaults の本体）"},
-#  "引数":{"req":"intent（必須）・oversize・overrides・storage_path（空きを読む場所）","hw":"機器情報（省略時は detect）","storage_free_bytes":"試験用に空きを直接渡す（省略時は storage_path から）"},
-#  "戻り値":{"result":"type・resource_type・reason・defaults・effective・warnings・hardware"},
-#  "副作用":{"ファイル":"storage_path の空きを読むだけ"},"エラー":{"ProfileError":"入力の誤り"}}
+# {"責務":{"combine_strict":"複数の値の組から、厳しい側の値を採る。threads・ram_limit_mb は 0 を除いた最小、nice は最大、pause は一つでも有効なら有効"},
+#  "処理":["threads と ram_limit_mb: 0 より大きい値の最小（全部 0 なら 0）","nice: 最大","pause: 一つでも True なら True"],
+#  "引数":{"value_sets":"threads・nice・ram_limit_mb・pause を持つ辞書の一覧（空でないこと）"},
+#  "戻り値":{"result":"合成した値の辞書"},"エラー":{"ValueError":"一覧が空の時"},
+#  "補足":["0 は『取れない』か『無制限』を表すので、厳しい側の判定には使わない"]}
+def combine_strict(value_sets):
+    if not value_sets:
+        raise ValueError("合成する値が一つもありません")
+
+    def smallest_positive(key):
+        # 0（取れない・無制限）を除いた最小。全部 0 なら 0
+        vals = [v[key] for v in value_sets if v[key] > 0]
+        return min(vals) if vals else 0
+
+    return {"threads": smallest_positive("threads"),
+            "nice": max(v["nice"] for v in value_sets),
+            "ram_limit_mb": smallest_positive("ram_limit_mb"),
+            "pause": any(v["pause"] for v in value_sets)}
+
+
+# {"責務":{"_check_types":"重ねる型の一覧の形と中身（L・M・N・重複なし）を検査する"},
+#  "引数":{"types":"利用者が選んだ型の一覧"},"戻り値":{"ok":"検査に通れば None"},
+#  "エラー":{"ProfileError":"一覧でない・文字列でない・未知の型・重複の時"}}
+def _check_types(types):
+    if not isinstance(types, list) or not all(isinstance(t, str) for t in types):
+        raise ProfileError("profile_types は文字列の配列にしてください")
+    if len(set(types)) != len(types):
+        raise ProfileError("profile_types に同じ型が重複しています")
+    unknown = [t for t in types if t not in OVERLAY_TYPES]
+    if unknown:
+        raise ProfileError("profile_types は L・M・N のいずれかにしてください: " + ", ".join(unknown))
+
+
+# {"責務":{"overlay_types":"利用者が選んだ型（L・M・N）を基の既定の値に重ね、厳しい側の値と型の名前と注記を返す"},
+#  "処理":["_check_types で一覧を検査する","型が無ければ基の値と類型をそのまま返す","L が有れば基の値（学習の設定）を使わず、L と M の昼の値を合成する","L が無ければ基の値と各型の値を合成する","型の名前は、L が無ければ基の類型に重ねた型を続け、L が有れば L・M・N の順で並べる"],
+#  "引数":{"base":"基の既定の値（threads・nice・ram_limit_mb・pause）","base_type":"基の類型（A〜I）","types":"利用者が選んだ型の一覧（L・M・N）","hw":"機器情報（detect の形）"},
+#  "戻り値":{"result":"(値の辞書, 型の名前, 注記の一覧)"},
+#  "エラー":{"ProfileError":"型の一覧の形・未知の型・重複の誤り"},
+#  "補足":["N は値を変えない。取得の再開は別の作業（未確定）","M の夜と昼は厳しい側で一つに合成する。時間帯による切り替えは未確定"]}
+def overlay_types(base, base_type, types, hw):
+    _check_types(types)
+    chosen = [t for t in OVERLAY_TYPES if t in types]
+    if not chosen:
+        return dict(base), base_type, []
+    notes = []
+    if "L" in chosen:
+        # 推論のみでは学習の設定を使わないので、基の値と M の夜の値は使わない
+        rows = [OVERLAY_ROWS["L"][0]] + ([OVERLAY_ROWS["M"][1]] if "M" in chosen else [])
+        values = [_values_of(r, hw) for r in rows]
+        name = "".join(chosen)
+        notes.append(f"推論のみ（L）のため、基の類型 {base_type} の学習の設定は使いません")
+    else:
+        values = [base] + [_values_of(r, hw) for t in chosen for r in OVERLAY_ROWS[t]]
+        name = base_type + "".join(chosen)
+    if "M" in chosen:
+        notes.append("夜と昼の値は厳しい側で一つに合成しました（時間帯による切り替えは未確定）")
+    if "N" in chosen:
+        notes.append("不安定な回線（N）では既定の値を変えません（取得の再開は未確定）")
+    return combine_strict(values), name, notes
+
+
+# {"責務":{"profile_defaults":"類型を選び、重ねる型を重ね、既定と上書きの結果を返す（op: profile_defaults の本体）"},
+#  "引数":{"req":"intent（必須）・oversize・profile_types（L・M・N の配列、省略可）・overrides・storage_path（空きを読む場所）","hw":"機器情報（省略時は detect）","storage_free_bytes":"試験用に空きを直接渡す（省略時は storage_path から）"},
+#  "戻り値":{"result":"type（重ねた型を含む）・resource_type・reason・defaults・effective・warnings・hardware"},
+#  "副作用":{"ファイル":"storage_path の空きを読むだけ"},"エラー":{"ProfileError":"入力の誤り（推論のみ L と学習の意図 D〜H は同時に指定できない）"}}
 def profile_defaults(req, hw=None, storage_free_bytes=None):
     intent = req.get("intent")
     if not isinstance(intent, str):
@@ -118,6 +192,10 @@ def profile_defaults(req, hw=None, storage_free_bytes=None):
     oversize = req.get("oversize", False)
     if not isinstance(oversize, bool):
         raise ProfileError("oversize は真偽値にしてください")
+    types = req.get("profile_types", [])
+    _check_types(types)
+    if "L" in types and intent != "none":
+        raise ProfileError("推論のみ（L）と学習の意図（D〜H）は同時に指定できません")
     if hw is None:
         import hardware
         hw = hardware.detect()
@@ -130,7 +208,10 @@ def profile_defaults(req, hw=None, storage_free_bytes=None):
                 storage_free_bytes = None  # 取れない時は C を選ばない
     sel = select_type(hw, storage_free_bytes, intent, oversize)
     base = defaults_for(sel["type"], hw)
-    eff, warnings = apply_overrides(base, req.get("overrides"), sel["type"], hw)
-    if sel["type"] in ("C", "I"):
+    merged, type_name, notes = overlay_types(base, sel["type"], types, hw)
+    eff, warnings = apply_overrides(merged, req.get("overrides"), sel["type"], hw)
+    if sel["type"] in ("C", "I") and "L" not in types:
         warnings.append("退避は既定で無効です。入らない時は spill_check で有効化を確認してください")
-    return dict(sel, defaults=base, effective=eff, warnings=warnings, hardware=hw)
+    warnings.extend(notes)
+    reason = sel["reason"] + ("" if type_name == sel["type"] else f"。重ねた型 {type_name}")
+    return dict(sel, type=type_name, reason=reason, defaults=merged, effective=eff, warnings=warnings, hardware=hw)

@@ -1,6 +1,6 @@
 # エージェントの組み立てと周辺スクリプト（U264）。利用者の設定ファイル（JSON）から道具・目標・成果物を読み、実行して行動の記録を残す。
 # {"責務":{"module":"設定ファイルを検査して agent_run の要求にし、実行の記録（行動の列）を JSONL に書く"},
-#  "処理":["設定の鍵と型を検査し、道具の名前を許可の範囲に絞る","agent_run を呼ぶ","行動の記録を 1 行 1 件の JSONL にする"],
+#  "処理":["設定の鍵と型を検査し、道具の名前を許可の範囲に絞る","tools_declaration（道具の宣言ファイル）を設定ファイルの場所を基に解決する（U466）","agent_run を呼ぶ","行動の記録を 1 行 1 件の JSONL にする"],
 #  "引数":[],"戻り値":[],"副作用":{"ファイル":"log を指定された時だけ書く"}}
 import json
 import os
@@ -8,12 +8,12 @@ import os
 import agent
 
 CONFIG_KEYS = ("goal", "model_dir", "max_steps", "max_new_tokens", "seed", "tools", "datasets", "model_dirs",
-               "package_dir", "image_out_dir")
+               "package_dir", "image_out_dir", "tools_declaration")
 MAX_TOOLS = 16
 
 
 def load_config(path):
-    # {"責務":{"load_config":"設定ファイルを読み、鍵・型を検査して agent_run の要求を返す"},"引数":{"path":"設定ファイル（JSON）"},"戻り値":{"req":"agent_run の要求"},"エラー":{"ValueError":"JSON が辞書でない、未知の鍵がある、型が違う時"}}
+    # {"責務":{"load_config":"設定ファイルを読み、鍵・型を検査して agent_run の要求を返す。tools_declaration は設定ファイルの場所を基にした絶対パスにする"},"引数":{"path":"設定ファイル（JSON）"},"戻り値":{"req":"agent_run の要求"},"エラー":{"ValueError":"JSON が辞書でない、未知の鍵がある、型が違う時"}}
     with open(path, encoding="utf-8") as f:
         cfg = json.load(f)
     if not isinstance(cfg, dict):
@@ -29,7 +29,14 @@ def load_config(path):
         tools = cfg["tools"]
         if not isinstance(tools, list) or not 1 <= len(tools) <= MAX_TOOLS:
             raise ValueError(f"tools は 1 から {MAX_TOOLS} 個の道具の名前の配列にしてください")
-    return dict(cfg)
+    req = dict(cfg)
+    if "tools_declaration" in cfg:
+        decl = cfg["tools_declaration"]
+        if not isinstance(decl, str) or not decl:
+            raise ValueError("tools_declaration は空でない文字列（宣言ファイルのパス）にしてください")
+        # 相対パスは設定ファイルの置き場所を基にする（絶対パスならそのまま）
+        req["tools_declaration"] = os.path.join(os.path.dirname(os.path.abspath(path)), decl)
+    return req
 
 
 def write_log(result, path):
