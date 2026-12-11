@@ -20,6 +20,15 @@ PRESETS = (
     {"id": "size-large", "purpose": "約 2500 万パラメータの Transformer（測定済みの大きさ）",
      "settings": {"arch": "transformer", "d_model": 512, "n_layer": 8, "n_head": 8, "context": 256, "steps": 3000,
                   "batch_size": 16}},
+    # 用途の追加（U456）。character は口調、calc は数式の文字列、lora-base は LoRA の補正が効きやすい土台
+    {"id": "character", "purpose": "口調（キャラクターの話し方）を学習する小さな Transformer",
+     "settings": {"arch": "transformer", "d_model": 96, "n_layer": 2, "n_head": 4, "context": 96, "steps": 1500}},
+    {"id": "calc", "purpose": "四則演算の式（例: 12+34=46）を覚える短い文脈の Transformer（バイト語彙）",
+     "settings": {"arch": "transformer", "d_model": 64, "n_layer": 2, "n_head": 4, "context": 24, "steps": 3000,
+                  "vocab_merges": 0}},
+    {"id": "lora-base", "purpose": "LoRA の補正が効きやすい小さな汎用の土台（LoRA は全層の全結合に当てる。土台の学習では lora_rank を 0 に上書きする）",
+     "settings": {"arch": "transformer", "d_model": 64, "n_layer": 2, "n_head": 4, "context": 64, "steps": 600,
+                  "lora_rank": 4, "lora_target": "all"}},
 )
 
 # {"責務":{"RULES":"学習規則（最適化の手法・学習率・反復数）の名前付きの組。プリセットと組み合わせて使う"},

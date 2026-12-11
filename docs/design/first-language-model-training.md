@@ -214,6 +214,18 @@
 - 作った recipe は、既存の学習の入力 `recipe` にそのまま渡せます。`trainer.settings` で必ず検査します（範囲外・未知のキーは拒否）。
 - 試験は `test_presets.py` の 5 件です。全てのプリセット × 規則の組が、学習の検査を通ります。
 
+### 追加のプリセット（U456）
+
+- `character`（口調を学ぶ小さな Transformer）、`calc`（四則演算の式。文脈 24・バイト語彙）、`lora-base`（LoRA の補正が効きやすい小さな汎用の土台）を足しました。
+- `lora-base` は `lora_rank` 4 と `lora_target` all（全層の全結合）を既定に持ちます。土台の学習では `overrides` で `lora_rank` を 0 に上書きし、口調を足す時は既定のまま `init_model_dir` に土台を渡します（構造が同じ必要があります）。
+- 試験は `test_preset_lora_roundtrip.py` です。三つが全ての規則で検査を通ること、土台の学習の後に LoRA で口調を足すと成果物の形は土台と同じで、口調のデータの損失が下がることを確かめます。
+
+### calc のデータ生成と評価（U457）
+
+- `core/cmd/mods/train/calc_data.py` の `calc_generate` は、`seed`・`count`・`max_digits`（既定 2、1〜6）・`ops` から式と答えを決定的に作り、`out_dir` に `calc-0000.txt` から 200 式ずつ（1 行 1 式、例 `12+34=46`）書きます。引き算は答えが負にならず、割り算は割り切れます（割り算の被除数は商と割る数の積のため、桁数の上限を超えることがあります）。
+- `calc_exact_match` は、成果物に式を貪欲（temperature 0）に続けさせ、先頭の数字が答えと完全に一致した割合（`exact_match`）を返します。学習と別の `seed` で評価の式を作ります。`eval_table`（困惑度の表）は変えていません。
+- 試験は同じ `test_preset_lora_roundtrip.py` に、生成の決定性・形式・誤りの拒否・一致率の核・小さな学習の評価があります。
+
 ## オープンウェイトの取得（U208）
 
 `tools/model_fetch.py` は、Hugging Face のモデルのファイル一覧を読み、`--include` のパターンに合うファイルだけを取得します。
@@ -317,8 +329,10 @@ CPU 4 コア・メモリ 15 GB・GPU なしで、約 2561 万パラメータ（d
 
 - 実装: `open_weights.py`。Hugging Face の Llama 形式（`model_type` が `llama`、`model.safetensors` か `pytorch_model.bin`）を、この MOD の `llama` 構造の成果物（`config.json`・`model.pt`）に読み替えます。op は `import_open_weights` です。
 - 写し方: `model.layers.N.*` の名前を `blocks.N.*` に写します。q・k の行は、HF の半分割の RoPE に合わせた並びから、この MOD の隣り合う対の並びに並べ替えます。並べ替えた後の回転は、HF の回転と数値で一致することを試験で確かめています。
-- 検査: 語彙・中間次元（4 倍）・頭の割り切れ・GQA（頭の数と同じ）・RoPE の拡張を検査し、対応しない場合は理由つきで拒否します。必要な重みや形が違う時も拒否します。
+- 検査: 語彙・中間次元（4 倍）・頭の割り切れ・RoPE の拡張・`head_dim` のずれを検査し、対応しない場合は理由つきで拒否します。必要な重みや形が違う時も拒否します。
 - 微調整: 取り込んだ成果物は `init_model_dir` に渡して学習できます（試験で確認）。
+- GQA（U460）: `num_key_value_heads` が頭の数を割り切る Llama 形式を受けます。k・v の重み（`kv × 頭の次元` 行）は、各 KV 頭を `頭の数 ÷ kv` 回ずつ並べて多頭に複製します（HF の `repeat_kv` と同じ並び）。複製後の注意は元の GQA と数値が一致します（試験: `test_open_weights_gqa_shards.py`）。成果物の `config.json` に元の `source_n_kv_head` を残します。`trainer.py` の LlamaBlock は多頭のままで、KV を共有する構造（`n_kv_head`）と、GGUF の `head_count_kv` を頭の数より小さくする書き出しは未実装です（`trainer.py` の変更が要るため別の単位）。
+- 分割と重みの共有（U461）: `model.safetensors.index.json` があれば `weight_map` の分割ファイルを集めます。分割ファイルの欠け・index にある重みの欠け・フォルダ外を指すファイル名は理由つきで拒否します。`tie_word_embeddings` が真で `lm_head.weight` が無い時は、埋め込みの複製を head にします。層の重みの形（q・k・v・o・全結合・norm）も検査します。
 - 語彙の扱い（U283）: 既定の `tokenizer: "bytes"` は語彙 256 だけを取り込みます。`tokenizer: "ids"` は HF の語彙（例: 32000）を ID のまま取り込み、成果物の `config.json` に `tokenizer: "ids"` を書きます。ids の成果物は、文字列の入出力（`load_merges` を通る生成・評価）を拒否します。ID を直接渡す推論と、HF のトークナイザの変換（BPE・バイトフォールバック）は未対応です。試験は `test_open_weights_ids.py` です。
 - 検査の順（U300）: 取り込みは、`tokenizer` の値と HF の設定を、重みを読む前に検査します。Go の入口からの拒否（重みの無いフォルダ・不明な tokenizer・範囲外の語彙）は `open_weights_roundtrip_test.go` で確かめます。
 - Go の入口の試験（U308・U309）: 早期終了（patience・eval_every）の学習が止めた段階と最良の段階を返すこと、int8 だけの成果物を generate で読めることを、`early_int8_roundtrip_test.go` で Go の入口から確かめます。
@@ -434,3 +448,34 @@ CPU 4 コア・メモリ 15 GB・GPU なしで、約 2561 万パラメータ（d
 
 - 最良は検証の損失ではなく、記録した学習の損失で決めます（検証は `patience` を使う時だけ測るため）。
 - 一時停止の保存は世代に数えません。
+
+## 生成のサンプリング設定（U458）
+
+`generate`・`runtime_generate_stream`（`generate_text_iter`）と `ngram_generate` に、次の任意の入力を足しました。どれも既定は「使わない」で、省略した時の出力は従来と同じです（従来の選び方を写した基準との一致を試験で確かめます）。
+
+| 名前 | 既定 | 範囲 | 意味 |
+| --- | --- | --- | --- |
+| `top_k` | 0 | 0 以上の整数 | 確率の高い上位 k 個だけから選びます。0 は使いません。 |
+| `top_p` | 1.0 | 0 より大きく 1 以下 | 確率の降順で累積が `top_p` に届くまでの値だけから選びます（最上位は必ず残します）。1 は使いません。 |
+| `repetition_penalty` | 1.0 | 0 より大きく 10 以下 | 履歴（プロンプトを含む）にある値を出にくくします。1 は使いません。 |
+
+- 範囲外・型違い・非有限は `INVALID_INPUT`（n-gram は `ValueError`）です。
+- 適用の順序は、罰則、`top_k`、`top_p`、温度つきの確率の順です。罰則は logit が正なら割り、負なら掛けます。n-gram は確率を罰則で割ります。
+- 温度 0 は絞った後の最大値です。`top_k=1` は罰則が 1 の時に温度 0 と一致します。n-gram は `top_k=1`（または極小の `top_p`）が貪欲法になり、seed に依らず同じ列です。
+- 同じ seed なら同じ列が出ます。
+- 実装: `trainer.py` の `sampling_options`・`_filter_logits`・`_sample_ids`、`ngram.py` の `check_sampling`・`_shape_weights`・`generate_iter`。
+- 試験: `core/cmd/mods/train/test_sampling_options.py`。
+
+## 学習規則の設定（U459）
+
+学習の入力に次の任意の設定を足しました（`settings()` で検査します）。既定は従来の固定値と同じで、既定の学習と従来値を明示した学習の重みが一致することを試験で確かめます。
+
+| 名前 | 既定 | 範囲 | 意味 |
+| --- | --- | --- | --- |
+| `weight_decay` | 省略（`adamw` は 0.01、`sgd` は 0） | 0 以上 1 以下 | オプティマイザの重み減衰。省略は手法ごとの従来値です。指定すると両方の手法に効きます。 |
+| `grad_clip` | 1.0 | 0 以上の有限な数 | 勾配のノルムの上限。0 は切り詰めません。 |
+| `label_smoothing` | 0.0 | 0 以上 1 未満 | 学習の損失の正解ラベルの平滑化。検証・評価の損失には使いません（比較できる値を保つため）。 |
+
+- 範囲外・型違い・`None`・非有限は `INVALID_INPUT` です。
+- 実装: `trainer.py` の `DEFAULTS`・`settings`・`make_optimizer`・`train`。
+- 試験: `core/cmd/mods/train/test_train_rule_options.py`。
