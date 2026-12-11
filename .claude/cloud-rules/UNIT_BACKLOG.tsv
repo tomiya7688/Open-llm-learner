@@ -3,7 +3,6 @@ U330	10	250	評価の履歴の op 化: benchhistory の追記と読み戻しを 
 U331	11	250	評価の履歴の自動追記: benchmark_suite の結果を、model_dir があれば bench_history.jsonl に自動で追記する（既存の結果の形は変えない）	docs/design/first-language-model-training.md
 U340	12	200	道具の登録（agent-runner の制限）: 設定に、既存の op だけを指す宣言式の道具を登録できるようにする（任意のコードは実行しない）。agent.py の固定 TOOLS に加えて、検査済みの登録を読む	docs/design/agent-runner.md
 U341	13	40	フォルダ取込みの試験拡充: .md とコードのフォルダ取込みを試験し、フォルダ指定の事前検査の分岐を追加する	docs/design/first-language-model-training.md
-U342	14	60	規模プリセット（小・大）と用途プリセットの追加、試験（presets.py）	docs/design/first-language-model-training.md
 U343	15	60	学習率規則の追加（linear・step など）と試験（trainer.py の lr_schedule）	docs/design/first-language-model-training.md
 U344	16	150	枝刈り後の微調整による回復、構造化の枝刈り（prune.py）と試験	docs/design/first-language-model-training.md
 U345	17	100	外部の道具の登録口（宣言式の登録、agent.py と agent_config.py）と試験	docs/design/agent-runner.md

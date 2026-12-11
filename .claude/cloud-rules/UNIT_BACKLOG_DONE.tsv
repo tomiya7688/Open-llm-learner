@@ -185,3 +185,4 @@ U319	166	200	Strata 接続の検査: 接続先がループバックの http だ�
 U323	170	300	データ読み込みの先読み（U271 の残り）: 学習の次のバッチを別スレッドで用意し、学習と並べる。同じ seed で損失が一致し、一ステップの時間を実測で示す。	docs/design/first-language-model-training.md
 U324	171	300	評価のまとめ実行（benchsuite）: 困惑度と再現率・一致率を、閾値との比較で一つの合否にまとめる。	docs/design/first-language-model-training.md
 U321	168	600	HF トークナイザの照合試験: 同じ tokenizer.json と文字列について、llama-tokenize の結果と hf_tokenizer.encode の ID を比べる試験（llama.cpp が無い環境では省略せず、対応表の固定値で確かめる）。	docs/design/first-language-model-training.md
+U342	14	60	規模プリセット（小・大）と用途プリセットの追加、試験（presets.py）	docs/design/first-language-model-training.md
