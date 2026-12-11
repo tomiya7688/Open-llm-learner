@@ -283,3 +283,6 @@ U513	112	120	実装: 曜日ごとの時間帯と、再開までの待ち時間�
 U515	114	350	実装: アイドル監視の常駐（周期の実行・止める・再開する）と GET /resources のキー追加、GUI の状態表示	docs/design/user-profiles.md
 U510	109	30	既存部分の改良: evaltable の arch 一覧に hybrid を加え、試験を 1 件足す（設計書 first-language-model-training.md の記載と実装のずれ）	docs/design/first-language-model-training.md
 U511	110	250	実装: 生成の KV キャッシュを llama と hybrid にも広げる（今は TransformerLM だけ）。キャッシュの結果が全体の再計算と一致することを試験で確かめる	docs/design/first-language-model-training.md
+U514	113	200	実装: 余った資源の計算（他プロセスの空きから threads と ram_limit_mb を決め直す純関数）を resources.py に入れる	docs/design/user-profiles.md
+U516	115	80	既存部分の改良: 宣言の道具の永続登録（register_tool_declarations）を agent の設定の読込から呼ぶ配線と試験	docs/design/agent-runner.md
+U517	116	200	実装: atomic_io の rename の途中の kill で新旧が混ざる窓を、世代つきの読込みで解消する	docs/design/first-language-model-training.md
