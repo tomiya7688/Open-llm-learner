@@ -85,3 +85,75 @@ def prune(req):
     with open(os.path.join(dst, quantize.RECORD), "w", encoding="utf-8") as f:
         json.dump(record, f, ensure_ascii=False, indent=2, sort_keys=True)
     return result
+
+
+RECOVER_MAX_STEPS = 1000  # 回復の微調整の step の上限（試験・評価を短く保つための安全な上限）
+RECOVER_LR = 1e-3  # 回復の微調整の学習率（小さい枝刈りの後の重みを少しずつ直す程度）
+RECOVER_VALID = 0.1  # データの末尾の割合を、損失の測定（前後の比較）に使う。微調整には使わない
+
+
+# {"責務":{"recover_after_prune":"枝刈りの後に短い微調整をして、微調整の前後の検証の損失を返す（op: prune_recover）"},
+#  "処理":["recover_steps（0 以上の整数・既定 0）と dataset を検査する","prune と同じ入力で派生を作る（枝刈りの結果は変えない）","派生を読み、データの末尾を検証に分けて、微調整の前の損失を測る","recover_steps が 0 より大きい時、0 の位置を保ったまま微調整する","微調整の後の損失を測る"],
+#  "引数":{"req":"prune の入力（model_dir・out_dir・ratio・dataset・device・sparse）と、任意で recover_steps（既定 0）"},
+#  "戻り値":{"loss_before":"微調整の前の検証の損失","loss_after":"微調整の後の検証の損失（recover_steps が 0 なら loss_before と同じ）","recover_steps":"実行した微調整の step 数"},
+#  "エラー":{"ValueError":"recover_steps が負・整数でない・上限超え、dataset が無い、データが短すぎる時"},
+#  "副作用":{"ファイル":"派生の成果物と記録は prune と同じ（out_dir）。微調整の重みは保存しない（測定のみ）"},
+#  "補足":["微調整は枝刈りで 0 にした位置を 0 のまま保つ（削った重みが戻らないように、毎 step 後にマスクをかける）","測定は末尾 10% の検証用データで行い、微調整には残りの 90% だけを使う"]}
+def recover_after_prune(req):
+    import torch
+    import torch.nn.functional as F
+    import trainer
+
+    # 回復の step 数を検査する（bool・小数・文字列・負の値は拒否する）
+    steps = req.get("recover_steps", 0)
+    if isinstance(steps, bool) or not isinstance(steps, int) or steps < 0:
+        raise ValueError("recover_steps は 0 以上の整数で指定してください")
+    if steps > RECOVER_MAX_STEPS:
+        raise ValueError(f"recover_steps は {RECOVER_MAX_STEPS} 以下にしてください")
+    dataset = req.get("dataset")
+    if not isinstance(dataset, str) or not dataset:
+        raise ValueError("recover_after_prune には dataset（損失を測るデータ）が必要です")
+
+    # 枝刈りは既存の prune をそのまま使う（recover_steps は渡さない）
+    base = {k: v for k, v in req.items() if k != "recover_steps"}
+    prune(base)
+    dst = base["out_dir"]
+
+    # 派生を読み、データを学習用と検証用に分ける
+    device = trainer.pick_device(req.get("device", "cpu"))
+    model, cfg, merges = trainer.load_model(dst, device)
+    ctx, size = cfg["context"], cfg["batch_size"]
+    raw = trainer.load_tokens(dataset, trainer.dataset_kinds(req))
+    tokens = trainer.encode_bpe(raw, merges, cfg.get("pre_tokenizer", "none"))
+    n_valid = max(1, int(len(tokens) * RECOVER_VALID))
+    train_t, valid_t = tokens[:-n_valid], tokens[-n_valid:]
+    if len(train_t) <= ctx + 1 or len(valid_t) <= ctx + 1:
+        raise ValueError("データが短すぎます（context より長いデータにしてください）")
+
+    # 微調整の前の損失
+    loss_before = trainer.evaluate_loss(model, valid_t, ctx, size, device)
+    if steps == 0:  # 0 のときは微調整をしない（損失は同じ重みで測った値）
+        return {"loss_before": float(loss_before), "loss_after": float(loss_before), "recover_steps": 0}
+
+    # 削った位置（0 の重み）を記録し、微調整の後も 0 のまま保つ
+    masks = {name: (p.detach() != 0) for name, p in model.named_parameters() if _eligible(name, p.detach())}
+    opt = trainer.make_optimizer(list(model.parameters()), {"method": "adamw", "lr": RECOVER_LR})
+    gen = torch.Generator().manual_seed(0)  # 同じ入力なら同じ結果になるよう、固定の種を使う
+    model.train()
+    for _ in range(steps):
+        x, y = trainer.batch(train_t, ctx, size, gen)
+        x, y = x.to(device), y.to(device)
+        opt.zero_grad(set_to_none=True)
+        logits = model(x)
+        loss = F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), y.reshape(-1))
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        opt.step()
+        with torch.no_grad():  # 削った位置を 0 に戻す（回復で削った重みが復活しないように）
+            for name, p in model.named_parameters():
+                if name in masks:
+                    p.mul_(masks[name])
+
+    # 微調整の後の損失
+    loss_after = trainer.evaluate_loss(model, valid_t, ctx, size, device)
+    return {"loss_before": float(loss_before), "loss_after": float(loss_after), "recover_steps": steps}
