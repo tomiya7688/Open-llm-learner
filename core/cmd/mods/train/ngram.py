@@ -58,24 +58,70 @@ def evaluate_nll(table, data, order, k):
     return total / count
 
 
+# {"責務":{"check_sampling":"生成の top_k・top_p・repetition_penalty を検査する（U458）"},
+#  "引数":{"top_k":"0 以上の整数（0 は使わない）","top_p":"0 より大きく 1 以下（1 は使わない）","repetition_penalty":"0 より大きく 10 以下（1 は使わない）"},
+#  "戻り値":"(top_k, top_p, repetition_penalty)","エラー":"範囲外・型違い・非有限は ValueError"}
+def check_sampling(top_k, top_p, repetition_penalty):
+    def num(v):
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    if not isinstance(top_k, int) or isinstance(top_k, bool) or top_k < 0:
+        raise ValueError("top_k は 0 以上の整数で指定してください（0 は使わない）")
+    if not num(top_p) or not (0.0 < top_p <= 1.0):
+        raise ValueError("top_p は 0 より大きく 1 以下の数で指定してください（1 は使わない）")
+    if not num(repetition_penalty) or not (0.0 < repetition_penalty <= 10.0):
+        raise ValueError("repetition_penalty は 0 より大きく 10 以下の数で指定してください（1 は使わない）")
+    return top_k, float(top_p), float(repetition_penalty)
+
+
+# {"責務":{"_shape_weights":"次の値の確率へ、繰り返しの罰則・top_k・top_p を当てる（U458）"},
+#  "処理":["履歴にある値の確率を repetition_penalty で割る","top_k が 1 以上なら確率の高い上位 k 個（同値は小さいバイト）以外を 0 にする","top_p が 1 未満なら、確率の降順で累積が top_p に届くまでだけ残す（最上位は残す）"],
+#  "引数":{"weights":"長さ VOCAB の確率の列","hist":"履歴","top_k":"上位の個数","top_p":"累積確率の上限","penalty":"繰り返しの罰則"},
+#  "戻り値":"絞った重みの列（rng.choices に渡せる。合計は正）"}
+def _shape_weights(weights, hist, top_k, top_p, penalty):
+    w = list(weights)
+    if penalty != 1.0:
+        for v in set(hist):
+            if 0 <= v < VOCAB:
+                w[v] /= penalty
+    order = sorted(range(VOCAB), key=lambda v: (-w[v], v))
+    if top_k > 0:
+        order = order[:top_k]
+    if top_p < 1.0:
+        total = sum(w[v] for v in order)
+        kept, acc = [], 0.0
+        for v in order:
+            if acc >= top_p * total and kept:
+                break
+            kept.append(v)
+            acc += w[v]
+        order = kept
+    keep = set(order)
+    return [w[v] if v in keep else 0.0 for v in range(VOCAB)]
+
+
 # {"責務":{"generate":"文脈から seed で決まる乱数により、指定数だけ次の値を出す"},
 #  "処理":["prompt を履歴にする","履歴の末尾 order-1 個を文脈にし、確率に比例して次の値を選ぶ","履歴に足して繰り返す"],
-#  "引数":{"table":"学習済みの表","prompt":"始めの値（bytes か int のリスト）","order":"窓の長さ","k":"加算の値","n":"出す数","seed":"乱数の種"},
-#  "戻り値":"生成した値のリスト（prompt は含まない）"}
-def generate_iter(table, prompt, order, k, n, seed):
+#  "引数":{"table":"学習済みの表","prompt":"始めの値（bytes か int のリスト）","order":"窓の長さ","k":"加算の値","n":"出す数","seed":"乱数の種","top_k":"上位の個数（0 は使わない）","top_p":"累積確率の上限（1 は使わない）","repetition_penalty":"繰り返しの罰則（1 は使わない。U458）"},
+#  "戻り値":"生成した値のリスト（prompt は含まない）","エラー":"top_k・top_p・repetition_penalty が範囲外なら ValueError"}
+def generate_iter(table, prompt, order, k, n, seed, top_k=0, top_p=1.0, repetition_penalty=1.0):
     # 一つずつ次の一字（バイト）を返す。同じ seed なら generate と同じ列になる（配信で段階的に返すため）
+    top_k, top_p, penalty = check_sampling(top_k, top_p, repetition_penalty)
+    shaped = bool(top_k) or top_p < 1.0 or penalty != 1.0  # 既定は従来と同じ（何もしない）
     rng = random.Random(seed)
     hist = list(prompt)
     for _ in range(n):
         ctx = tuple(hist[-(order - 1) :]) if order > 1 else ()
         weights = [next_prob(table, ctx, v, k) for v in range(VOCAB)]
+        if shaped:
+            weights = _shape_weights(weights, hist, top_k, top_p, penalty)
         nxt = rng.choices(range(VOCAB), weights=weights, k=1)[0]
         hist.append(nxt)
         yield nxt
 
 
-def generate(table, prompt, order, k, n, seed):
-    return list(generate_iter(table, prompt, order, k, n, seed))
+# {"責務":{"generate":"generate_iter を最後まで集めてリストで返す"},"引数":"generate_iter と同じ","戻り値":"生成した値のリスト"}
+def generate(table, prompt, order, k, n, seed, top_k=0, top_p=1.0, repetition_penalty=1.0):
+    return list(generate_iter(table, prompt, order, k, n, seed, top_k, top_p, repetition_penalty))
 
 
 FORMAT = "open-llm-learner.ngram"  # 成果物の形式名（ngram.json の format）
@@ -199,7 +245,7 @@ def ngram_report(req):
 
 
 # {"責務":{"ngram_generate":"プロンプトから n-gram で続きを生成する（op: ngram_generate）"},
-#  "引数":{"req":"model_dir・prompt（UTF-8 の文字列）・max_new_tokens（1〜4096）・seed（整数、既定 0）"},
+#  "引数":{"req":"model_dir・prompt（UTF-8 の文字列）・max_new_tokens（1〜4096）・seed（整数、既定 0）・top_k・top_p・repetition_penalty（任意）"},
 #  "戻り値":{"text":"生成した文字列（UTF-8 として戻せた部分）","tokens":"生成したバイト数"}}
 def ngram_generate(req):
     table, order, k = ngram_load(need(req, "model_dir"))
@@ -213,7 +259,8 @@ def ngram_generate(req):
     if not isinstance(seed, int) or isinstance(seed, bool):
         raise ValueError("seed は整数で指定してください")
     stops = stopping.check_stops(req.get("stop"))
-    out = generate(table, prompt.encode("utf-8"), order, k, n, seed)
+    out = generate(table, prompt.encode("utf-8"), order, k, n, seed,
+                   req.get("top_k", 0), req.get("top_p", 1.0), req.get("repetition_penalty", 1.0))
     cut = stopping.cut_at_stop(bytes(out).decode("utf-8", errors="replace"), stops)
     return {"text": cut["text"], "tokens": len(out), "stopped": cut["stopped"]}
 

@@ -118,6 +118,9 @@ DEFAULTS = {
     "grad_accum": 1,  # 勾配を積む回数（実効のバッチは batch_size × grad_accum）
     "tie_weights": False,  # 埋め込みと出力層の重みを共有する（transformer のみ、LoRA と併用不可）
     "grad_checkpoint": False,  # 各層の途中結果を保存せず、逆伝播で計算し直して記憶を減らす（transformer のみ）
+    "weight_decay": None,  # 重み減衰（0 以上 1 以下。None は従来どおり adamw が 0.01、sgd が 0。U459）
+    "grad_clip": 1.0,  # 勾配のノルムの上限（0 以上の有限な数。0 は切り詰めない。U459）
+    "label_smoothing": 0.0,  # 学習の損失の正解ラベルの平滑化（0 以上 1 未満。評価の損失には使わない。U459）
 }
 
 
@@ -292,6 +295,16 @@ def settings(req):
         fail("llama は頭の次元（d_model ÷ n_head）が偶数である必要があります（RoPE のため）")
     if not isinstance(cfg["resume"], bool):
         fail("resume は true か false で指定してください")
+    # 学習規則（U459）。weight_decay の None は手法ごとの従来値を使う
+    wd = cfg["weight_decay"]
+    if wd is not None and (not is_number(wd) or not math.isfinite(float(wd)) or not (0.0 <= wd <= 1.0)):
+        fail("weight_decay は 0 以上 1 以下の数で指定してください（省略時は adamw が 0.01、sgd が 0）")
+    gc = cfg["grad_clip"]
+    if not is_number(gc) or not math.isfinite(float(gc)) or gc < 0:
+        fail("grad_clip は 0 以上の有限な数で指定してください（0 は切り詰めない）")
+    ls = cfg["label_smoothing"]
+    if not is_number(ls) or not math.isfinite(float(ls)) or not (0.0 <= ls < 1.0):
+        fail("label_smoothing は 0 以上 1 未満の数で指定してください")
     if cfg["device"] not in ("auto", "cpu", "cuda"):
         fail("device は auto、cpu、cuda のどれかにしてください")
     return cfg
@@ -907,14 +920,18 @@ def lr_at(cfg, step):
 
 
 # {"責務":{"make_optimizer":"学習手法（method）の名前から、最適化の道具を作る。手法を差し替える境界はここだけにする"},
-#  "処理":["adamw は重み減衰 0.01 の AdamW を作る","sgd は運動量 0.9 の SGD を作る","知らない名前は INVALID_INPUT にする"],
-#  "引数":{"params":"学習するパラメータの列","cfg":"設定（method と lr を使う）"},"戻り値":{"opt":"オプティマイザ"},
+#  "処理":["adamw は重み減衰（weight_decay、None は 0.01）の AdamW を作る","sgd は運動量 0.9・重み減衰（weight_decay、None は 0）の SGD を作る","知らない名前は INVALID_INPUT にする"],
+#  "引数":{"params":"学習するパラメータの列","cfg":"設定（method・lr・weight_decay を使う。weight_decay が無い設定は None と同じ）"},"戻り値":{"opt":"オプティマイザ"},
 #  "エラー":"method が adamw・sgd 以外なら INVALID_INPUT"}
 def make_optimizer(params, cfg):
     if cfg["method"] == "adamw":
-        return torch.optim.AdamW(params, lr=cfg["lr"], weight_decay=0.01)
+        wd = cfg.get("weight_decay")
+        return torch.optim.AdamW(params, lr=cfg["lr"], weight_decay=0.01 if wd is None else float(wd))
     if cfg["method"] == "sgd":
-        return torch.optim.SGD(params, lr=cfg["lr"], momentum=0.9)
+        wd = cfg.get("weight_decay")
+        if wd is None:  # 従来の SGD は重み減衰なし。引数を足さず従来と同じ呼び出しにする
+            return torch.optim.SGD(params, lr=cfg["lr"], momentum=0.9)
+        return torch.optim.SGD(params, lr=cfg["lr"], momentum=0.9, weight_decay=float(wd))
     fail("method は adamw か sgd を指定してください")
 
 
@@ -1201,11 +1218,17 @@ def train(req):
             with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=cfg["precision"] == "bf16"):
                 logits = model(x.to(device))
             logits = logits.float()  # 損失は fp32 で計算し、bf16 の丸めで損失が狂うのを防ぐ
-            loss = F.cross_entropy(logits.reshape(-1, logits.shape[-1]), y.to(device).reshape(-1))
+            ls = float(cfg.get("label_smoothing", 0.0))
+            if ls > 0:  # 0 の時は従来と同じ呼び出しにする
+                loss = F.cross_entropy(logits.reshape(-1, logits.shape[-1]), y.to(device).reshape(-1), label_smoothing=ls)
+            else:
+                loss = F.cross_entropy(logits.reshape(-1, logits.shape[-1]), y.to(device).reshape(-1))
             if not math.isfinite(loss.item()):
                 fail(f"損失が有限になりません（step {step}）。lr を下げてください")
             (loss / cfg["grad_accum"]).backward()  # 積んだ分を平均にする
-        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        clip = float(cfg.get("grad_clip", 1.0))
+        if clip > 0:  # 0 は切り詰めない
+            torch.nn.utils.clip_grad_norm_(model.parameters(), clip)
         opt.step()
         if step % cfg["log_every"] == 0 or step == cfg["steps"]:
             curve.append({"step": step, "loss": round(loss.item(), 6)})
@@ -1364,6 +1387,46 @@ def generate(req):
             "new_tokens": max_new, "stopped": cut["stopped"]}
 
 
+# {"責務":{"sampling_options":"生成の入力から top_k・top_p・repetition_penalty を取り出して検査する（U458）"},
+#  "処理":["top_k（0 以上の整数。0 は使わない）・top_p（0 より大きく 1 以下。1 は使わない）・repetition_penalty（0 より大きく 10 以下。1 は使わない）を既定つきで読む","範囲外・型違い・非有限は INVALID_INPUT にする"],
+#  "引数":{"req":"生成の入力"},"戻り値":"(top_k, top_p, repetition_penalty)。既定の組は従来と同じ出力になる",
+#  "エラー":"範囲外は INVALID_INPUT"}
+def sampling_options(req):
+    top_k = req.get("top_k", 0)
+    if not is_int(top_k) or top_k < 0:
+        fail("top_k は 0 以上の整数にしてください（0 は使わない）")
+    top_p = req.get("top_p", 1.0)
+    if not is_number(top_p) or not math.isfinite(float(top_p)) or not (0.0 < top_p <= 1.0):
+        fail("top_p は 0 より大きく 1 以下の数にしてください（1 は使わない）")
+    penalty = req.get("repetition_penalty", 1.0)
+    if not is_number(penalty) or not math.isfinite(float(penalty)) or not (0.0 < penalty <= 10.0):
+        fail("repetition_penalty は 0 より大きく 10 以下の数にしてください（1 は使わない）")
+    return top_k, float(top_p), float(penalty)
+
+
+# {"責務":{"_filter_logits":"生成の値（logits）へ繰り返しの罰則・top_k・top_p を当てる（U458）"},
+#  "処理":["repetition_penalty が 1 でなければ、履歴にある値の logit を、正なら割り負なら掛ける","top_k が 1 以上で語彙より小さければ、上位 k 個以外を -inf にする","top_p が 1 未満なら、確率の降順で累積が top_p に届くまでの値だけ残す（最上位は必ず残す）"],
+#  "引数":{"logits":"1 次元の logits（fp32）","history":"履歴の値の列","top_k":"上位の個数（0 は使わない）","top_p":"累積確率の上限（1 は使わない）","penalty":"繰り返しの罰則（1 は使わない）"},
+#  "戻り値":"絞った logits（元は書き換えない）"}
+def _filter_logits(logits, history, top_k, top_p, penalty):
+    if penalty != 1.0 and history:
+        logits = logits.clone()
+        idx = torch.tensor(sorted(set(history)), dtype=torch.long, device=logits.device)
+        picked = logits[idx]
+        logits[idx] = torch.where(picked > 0, picked / penalty, picked * penalty)
+    if 0 < top_k < logits.shape[-1]:
+        kth = torch.topk(logits, top_k).values[-1]
+        logits = logits.masked_fill(logits < kth, float("-inf"))
+    if top_p < 1.0:
+        order = torch.argsort(logits, descending=True)
+        probs = F.softmax(logits[order], dim=-1)
+        before = torch.cumsum(probs, dim=-1) - probs  # その値より上位の確率の和
+        drop = before >= top_p
+        logits = logits.clone()
+        logits[order[drop]] = float("-inf")
+    return logits
+
+
 # {"責務":{"_generate_core":"generate と stream の共通の準備。入力を検査し、モデルを読み、履歴を作って生成を行う"},
 #  "処理":["入力（model_dir・prompt・max_new_tokens・temperature・seed・device）を検査する","モデルを読み、プロンプトを BPE で符号化する","_sample_ids で続きを生成し、履歴に足す"],
 #  "引数":{"req":"generate と同じ入力","on_token":"トークンを一つ選ぶたびに（ids, prompt_len, merges）を受け取る関数（省略可）"},
@@ -1388,6 +1451,7 @@ def _generate_core(req, on_token=None, hf=None):
     seed = req.get("seed", 0)
     if not is_int(seed) or not (0 <= seed <= MAX_SEED):
         fail(f"seed は 0 から {MAX_SEED} までの整数にしてください")
+    top_k, top_p, penalty = sampling_options(req)
     device = pick_device(req.get("device", "auto"))
     model, cfg, merges = load_model(model_dir, device, ids_ok=by_ids or hf is not None)
     ctx = cfg["context"]
@@ -1409,7 +1473,8 @@ def _generate_core(req, on_token=None, hf=None):
     precision = req.get("precision", "fp32")
     if precision not in ("fp32", "bf16"):
         fail("precision は fp32 か bf16 にしてください（推論の計算の精度）")
-    for nxt in _sample_ids(model, ids, ctx, max_new, temperature, gen, device, bf16=precision == "bf16"):
+    for nxt in _sample_ids(model, ids, ctx, max_new, temperature, gen, device, bf16=precision == "bf16",
+                           top_k=top_k, top_p=top_p, repetition_penalty=penalty):
         ids.append(nxt)
         if on_token is not None:
             on_token(ids, prompt_len, merges)
@@ -1417,11 +1482,11 @@ def _generate_core(req, on_token=None, hf=None):
 
 
 # {"責務":{"_sample_ids":"履歴から次の値を一つずつ選ぶ。generate と stream で同じ規則を使うため、ここに一つだけ置く"},
-#  "処理":["履歴の末尾 ctx 個を文脈にし、temperature が 0 なら最大の値、それ以外は確率に比例して選ぶ","選んだ値を yield する（呼び出し側が履歴に足す）"],
-#  "引数":{"model":"学習済みの言語モデル","ids":"現在の履歴（読むだけ）","ctx":"文脈の長さ","max_new":"選ぶ個数","temperature":"0 以上の温度","gen":"乱数の生成器","device":"実行先"},
+#  "処理":["履歴の末尾 ctx 個を文脈にし、既定でなければ罰則・top_k・top_p で logits を絞り、temperature が 0 なら最大の値、それ以外は確率に比例して選ぶ","選んだ値を yield する（呼び出し側が履歴に足す）"],
+#  "引数":{"model":"学習済みの言語モデル","ids":"現在の履歴（読むだけ）","ctx":"文脈の長さ","max_new":"選ぶ個数","temperature":"0 以上の温度","gen":"乱数の生成器","device":"実行先","top_k":"上位の個数（0 は使わない）","top_p":"累積確率の上限（1 は使わない）","repetition_penalty":"繰り返しの罰則（1 は使わない。U458）"},
 #  "戻り値":"次の値（int）を max_new 回 yield する生成器",
 #  "副作用":"乱数の生成器の状態を進める"}
-def _sample_ids(model, ids, ctx, max_new, temperature, gen, device, bf16=False):
+def _sample_ids(model, ids, ctx, max_new, temperature, gen, device, bf16=False, top_k=0, top_p=1.0, repetition_penalty=1.0):
     local = list(ids)
     # 文脈に収まる間は KV キャッシュで一つずつ計算する（速い）。文脈を超えたら従来の再計算に切り替える
     use_cache = isinstance(model, TransformerLM)
@@ -1443,6 +1508,8 @@ def _sample_ids(model, ids, ctx, max_new, temperature, gen, device, bf16=False):
                 x = torch.tensor([local[-ctx:]], dtype=torch.long, device=device)
                 logits = model(x)[0, -1]
             logits = logits.float()
+            if top_k or top_p < 1.0 or repetition_penalty != 1.0:  # 既定は従来と同じ（何もしない）
+                logits = _filter_logits(logits, local, top_k, top_p, repetition_penalty)
             if temperature == 0:
                 nxt = int(torch.argmax(logits).item())
             else:
@@ -1773,6 +1840,7 @@ def generate_text_iter(req):
     seed = req.get("seed", 0)
     if not is_int(seed) or not (0 <= seed <= MAX_SEED):
         fail(f"seed は 0 から {MAX_SEED} までの整数にしてください")
+    top_k, top_p, penalty = sampling_options(req)
     model, cfg, merges = load_model(model_dir, device)
     gen = torch.Generator().manual_seed(seed)
     ids = encode_bpe(torch.tensor(list(prompt.encode("utf-8")), dtype=torch.long), merges, cfg.get("pre_tokenizer", "none")).tolist()
@@ -1780,7 +1848,8 @@ def generate_text_iter(req):
     dec = codecs.getincrementaldecoder("utf-8")(errors="replace")
     prev = b""
     stopper = stopping.StreamStopper(stopping.check_stops(req.get("stop")))
-    for nxt in _sample_ids(model, ids, cfg["context"], max_new, float(temperature), gen, device):
+    for nxt in _sample_ids(model, ids, cfg["context"], max_new, float(temperature), gen, device,
+                           top_k=top_k, top_p=top_p, repetition_penalty=penalty):
         ids.append(nxt)
         cur = decode_bpe(ids[prompt_len:], merges)
         piece = stopper.feed(dec.decode(cur[len(prev):]))
