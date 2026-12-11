@@ -1,6 +1,6 @@
 # Capacity Recycling / Structural Reallocation
 
-> 状態: ドラフト
+> 状態: ドラフト（容量の退避の最小実装は U420・U474 で `spill.py` に実装済み）
 > 最終確認日: 2026-12-04
 
 Status: **draft**
@@ -118,3 +118,7 @@ Next Cycle
 | [成功条件・失敗時の扱い・Model Builderとの接続](capacity-recycling-operations.md) | 成功条件、失敗とロールバック、圧縮・Streamingとの組み合わせ、Model Builder UI、Artifact系統、設計上の位置づけを定める。 | §20〜§25 |
 
 節番号は分割前と同じにしてあり、他文書からの参照を変えずに済むようにしている。
+
+## 退避先と保存先の接続（U474）
+
+`core/cmd/mods/train/spill.py` の `CapacityHook` は、保存（チェックポイント・成果物）の直前に退避先の空きと上限を確かめ、書く先を返します。上限か空きを超える時・退避先が無い時・書けない時は、学習を止めず既存の保存先を返し、その旨を警告に入れます。試験は `test_capacity_hook.py`（一時フォルダ）です。`train()` の保存処理への組み込みは別の単位です。

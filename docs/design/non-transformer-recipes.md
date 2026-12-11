@@ -1,5 +1,7 @@
 # 非Transformer Model Recipe
 
+> 追記（U463）: 言語モデルの Hybrid（線形状態と注意の交互）を arch `hybrid` として実装済み。8 節を参照。
+
 > 状態: ドラフト
 > 最終確認日: 2026-12-04
 
@@ -68,6 +70,10 @@ state-space blocks
  -> attention blocks
  -> decoder head
 ```
+
+### 言語モデルの Hybrid（arch `hybrid`、U463）
+
+`official.train` の言語モデルに、線形状態の層と注意の層を交互に重ねた `hybrid` を追加しました。偶数番目（0 始まり）が `StateBlock`（対角の線形再帰と SwiGLU）、奇数番目が `LlamaBlock`（RoPE・GQA の注意）で、最後に出力層（decoder head）を置きます。学習・生成・保存・再開は既存の言語モデルと同じ経路で、成果物の `config.json` に `arch: hybrid` を残します。試験は `test_hybrid_arch.py` です。詳しくは `first-language-model-training.md` の「Hybrid 構造と容量の確認」を参照してください。
 
 ## 9. Training API
 

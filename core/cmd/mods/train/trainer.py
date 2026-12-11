@@ -75,7 +75,7 @@ VOCAB = 256
 BPE_SAMPLE_BYTES = 200000  # 統合の規則を学習に使う、学習データ先頭のバイト数
 # 種の上限。JSON の数を Go（float64）で正確に受け取れる範囲に収める
 MAX_SEED = 2**53 - 1
-ARCHES = ("transformer", "lstm", "gru", "llama")
+ARCHES = ("transformer", "lstm", "gru", "llama", "hybrid")  # hybrid は線形状態と注意の交互（U463）
 # 新しい成果物の前処理（BPE の区切り）。llama.cpp の既定の BPE（GPT-2 形式の区切り）と同じ
 PRE_TOKENIZER = "gpt2"
 # 学習手法（最適化の方法）。adamw は既定、sgd は運動量つきの確率的勾配降下
@@ -268,12 +268,12 @@ def settings(req):
         fail("context は 1024 以下にしてください")
     if cfg["steps"] > 1000000:
         fail("steps は 1000000 以下にしてください")
-    if cfg["arch"] in ("transformer", "llama") and cfg["d_model"] % cfg["n_head"] != 0:
+    if cfg["arch"] in ("transformer", "llama", "hybrid") and cfg["d_model"] % cfg["n_head"] != 0:
         fail("d_model は n_head で割り切れる値にしてください")
     if "n_kv_head" in cfg:
         kv = cfg["n_kv_head"]
-        if cfg["arch"] != "llama":
-            fail("n_kv_head は arch が llama の時だけ指定できます")
+        if cfg["arch"] not in ("llama", "hybrid"):
+            fail("n_kv_head は arch が llama か hybrid の時だけ指定できます")
         if not is_int(kv) or kv < 1 or cfg["n_head"] % kv != 0:
             fail("n_kv_head は 1 以上で、n_head を割り切る整数にしてください（Q の頭数が K・V の整数倍である必要があります）")
     if not is_number(cfg["lr"]) or not (0.0 < cfg["lr"] < 1.0):
@@ -299,8 +299,8 @@ def settings(req):
         fail("lora_target は head（出力層だけ）か all（出力層と各層の全結合）で指定してください")
     if cfg["lora_target"] == "all" and cfg["arch"] not in ("transformer", "llama"):
         fail("lora_target が all は transformer と llama だけで使えます（lstm と gru は head だけ）")
-    if cfg["arch"] == "llama" and (cfg["d_model"] // cfg["n_head"]) % 2 != 0:
-        fail("llama は頭の次元（d_model ÷ n_head）が偶数である必要があります（RoPE のため）")
+    if cfg["arch"] in ("llama", "hybrid") and (cfg["d_model"] // cfg["n_head"]) % 2 != 0:
+        fail("llama と hybrid は頭の次元（d_model ÷ n_head）が偶数である必要があります（RoPE のため）")
     if not isinstance(cfg["resume"], bool):
         fail("resume は true か false で指定してください")
     # 学習規則（U459）。weight_decay の None は手法ごとの従来値を使う
@@ -817,6 +817,68 @@ class LlamaLM(nn.Module):
         return self.head(self.norm(h))
 
 
+# {"責務":{"StateBlock":"線形状態の一層（対角の線形再帰 h_t = a ⊙ h_{t-1} + u_t と、SwiGLU の全結合。どちらも RMSNorm の前置・残差つき。U463）"},
+#  "フィールド":{"norm":"再帰の前の正規化","inp":"入力の射影","gate":"出力のゲート","out":"再帰の出力の射影","decay_raw":"減衰（sigmoid で 0〜1 の a になる、次元ごとの学習値）",
+#    "ffn_norm":"全結合の前の正規化","ffn_gate/ffn_up/ffn_down":"SwiGLU の全結合"}}
+class StateBlock(nn.Module):
+    # {"責務":{"__init__":"層の部品を作る"},"引数":{"d":"次元"}}
+    def __init__(self, d):
+        super().__init__()
+        self.norm = RMSNorm(d)
+        self.inp = nn.Linear(d, d, bias=False)
+        self.gate = nn.Linear(d, d, bias=False)
+        self.out = nn.Linear(d, d, bias=False)
+        self.decay_raw = nn.Parameter(torch.full((d,), 2.0))  # sigmoid(2) ≒ 0.88。初めは長めに覚える
+        self.ffn_norm = RMSNorm(d)
+        self.ffn_gate = nn.Linear(d, 4 * d, bias=False)
+        self.ffn_up = nn.Linear(d, 4 * d, bias=False)
+        self.ffn_down = nn.Linear(4 * d, d, bias=False)
+
+    # {"責務":{"forward":"線形再帰（時間順に状態を更新）と全結合を残差つきで通す"},
+    #  "処理":["正規化した入力を射影し、時刻ごとに h = a*h + u で状態を更新する","状態をゲートで絞って射影し、残差に足す","全結合を通す"],
+    #  "引数":{"h":"（B, T, d）"},"戻り値":{"h":"（B, T, d）"},"補足":["未来の時刻を見ない（因果的）。位置の情報は状態の減衰が担う"]}
+    def forward(self, h):
+        a = self.norm(h)
+        u = self.inp(a)
+        decay = torch.sigmoid(self.decay_raw)
+        state = torch.zeros_like(u[:, 0])
+        outs = []
+        for t in range(u.shape[1]):
+            state = decay * state + u[:, t]  # 対角の線形再帰
+            outs.append(state)
+        s = torch.stack(outs, dim=1)
+        h = h + self.out(s * torch.sigmoid(self.gate(a)))
+        f = self.ffn_norm(h)
+        return h + self.ffn_down(F.silu(self.ffn_gate(f)) * self.ffn_up(f))
+
+
+# {"責務":{"HybridLM":"線形状態の層と注意の層を交互に重ねた言語モデル（偶数番目が StateBlock、奇数番目が LlamaBlock。U463）"},
+#  "フィールド":{"tok":"埋め込み","blocks":"層の列（偶数番目が StateBlock、奇数番目が LlamaBlock）","norm":"最後の正規化","head":"出力層"},
+#  "補足":["層が 1 つの時は線形状態だけになる（注意は 2 層目以降）","注意の層は RoPE と GQA（kv_heads）を使う"]}
+class HybridLM(nn.Module):
+    # {"責務":{"__init__":"層を交互に作る"},"引数":{"d":"次元","layers":"層の数","heads":"注意の頭の数","vocab":"語彙の数","kv_heads":"K・V の頭の数（None は heads と同じ）"}}
+    def __init__(self, d, layers, heads, vocab=VOCAB, kv_heads=None):
+        super().__init__()
+        self.heads = heads
+        self.tok = nn.Embedding(vocab, d)
+        self.blocks = nn.ModuleList(StateBlock(d) if i % 2 == 0 else LlamaBlock(d, heads, kv_heads) for i in range(layers))
+        self.norm = RMSNorm(d)
+        self.head = nn.Linear(d, vocab, bias=False)
+
+    # {"責務":{"lora_linears":"LoRA の対象（全結合）を挙げる。hybrid は出力層だけに当てるため空"},"戻り値":{"items":"空の列"}}
+    def lora_linears(self):
+        return []
+
+    # {"責務":{"forward":"語彙の列から、各位置の次の語彙の予測（ロジット）を出す"},"引数":{"x":"語彙の番号（batch, T）"},"戻り値":{"logits":"（batch, T, vocab）"}}
+    def forward(self, x):
+        b, t = x.shape
+        h = self.tok(x)
+        cos, sin = rope_angles(t, h.shape[-1] // self.heads, x.device)
+        for blk in self.blocks:
+            h = blk(h) if isinstance(blk, StateBlock) else blk(h, cos, sin)
+        return self.head(self.norm(h))
+
+
 # {"責務":{"LSTMLM":"LSTM の言語モデル（比較用の、Transformer 以外の古典的な系列モデル）"}}
 class LSTMLM(nn.Module):
     # {"責務":{"__init__":"層を作る"},"引数":{"d":"埋め込みと隠れ層の次元","layers":"LSTM の層の数"}}
@@ -856,6 +918,8 @@ def make_model(cfg):
         return GRULM(cfg["d_model"], cfg["n_layer"], vocab)
     if cfg["arch"] == "llama":
         return LlamaLM(cfg["d_model"], cfg["n_layer"], cfg["n_head"], vocab, cfg.get("n_kv_head"))
+    if cfg["arch"] == "hybrid":
+        return HybridLM(cfg["d_model"], cfg["n_layer"], cfg["n_head"], vocab, cfg.get("n_kv_head"))
     model = TransformerLM(cfg["d_model"], cfg["n_layer"], cfg["n_head"], cfg["context"], vocab)
     if cfg.get("tie_weights"):
         model.tie_weights()  # 埋め込みと出力層で同じ重みを使う（パラメータ数が減る）

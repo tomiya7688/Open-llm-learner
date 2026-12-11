@@ -92,9 +92,11 @@ def expand_kv_rows(w, heads, kv):
     return w.reshape(kv, hd, -1).repeat_interleave(heads // kv, dim=0).reshape(heads * hd, -1)
 
 
-def hf_to_llama(hf_state, hf, tokenizer="bytes"):
-    # {"責務":{"hf_to_llama":"HF の重みを、この MOD の llama の名前と並びに写す"},
-    #  "引数":{"hf_state":"HF の重みの辞書","hf":"HF の設定","tokenizer":"bytes か ids"},"戻り値":{"state":"この MOD の重みの辞書"},
+def hf_to_llama(hf_state, hf, tokenizer="bytes", expand_kv=False):
+    # {"責務":{"hf_to_llama":"HF の重みを、この MOD の llama の名前と並びに写す。GQA の k・v は既定で複製せず、KV の頭数の形のまま残す（U472）"},
+    #  "処理":["k・v の形を（KV 頭数×頭の次元, d）で検査する","expand_kv が真の時だけ、従来どおり多頭へ複製する","q・k の行を RoPE の並びに直す（k は KV の頭数ごとに並べ替える）"],
+    #  "引数":{"hf_state":"HF の重みの辞書","hf":"HF の設定","tokenizer":"bytes か ids","expand_kv":"真なら k・v を多頭に複製する（従来の成果物と比べる時用）"},
+    #  "戻り値":{"state":"この MOD の重みの辞書"},
     #  "エラー":{"InputError":"必要な重みが無い・形が違う時"}}
     d, n_layer, heads, _, vocab = check_config(hf, tokenizer)
     kv = kv_heads_of(hf)
@@ -112,14 +114,17 @@ def hf_to_llama(hf_state, hf, tokenizer="bytes"):
             hd = d // heads
             if tuple(w.shape) != (kv * hd, d):  # GQA の形（kv*hd, d）。違えば理由つきで拒否する（U461）
                 raise trainer.InputError(f"{src} の形が違います: {tuple(w.shape)}（期待 {(kv * hd, d)}）")
-            w = expand_kv_rows(w, heads, kv)
+            if expand_kv:
+                w = expand_kv_rows(w, heads, kv)
         if dst.startswith("blocks.") and dst.split(".")[2] in ("q", "k"):  # tok.weight の k と取り違えない
-            # q・k の出力の行を、この MOD の RoPE の並びに直す
-            w = w[rope_row_order(d, heads)]
+            # q・k の出力の行を、この MOD の RoPE の並びに直す（頭ごとの並べ替えなので、複製の前後で結果は同じ）
+            w = w[rope_row_order(w.shape[0], w.shape[0] // (d // heads))]
         state[dst] = w
     expect = {"tok.weight": (vocab, d), "head.weight": (vocab, d), "norm.weight": (d,)}
     for i in range(n_layer):
-        expect.update({f"blocks.{i}.{n}.weight": (d, d) for n in ("q", "k", "v", "o")})
+        kv_rows = d if expand_kv else kv * (d // heads)  # 複製しない時の k・v の行数
+        expect.update({f"blocks.{i}.{n}.weight": (d, d) for n in ("q", "o")})
+        expect.update({f"blocks.{i}.{n}.weight": (kv_rows, d) for n in ("k", "v")})
         expect.update({f"blocks.{i}.gate.weight": (4 * d, d), f"blocks.{i}.up.weight": (4 * d, d),
                        f"blocks.{i}.down.weight": (d, 4 * d)})
     for name, shape in expect.items():
@@ -130,8 +135,8 @@ def hf_to_llama(hf_state, hf, tokenizer="bytes"):
 
 def import_open_weights(req):
     # {"責務":{"import_open_weights":"HF の Llama 系の成果物を読み、この MOD の llama 成果物（config.json・model.pt）を作る（op: import_open_weights）"},
-    #  "処理":["HF の設定と重みを読む（safetensors か pytorch_model.bin）","重みを写して形を検査する","config.json と model.pt を書く"],
-    #  "引数":{"req":"hf_dir（HF の成果物のフォルダ）・out_dir（出力先）・context（文脈長、既定 128）"},
+    #  "処理":["HF の設定と重みを読む（safetensors か pytorch_model.bin）","重みを写して形を検査する（GQA は複製せず KV の頭数のまま）","KV の頭数が頭の数と違う時だけ config.json に n_kv_head を書く","config.json と model.pt を書く"],
+    #  "引数":{"req":"hf_dir（HF の成果物のフォルダ）・out_dir（出力先）・context（文脈長、既定 128）・expand_kv（真なら従来の複製版、既定 false）"},
     #  "戻り値":{"out_dir":"出力先","n_layer":"層の数","d_model":"次元"},
     #  "エラー":{"InputError":"構造・語彙・形が合わない、または重みの形式が読めない時"}}
     hf_dir, out_dir = trainer.need_str(req, "hf_dir"), trainer.need_str(req, "out_dir")
@@ -148,13 +153,18 @@ def import_open_weights(req):
         hf = json.load(f)
     check_config(hf, tokenizer)  # 設定の誤りは、重みを読む前に知らせる（U300）
     hf_state = _read_weights(hf_dir)
-    state = hf_to_llama(hf_state, hf, tokenizer)
+    expand_kv = req.get("expand_kv", False)
+    if not isinstance(expand_kv, bool):
+        raise trainer.InputError("expand_kv は true か false にしてください")
+    state = hf_to_llama(hf_state, hf, tokenizer, expand_kv)
     d, n_layer, heads, _, vocab = check_config(hf, tokenizer)
     os.makedirs(out_dir, exist_ok=True)
     config = {"format": "open-llm-learner.language-model", "arch": "llama", "d_model": d, "n_layer": n_layer,
               "n_head": heads, "context": context, "vocab_size": vocab, "vocab_merges": 0,
               "pre_tokenizer": "none", "source": "open-weights-import", "tokenizer": tokenizer,
-              "source_n_kv_head": kv_heads_of(hf)}  # 元の KV 頭数。重みは多頭に複製済み（U460）
+              "source_n_kv_head": kv_heads_of(hf)}  # 元の KV 頭数（U460）
+    if kv_heads_of(hf) != heads and not expand_kv:
+        config["n_kv_head"] = kv_heads_of(hf)  # 複製しない成果物は KV の頭数を持つ。複製版と多頭注意は、これを書かない（U472）
     with open(os.path.join(out_dir, "config.json"), "w", encoding="utf-8") as f:
         json.dump(config, f, ensure_ascii=False, indent=2)
     torch.save(state, os.path.join(out_dir, "model.pt"))

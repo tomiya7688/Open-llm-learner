@@ -97,11 +97,45 @@ class OpenWeightsGqaShardsTest(unittest.TestCase):
         want = F.scaled_dot_product_attention(q, k, v, is_causal=True)
         # この MOD 側
         c, s = trainer.rope_angles(t, hd, "cpu")
-        heads_of = lambda lin: lin(a).view(1, t, HEADS, hd).transpose(1, 2)  # noqa: E731
-        got = F.scaled_dot_product_attention(trainer.apply_rope(heads_of(blk.q), c, s),
-                                             trainer.apply_rope(heads_of(blk.k), c, s), heads_of(blk.v), is_causal=True)
+        self.assertEqual(tuple(blk.k.weight.shape), (KV * hd, D))  # 複製しない（U472）
+        heads_of = lambda lin, n: lin(a).view(1, t, n, hd).transpose(1, 2)  # noqa: E731
+        k2 = trainer.apply_rope(heads_of(blk.k, KV), c, s).repeat_interleave(HEADS // KV, dim=1)
+        v2 = heads_of(blk.v, KV).repeat_interleave(HEADS // KV, dim=1)
+        got = F.scaled_dot_product_attention(trainer.apply_rope(heads_of(blk.q, HEADS), c, s), k2, v2, is_causal=True)
         # q・k は同じ並び替えを受けるため内積は変わらず、v は元の並びのまま。出力は直接比べられる
         self.assertTrue(torch.allclose(got.transpose(1, 2).reshape(1, t, D), want.transpose(1, 2).reshape(1, t, D), atol=1e-5))
+
+    def test_gqa_kept_not_replicated(self):
+        # {"責務":{"test_gqa_kept_not_replicated":"GQA の k・v は KV の頭数のまま残り、config.json に n_kv_head が入る。多頭注意は従来どおり n_kv_head を書かない"}}
+        out = self._import(self._write(_gqa_state()))
+        cfgj = json.loads((out / "config.json").read_text(encoding="utf-8"))
+        self.assertEqual(cfgj["n_kv_head"], KV)
+        self.assertEqual(cfgj["source_n_kv_head"], KV)
+        state = torch.load(out / "model.pt", weights_only=True)
+        self.assertEqual(tuple(state["blocks.0.k.weight"].shape), (KV * (D // HEADS), D))
+        mha = self._import(self._write(_hf_state(), dict(HF_CFG)), "mha")
+        self.assertNotIn("n_kv_head", json.loads((mha / "config.json").read_text(encoding="utf-8")))
+
+    def test_output_matches_replicated_import(self):
+        # {"責務":{"test_output_matches_replicated_import":"複製しない成果物の出力は、複製版（expand_kv）の出力と一致する。複製版も従来どおり読める"}}
+        hf = self._write(_gqa_state(3))
+        kept = self._import(hf, "kept")
+        out = self.root / "expanded"
+        open_weights.import_open_weights({"hf_dir": str(hf), "out_dir": str(out), "context": 8, "expand_kv": True})
+        cfgj = json.loads((out / "config.json").read_text(encoding="utf-8"))
+        self.assertNotIn("n_kv_head", cfgj)  # 従来の複製版と同じ形
+        m1, c1, _ = trainer.load_model(str(kept), "cpu")
+        m2, c2, _ = trainer.load_model(str(out), "cpu")
+        self.assertEqual(c1["n_kv_head"], KV)
+        self.assertEqual(tuple(m2.blocks[0].k.weight.shape), (D, D))
+        x = torch.randint(0, trainer.VOCAB, (2, 6))
+        with torch.no_grad():
+            self.assertTrue(torch.allclose(m1(x), m2(x), atol=1e-5))
+
+    def test_expand_kv_must_be_bool(self):
+        # {"責務":{"test_expand_kv_must_be_bool":"expand_kv が真偽でなければ拒否する"}}
+        with self.assertRaises(trainer.InputError):
+            open_weights.import_open_weights({"hf_dir": str(self._write(_gqa_state())), "out_dir": str(self.root / "x"), "expand_kv": "yes"})
 
     def test_invalid_kv_heads_refused(self):
         # {"責務":{"test_invalid_kv_heads_refused":"頭の数を割り切らない・0 の num_key_value_heads は拒否する"}}

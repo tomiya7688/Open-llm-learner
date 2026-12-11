@@ -6,7 +6,7 @@
 
 ## 要約
 
-公式の学習MOD `official.train` を追加した。テキスト（UTF-8）から、decoder-only の Transformer または LSTM を学習し、設定・重み・学習の記録を1つのフォルダに残す。同じ成果物から続きを生成し、検証データの損失と複雑さ（perplexity）を出せる。計算は PyTorch（`trainer.py`）が行い、MOD は進捗の中継と誤りの符号づけを行う。GPU があれば cuda、無ければ cpu で動く。
+公式の学習MOD `official.train` を追加した。テキスト（UTF-8）から、decoder-only の Transformer・LSTM・GRU・Llama 系・Hybrid（線形状態と注意の交互、U463）を学習し、設定・重み・学習の記録を1つのフォルダに残す。同じ成果物から続きを生成し、検証データの損失と複雑さ（perplexity）を出せる。計算は PyTorch（`trainer.py`）が行い、MOD は進捗の中継と誤りの符号づけを行う。GPU があれば cuda、無ければ cpu で動く。HF の GQA は複製せず KV の頭数のまま取り込む（U472）。保存の前には退避先の空きを確かめ、超える時は止めずに警告する（U474。`CapacityHook`、train への接続は別の単位）。
 
 ## 範囲
 
@@ -331,7 +331,7 @@ CPU 4 コア・メモリ 15 GB・GPU なしで、約 2561 万パラメータ（d
 - 写し方: `model.layers.N.*` の名前を `blocks.N.*` に写します。q・k の行は、HF の半分割の RoPE に合わせた並びから、この MOD の隣り合う対の並びに並べ替えます。並べ替えた後の回転は、HF の回転と数値で一致することを試験で確かめています。
 - 検査: 語彙・中間次元（4 倍）・頭の割り切れ・RoPE の拡張・`head_dim` のずれを検査し、対応しない場合は理由つきで拒否します。必要な重みや形が違う時も拒否します。
 - 微調整: 取り込んだ成果物は `init_model_dir` に渡して学習できます（試験で確認）。
-- GQA（U460）: `num_key_value_heads` が頭の数を割り切る Llama 形式を受けます。k・v の重み（`kv × 頭の次元` 行）は、各 KV 頭を `頭の数 ÷ kv` 回ずつ並べて多頭に複製します（HF の `repeat_kv` と同じ並び）。複製後の注意は元の GQA と数値が一致します（試験: `test_open_weights_gqa_shards.py`）。成果物の `config.json` に元の `source_n_kv_head` を残します。`trainer.py` の LlamaBlock は、U470 で K・V の頭数（`n_kv_head`）を Q と分けて持てるようになりました（下の「GQA の構造（U470）」）。
+- GQA（U460・U472）: `num_key_value_heads` が頭の数を割り切る Llama 形式を受けます。k・v の重み（`kv × 頭の次元` 行）は、U472 から複製せず、KV の頭数のまま成果物に残します。`config.json` には `n_kv_head`（頭の数と違う時だけ）と元の `source_n_kv_head` を書き、`trainer.py` の LlamaBlock（U470）が `kv_heads` として読みます。q・k の RoPE の並べ替えは頭ごとの操作なので、k は KV の頭ごとに行います。注意の出力は、HF の `repeat_kv` の GQA と、また複製版と数値で一致します（試験: `test_open_weights_gqa_shards.py`）。op の入力 `expand_kv: true` で従来の複製版（多頭・`n_kv_head` なし）も作れます。従来の成果物（複製済みで `n_kv_head` が無いもの）は、これまでどおり多頭注意として読み込めます。
 - 分割と重みの共有（U461）: `model.safetensors.index.json` があれば `weight_map` の分割ファイルを集めます。分割ファイルの欠け・index にある重みの欠け・フォルダ外を指すファイル名は理由つきで拒否します。`tie_word_embeddings` が真で `lm_head.weight` が無い時は、埋め込みの複製を head にします。層の重みの形（q・k・v・o・全結合・norm）も検査します。
 - 語彙の扱い（U283）: 既定の `tokenizer: "bytes"` は語彙 256 だけを取り込みます。`tokenizer: "ids"` は HF の語彙（例: 32000）を ID のまま取り込み、成果物の `config.json` に `tokenizer: "ids"` を書きます。ids の成果物は、文字列の入出力（`load_merges` を通る生成・評価）を拒否します。ID を直接渡す推論と、HF のトークナイザの変換（BPE・バイトフォールバック）は未対応です。試験は `test_open_weights_ids.py` です。
 - 検査の順（U300）: 取り込みは、`tokenizer` の値と HF の設定を、重みを読む前に検査します。Go の入口からの拒否（重みの無いフォルダ・不明な tokenizer・範囲外の語彙）は `open_weights_roundtrip_test.go` で確かめます。
@@ -488,4 +488,12 @@ CPU 4 コア・メモリ 15 GB・GPU なしで、約 2561 万パラメータ（d
 - 既定: 省略すると `n_kv_head = n_head`（従来の多頭注意）です。省略時は設定にも `config.json` にも `n_kv_head` を書かないので、従来の成果物の読込みと学習結果は変わりません。指定した時だけ `config.json` に残り、再開の署名と微調整の構造照合にも入ります。
 - GGUF: `export_gguf` は `llama.attention.head_count_kv` に `n_kv_head`（無ければ `n_head`）を書き、K・V のテンソルの形も `kv_heads × 頭の次元` になります。
 - 試験: `test_gqa_structure.py`（`n_kv_head < n_head` の順伝播、既定値で従来と同じ形・出力、複製した多頭との一致、整数倍でない設定の拒否、`head_count_kv` の書き出し）。
-- 未対応: HF 取り込み（`open_weights.py`）は従来どおり KV を複製した多頭に直します。取り込み時に GQA のまま持つ変更は別の単位です。
+- HF 取り込み（U472）: `open_weights.py` は GQA を複製せず `n_kv_head` を成果物に書きます（上の「GQA（U460・U472）」）。
+
+## Hybrid 構造と容量の確認（U463・U474）
+
+- Hybrid（`arch: "hybrid"`、U463）: 偶数番目の層を線形状態（`StateBlock`: 対角の線形再帰 `h_t = a ⊙ h_{t-1} + u_t`、`a` は sigmoid で 0 から 1、ゲートと SwiGLU の全結合）、奇数番目の層を注意（`LlamaBlock`: RoPE・GQA）にします。層が 1 つなら線形状態だけです。因果的で、位置は状態の減衰と RoPE が担います。設計は `non-transformer-recipes.md` の Hybrid の節です。
+- 設定: `d_model` が `n_head` で割り切れ、頭の次元が偶数であること。`n_kv_head` は注意の層に効きます。LoRA は出力層（`lora_target: head`）だけで、`all` は拒否します。再開の署名（`arch_signature`）は `arch: hybrid` と既存の項目で、既存の arch の署名は変えません。
+- 未対応: GGUF の書き出しは llama だけです。生成は KV キャッシュを使わず毎回計算し直します。評価表（`evaltable.py`）の arch の一覧には hybrid をまだ入れていません。
+- 試験: `test_hybrid_arch.py`（層の交互・因果性・GQA・設定の拒否・学習と生成と保存・再開が中断なしと一致・署名）。
+- 容量の確認（U474）: `spill.py` の `CapacityHook(cfg, default_dir)` は、保存（チェックポイント・成果物）の直前に `before_save(kind, need_bytes)` で書く先を決めます。退避先の専用サブフォルダに収まれば退避先、上限か空きを超える時・退避先が無い時・書けない時・設定が誤りの時は、止めずに既存の保存先を返し、その旨を警告に入れます（同じ警告は繰り返さない）。試験は `test_capacity_hook.py` です。`train()` の保存処理への組み込みは、まだ行っていません。

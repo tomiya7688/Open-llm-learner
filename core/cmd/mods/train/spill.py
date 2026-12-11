@@ -160,3 +160,64 @@ def spill_check(req, hw=None):
     return {"enabled": enabled, "dir": req.get("spill_dir", ""), "limit_bytes": req.get("spill_limit_bytes", 0),
             "need_bytes": need, "warnings": warnings,
             "slow_note": "退避を使うと大幅に遅くなります（倍率は未測定）" if enabled else ""}
+
+
+# {"責務":{"CapacityHook":"保存（チェックポイント・成果物）の直前に、退避先の空きと上限を確かめ、書く先を決める（U474）。学習は止めず、警告だけを返す"},
+#  "フィールド":{"default_dir":"既存の保存先（退避が使えない時の書き込み先）","area":"開いた退避先（無効なら None）","reserved":"保存の種類ごとの見込みバイト数（同じ種類は置き換え）","warned":"出した警告（同じ警告は繰り返さない）","pending":"開く時に出た警告（最初の確認で返す）"},
+#  "補足":["退避先が無い・書けない・設定が誤りの時は、保存を止めず既存の保存先に書き、その旨を警告に入れる","上限か空きを超える時も、止めずに既存の保存先へ書き、警告を出す"]}
+class CapacityHook:
+    # {"責務":{"__init__":"退避の設定を開く。設定の誤りや使えない退避先は、警告にして退避なしで続ける"},
+    #  "引数":{"cfg":"spill_dir・spill_limit_bytes を読む辞書","default_dir":"既存の保存先","run_id":"退避先のサブフォルダ名（省略時は乱数）"},
+    #  "副作用":{"ファイル":"退避が有効な時だけ、退避先に専用サブフォルダを作る"}}
+    def __init__(self, cfg, default_dir, run_id=None):
+        self.default_dir = default_dir
+        self.reserved = {}
+        self.warned = set()
+        self.pending = []
+        self.area = None
+        try:
+            area, warnings = open_spill(dict(cfg))
+        except SpillError as e:  # 設定の誤り・空き不足でも学習は止めない
+            area, warnings = None, [str(e)]
+        if area is not None and run_id is not None:  # run_id の指定は、専用サブフォルダを作り直して反映する
+            area.cleanup()
+            try:
+                area = SpillArea(os.path.dirname(area.root), area.limit, run_id)
+            except SpillError as e:
+                area, warnings = None, [str(e)]
+        self.area = area
+        if area is None and cfg.get("spill_dir", "") not in ("", None):
+            warnings = warnings + ["退避先が使えないため、保存は既存の保存先に書きます"]
+        self.pending = warnings
+
+    # {"責務":{"_new":"まだ出していない警告だけを返す"},"引数":{"messages":"警告の一覧"},"戻り値":{"new":"新しい警告の一覧"}}
+    def _new(self, messages):
+        new = [m for m in messages if m not in self.warned]
+        self.warned.update(new)
+        return new
+
+    # {"責務":{"before_save":"保存の直前に呼び、書く先のフォルダと警告を返す"},
+    #  "処理":["退避が無効なら既存の保存先を返す（開く時の警告を最初の 1 回だけ付ける）","同じ種類の見込みを置き換えた合計が上限を超える、または空きが足りない時は、警告を出して既存の保存先を返す","収まる時は退避先の専用サブフォルダを返す"],
+    #  "引数":{"kind":"保存の種類（checkpoint・artifact など）","need_bytes":"書く見込みのバイト数（0 以上）"},
+    #  "戻り値":{"target_warnings":"{dir: 書く先, spilled: 退避先に書くか, warnings: 新しい警告の一覧}"},
+    #  "副作用":{"外部":"退避先の空きを調べる（ファイルは書かない）"}}
+    def before_save(self, kind, need_bytes):
+        warnings, pending, self.pending = [], self.pending, []
+        warnings += pending
+        if self.area is None:
+            return {"dir": self.default_dir, "spilled": False, "warnings": self._new(warnings)}
+        after = sum(v for k, v in self.reserved.items() if k != kind) + need_bytes
+        try:
+            free = shutil.disk_usage(self.area.root).free
+        except OSError as e:
+            free = None
+            warnings.append(f"退避先の空きを調べられません（{e}）。保存は既存の保存先に書きます")
+        if free is not None and need_bytes > free:
+            warnings.append(f"退避先の空き {free} バイトが、{kind} の見込み {need_bytes} バイトに足りません。保存は既存の保存先に書きます")
+        elif free is not None and after > self.area.limit:
+            warnings.append(f"退避の上限 {self.area.limit} バイトを超える見込み（{after} バイト）です。保存は既存の保存先に書きます")
+        elif free is not None:
+            self.reserved[kind] = need_bytes
+            return {"dir": self.area.root, "spilled": True, "warnings": self._new(warnings)}
+        self.reserved.pop(kind, None)
+        return {"dir": self.default_dir, "spilled": False, "warnings": self._new(warnings)}
