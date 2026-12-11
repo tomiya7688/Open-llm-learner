@@ -2,7 +2,7 @@
 
 > 目的: Parameter数だけでなく品質・成果物サイズ・資源量を含む予算の考え方を定める。
 > 状態: ドラフト
-> 最終確認日: 2026-12-04
+> 最終確認日: 2026-12-11
 
 Status: **draft**
 
@@ -121,7 +121,12 @@ Resource表示は:
 
 - `detect()` は RAM（`/proc/meminfo` の MemAvailable、無ければ MemTotal。取れない時は None）、コア数、VRAM（GPU が使える時だけ。使えなければ 0）を返します。
 - `estimate_train_bytes(cfg)` は、重み（float32 で 4 バイト）、Adam の状態（重みの 2 倍）、勾配（重みと同じ）、活性化（batch × context × d_model × n_layer × 16 バイト）を足します。
-- `check_fits(cfg, hw, margin=0.8)` は、必要量が利用可能量の margin 倍以内なら入ると判定します。VRAM が 0 の時は RAM で判定します。資源が読めない時は止めません。
+- `check_fits(cfg, hw, margin=0.8, target=None)` は、必要量が利用可能量の margin 倍以内なら入ると判定します。
+  - `target` を省略した時は従来どおりです。VRAM が 0 より大きく device が cpu でなければ VRAM、それ以外は RAM で判定します。
+  - `target` が `"gpu"` の時は、空き VRAM で判定します（cfg の device は見ません）。VRAM が 0（読めない）の時は止めません。
+  - `target` が `"cpu"` の時は、空き RAM で判定します。
+  - `target` が cpu・gpu・省略以外の時は InputError で拒否します。
+  - 資源が読めない時は止めません。
 - op `hardware_check` は学習を始めず、`fits`・`reason`・`hardware`・`estimate_bytes` と、入る小さいプリセットの候補 `alternatives` を返します。
 - `train` は先頭で判定し、入らなければ InputError で拒否します。`skip_hardware_check: true` を明示した時だけ通します（既定は検査します）。
 
@@ -137,6 +142,11 @@ Resource表示は:
 | op は学習を始めない | `test_hardware_check_op_does_not_train` |
 | train の拒否と上書き | `test_train_rejects_unless_skipped` |
 | 小さいプリセットの候補 | `test_alternatives_lists_smaller_presets` |
+| 対象 cpu は RAM、gpu は VRAM を見る（同じ機器で結果が変わる） | `test_cpu_target_looks_at_ram`・`test_gpu_target_looks_at_vram`・`test_same_hardware_differs_by_target` |
+| target が cfg の device より優先される | `test_target_overrides_device_in_cfg` |
+| gpu で VRAM が読めなければ止めない | `test_unreadable_gpu_does_not_stop` |
+| target 省略は従来の判定と同じ | `test_omitted_target_matches_old_rule`・`test_omitted_equals_explicit_none` |
+| 不正な target は拒否 | `test_invalid_target_is_rejected` |
 
 ## 9. 時間の見積もり（U399）
 
@@ -144,7 +154,10 @@ Resource表示は:
 
 - `measure_step_seconds(cfg, steps=5)` は、ウォームアップの 1 回を除いて `steps` 回の 1 ステップを実行し、平均の秒数を返します。モデル・最適化・学習率・バッチの取り出し・損失・勾配クリップは、`trainer.py` の `make_model`・`make_optimizer`・`lr_at`・`batch` と同じ部品を使い、新しい学習ループは作りません。
 - 学習の本体（`train`）は呼びません。そのため、データの読込・統合規則の学習・検証・保存・早期終了・チェックポイントは含みません。入力は実データではなくランダムなトークン列です。この差があるので、実際の時間は変わることがあります。
-- `estimate_total(seconds_per_step, total_steps)` は、総時間の秒数と「概算」の注記を返します。
+- `estimate_total(seconds_per_step, total_steps, load_seconds=None, save_seconds=None)` は、総時間の秒数と「概算」の注記を返します。
+  - 学習の秒数は `1 ステップの秒数 × ステップ数` です。データの読込と保存の秒数は、引数で受けた時だけ合計に足します。
+  - 引数が無い項は、既定の秒数を作らず `load_seconds`・`save_seconds` に「未測定」と返します。その項は合計に入らず、`unmeasured` に名前が入り、注記にも書かれます。
+  - 読込・保存の秒数が負の時は InputError で拒否します。0 は測れた値として扱い、「未測定」にはしません。
 - op `time_estimate` は `cfg` と `total_steps` を受け、`seconds_per_step`・`total_seconds`・`note`・`hardware`・`measured_steps` を返します。学習の結果も一時フォルダも作りません。
 
 ### 仕様と試験の対応
@@ -155,3 +168,8 @@ Resource表示は:
 | 注記が必ず付く | `test_estimate_total_has_note` |
 | 計測が正の数を返す | `test_measure_returns_positive` |
 | op は成果物を書かない | `test_time_estimate_op_writes_nothing` |
+| 読込と保存の項が合計に入る | `test_load_and_save_are_added_to_total` |
+| 読込か保存の片方だけ渡すと、もう片方は「未測定」 | `test_missing_load_or_save_is_unmeasured` |
+| 両方無い時は「未測定」を返し、値を作らない | `test_no_io_given_returns_unmeasured` |
+| 0 秒は測れた値（「未測定」ではない） | `test_zero_io_is_measured_not_unmeasured` |
+| 負の読込・保存は拒否 | `test_negative_io_is_rejected` |

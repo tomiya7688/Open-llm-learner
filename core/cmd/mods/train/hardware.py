@@ -57,16 +57,26 @@ def estimate_train_bytes(cfg):
     return params + adam + grads + act
 
 
-# {"責務":{"check_fits":"必要量が利用可能な量の margin 倍以内かを判定する。VRAM が 0（または device が cpu）の時は RAM で判定する"},
-#  "引数":{"cfg":"学習設定","hw":"detect の結果の形","margin":"使ってよい割合（既定 0.8）"},
-#  "戻り値":{"result":"(True, None) か (False, 理由の文字列)"}}
-def check_fits(cfg, hw, margin=0.8):
+# {"責務":{"check_fits":"必要量が利用可能な量の margin 倍以内かを判定する。対象機器（target）が gpu なら空き VRAM、cpu なら空き RAM を見る。target 省略時は従来どおり、VRAM が 0（または device が cpu）の時は RAM で判定する"},
+#  "処理":["target が None: 従来の判定（VRAM > 0 かつ device が cpu でなければ VRAM、それ以外は RAM）","target が gpu: VRAM の空きで判定（0 は読めない扱い）","target が cpu: RAM の空きで判定","利用可能量が読めない（None か 0）時は止めない"],
+#  "引数":{"cfg":"学習設定","hw":"detect の結果の形","margin":"使ってよい割合（既定 0.8）","target":"学習の対象機器。\"cpu\"・\"gpu\"・省略（None＝従来の判定）"},
+#  "戻り値":{"result":"(True, None) か (False, 理由の文字列)"},
+#  "エラー":{"InputError":"target が cpu・gpu・None 以外の時"}}
+def check_fits(cfg, hw, margin=0.8, target=None):
+    import trainer  # 循環 import を避けるため、使う時に読む
     need = estimate_train_bytes(cfg)
     vram = hw.get("vram_bytes") or 0
-    if vram > 0 and cfg.get("device") != "cpu":
+    if target is None:  # 従来の判定（引数が省略された時の挙動を変えない）
+        if vram > 0 and cfg.get("device") != "cpu":
+            avail, where = vram, "VRAM"
+        else:
+            avail, where = hw.get("ram_bytes"), "RAM"
+    elif target == "gpu":
         avail, where = vram, "VRAM"
-    else:
+    elif target == "cpu":
         avail, where = hw.get("ram_bytes"), "RAM"
+    else:
+        trainer.fail("target は cpu か gpu にしてください")
     if not avail:
         return True, None  # 資源が読めない時は止めない（判定できないため）
     if need <= avail * margin:
