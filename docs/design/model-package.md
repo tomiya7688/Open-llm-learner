@@ -109,10 +109,10 @@
 - **一覧の作り方**: 名前はフォルダ名です。同じ名前が二つあれば拒否します（`model` で選べないため）。空の一覧も拒否します。
 - **選び方**: 要求の `model` で選びます。`model` が無い時は一覧の先頭です（成果物が一つの時と同じ動きです）。`model` が文字列でない時と、一覧にない名前の時は 400 で拒否します。`capabilities` の要求も、未知の `model` は 400 です。
 - **一覧の返し方**: `capabilities` の `models` は、読み込んだ成果物の名前を一覧の順に並べます（`[{"id": "名前"}, ...]`）。
-- **機能の返し方**: 画像の機能（`image_generate`・`image_describe`・`image_channels`・`image_size`）は、一覧の先頭の成果物から読みます。`model` で別の成果物を選んだ時に、その成果物に画像の役割が無ければ、その要求は既存の誤りとして 400 で返ります。
+- **機能の返し方**: 画像の機能（`image_generate`・`image_describe`・`image_channels`・`image_size`）は、トップの値が `capabilities` の要求の `model` の成果物（無ければ一覧の先頭）の分です。併せて `per_model`（名前から機能の辞書）が、全ての成果物の機能を一度に返します（U501）。`model` を指定しても `per_model` の他の成果物の値は変わらず、未知の `model` は 400 です。`model` で別の成果物を選んだ時に、その成果物に画像の役割が無ければ、その要求は既存の誤りとして 400 で返ります。
 - **読込み**: 起動時に、一覧の成果物を一つずつ読みます（誤りは起動の時に分かります）。
 - **起動引数（U475）**: `serve_main` の `--model-dir` は繰り返せます（`--kind package` のときだけ。例: `--model-dir ./a --model-dir ./b`）。名前はフォルダ名で、同じ名前は起動時にエラー（終了コード 2）、`model` を省くと先頭です。`build_server` も一覧を受けます。`ngram`・`neural` で二つ以上を渡すと拒否します。`--model-dir` が一つだけの起動は従来と同じ動きです。
-- **未対応**: 成果物ごとの機能を一度に返すこと、一覧の成果物を後から追加すること（配信を止めずに入れ替えること）は未対応です。
+- **入れ替え（U502）**: 配信を止めずに一覧を入れ替えられます。ハンドラの `reload_packages(新しい一覧)`（`build_server` の戻り値では `server.reload_packages`）が、新しい一覧の全成果物を読み、全部読めた時だけ差し替えます。一つでも読めない・重複・空の時は ValueError で、古い一覧のまま残ります。引数なしは同じフォルダの読み直しです。`--kind package` の起動では SIGHUP を受けると `--model-dir` を読み直します（失敗は標準エラーに書き、古い一覧のまま）。要求は開始時に一覧を一度だけ取り出すので、入れ替えの途中の一覧は見えません。
 
 | 仕様 | 試験 |
 |---|---|
@@ -122,6 +122,8 @@
 | 未知の名前と文字列でない `model` は 400 | `test_unknown_or_non_string_model_is_400` |
 | 単一の成果物でも名前で選べ、未知の名前は 400 | `test_single_package_accepts_its_name_and_refuses_unknown` |
 | 同じ名前と空の一覧は拒否 | `test_duplicate_or_empty_list_is_refused` |
+| 成果物ごとの機能が `per_model` で返る・`model` で他が変わらない・未知の名前は 400 | `test_serve_package_capabilities.py` |
+| 入れ替え・失敗で古い一覧が残る | `test_serve_model_reload.py` |
 | 起動引数の複数指定・先頭が既定・model で選択 | `test_serve_multi.py` の `test_model_selects_and_default_is_first`・`test_parser_collects_repeated_model_dir` |
 | 起動時の同名の拒否（終了コード 2）・ngram の複数拒否 | `test_duplicate_names_fail_at_startup`・`test_non_package_kind_rejects_multiple` |
 

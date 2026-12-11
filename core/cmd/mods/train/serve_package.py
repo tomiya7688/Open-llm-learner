@@ -6,6 +6,7 @@ import itertools
 import json
 import os
 import tempfile
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -53,14 +54,31 @@ def _pick(packs, body):
 
 # {"責務":{"make_package_handler":"パッケージの配信の要求処理（BaseHTTPRequestHandler の派生）を作る"},
 #  "処理":["成果物のフォルダを名前から引ける形にし、起動時に一つずつ読んで誤りを早く分かるようにする","要求の model で使う成果物を選ぶ"],
-#  "引数":{"package_dirs":"成果物のフォルダ（一つの文字列、またはフォルダの一覧）"},"戻り値":"BaseHTTPRequestHandler の派生クラス",
-#  "副作用":{"ファイル":"成果物を読む"},"エラー":"パッケージの読込みの失敗は ValueError"}
+#  "引数":{"package_dirs":"成果物のフォルダ（一つの文字列、またはフォルダの一覧）"},"戻り値":"BaseHTTPRequestHandler の派生クラス（reload_packages で一覧を入れ替えられる。U502）",
+#  "副作用":{"ファイル":"成果物を読む"},"エラー":"パッケージの読込みの失敗は ValueError",
+#  "補足":["一覧は state に持ち、要求ごとに一度だけ取り出して使う（入れ替えの途中の一覧を見ない）"]}
 def make_package_handler(package_dirs):
     packs = _packages(package_dirs)
     for folder in packs.values():
         package._load(folder)
+    state = {"packs": packs}  # 入れ替え可能な一覧（辞書の差し替えは一度で済む）
+    reload_lock = threading.Lock()
 
     class Handler(BaseHTTPRequestHandler):
+        # {"責務":{"reload_packages":"配信を止めずに成果物の一覧を入れ替える（U502）"},
+        #  "処理":["新しい一覧を作り、全ての成果物を読んで確かめる","全部読めた時だけ一覧を差し替える","一つでも読めなければ古い一覧のまま ValueError を投げる"],
+        #  "引数":{"new_dirs":"新しいフォルダの一覧（None なら今の一覧を同じフォルダから読み直す）"},
+        #  "戻り値":"入れ替え後の成果物の名前の一覧","副作用":{"ファイル":"成果物を読む"},"エラー":"読めない・重複・空は ValueError（一覧は変わらない）"}
+        @staticmethod
+        def reload_packages(new_dirs=None):
+            with reload_lock:
+                dirs = list(state["packs"].values()) if new_dirs is None else new_dirs
+                fresh = _packages(dirs)
+                for folder in fresh.values():
+                    package._load(folder)
+                state["packs"] = fresh
+                return list(fresh)
+
         # {"責務":{"do_POST":"POST /package の要求を処理する"},"引数":{},"戻り値":"なし","エラー":"誤りは 400 の JSON"}
         def do_POST(self):
             with serve_common.slot() as got:
@@ -80,10 +98,12 @@ def make_package_handler(package_dirs):
                 return self._error(400, "JSON の本文が不正です")
             if not isinstance(body, dict) or set(body) - ALLOWED:
                 return self._error(400, "本文は、許された項目だけの JSON の辞書にしてください")
+            packs = state["packs"]  # この要求の間は同じ一覧を使う
             try:
                 package_dir = _pick(packs, body)
             except ValueError as exc:
                 return self._error(400, str(exc))
+            model = body.get("model")
             body = {k: v for k, v in body.items() if k != "model"}  # 選んだ成果物には model を渡さない
             if "stream" in body:
                 if not isinstance(body["stream"], bool):
@@ -91,7 +111,7 @@ def make_package_handler(package_dirs):
                 if body["stream"]:
                     return self._stream(package_dir, body)
             if body.get("kind") == "capabilities":
-                return self._json(200, capabilities(list(packs.values())))
+                return self._json(200, capabilities(list(packs.values()), model))
             try:
                 res = _run(package_dir, body)
             except ValueError as exc:
@@ -166,13 +186,18 @@ def _resource_modes():
 
 # {"責務":{"capabilities":"この配信が使える機能と、配信に読み込んだ成果物の名前の一覧（models）を返す（kind が capabilities の要求）。取れた時は資源の値（resource_modes）も返す（U490）"},
 #  "処理":["models は、配信に読み込んだ成果物の名前（フォルダ名）を一覧の順に並べる","機能（画像生成・画像説明）と画像の値は、一覧の先頭の成果物から読む","先頭の成果物の package_describe で画像生成・画像説明の役割が揃うかを調べる","画像説明の成果物の config.json から channels（1 か 3）と image_size（あれば）を読む（channels は読めなければ 1）","資源の値（GET /resources と同じ内容）を取れた時だけ resource_modes に入れる"],
-#  "引数":{"package_dirs":"成果物のフォルダ（一つの文字列、またはフォルダの一覧）"},
-#  "戻り値":{"doc":"image_generate・image_describe・image_channels・image_patch・models を持ち、image_size は成果物に値がある時だけ持つ。resource_modes は取れた時だけ持つ辞書"},
+#  "引数":{"package_dirs":"成果物のフォルダ（一つの文字列、またはフォルダの一覧）","model":"機能を読む成果物の名前（U501。無ければ先頭の成果物）"},
+#  "戻り値":{"doc":"image_generate・image_describe・image_channels・image_patch・models・per_model（名前ごとの機能の辞書）を持ち、image_size は成果物に値がある時だけ持つ。resource_modes は取れた時だけ持つ辞書"},
 #  "副作用":{"ファイル":"package.json と画像説明の config.json を読む"},
-#  "補足":["読めない時は画像の機能を false にして返す（画面は機能を隠す）","機能は先頭の成果物の分だけを返す（model で別の成果物を選んだ時の機能は、その成果物の要求で誤りとして返る）","resource_modes が無い時は従来の応答と同じ"]}
-def capabilities(package_dirs):
+#  "補足":["読めない時は画像の機能を false にして返す（画面は機能を隠す）","トップの機能は model の成果物（無指定は先頭）の分。per_model は全ての成果物の機能を一度に返し、model を指定しても他の成果物の値は変わらない（U501）","未知の model は ValueError（配信は 400 にする）","resource_modes が無い時は従来の応答と同じ"]}
+def capabilities(package_dirs, model=None):
     packs = _packages(package_dirs)
-    doc = _features(next(iter(packs.values())))
+    if model is None:
+        target = next(iter(packs.values()))
+    else:
+        target = _pick(packs, {"model": model})
+    doc = _features(target)
+    doc["per_model"] = {name: _features(folder) for name, folder in packs.items()}
     doc["models"] = [{"id": name} for name in packs]
     res = _resource_modes()
     if res is not None:  # 取れない時は省く（従来の応答と同じ）

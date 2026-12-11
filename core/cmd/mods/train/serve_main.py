@@ -9,6 +9,7 @@ import hmac
 import json
 import os
 import mimetypes
+import signal
 import sys
 import threading
 from http.server import ThreadingHTTPServer
@@ -396,6 +397,9 @@ def build_server(kind, model_dir, host=HOST, port=0, allow_remote=False, token=N
         handler = with_auth(handler, token)
     server = ThreadingHTTPServer((host, port), handler)  # 学習中も停止要求を受けるため並行で受ける（U482）
     server.daemon_threads = True
+    reload_fn = getattr(tmp.RequestHandlerClass, "reload_packages", None)
+    if reload_fn is not None:  # package の配信だけ、一覧を後から入れ替えられる（U502）
+        server.reload_packages = reload_fn
     return server
 
 
@@ -406,6 +410,24 @@ def build_parser():
     p.add_argument("--model-dir", required=True, action="append", help="成果物のフォルダ（package は繰り返して複数指定でき、フォルダ名が model の名前。同じ名前は不可。先頭が既定）")
     p.add_argument("--port", type=int, default=0, help="ポート（0 で空き）")
     return p
+
+
+# {"責務":{"_install_reload_signal":"SIGHUP を受けたら --model-dir を読み直して成果物の一覧を入れ替える（U502）"},
+#  "処理":["reload_packages を持つサーバー（package）だけ、SIGHUP の処理を登録する","読み直しに失敗したら古い一覧のまま標準エラーへ書く"],
+#  "引数":{"srv":"build_server の戻り値","model_dirs":"--model-dir のフォルダの一覧"},"戻り値":"なし",
+#  "副作用":{"通信":"SIGHUP の処理を登録する","出力":"結果を標準エラーへ書く"},"補足":["SIGHUP が無い環境（Windows）では何もしない"]}
+def _install_reload_signal(srv, model_dirs):
+    if not hasattr(srv, "reload_packages") or not hasattr(signal, "SIGHUP"):
+        return
+
+    def on_hup(signum, frame):
+        try:
+            names = srv.reload_packages(model_dirs)
+            print(f"成果物の一覧を入れ替えました: {', '.join(names)}", file=sys.stderr, flush=True)
+        except (ValueError, OSError) as exc:
+            print(f"入れ替えできません（古い一覧のままです）: {exc}", file=sys.stderr, flush=True)
+
+    signal.signal(signal.SIGHUP, on_hup)
 
 
 # {"責務":{"main":"引数を読み、配信サーバーを起動して待つ"},"引数":{"argv":"引数の一覧（省略時は sys.argv[1:]）"},
@@ -434,6 +456,7 @@ def main(argv=None):
         return 2
     path = "/package" if args.kind == "package" else "/generate"
     print(json.dumps({"url": f"http://{host}:{srv.server_address[1]}{path}"}), flush=True)
+    _install_reload_signal(srv, args.model_dir)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
