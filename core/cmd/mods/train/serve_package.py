@@ -15,15 +15,50 @@ import serve_common
 
 LOOPBACK = {"127.0.0.1"}
 IMAGE_SIZE_MAX = 256  # 画面が画像を縮小する一辺の上限（画素）。画面の canvas の大きさに合わせる
-ALLOWED = {"kind", "text", "pixels", "max_new_tokens", "temperature", "seed", "base_url", "width", "height", "stream"}
+ALLOWED = {"kind", "text", "pixels", "max_new_tokens", "temperature", "seed", "base_url", "width", "height", "stream", "model"}
+
+
+# {"責務":{"_packages":"配信する成果物のフォルダを、名前（フォルダ名）から引ける辞書にする"},
+#  "処理":["文字列なら一つのフォルダとして扱う","名前は正規化したフォルダの末尾の名前とし、一覧の順を保つ","同じ名前が二つあれば拒否する（model で選べないため）"],
+#  "引数":{"package_dirs":"フォルダの文字列、またはフォルダの一覧"},
+#  "戻り値":{"packs":"名前をキー、フォルダを値とする辞書（挿入順は一覧の順）"},
+#  "エラー":"空の一覧・同じ名前の重複は ValueError",
+#  "補足":["フォルダの存在は確かめない（読込みは呼び出し側が行う）"]}
+def _packages(package_dirs):
+    if isinstance(package_dirs, str):
+        package_dirs = [package_dirs]
+    packs = {}
+    for folder in package_dirs:
+        name = os.path.basename(os.path.normpath(folder))
+        if name in packs:
+            raise ValueError("同じ名前の成果物は一つにしてください: " + name)
+        packs[name] = folder
+    if not packs:
+        raise ValueError("配信する成果物が一つもありません")
+    return packs
+
+
+# {"責務":{"_pick":"要求の model から、使う成果物のフォルダを選ぶ"},
+#  "処理":["model が無い時は一覧の先頭を使う（単一の成果物の時と同じ）","model が文字列で一覧の名前にあればその成果物を使う","それ以外（文字列でない・未知の名前）は拒否する"],
+#  "引数":{"packs":"名前からフォルダへの辞書","body":"要求の辞書"},"戻り値":{"folder":"選んだ成果物のフォルダ"},
+#  "エラー":"未知の model・文字列でない model は ValueError（400 にする）"}
+def _pick(packs, body):
+    if "model" not in body:
+        return next(iter(packs.values()))
+    model = body["model"]
+    if not isinstance(model, str) or model not in packs:
+        raise ValueError("model は配信のモデルの名前（models の id）から選んでください")
+    return packs[model]
 
 
 # {"責務":{"make_package_handler":"パッケージの配信の要求処理（BaseHTTPRequestHandler の派生）を作る"},
-#  "処理":["パッケージの package.json を起動時に一度読み、誤りを早く分かるようにする"],
-#  "引数":{"package_dir":"パッケージのフォルダ"},"戻り値":"BaseHTTPRequestHandler の派生クラス",
+#  "処理":["成果物のフォルダを名前から引ける形にし、起動時に一つずつ読んで誤りを早く分かるようにする","要求の model で使う成果物を選ぶ"],
+#  "引数":{"package_dirs":"成果物のフォルダ（一つの文字列、またはフォルダの一覧）"},"戻り値":"BaseHTTPRequestHandler の派生クラス",
 #  "副作用":{"ファイル":"成果物を読む"},"エラー":"パッケージの読込みの失敗は ValueError"}
-def make_package_handler(package_dir):
-    package._load(package_dir)
+def make_package_handler(package_dirs):
+    packs = _packages(package_dirs)
+    for folder in packs.values():
+        package._load(folder)
 
     class Handler(BaseHTTPRequestHandler):
         # {"責務":{"do_POST":"POST /package の要求を処理する"},"引数":{},"戻り値":"なし","エラー":"誤りは 400 の JSON"}
@@ -45,13 +80,18 @@ def make_package_handler(package_dir):
                 return self._error(400, "JSON の本文が不正です")
             if not isinstance(body, dict) or set(body) - ALLOWED:
                 return self._error(400, "本文は、許された項目だけの JSON の辞書にしてください")
+            try:
+                package_dir = _pick(packs, body)
+            except ValueError as exc:
+                return self._error(400, str(exc))
+            body = {k: v for k, v in body.items() if k != "model"}  # 選んだ成果物には model を渡さない
             if "stream" in body:
                 if not isinstance(body["stream"], bool):
                     return self._error(400, "stream は true か false にしてください")
                 if body["stream"]:
                     return self._stream(package_dir, body)
             if body.get("kind") == "capabilities":
-                return self._json(200, capabilities(package_dir))
+                return self._json(200, capabilities(list(packs.values())))
             try:
                 res = _run(package_dir, body)
             except ValueError as exc:
@@ -112,14 +152,26 @@ def _image_size(cfg, patch):
     return size
 
 
-# {"責務":{"capabilities":"この配信が使える機能（画像生成・画像説明）と、画面が画像を作る時に要る値を返す（kind が capabilities の要求）"},
-#  "処理":["package_describe で画像生成・画像説明の役割が揃うかを調べる","画像説明の成果物の config.json から channels（1 か 3）と image_size（あれば）を読む（channels は読めなければ 1）","配信が持つ成果物は一つなので models は、そのフォルダ名だけを持つ"],
-#  "引数":{"package_dir":"パッケージのフォルダ"},
+# {"責務":{"capabilities":"この配信が使える機能と、配信に読み込んだ成果物の名前の一覧（models）を返す（kind が capabilities の要求）"},
+#  "処理":["models は、配信に読み込んだ成果物の名前（フォルダ名）を一覧の順に並べる","機能（画像生成・画像説明）と画像の値は、一覧の先頭の成果物から読む","先頭の成果物の package_describe で画像生成・画像説明の役割が揃うかを調べる","画像説明の成果物の config.json から channels（1 か 3）と image_size（あれば）を読む（channels は読めなければ 1）"],
+#  "引数":{"package_dirs":"成果物のフォルダ（一つの文字列、またはフォルダの一覧）"},
 #  "戻り値":{"doc":"image_generate・image_describe・image_channels・image_patch・models を持ち、image_size は成果物に値がある時だけ持つ辞書"},
-#  "副作用":{"ファイル":"package.json と画像説明の config.json を読む"},"補足":["読めない時は画像の機能を false にして返す（画面は機能を隠す）"]}
-def capabilities(package_dir):
+#  "副作用":{"ファイル":"package.json と画像説明の config.json を読む"},
+#  "補足":["読めない時は画像の機能を false にして返す（画面は機能を隠す）","機能は先頭の成果物の分だけを返す（model で別の成果物を選んだ時の機能は、その成果物の要求で誤りとして返る）"]}
+def capabilities(package_dirs):
+    packs = _packages(package_dirs)
+    doc = _features(next(iter(packs.values())))
+    doc["models"] = [{"id": name} for name in packs]
+    return doc
+
+
+# {"責務":{"_features":"一つの成果物について、画像の機能と画面が画像を作る時に要る値を返す"},
+#  "処理":["package_describe で画像生成・画像説明の役割が揃うかを調べる","画像説明の成果物の config.json から channels（1 か 3）と image_size（あれば）を読む"],
+#  "引数":{"package_dir":"パッケージのフォルダ"},"戻り値":{"doc":"image_generate・image_describe・image_channels・image_patch を持ち、image_size は値がある時だけ持つ辞書"},
+#  "副作用":{"ファイル":"package.json と画像説明の config.json を読む"},"補足":["読めない時は画像の機能を false にして返す"]}
+def _features(package_dir):
     doc = {"image_generate": False, "image_describe": False, "image_channels": 1,
-           "image_patch": img2txt.PATCH, "models": [{"id": os.path.basename(os.path.normpath(package_dir))}]}
+           "image_patch": img2txt.PATCH}
     try:
         kinds = package.package_describe({"package_dir": package_dir})["kinds"]
         doc["image_generate"] = bool(kinds["image_generate"]["available"])
@@ -171,10 +223,10 @@ def _run(package_dir, body):
 
 
 # {"責務":{"start_package":"パッケージの配信を、ループバックの HTTP サーバーとして作る"},
-#  "処理":["ホストがループバックかを確かめる","HTTPServer を作る"],
-#  "引数":{"package_dir":"パッケージのフォルダ","host":"ホスト（ループバックだけ）","port":"ポート（0 なら空きを使う）"},
+#  "処理":["ホストがループバックかを確かめる","HTTPServer を作る（成果物は一つでも一覧でもよい）"],
+#  "引数":{"package_dirs":"成果物のフォルダ（一つの文字列、またはフォルダの一覧。一覧の先頭が既定）","host":"ホスト（ループバックだけ）","port":"ポート（0 なら空きを使う）"},
 #  "戻り値":"HTTPServer","エラー":"ループバック以外のホストは ValueError"}
-def start_package(package_dir, host="127.0.0.1", port=0):
+def start_package(package_dirs, host="127.0.0.1", port=0):
     if host not in LOOPBACK:
         raise ValueError("配信はループバック（127.0.0.1）だけにしてください")
-    return HTTPServer((host, port), make_package_handler(package_dir))
+    return HTTPServer((host, port), make_package_handler(package_dirs))

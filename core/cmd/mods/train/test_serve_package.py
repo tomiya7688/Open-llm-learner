@@ -155,6 +155,94 @@ class ServePackageTest(unittest.TestCase):
         # POST /package 以外の path は 404
         self.assertEqual(self._post({"kind": "text", "text": "x"}, path="/other")[0], 404)
 
+    # {"責務":{"test_single_package_accepts_its_name":"成果物が一つの時も、model にその名前を書けば通り、未知の名前は 400 になる"},"引数":{},"戻り値":"なし"}
+    def test_single_package_accepts_its_name_and_refuses_unknown(self):
+        ok = self._post({"kind": "text", "text": "the team", "model": "pkg", "max_new_tokens": 4, "seed": 0})
+        self.assertEqual(ok[0], 200)
+        self.assertEqual(ok[1]["kind"], "text")
+        self.assertEqual(self._post({"kind": "text", "text": "x", "model": "nope"})[0], 400)
+
+
+# {"責務":{"_send":"ループバックの配信へ、本文を POST して（状態, JSON）を返す"},"引数":{"port":"ポート","body":"本文（辞書かバイト列）","path":"パス"},"戻り値":"(状態, 辞書)"}
+def _send(port, body, path="/package"):
+    data = body if isinstance(body, bytes) else json.dumps(body).encode("utf-8")
+    req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=data, method="POST",
+                                 headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as exc:
+        return exc.code, json.loads(exc.read())
+
+
+class ServePackageModelsTest(unittest.TestCase):
+    # 成果物を二つ配信し、要求の model で選べること・一覧・未知の名前の拒否を、実サーバーで確かめる
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        root = cls.tmp.name
+        corpus = os.path.join(root, "corpus.txt")
+        with open(corpus, "w", encoding="utf-8") as f:
+            f.write("the team scored a goal\nthe player won the match\nadd salt to the hot pan\n")
+        conv = os.path.join(root, "conv")
+        ngram.ngram_train({"dataset": corpus, "out_dir": conv, "order": 3, "k": 0.1})
+        cls.folders = []
+        for name in ["alpha", "beta"]:
+            folder = os.path.join(root, name)
+            package.package_build({"out_dir": folder, "roles": {"conversation": conv}})
+            cls.folders.append(folder)
+        cls.server = serve_package.start_package(cls.folders, port=0)
+        cls.port = cls.server.server_address[1]
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.tmp.cleanup()
+
+    # {"責務":{"test_capabilities_lists_all_models":"capabilities の models は、読み込んだ成果物の名前を一覧の順に返す"},"引数":{},"戻り値":"なし"}
+    def test_capabilities_lists_all_models(self):
+        status, doc = _send(self.port, {"kind": "capabilities"})
+        self.assertEqual(status, 200)
+        self.assertEqual(doc["models"], [{"id": "alpha"}, {"id": "beta"}])
+
+    # {"責務":{"test_model_selects_the_package":"model に名前を書くと、その成果物で返答する"},"引数":{},"戻り値":"なし"}
+    def test_model_selects_the_package(self):
+        for name in ["alpha", "beta"]:
+            status, doc = _send(self.port, {"kind": "text", "text": "the team", "model": name,
+                                            "max_new_tokens": 4, "seed": 0})
+            self.assertEqual(status, 200, name)
+            self.assertEqual(doc["kind"], "text")
+
+    # {"責務":{"test_no_model_uses_first_package":"model が無い時は一覧の先頭の成果物で返答する（単一の時と同じ動き）"},"引数":{},"戻り値":"なし"}
+    def test_no_model_uses_first_package(self):
+        status, doc = _send(self.port, {"kind": "text", "text": "the team", "max_new_tokens": 4, "seed": 0})
+        self.assertEqual(status, 200)
+        self.assertEqual(doc["kind"], "text")
+
+    # {"責務":{"test_unknown_or_non_string_model_is_400":"未知の名前と文字列でない model は 400 になる（capabilities も同じ）"},"引数":{},"戻り値":"なし"}
+    def test_unknown_or_non_string_model_is_400(self):
+        self.assertEqual(_send(self.port, {"kind": "text", "text": "x", "model": "gamma"})[0], 400)
+        self.assertEqual(_send(self.port, {"kind": "text", "text": "x", "model": 3})[0], 400)
+        self.assertEqual(_send(self.port, {"kind": "text", "text": "x", "model": None})[0], 400)
+        self.assertEqual(_send(self.port, {"kind": "capabilities", "model": "gamma"})[0], 400)
+
+    # {"責務":{"test_default_pick_is_first":"_pick は model が無い時に一覧の先頭を選ぶ"},"引数":{},"戻り値":"なし"}
+    def test_default_pick_is_first(self):
+        packs = serve_package._packages(self.folders)
+        self.assertEqual(serve_package._pick(packs, {}), self.folders[0])
+
+    # {"責務":{"test_duplicate_or_empty_list_is_refused":"同じ名前の成果物と空の一覧は ValueError になる"},"引数":{},"戻り値":"なし"}
+    def test_duplicate_or_empty_list_is_refused(self):
+        dup = os.path.join(self.tmp.name, "other", "alpha")
+        with self.assertRaises(ValueError):
+            serve_package._packages([self.folders[0], dup])
+        with self.assertRaises(ValueError):
+            serve_package._packages([])
+
 
 if __name__ == "__main__":
     unittest.main()

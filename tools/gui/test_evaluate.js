@@ -12,6 +12,10 @@ const {
   ruleRoundTrip,
   ruleContrast,
   ruleNoHorizontalScroll,
+  ruleHistory,
+  ruleStop,
+  ruleRegenerate,
+  ruleImageSend,
   summarize,
 } = require('./evaluate');
 
@@ -106,6 +110,46 @@ test('規則 (d): 文書の幅が表示幅を超えたら fail', () => {
   assert.ok(over.reason.includes('210px'));
 });
 
+test('規則 (e): 再読込の後に発言が出れば pass、出なければ fail、試せない・保存できない時は unknown', () => {
+  assert.strictEqual(ruleHistory({ tried: true, storageOk: true, reappeared: true }).status, 'pass');
+  assert.strictEqual(ruleHistory({ tried: true, storageOk: true, reappeared: false }).status, 'fail');
+  assert.strictEqual(ruleHistory({ tried: false, storageOk: null, reappeared: false }).status, 'unknown');
+  const noStorage = ruleHistory({ tried: true, storageOk: false, reappeared: false });
+  assert.strictEqual(noStorage.status, 'unknown');
+  assert.ok(noStorage.reason.includes('localStorage'));
+});
+
+test('規則 (f): 停止ボタンが無ければ fail、送信中が見えなければ unknown、停止した旨が出れば pass', () => {
+  const base = { tried: true, buttonExists: true, busyObserved: true, stoppedText: true, undecided: false };
+  assert.strictEqual(ruleStop(base).status, 'pass');
+  assert.strictEqual(ruleStop({ ...base, stoppedText: false }).status, 'fail');
+  assert.strictEqual(ruleStop({ ...base, buttonExists: false }).status, 'fail');
+  assert.strictEqual(ruleStop({ ...base, busyObserved: false, stoppedText: false }).status, 'unknown');
+  // 応答が先に失敗した時は、停止の良し悪しを判定できないため unknown
+  assert.strictEqual(ruleStop({ ...base, stoppedText: false, undecided: true }).status, 'unknown');
+  assert.strictEqual(ruleStop({ tried: false, buttonExists: false, busyObserved: false, stoppedText: false, undecided: false }).status, 'unknown');
+});
+
+test('規則 (g): 返答が無い時は unknown、2xx と新しい返答で pass、サーバーが無い時は unknown', () => {
+  const ok = { buttonExists: true, hadReply: true, response: { status: 200 }, botAfter: '返答' };
+  assert.strictEqual(ruleRegenerate(ok).status, 'pass');
+  assert.strictEqual(ruleRegenerate({ ...ok, hadReply: false }).status, 'unknown');
+  assert.strictEqual(ruleRegenerate({ ...ok, buttonExists: false }).status, 'fail');
+  assert.strictEqual(ruleRegenerate({ ...ok, botAfter: null }).status, 'fail');
+  assert.strictEqual(ruleRegenerate({ ...ok, response: { status: 500 }, botAfter: null }).status, 'fail');
+  assert.strictEqual(ruleRegenerate({ ...ok, response: { status: 404 }, botAfter: null }).status, 'unknown');
+  assert.strictEqual(ruleRegenerate({ ...ok, response: null, botAfter: null }).status, 'fail');
+});
+
+test('規則 (h): 画像の機能が無ければ unknown、応答が無い・/package が無ければ unknown、説明が出れば pass', () => {
+  assert.strictEqual(ruleImageSend({ visible: false, response: null, botText: null }).status, 'unknown');
+  assert.strictEqual(ruleImageSend({ visible: true, response: null, botText: null }).status, 'unknown');
+  assert.strictEqual(ruleImageSend({ visible: true, response: { status: 405 }, botText: null }).status, 'unknown');
+  assert.strictEqual(ruleImageSend({ visible: true, response: { status: 200 }, botText: '画像の説明: 猫' }).status, 'pass');
+  assert.strictEqual(ruleImageSend({ visible: true, response: { status: 200 }, botText: '返答' }).status, 'fail');
+  assert.strictEqual(ruleImageSend({ visible: true, response: { status: 500 }, botText: null }).status, 'fail');
+});
+
 test('summarize: 全規則が pass の時だけ真。fail・unknown・空は真にしない', () => {
   const p = { name: 'a', status: 'pass', reason: '' };
   assert.strictEqual(summarize([p, { ...p, name: 'b' }]).pass, true);
@@ -123,7 +167,13 @@ test('evaluate: サーバーが無い時は往復が未確認になり、終了�
     assert.strictEqual(status, 1);
     assert.strictEqual(findRule(json, 'controls_exist').status, 'pass');
     assert.strictEqual(findRule(json, 'round_trip').status, 'unknown');
-    for (const name of ['controls_exist', 'round_trip', 'contrast_aa', 'no_horizontal_scroll']) {
+    // 送った発言は履歴に保存されて再読込で出るため pass。返答が無いので再生成は未確認、停止は応答の失敗で判定できず未確認
+    assert.strictEqual(findRule(json, 'history').status, 'pass');
+    assert.strictEqual(findRule(json, 'regenerate').status, 'unknown');
+    assert.strictEqual(findRule(json, 'stop').status, 'unknown');
+    assert.strictEqual(findRule(json, 'image_send').status, 'unknown');
+    for (const name of ['controls_exist', 'round_trip', 'history', 'stop', 'regenerate', 'image_send',
+      'contrast_aa', 'no_horizontal_scroll']) {
       const r = findRule(json, name);
       assert.ok(r, name);
       assert.ok(['pass', 'fail', 'unknown'].includes(r.status));
@@ -137,6 +187,11 @@ test('evaluate: /package が応答すれば往復は pass、終了コードは p
   try {
     const { status, json } = await run(port);
     assert.strictEqual(findRule(json, 'round_trip').status, 'pass');
+    // 返答があるので、再生成は送り直して返答が出る（pass）。画像の機能は無いので未確認。停止は速い応答で揺れるため状態だけ確かめる
+    assert.strictEqual(findRule(json, 'history').status, 'pass');
+    assert.strictEqual(findRule(json, 'regenerate').status, 'pass');
+    assert.strictEqual(findRule(json, 'image_send').status, 'unknown');
+    assert.ok(['pass', 'fail', 'unknown'].includes(findRule(json, 'stop').status));
     assert.strictEqual(json.pass, json.rules.every((r) => r.status === 'pass'));
     assert.strictEqual(status, json.pass ? 0 : 1);
   } finally { server.close(); }

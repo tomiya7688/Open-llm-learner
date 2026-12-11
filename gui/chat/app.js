@@ -227,7 +227,7 @@
     setBusy(true);
     status.textContent = "送信中…（「停止」で止められます）";
     controller = new AbortController();
-    if (body.kind === "text" && !modelSwitch.hidden && modelSelect.value) { body.model = modelSelect.value; }
+    if (!modelSwitch.hidden && modelSelect.value) { body.model = modelSelect.value; } // models が 2 件以上の時、選んだ model を付ける（U452）
     return post(body, controller.signal).then(function (doc) {
       onDoc(doc);
       refreshResources();

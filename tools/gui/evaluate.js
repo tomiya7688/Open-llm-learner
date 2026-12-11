@@ -1,6 +1,8 @@
 #!/usr/bin/env node
-// GUI の評価機（U392）。gui/chat の画面を Playwright で開き、規則ごとの合否を JSON で出す。
-// 規則: (a) 入力欄と送信ボタン、(b) 送信の往復、(c) 色のコントラスト（WCAG AA）、(d) 幅 390px の横スクロール。
+// GUI の評価機（U392・U453）。gui/chat の画面を Playwright で開き、規則ごとの合否を JSON で出す。
+// 規則: (a) 入力欄と送信ボタン、(b) 送信の往復、(c) 色のコントラスト（WCAG AA）、(d) 幅 390px の横スクロール、
+//       (e) 履歴の保存と再表示、(f) 停止、(g) 再生成、(h) 画像の送信。
+// 判定できない規則は unknown にする（例: サーバーが無い、画像の機能が出ていない、停止を押す前に応答が終わった）。
 // pass になるのは全規則が pass の時だけ。fail も unknown（未確認）も合格にしない。
 // 使い方: node evaluate.js [URL またはポート番号]（既定は http://127.0.0.1:8080/）
 // 終了コード: pass が真なら 0、偽なら 1。実行そのものが失敗した時は 2。
@@ -17,9 +19,20 @@ const MISSING_API_STATUS = [404, 405, 501];
 const INPUT_SELECTOR = '#form input[type="text"]'; // 発言の入力欄（トークン欄など他の form は含めない）
 const SEND_SELECTOR = '#form button[type="submit"], #form input[type="submit"]';
 const BOT_SELECTOR = '.msg.bot';
+const USER_SELECTOR = '.msg.user';
+const MSG_SELECTOR = '.msg';
+const STOP_SELECTOR = '#stop';
+const STOP_VISIBLE_SELECTOR = '#stop:not([hidden])';
+const REGEN_SELECTOR = '#regen';
+const IMAGE_PICK_SELECTOR = '#image-pick';
+const FILE_SELECTOR = '#image-file';
 const ROUND_TRIP_TIMEOUT_MS = 5000;
 const BOT_WAIT_MS = 3000;
+const STOP_WAIT_MS = 1000; // 送信中の「停止」が出るのを待つ時間。出る前に応答が終われば未確認にする
 const TEST_MESSAGE = '評価テスト';
+const STOP_MESSAGE = '停止評価テスト';
+// 画像の送信の試験に使う 1×1 の PNG（画面は 32×32 に縮小して送る）
+const PROBE_PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 const AXE_PATH = require.resolve('axe-core/axe.min.js');
 
 /**
@@ -91,6 +104,75 @@ function ruleNoHorizontalScroll(m) {
 }
 
 /**
+ * {"責務":"文字列に、空でない文字があるかを判定する","処理":["文字列でなければ偽","空白を除いて一文字でもあれば真"],
+ *  "引数":{"s":"判定する値（文字列・null・未定義を含む）"},"戻り値":"真偽"}
+ */
+function hasText(s) {
+  return typeof s === 'string' && s.trim() !== '';
+}
+
+/**
+ * {"責務":"規則 (e) 送った発言が再読込の後も表示されるか（履歴の保存と再表示）を判定","処理":["試せなければ未確認","localStorage が使えなければ未確認","再読込の後に発言が出れば pass、出なければ fail"],
+ *  "引数":{"obs":"{tried:真偽, storageOk:真偽, reappeared:真偽}（送信と再読込の観測値）"},"戻り値":"規則の結果"}
+ */
+function ruleHistory(obs) {
+  const name = 'history';
+  if (!obs.tried) return rule(name, 'unknown', '入力欄か送信ボタンが無いため、履歴を試せず未確認です');
+  if (obs.storageOk === false) return rule(name, 'unknown', 'localStorage が使えないため、履歴の保存は未確認です');
+  if (obs.reappeared) return rule(name, 'pass', '送った発言が再読込の後も表示されました');
+  return rule(name, 'fail', '送った発言が再読込の後に表示されません');
+}
+
+/**
+ * {"責務":"規則 (f) 送信中の「停止」で送信を止め、停止した旨が出るかを判定","処理":["試せなければ未確認","停止ボタンが無ければ fail","送信中の表示が出ない・押せなかった時は未確認","停止した旨が出れば pass","応答が先に終わった・失敗した時は未確認（停止の良し悪しを判定できない）","送信が終わらなければ fail"],
+ *  "引数":{"obs":"{tried:真偽, buttonExists:真偽, busyObserved:真偽, stoppedText:真偽, undecided:真偽}（停止の観測値）"},"戻り値":"規則の結果",
+ *  "補足":"応答が速いと送信中の表示が出ないため、その時は未確認にする。サーバーが無く応答が失敗した時も、停止の良し悪しは判定できないため未確認にする"}
+ */
+function ruleStop(obs) {
+  const name = 'stop';
+  if (!obs.tried) return rule(name, 'unknown', '入力欄か送信ボタンが無いため、停止を試せず未確認です');
+  if (!obs.buttonExists) return rule(name, 'fail', '「停止」ボタンが画面にありません');
+  if (!obs.busyObserved) return rule(name, 'unknown', '送信中の表示が出る前に応答が終わったため、停止を試せず未確認です');
+  if (obs.stoppedText) return rule(name, 'pass', '「停止」で送信を止め、停止した旨を表示しました');
+  if (obs.undecided) return rule(name, 'unknown', '停止の前に応答が終わった（または失敗した）ため、停止を判定できず未確認です');
+  return rule(name, 'fail', '「停止」を押しても送信が止まらず、停止した旨も表示されません');
+}
+
+/**
+ * {"責務":"規則 (g) 返答の後の「再生成」で同じ発言を送り直し、返答が出るかを判定","処理":["返答が無ければ未確認（送り直す対象が無い）","再生成ボタンが無ければ fail","サーバーが無い（404・405・501）時は未確認","2xx の応答と新しい返答があれば pass、なければ fail"],
+ *  "引数":{"obs":"{buttonExists:真偽, hadReply:真偽, response:null|{status:数値}, botAfter:文字列|null}（再生成の観測値）"},"戻り値":"規則の結果"}
+ */
+function ruleRegenerate(obs) {
+  const name = 'regenerate';
+  if (!obs.hadReply) return rule(name, 'unknown', '返答が無いため、再生成を試せず未確認です');
+  if (!obs.buttonExists) return rule(name, 'fail', '「再生成」ボタンが画面にありません');
+  if (obs.response && MISSING_API_STATUS.includes(obs.response.status)) {
+    return rule(name, 'unknown', `サーバーに ${API_PATH} が無いため未確認です（HTTP ${obs.response.status}）`);
+  }
+  const ok = obs.response && obs.response.status >= 200 && obs.response.status < 300;
+  if (ok && hasText(obs.botAfter)) return rule(name, 'pass', '再生成で返答が出ました');
+  return rule(name, 'fail', `再生成で返答が出ません（${obs.response ? 'HTTP ' + obs.response.status : '要求が送られませんでした'}）`);
+}
+
+/**
+ * {"責務":"規則 (h) 画像の送信で、画像の説明が返答欄に出るかを判定","処理":["画像の機能が画面に出ていなければ未確認","応答が無い・/package が無い時は未確認","返答欄に「画像の説明」が出れば pass、出なければ fail"],
+ *  "引数":{"obs":"{visible:真偽, response:null|{status:数値}, botText:文字列|null}（画像の送信の観測値）"},"戻り値":"規則の結果",
+ *  "補足":"画像の機能が無い配信は不合格ではなく未確認にする（画面は機能を隠すため）"}
+ */
+function ruleImageSend(obs) {
+  const name = 'image_send';
+  if (!obs.visible) return rule(name, 'unknown', '画像の機能が画面に出ていないため、画像の送信は未確認です');
+  if (!obs.response) return rule(name, 'unknown', '応答なし: 画像の送信の応答が無いため未確認です（サーバーが無い可能性）');
+  if (MISSING_API_STATUS.includes(obs.response.status)) {
+    return rule(name, 'unknown', `サーバーに ${API_PATH} が無いため未確認です（HTTP ${obs.response.status}）`);
+  }
+  if (hasText(obs.botText) && obs.botText.includes('画像の説明')) {
+    return rule(name, 'pass', '画像を送ると、画像の説明が返答欄に出ました');
+  }
+  return rule(name, 'fail', `画像の説明が返答欄に出ません（HTTP ${obs.response.status}）`);
+}
+
+/**
  * {"責務":"全規則の結果から合否をまとめる","処理":["規則が一つも無ければ不合格","全規則が pass の時だけ合格"],
  *  "引数":{"rules":"規則の結果の配列"},"戻り値":"{pass:真偽, rules:配列}",
  *  "補足":"fail も unknown も合格にしない"}
@@ -133,7 +215,133 @@ async function observeRoundTrip(page) {
 }
 
 /**
- * {"責務":"画面を開いて四つの規則を評価し、合否を返す","処理":["画面を開く","入力欄と送信ボタンを見る","送信の往復を試す","axe で色を検査する","横スクロールを測る","規則をまとめる"],
+ * {"責務":"POST /package の応答かどうかを判定する（待ち受けの条件に使う）","処理":["メソッドが POST で、パスが /package なら真"],
+ *  "引数":{"r":"Playwright の Response"},"戻り値":"真偽"}
+ */
+function isPackagePost(r) {
+  return r.request().method() === 'POST' && new URL(r.url()).pathname === API_PATH;
+}
+
+/**
+ * {"責務":"送信中（送れない状態）が終わるまで短く待つ","処理":["送信ボタンが有効になるまで待つ（待ち切れたら何もしない）"],
+ *  "引数":{"page":"Playwright の Page"},"戻り値":"なし","副作用":"待つだけで画面は変えない"}
+ */
+async function waitIdle(page) {
+  await page.waitForFunction(() => !document.getElementById('send').disabled, null, { timeout: BOT_WAIT_MS })
+    .catch(() => null);
+}
+
+/**
+ * {"責務":"画面の最後の要素が返答（bot）になるまで待ち、その返答の文字を読む","処理":["最後の要素が bot になるか、待ち時間が切れるまで待つ","最後の返答の文字を返す（無ければ null）"],
+ *  "引数":{"page":"Playwright の Page"},"戻り値":"返答の文字（無ければ null）","副作用":"なし"}
+ */
+async function readLastBot(page) {
+  await page.waitForFunction(() => {
+    const els = document.querySelectorAll('.msg');
+    return els.length > 0 && els[els.length - 1].classList.contains('bot');
+  }, null, { timeout: BOT_WAIT_MS }).catch(() => null);
+  return page.$$eval(BOT_SELECTOR, (els) => (els.length ? els[els.length - 1].textContent : null));
+}
+
+/**
+ * {"責務":"送った発言が再読込の後も出るかを、同じ文脈の別のページで確かめる（履歴の保存と再表示）","処理":["localStorage が使えるかを調べる","同じ文脈で新しいページを開き、利用者の発言を読む","発言の中に評価の文があれば再表示と判定する"],
+ *  "引数":{"context":"Playwright の BrowserContext（localStorage を共有する）","page":"送信に使った Page","url":"評価する URL"},
+ *  "戻り値":"{tried,storageOk,reappeared}","副作用":"新しいページを一つ開いて閉じる"}
+ */
+async function observeHistory(context, page, url) {
+  const storageOk = await page.evaluate(() => {
+    try {
+      window.localStorage.setItem('__oll_probe', '1');
+      window.localStorage.removeItem('__oll_probe');
+      return true;
+    } catch (e) {
+      return false;
+    }
+  });
+  const again = await context.newPage();
+  try {
+    await again.goto(url, { waitUntil: 'load' });
+    const texts = await again.$$eval(USER_SELECTOR, (els) => els.map((e) => e.textContent));
+    return { tried: true, storageOk, reappeared: texts.some((t) => t.includes(TEST_MESSAGE)) };
+  } finally {
+    await again.close();
+  }
+}
+
+/**
+ * {"責務":"返答の後の「再生成」を一度押し、同じ発言が送り直されて返答が出るかを観測する","処理":["再生成ボタンの有無と、最後が返答かを見る","返答があれば、送信の待ち受けを作ってから再生成を押す","応答と、その後の返答の文字を読む"],
+ *  "引数":{"page":"Playwright の Page"},"戻り値":"{buttonExists,hadReply,response,botAfter}","副作用":"画面に返答が一つ増える（再生成）"}
+ */
+async function observeRegenerate(page) {
+  const buttonExists = (await page.$(REGEN_SELECTOR)) !== null;
+  const hadReply = await page.$$eval(MSG_SELECTOR, (els) =>
+    els.length > 0 && els[els.length - 1].classList.contains('bot'));
+  if (!buttonExists || !hadReply) return { buttonExists, hadReply, response: null, botAfter: null };
+  await waitIdle(page);
+  const responded = page.waitForResponse(isPackagePost, { timeout: ROUND_TRIP_TIMEOUT_MS }).catch(() => null);
+  await page.click(REGEN_SELECTOR, { timeout: STOP_WAIT_MS }).catch(() => null);
+  const res = await responded;
+  const botAfter = res ? await readLastBot(page) : null;
+  return { buttonExists, hadReply, response: res ? { status: res.status() } : null, botAfter };
+}
+
+/**
+ * {"責務":"送信中に「停止」を押し、停止した旨が出るかを観測する","処理":["停止ボタンの有無を見る","発言を送り、送信中の「停止」が出るのを短く待つ","出たら押し、停止した旨の表示を待つ"],
+ *  "引数":{"page":"Playwright の Page"},"戻り値":"{tried,buttonExists,busyObserved,stoppedText}",
+ *  "副作用":"画面に発言が一つ増える（応答は止まる）",
+ *  "補足":"応答が速いと送信中の表示が出ないため、busyObserved が偽になり未確認になる"}
+ */
+async function observeStop(page) {
+  const buttonExists = (await page.$(STOP_SELECTOR)) !== null;
+  await waitIdle(page);
+  await page.fill(INPUT_SELECTOR, STOP_MESSAGE);
+  await page.click(SEND_SELECTOR);
+  let busyObserved = await page.waitForSelector(STOP_VISIBLE_SELECTOR, { timeout: STOP_WAIT_MS })
+    .then(() => true, () => false);
+  let stoppedText = false;
+  let undecided = false;
+  if (busyObserved) {
+    // 押せなかった時（押す前に応答が終わり、停止が隠れた時）は、停止の良し悪しを判定しない
+    busyObserved = await page.click(STOP_SELECTOR, { timeout: STOP_WAIT_MS }).then(() => true, () => false);
+  }
+  if (busyObserved) {
+    // 送信が終わる（送信ボタンが有効になる）まで待つ。終わらなければ停止が効いていない
+    const ended = await page.waitForFunction(
+      () => !document.getElementById('send').disabled,
+      null,
+      { timeout: BOT_WAIT_MS },
+    ).then(() => true, () => false);
+    if (ended) {
+      const text = await page.$eval('#status', (el) => el.textContent);
+      stoppedText = /停止しました/.test(text);
+      // 停止の表示が無いまま終わった時は、応答が先に終わった（または失敗した）ため判定できない
+      undecided = !stoppedText;
+    }
+  }
+  return { tried: true, buttonExists, busyObserved, stoppedText, undecided };
+}
+
+/**
+ * {"責務":"画像を送る操作の有無を見て、使える時は画像を一枚送り、返答を観測する","処理":["画像を送るボタンが見えるかを見る（見えなければ送らない）","PNG を入力欄に入れ、応答を待つ","返答の文字を読む"],
+ *  "引数":{"page":"Playwright の Page"},"戻り値":"{visible,response,botText}","副作用":"画面に画像の発言が一つ増える"}
+ */
+async function observeImage(page) {
+  const visible = await page.$eval(IMAGE_PICK_SELECTOR, (el) => !el.hidden).catch(() => false);
+  if (!visible) return { visible: false, response: null, botText: null };
+  await waitIdle(page);
+  const responded = page.waitForResponse(isPackagePost, { timeout: ROUND_TRIP_TIMEOUT_MS }).catch(() => null);
+  await page.setInputFiles(FILE_SELECTOR, {
+    name: 'probe.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(PROBE_PNG_BASE64, 'base64'),
+  });
+  const res = await responded;
+  const botText = res ? await readLastBot(page) : null;
+  return { visible: true, response: res ? { status: res.status() } : null, botText };
+}
+
+/**
+ * {"責務":"画面を開いて八つの規則を評価し、合否を返す","処理":["画面を開く","入力欄と送信ボタンを見る","送信の往復を試す","履歴の再表示・再生成・停止・画像の送信を観測する","axe で色を検査する","横スクロールを測る","規則をまとめる"],
  *  "引数":{"url":"評価する URL"},"戻り値":"{pass,rules}",
  *  "副作用":"ブラウザを起動して画面に発言を一つ足す（保存はしない）",
  *  "エラー":"ブラウザの起動や画面の読込に失敗した時は例外のまま投げる"}
@@ -158,10 +366,28 @@ async function evaluate(url) {
     );
     const rules = [ruleControlsExist(dom)];
 
-    const obs = dom.inputFound && dom.sendFound
+    const tried = dom.inputFound && dom.sendFound;
+    const obs = tried
       ? await observeRoundTrip(page)
       : { tried: false, response: null, botText: null };
     rules.push(ruleRoundTrip(obs));
+
+    // 履歴・再生成・停止・画像は、送信の後の画面で観測する（送信の結果に続けて試すため）
+    const history = tried
+      ? await observeHistory(context, page, url)
+      : { tried: false, storageOk: null, reappeared: false };
+    rules.push(ruleHistory(history));
+
+    const regen = tried ? await observeRegenerate(page) : { buttonExists: false, hadReply: false, response: null, botAfter: null };
+    rules.push(ruleRegenerate(regen));
+
+    const stop = tried
+      ? await observeStop(page)
+      : { tried: false, buttonExists: false, busyObserved: false, stoppedText: false, undecided: false };
+    rules.push(ruleStop(stop));
+
+    const image = tried ? await observeImage(page) : { visible: false, response: null, botText: null };
+    rules.push(ruleImageSend(image));
 
     // 色と幅は送信後の画面で測る（発言が増えた後の状態も対象にするため）
     await page.evaluate(axeSource);
@@ -213,5 +439,9 @@ module.exports = {
   ruleRoundTrip,
   ruleContrast,
   ruleNoHorizontalScroll,
+  ruleHistory,
+  ruleStop,
+  ruleRegenerate,
+  ruleImageSend,
   summarize,
 };

@@ -44,7 +44,7 @@
 
 - 本リポジトリの op（`package_build`・`package_run`）は、学習 MOD の入口から呼べます。
 - 個々の成果物は、既存のループバック HTTP 配信（`serve_caption`・`serve_image`・`serve_main`）で既に使えます。
-- パッケージの HTTP 配信（`serve_package.py`）: `start_package` が、ループバック（127.0.0.1）の `POST /package` を立てます。要求の JSON は `kind`・`text`・`pixels`・`max_new_tokens`・`temperature`・`seed` だけを受け、それ以外（保存先の指定など）は 400 で拒否します。画像生成は一時ファイルに書かせて読み、応答の `pgm` に PGM の文字列として入れます。保存先はクライアントに決めさせません。同時の要求は 429 で返します。
+- パッケージの HTTP 配信（`serve_package.py`）: `start_package` が、ループバック（127.0.0.1）の `POST /package` を立てます。要求の JSON は `kind`・`text`・`pixels`・`max_new_tokens`・`temperature`・`seed`・`model` だけを受け、それ以外（保存先の指定など）は 400 で拒否します。`model` は複数の成果物を配信する時の選択で（§13）、既定は一覧の先頭です。画像生成は一時ファイルに書かせて読み、応答の `pgm` に PGM の文字列として入れます。保存先はクライアントに決めさせません。同時の要求は 429 で返します。
 - チャットアプリの画面は、本リポジトリの外にあります。本リポジトリは、アプリが呼ぶ規約（`package.json` と種類）を提供します。
 
 ## 6. 限界
@@ -57,7 +57,7 @@
 
 ## 7. 試験
 
-- `test_serve_package.py`（6 件）: 実サーバーで、会話・画像説明・画像生成（PGM、保存先を返さない）、許されない項目、種類と JSON の誤り、パスの誤りを確かめます。
+- `test_serve_package.py`（18 件）: 実サーバーで、会話・画像説明・画像生成（PGM、保存先を返さない）、許されない項目、種類と JSON の誤り、パスの誤りを確かめます。§13 の複数の成果物（一覧・model による選択・未知の名前の 400）も含みます。
 - `test_package.py`（10 件。`package_describe` の二つを含む）: 役割の相対パス、役割の種類の拒否、画像生成の役割に会話が無い時の拒否、会話の返答、画像の保存（P2 の形式）、画像説明、誤った入力の拒否、画像説明の役割が無い時の拒否。
 - Go: `package_entry_test.go`（`TestPackageRejectsBadInputsOverGo`）。
 
@@ -101,3 +101,24 @@
 対応する会話モデルは、N-gram（`ngram.generate_iter`）と学習 MOD の言語モデル（`trainer.generate_text_iter`）です。画像の種類は段階応答の対象外です。
 
 併せて、学習 MOD の言語モデルの成果物（形式 `open-llm-learner.language-model`）を、会話の役割として受け付けるようにしました。これまで神経の会話モデルはパッケージに入れられませんでした。
+
+## 13. 複数の成果物の配信（U452）
+
+`serve_package.start_package` は、成果物のフォルダを一つの文字列でも、フォルダの一覧でも受けます。一覧の時は、フォルダ名（末尾の名前）で成果物を選びます。
+
+- **一覧の作り方**: 名前はフォルダ名です。同じ名前が二つあれば拒否します（`model` で選べないため）。空の一覧も拒否します。
+- **選び方**: 要求の `model` で選びます。`model` が無い時は一覧の先頭です（成果物が一つの時と同じ動きです）。`model` が文字列でない時と、一覧にない名前の時は 400 で拒否します。`capabilities` の要求も、未知の `model` は 400 です。
+- **一覧の返し方**: `capabilities` の `models` は、読み込んだ成果物の名前を一覧の順に並べます（`[{"id": "名前"}, ...]`）。
+- **機能の返し方**: 画像の機能（`image_generate`・`image_describe`・`image_channels`・`image_size`）は、一覧の先頭の成果物から読みます。`model` で別の成果物を選んだ時に、その成果物に画像の役割が無ければ、その要求は既存の誤りとして 400 で返ります。
+- **読込み**: 起動時に、一覧の成果物を一つずつ読みます（誤りは起動の時に分かります）。
+- **未対応**: 成果物ごとの機能を一度に返すこと、一覧の成果物を後から追加すること（配信を止めずに入れ替えること）は未対応です。
+
+| 仕様 | 試験 |
+|---|---|
+| 一覧の成果物の名前が `models` に出る | `test_serve_package.py` の `test_capabilities_lists_all_models` |
+| `model` で成果物を選ぶ | `test_model_selects_the_package` |
+| `model` が無い時は先頭の成果物で返る | `test_no_model_uses_first_package` |
+| 未知の名前と文字列でない `model` は 400 | `test_unknown_or_non_string_model_is_400` |
+| 単一の成果物でも名前で選べ、未知の名前は 400 | `test_single_package_accepts_its_name_and_refuses_unknown` |
+| 同じ名前と空の一覧は拒否 | `test_duplicate_or_empty_list_is_refused` |
+
