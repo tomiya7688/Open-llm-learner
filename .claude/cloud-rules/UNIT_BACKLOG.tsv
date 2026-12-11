@@ -1,3 +1,6 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U341	13	40	フォルダ取込みの試験拡充: .md とコードのフォルダ取込みを試験し、フォルダ指定の事前検査の分岐を追加する	docs/design/first-language-model-training.md
 U349	21	250	Dataset MOD の作成（mod.json・試験）	docs/design/dataset-contracts.md
+U362	40	90	check_ops の試験: tools/cloud/check_ops.py の 4 関数（trainer の op 抽出・Go の op 抽出・試験の有無・main）を、一時ディレクトリの偽の入力で試験する	tools/cloud/check_ops.py
+U363	41	80	check_subagent の試験と設計書: Implemented-By 検査（OK・記録なし・許可外の model）を一時 git リポジトリで試験し、cloud-unit-workflow.md に規則を書く	docs/design/cloud-unit-workflow.md
+U364	42	200	データの読み込みの並列化: read_dataset_bytes の逐次読みを、結果の順序を保ったまま並列化し、順序と内容が逐次と同じことを試験する	docs/design/first-language-model-training.md
