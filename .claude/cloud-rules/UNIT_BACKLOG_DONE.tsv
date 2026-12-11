@@ -186,3 +186,9 @@ U323	170	300	データ読み込みの先読み（U271 の残り）: 学習の次
 U324	171	300	評価のまとめ実行（benchsuite）: 困惑度と再現率・一致率を、閾値との比較で一つの合否にまとめる。	docs/design/first-language-model-training.md
 U321	168	600	HF トークナイザの照合試験: 同じ tokenizer.json と文字列について、llama-tokenize の結果と hf_tokenizer.encode の ID を比べる試験（llama.cpp が無い環境では省略せず、対応表の固定値で確かめる）。	docs/design/first-language-model-training.md
 U342	14	60	規模プリセット（小・大）と用途プリセットの追加、試験（presets.py）	docs/design/first-language-model-training.md
+U330	10	250	評価の履歴の op 化: benchhistory の追記と読み戻しを op（benchmark_history_append / benchmark_history_read）として公開し、Go の入口と拒否試験を追加する	docs/design/first-language-model-training.md
+U343	15	60	学習率規則の追加（linear・step など）と試験（trainer.py の lr_schedule）	docs/design/first-language-model-training.md
+U344	16	150	枝刈り後の微調整による回復、構造化の枝刈り（prune.py）と試験	docs/design/first-language-model-training.md
+U345	17	100	外部の道具の登録口（宣言式の登録、agent.py と agent_config.py）と試験	docs/design/agent-runner.md
+U347	19	60	openai_compat_eval を評価表（evaltable.py）へ接続し試験	docs/design/openai-compatible-runtime.md
+U348	20	200	GGUF の量子化型（F16・Q8_0）の書き出しと試験（trainer.py の write_gguf）	docs/design/gguf-quantization-distribution.md
