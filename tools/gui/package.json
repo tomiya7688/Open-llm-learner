@@ -1,0 +1,7 @@
+{
+  "name": "oll-gui-self-review",
+  "private": true,
+  "version": "0.0.0",
+  "description": "GUI 自己レビュー用（Playwright は環境の既存のものを使う）",
+  "dependencies": { "axe-core": "^4.10.0" }
+}

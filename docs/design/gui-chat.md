@@ -29,6 +29,14 @@
 - 送信すると `POST /package` に `{"kind":"text","text":"入力"}` を送り、応答の `text` を会話に表示します。発言は `textContent` で入れ、HTML として解釈しません。
 - 認証が要る配信では、画面からの POST は 401 になります（トークンの入力欄は未実装）。
 
+### 自己レビュー（U391）
+
+- `tools/gui/self_review.js` が、画面の URL（ポート番号だけ渡すと `http://127.0.0.1:<port>/`）を Playwright の Chromium で開き、幅 390px と 1280px で検査します。
+- スクリーンショットは `deviceScaleFactor` を 1 にして `tools/gui/out/` に保存します（自己確認用で、Git には入れません）。
+- axe-core（`tools/gui/package.json` で導入）で a11y を検査し、`console` のエラーと `pageerror` も集めます。
+- 標準出力に `viewports`・`axe_violations`（id・impact・nodes）・`console_errors`・`screenshots` の JSON を出し、違反かエラーがあれば終了コード 1、無ければ 0 です。
+- 試験は `node --test tools/gui/test_self_review.js` で動かします。
+
 ### 仕様と試験の対応
 
 | 仕様 | 試験 |
@@ -38,10 +46,12 @@
 | パスの脱出は 404 | `test_path_escape_is_404` |
 | 存在しないファイルは 404 | `test_missing_file_is_404` |
 | POST は従来の認証のまま | `test_post_still_needs_token` |
+| 自己レビューの終了コードと JSON の形 | `test_self_review.js` の「終了コードと JSON の形」 |
+| ラベルの無い input を axe が検出する | `test_self_review.js` の「ラベルの無い input を axe が検出する」 |
 
 ## 残っていること
 
-- 自己レビュー（U391）、評価機（U392）、デザインの改善（U393）は、作業表に登録済みで未実装。
+- 評価機（U392）、デザインの改善（U393）は、作業表に登録済みで未実装。自己レビューは、サーバー経由の配信（`/static/` の取得）での検査を CI に組み込むところが未実装。
 - 認証付きの配信で使うトークンの入力欄は未実装。
 
 ## 要件（追加）
