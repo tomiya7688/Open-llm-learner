@@ -116,9 +116,17 @@
     return typeof bytes === "number" ? (bytes / 1073741824).toFixed(1) + " GiB" : "不明";
   }
 
+  // アイドル監視の状態（U515）を表示用の文字にする。キーが無い従来の応答・null は何も足さない
+  function idleText(m) {
+    if (!m || typeof m !== "object") { return ""; }
+    if (!m.running) { return " / アイドル監視: 停止中"; }
+    var last = m.last && typeof m.last === "object" ? (m.last.run ? "走行可（" : "停止（") + String(m.last.reason) + "）" : "判定待ち";
+    return " / アイドル監視: 動作中 " + last;
+  }
+
   // 資源の表示を更新する。少ない時は小さいモデルの候補をボタンで出す（自動では切り替えない）
   function showResources(doc) {
-    resText.textContent = "空き RAM: " + fmt(doc.ram_free_bytes) + " / 空き VRAM: " + fmt(doc.vram_free_bytes);
+    resText.textContent = "空き RAM: " + fmt(doc.ram_free_bytes) + " / 空き VRAM: " + fmt(doc.vram_free_bytes) + idleText(doc.idle_monitor);
     var low = (typeof doc.ram_free_bytes === "number" && doc.ram_free_bytes < LOW_BYTES) ||
       (typeof doc.vram_free_bytes === "number" && doc.vram_free_bytes < LOW_BYTES);
     var alts = Array.isArray(doc.alternatives) ? doc.alternatives : [];

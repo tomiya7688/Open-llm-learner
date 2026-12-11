@@ -255,3 +255,31 @@ test('U488: resource_modes がある時は既定の値を出し、不正な値�
   assert.strictEqual(text.length, 1);
   assert.deepStrictEqual(Object.keys(text[0]).sort(), ['kind', 'text']);
 });
+
+test('U515: GET /resources の idle_monitor を表示し、キーが無い従来の応答では何も足さない', async () => {
+  const { server, port } = await startChat((req, res) => sendJson(res, 200, {}));
+  try {
+    const cases = [
+      [{ ram_free_bytes: 8589934592, vram_free_bytes: null, alternatives: [], idle_monitor: { running: false } }, 'アイドル監視: 停止中'],
+      [{ ram_free_bytes: 8589934592, vram_free_bytes: null, alternatives: [], idle_monitor: { running: true, last: { run: false, reason: 'user_active' } } }, 'アイドル監視: 動作中 停止（user_active）'],
+    ];
+    for (const [doc, expected] of cases) {
+      const browser = await chromium.launch();
+      try {
+        const page = await browser.newPage();
+        await page.route('**/resources', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(doc) }));
+        await page.goto(`http://127.0.0.1:${port}/`);
+        await page.waitForFunction((t) => document.getElementById('resource-text').textContent.includes(t), expected, { timeout: 10000 });
+      } finally { await browser.close(); }
+    }
+    // idle_monitor が無い応答（従来）では、監視の文言を出さない
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage();
+      await page.route('**/resources', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ram_free_bytes: 8589934592, vram_free_bytes: null, alternatives: [] }) }));
+      await page.goto(`http://127.0.0.1:${port}/`);
+      await page.waitForFunction(() => document.getElementById('resource-text').textContent.includes('空き RAM'), null, { timeout: 10000 });
+      assert.ok(!(await page.textContent('#resource-text')).includes('アイドル監視'));
+    } finally { await browser.close(); }
+  } finally { server.close(); }
+});

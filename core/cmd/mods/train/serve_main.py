@@ -131,7 +131,7 @@ def with_gui(base, gui_dir=GUI_DIR):
 
 # {"責務":{"resources_doc":"GET /resources の本文（RAM・VRAM の空きと、小さいモデルの候補）を作る"},
 #  "処理":["hardware.detect を呼ぶ（失敗しても落とさない）","RAM が取れない時は null、VRAM は 0（GPU なし）または取れない時を null にする","hardware.alternatives の id に、presets の用途の説明を添えて候補にする"],
-#  "引数":{},"戻り値":{"doc":"ram_free_bytes・vram_free_bytes・cores・alternatives を持つ辞書"},
+#  "引数":{},"戻り値":{"doc":"ram_free_bytes・vram_free_bytes・cores・alternatives と、アイドル監視の状態 idle_monitor（U515。止まっていれば running が偽）を持つ辞書"},
 #  "補足":["VRAM が 0 は GPU が無い扱いのため null で返す"]}
 def resources_doc():
     try:
@@ -149,7 +149,12 @@ def resources_doc():
         alts = [{"id": i, "purpose": purposes.get(i, "")} for i in ids]
     except Exception:
         alts = []
-    return {"ram_free_bytes": ram, "vram_free_bytes": vram, "cores": hw.get("cores"), "alternatives": alts}
+    try:
+        import idle_daemon
+        monitor = idle_daemon.status()
+    except Exception:  # 監視の状態が読めなくても、既存のキーは返す
+        monitor = None
+    return {"ram_free_bytes": ram, "vram_free_bytes": vram, "cores": hw.get("cores"), "alternatives": alts, "idle_monitor": monitor}
 
 
 # {"責務":{"parse_event_line":"標準出力の一行が EVENT 行なら、JSON の辞書として読む（U478）"},

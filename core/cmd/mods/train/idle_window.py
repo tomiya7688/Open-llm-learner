@@ -43,9 +43,35 @@ def in_window(now_minutes, start, end):
     return s <= now_minutes < e if s < e else (now_minutes >= s or now_minutes < e)
 
 
+# {"責務":{"in_schedule":"曜日ごとの時間帯（idle_schedule）の中かを返す（U513）。日をまたぐ枠は、始まった日の枠として翌朝の終了まで有効"},
+#  "引数":{"now_minutes":"0 時からの分","weekday":"曜日（0=月曜 … 6=日曜）","schedule":"[{days:[0〜6], start:HH:MM, end:HH:MM}] の配列"},
+#  "戻り値":{"inside":"どれかの枠の中なら True"},"エラー":{"IdleWindowError":"形式の誤り、曜日の誤り、開始と終了が同じ"}}
+def in_schedule(now_minutes, weekday, schedule):
+    if isinstance(weekday, bool) or not isinstance(weekday, int) or not 0 <= weekday <= 6:
+        raise IdleWindowError("weekday は 0（月曜）から 6（日曜）の整数にしてください")
+    if not isinstance(schedule, list) or not schedule:
+        raise IdleWindowError("idle_schedule は 1 件以上の配列にしてください")
+    inside = False  # 誤りの検出のため、一致しても残りの枠を最後まで確かめる
+    for slot in schedule:
+        if not isinstance(slot, dict):
+            raise IdleWindowError("idle_schedule の各要素は辞書にしてください")
+        days = slot.get("days")
+        if not isinstance(days, list) or not days or any(isinstance(d, bool) or not isinstance(d, int) or not 0 <= d <= 6 for d in days):
+            raise IdleWindowError("days は 0〜6 の整数の配列にしてください")
+        s, e = parse_hhmm(slot.get("start")), parse_hhmm(slot.get("end"))
+        if s == e:
+            raise IdleWindowError("開始と終了が同じ時刻です。時間帯を指定してください")
+        if s < e:
+            hit = weekday in days and s <= now_minutes < e
+        else:  # 日またぎ: 開始の日の夜と、その翌日の朝
+            hit = (weekday in days and now_minutes >= s) or ((weekday - 1) % 7 in days and now_minutes < e)
+        inside = inside or hit
+    return inside
+
+
 # {"責務":{"read_idle_seconds":"最終入力からの経過秒を読む。取れない環境では None"},
 #  "処理":["xprintidle があれば 1 秒で打ち切って呼ぶ","出力が数でなければ None"],"戻り値":{"seconds":"経過秒または None"},
-#  "副作用":{"外部":"xprintidle の実行（読むのは最終時刻だけ）"},"補足":"Windows・macOS・Wayland の取得は未実装（未確定）"}
+#  "副作用":{"外部":"xprintidle の実行（読むのは最終時刻だけ）"},"補足":"Windows・macOS・Wayland は read_idle_seconds_os（U512）が読む"}
 def read_idle_seconds():
     exe = shutil.which("xprintidle")
     if not exe:
@@ -55,6 +81,68 @@ def read_idle_seconds():
         return int(out) / 1000.0
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
+
+
+# {"責務":{"_win_idle_seconds":"Windows で GetLastInputInfo から最終入力の経過秒を読む（入力の内容は読まない）"},
+#  "処理":["ctypes で LASTINPUTINFO を作り user32.GetLastInputInfo を呼ぶ","kernel32.GetTickCount との差（ミリ秒）を秒にする"],
+#  "戻り値":{"seconds":"経過秒。失敗時は例外（呼び出し側の read_safely 相当で None にする）"},"副作用":{"外部":"Windows の API を読むだけ"},
+#  "補足":"実機は無いため、呼出しの試験は関数の差し替えで行う（実機での確認は未確定）"}
+def _win_idle_seconds():
+    import ctypes
+
+    class LASTINPUTINFO(ctypes.Structure):
+        _fields_ = [("cbSize", ctypes.c_uint), ("dwTime", ctypes.c_uint)]
+
+    info = LASTINPUTINFO()
+    info.cbSize = ctypes.sizeof(LASTINPUTINFO)
+    if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(info)):
+        raise OSError("GetLastInputInfo が失敗しました")
+    return ((ctypes.windll.kernel32.GetTickCount() - info.dwTime) & 0xFFFFFFFF) / 1000.0
+
+
+# {"責務":{"_default_run":"コマンドを 1 秒で打ち切って実行し、標準出力を返す（読取り用の既定の実行関数）"},
+#  "引数":{"args":"コマンドと引数の配列"},"戻り値":{"out":"標準出力。コマンドが無い時は OSError"},"副作用":{"外部":"コマンドの実行（読むだけ）"}}
+def _default_run(args):
+    exe = shutil.which(args[0])
+    if not exe:
+        raise OSError(f"{args[0]} がありません")
+    return subprocess.run([exe] + args[1:], capture_output=True, text=True, timeout=1, check=True).stdout
+
+
+# {"責務":{"read_idle_seconds_os":"OS ごとに最終入力の経過秒を読む（U512。idle_reader の差し替え口に渡す）"},
+#  "処理":["system が Windows なら GetLastInputInfo、Darwin なら ioreg の HIDIdleTime（ナノ秒）を読む","Linux は、Wayland のみ（WAYLAND_DISPLAY があり DISPLAY が無い）なら GNOME の IdleMonitor を gdbus で読む。それ以外は xprintidle（read_idle_seconds）","どれも読めない・例外・負の値・数でない値は None（呼び出し側が安全側で止める）"],
+#  "引数":{"system":"platform.system() の値（省略時は実行中の OS）","env":"環境変数の辞書（省略時は os.environ）","run":"コマンドの標準出力を返す関数（省略時は実行する。試験で差し替える）","win_reader":"Windows の読取り関数（省略時は _win_idle_seconds）","linux_reader":"X11 の読取り関数（省略時は read_idle_seconds）"},
+#  "戻り値":{"seconds":"経過秒または None"},"副作用":{"外部":"読取りだけ。入力の内容は読まない"},
+#  "補足":"Wayland は共通の取得口が無く、GNOME 以外は None（未確定）。実際の Windows・macOS では未確認で、呼出しは差し替えで試験する"}
+def read_idle_seconds_os(system=None, env=None, run=None, win_reader=None, linux_reader=None):
+    import platform
+
+    system = platform.system() if system is None else system
+    env = os.environ if env is None else env
+    run = run or _default_run
+    try:
+        if system == "Windows":
+            value = (win_reader or _win_idle_seconds)()
+        elif system == "Darwin":
+            out = run(["ioreg", "-c", "IOHIDSystem"])
+            m = re.search(r'"HIDIdleTime"\s*=\s*(\d+)', out)
+            value = int(m.group(1)) / 1e9 if m else None
+        elif system == "Linux":
+            if env.get("WAYLAND_DISPLAY") and not env.get("DISPLAY"):
+                out = run(["gdbus", "call", "--session", "--dest", "org.gnome.Mutter.IdleMonitor",
+                           "--object-path", "/org/gnome/Mutter/IdleMonitor/Core",
+                           "--method", "org.gnome.Mutter.IdleMonitor.GetIdletime"])
+                m = re.search(r"uint64\s+(\d+)", out)
+                value = int(m.group(1)) / 1000.0 if m else None
+            else:
+                value = (linux_reader or read_idle_seconds)()
+        else:
+            value = None
+    except Exception:  # 読取りの失敗は取れなかったものとして安全側（停止）に倒す
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+        return None
+    return float(value)
 
 
 # {"責務":{"read_screen_locked":"Linux で画面がロック中かを読む（U506。decide の locked の既定の読取り）"},
@@ -130,10 +218,11 @@ def read_cpu_percent(read=None, sleep=None, interval=0.2):
 # {"責務":{"decide":"時刻と検知値から、走らせてよいかと理由を返す（時刻・検知値は引数。試験で固定できる）"},
 #  "処理":["無効なら制約なし","時間帯の外なら停止","画面ロックの読取りがあれば、ロック中は走らせる・取れなければ停止する","最終入力の検知が取れない時は、明示の許可と時間帯がある時だけ走らせる。それ以外は安全側で停止","無音が閾値未満なら停止","CPU の読取りがあれば、取れない時は停止、上限以上なら停止する"],
 #  "引数":{"cfg":"idle_enabled・idle_window_start・idle_window_end・idle_threshold_seconds・idle_allow_without_detection・idle_cpu_threshold_percent","now_minutes":"0 時からの分","idle_seconds":"最終入力からの経過秒（取れない時 None）",
-#         "locked":"画面がロック中か（真偽値）。None は取れなかった。UNUSED は読まない（既定）","cpu_percent":"他のプロセスの CPU 使用率（0〜100）。None は取れなかった。UNUSED は読まない（既定）"},
-#  "戻り値":{"result":"run（bool）と reason（disabled・outside_window・no_detection・window_only・locked・user_active・cpu_busy・idle）"},
+#         "locked":"画面がロック中か（真偽値）。None は取れなかった。UNUSED は読まない（既定）","cpu_percent":"他のプロセスの CPU 使用率（0〜100）。None は取れなかった。UNUSED は読まない（既定）",
+#         "weekday":"曜日（0=月曜）。idle_schedule がある時だけ使う（省略時は現在の曜日）","resuming":"停止中からの再開の判定か。真なら idle_resume_wait_seconds を閾値に足す（U513。既定 0 で従来どおり）"},
+#  "戻り値":{"result":"run（bool）と reason（disabled・outside_window・resume_wait・no_detection・window_only・locked・user_active・cpu_busy・idle）"},
 #  "エラー":{"IdleWindowError":"設定の型や時刻の誤り、読取り値の型の誤り"}}
-def decide(cfg, now_minutes, idle_seconds, locked=UNUSED, cpu_percent=UNUSED):
+def decide(cfg, now_minutes, idle_seconds, locked=UNUSED, cpu_percent=UNUSED, weekday=None, resuming=False):
     enabled = cfg.get("idle_enabled", False)
     if not isinstance(enabled, bool):
         raise IdleWindowError("idle_enabled は真偽値にしてください")
@@ -145,6 +234,17 @@ def decide(cfg, now_minutes, idle_seconds, locked=UNUSED, cpu_percent=UNUSED):
         raise IdleWindowError("idle_window_start と idle_window_end は両方指定してください")
     if has_window and not in_window(now_minutes, start, end):
         return {"run": False, "reason": "outside_window"}
+    # 曜日ごとの時間帯（U513）。既定は無く、あれば上の時間帯と両方を満たす時だけ走らせる
+    schedule = cfg.get("idle_schedule")
+    if schedule is not None:
+        has_window = True
+        if weekday is None:
+            weekday = datetime.datetime.now().weekday()
+        if not in_schedule(now_minutes, weekday, schedule):
+            return {"run": False, "reason": "outside_window"}
+    wait = cfg.get("idle_resume_wait_seconds", 0)
+    if isinstance(wait, bool) or not isinstance(wait, (int, float)) or wait < 0:
+        raise IdleWindowError("idle_resume_wait_seconds は 0 以上の数にしてください")
     if locked is not UNUSED:
         # 画面ロックは「操作していない」の補助。取れない時は安全側で止める
         if locked is None:
@@ -164,6 +264,8 @@ def decide(cfg, now_minutes, idle_seconds, locked=UNUSED, cpu_percent=UNUSED):
         raise IdleWindowError("idle_seconds は 0 以上の数か null にしてください")
     if idle_seconds < threshold:
         return {"run": False, "reason": "user_active"}
+    if resuming and idle_seconds < threshold + wait:  # 頻繁な停止・再開を避けるため、再開は閾値より長く待つ
+        return {"run": False, "reason": "resume_wait"}
     if cpu_percent is UNUSED:
         return {"run": True, "reason": "idle"}
     if cpu_percent is None:
@@ -214,8 +316,8 @@ def read_safely(reader, kind):
 
 
 # {"責務":{"idle_window_check":"設定を判定し、pause_file があれば印を操作して結果を返す（op: idle_window_check の本体）"},
-#  "処理":["now（HH:MM）と idle_seconds が無ければ、現在時刻と読取り関数を使う（既定は read_idle_seconds）","locked・cpu_percent は、読取り関数があればそれで読み、無ければ req の値を使う（無ければ読まない。req の os_readers が真なら Linux の実読取りを使う）","decide の結果で apply_pause を呼ぶ"],
-#  "引数":{"req":"enabled に加え decide の設定、now（任意）、idle_seconds（任意・null 可）、locked（任意）、cpu_percent（任意）、pause_file（任意）",
+#  "処理":["now（HH:MM）と idle_seconds が無ければ、現在時刻と読取り関数を使う（既定は read_idle_seconds）","locked・cpu_percent は、読取り関数があればそれで読み、無ければ req の値を使う（無ければ読まない。req の os_readers が真なら Linux の実読取りを使う。最終入力は OS ごとの読取り）","印が立っていれば再開の判定にする（idle_resume_wait_seconds）","decide の結果で apply_pause を呼ぶ"],
+#  "引数":{"req":"enabled に加え decide の設定、now（任意）、idle_seconds（任意・null 可）、weekday（任意）、resuming（任意）、idle_schedule（任意）、idle_resume_wait_seconds（任意）、locked（任意）、cpu_percent（任意）、pause_file（任意）",
 #         "idle_reader":"最終入力の秒数を返す関数（省略時は read_idle_seconds）","lock_reader":"画面ロックを真偽値で返す関数（省略時は読まない）","cpu_reader":"CPU 使用率（0〜100）を返す関数（省略時は読まない）"},
 #  "戻り値":{"result":"run・reason・pause_action・idle_seconds・now・locked・cpu_percent を持つ辞書"},
 #  "副作用":{"ファイル":"pause_file を指定した時だけ印を作る・消す"},"エラー":{"IdleWindowError":"設定・時刻・検知値の誤り"}}
@@ -229,7 +331,9 @@ def idle_window_check(req, idle_reader=None, lock_reader=None, cpu_reader=None):
     if "idle_seconds" in req:
         idle = req["idle_seconds"]
     else:
-        idle = read_safely(idle_reader or read_idle_seconds, "seconds")
+        use_os = req.get("os_readers", False) is True
+        # os_readers が真で差し替えが無い時は、OS ごとの読取り（U512）を使う。既定は従来の xprintidle
+        idle = read_safely(idle_reader or (read_idle_seconds_os if use_os else read_idle_seconds), "seconds")
     # os_readers が真の時だけ、読取り関数と req の値が無い項目に Linux の実読取りを使う（既定は従来どおり読まない）
     use_os = req.get("os_readers", False) is True
     if lock_reader is None and use_os and "locked" not in req:
@@ -244,8 +348,11 @@ def idle_window_check(req, idle_reader=None, lock_reader=None, cpu_reader=None):
         cpu = read_safely(cpu_reader, "percent")
     else:
         cpu = req["cpu_percent"] if "cpu_percent" in req else UNUSED
-    out = decide(cfg, now_min, idle, locked, cpu)
     pause_file = req.get("pause_file", "")
+    # 印が立っている間は停止中なので、再開の判定にする（req の resuming で明示もできる）
+    resuming = req["resuming"] if isinstance(req.get("resuming"), bool) else bool(pause_file and resources.pause_requested(pause_file))
+    weekday = req.get("weekday")
+    out = decide(cfg, now_min, idle, locked, cpu, weekday, resuming)
     # 無効の時は印に触れない（利用者が手で立てた印を消さないため）
     out["pause_action"] = apply_pause(pause_file, out["run"]) if pause_file and out["reason"] != "disabled" else "none"
     out["idle_seconds"], out["now"] = idle, "%02d:%02d" % divmod(now_min, 60)
