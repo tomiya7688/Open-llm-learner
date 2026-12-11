@@ -89,6 +89,22 @@ class ServePackageTest(unittest.TestCase):
         self.assertTrue(doc["pgm"].startswith("P2"))
         self.assertNotIn("out_path", doc)
 
+    # {"責務":{"test_capabilities_lists_image_roles":"kind が capabilities の要求は、画像の機能と値を返す"},"引数":{},"戻り値":"なし"}
+    def test_capabilities_lists_image_roles(self):
+        status, doc = self._post({"kind": "capabilities"})
+        self.assertEqual(status, 200)
+        self.assertTrue(doc["image_generate"])
+        self.assertTrue(doc["image_describe"])
+        self.assertEqual(doc["image_channels"], 1)
+        self.assertEqual(doc["image_patch"], img2txt.PATCH)
+        self.assertEqual(len(doc["models"]), 1)
+
+    # {"責務":{"test_capabilities_hides_missing_roles":"画像の役割が無いパッケージは、画像の機能を false で返す"},"引数":{},"戻り値":"なし"}
+    def test_capabilities_hides_missing_roles(self):
+        doc = serve_package.capabilities(os.path.join(self.tmp.name, "conv_only"))
+        self.assertFalse(doc["image_generate"])
+        self.assertFalse(doc["image_describe"])
+
     def test_unknown_field_is_refused(self):
         # 許されていない項目（保存先の指定など）は 400 で拒否する
         status, doc = self._post({"kind": "text", "text": "x", "out_path": "/tmp/evil.pgm"})

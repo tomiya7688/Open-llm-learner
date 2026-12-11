@@ -224,3 +224,6 @@ U440	120	300	設計: 利用者の類型を 9 種類（A〜I）より広げる。
 U441	121	600	実装: 学習のチェックポイントの定期保存と保持上限。保存の間隔（ステップ数）、保持する数、合計の容量、最良の値の保持、空きの下限を設定で指定し、上限を超えたら古い順に消す（最良と最新は消さない）。試験で上限ごとの残り方を確かめる	docs/design/first-language-model-training.md
 U392	62	300	GUI の評価機: 画面の規則（要素の存在・コントラスト・崩れ・送信の往復）を JSON で合否判定する評価（tools/gui/evaluate.js）と試験	docs/design/gui-chat.md
 U396	72	350	資源の設定: 応答待ちの CPU の優先度（nice）、応答時だけの占有または使い切る、他の作業が GPU を使う時の VRAM と RAM の一時退避を設定で選べる	docs/design/gui-chat.md
+U393	63	250	GUI のデザインの改善: 色・余白・文字のトークン化と、評価機の規則を満たすまでの修正	docs/design/gui-chat.md
+U394	70	400	チャットの普通の機能: 会話履歴の保存と再表示、モデルの切り替え、応答の停止と再生成、Markdown とコードの表示（設計書 gui-chat.md の要件）	docs/design/gui-chat.md
+U395	71	350	チャットの画像: 画像の送信（入力の画像を img2txt の経路へ）と、画像の生成（会話モデルが指示文を書き、txt2img の経路で作る）	docs/design/gui-chat.md

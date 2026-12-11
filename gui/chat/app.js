@@ -1,20 +1,104 @@
 // チャット画面。送信のたびに POST /package へ {"kind":"text","text":...} を送り、返答を表示する。
+// 通信は同じ origin の /package（と /resources）だけ。会話履歴は localStorage に保存する（件数の上限あり）。
 (function () {
   "use strict";
   var log = document.getElementById("log");
   var form = document.getElementById("form");
   var input = document.getElementById("input");
   var send = document.getElementById("send");
+  var stop = document.getElementById("stop");
+  var regen = document.getElementById("regen");
+  var clear = document.getElementById("clear");
   var status = document.getElementById("status");
   var model = document.getElementById("model");
+  var modelSwitch = document.getElementById("model-switch");
+  var modelSelect = document.getElementById("model-select");
 
-  // 会話に一つの発言を足す（textContent で入れ、HTML として解釈させない）
-  function add(role, text) {
+  var HISTORY_KEY = "oll.chat.history.v1";
+  var MAX_HISTORY = 50; // 保存する発言の上限（古いものから捨てる）
+  var MAX_TEXT = 8000; // 一つの発言の保存する長さの上限（文字）
+  var history = []; // [{role: "user"|"bot", text}]
+  var busy = false;
+  var controller = null; // 進行中の要求の AbortController
+
+  // {"責務":"localStorage から会話履歴を読む","処理":["JSON を読み、形と件数を確かめる","使えない・壊れている時は空にする"],"戻り値":"発言の配列","副作用":"なし"}
+  function loadHistory() {
+    try {
+      var list = JSON.parse(window.localStorage.getItem(HISTORY_KEY) || "[]");
+      if (!Array.isArray(list)) { return []; }
+      return list.filter(function (m) {
+        return m && (m.role === "user" || m.role === "bot") && typeof m.text === "string";
+      }).map(function (m) {
+        return m.kind === "image" || m.kind === "gen" ? m : { role: m.role, text: m.text };
+      }).slice(-MAX_HISTORY);
+    } catch (e) {
+      return [];
+    }
+  }
+
+  // {"責務":"会話履歴を上限内にして localStorage へ保存する","処理":["末尾 MAX_HISTORY 件に切る","長い発言は MAX_TEXT 文字に切る","保存できない時は黙って続ける"],"副作用":"localStorage に書く"}
+  function saveHistory() {
+    history = history.slice(-MAX_HISTORY);
+    try {
+      window.localStorage.setItem(HISTORY_KEY, JSON.stringify(history.map(function (m) {
+        var item = { role: m.role, text: m.text.slice(0, MAX_TEXT) };
+        if (m.kind) { item.kind = m.kind; }
+        return item;
+      })));
+    } catch (e) { /* 容量超過・無効化は無視する */ }
+  }
+
+  // {"責務":"一つの発言を表示する","処理":["利用者の発言は textContent で入れる","返答は Markdown を安全な HTML にして入れる"],"引数":{"role":"user か bot","text":"発言"},"戻り値":"発言の要素"}
+  function renderMsg(role, text) {
     var div = document.createElement("div");
     div.className = "msg " + role;
-    div.textContent = text;
+    if (role === "bot") { div.innerHTML = window.OllMarkdown.render(text); } else { div.textContent = text; }
     log.appendChild(div);
     log.scrollTop = log.scrollHeight;
+    return div;
+  }
+
+  // {"責務":"発言を履歴と画面に足す","引数":{"role":"user か bot","text":"発言","kind":"image（画像の送信）か gen（画像の生成）。通常は省略"},"戻り値":"発言の要素","副作用":"履歴を保存する"}
+  function add(role, text, kind) {
+    history.push(kind ? { role: role, text: text, kind: kind } : { role: role, text: text });
+    saveHistory();
+    return renderMsg(role, text);
+  }
+
+  // {"責務":"履歴から会話の画面を作り直す","副作用":"会話の表示を入れ替える"}
+  function renderAll() {
+    log.textContent = "";
+    history.forEach(function (m) { renderMsg(m.role, m.text); });
+    regen.disabled = !canRegen();
+  }
+
+  // {"責務":"最後の利用者の発言を返す","戻り値":"発言の項目。無ければ null"}
+  function lastUser() {
+    for (var i = history.length - 1; i >= 0; i--) { if (history[i].role === "user") { return history[i]; } }
+    return null;
+  }
+
+  var lastImageBody = null; // 最後に送った画像の説明の要求（再読込の後は無いので、その時は再生成できない）
+
+  // {"責務":"最後の利用者の発言を、もう一度送る要求にする","戻り値":"{body, kind}。送り直せない時は null","補足":"画像の送信は、このページで送った画素が残っている時だけ"}
+  function regenRequest() {
+    var u = lastUser();
+    if (!u) { return null; }
+    if (u.kind === "image") { return lastImageBody ? { body: lastImageBody, kind: "image" } : null; }
+    if (u.kind === "gen") { return { body: { kind: "image_generate", text: u.text }, kind: "gen" }; }
+    return { body: { kind: "text", text: u.text }, kind: null };
+  }
+
+  // {"責務":"再生成できるかを返す","戻り値":"真偽"}
+  function canRegen() { return !busy && regenRequest() !== null; }
+
+  // {"責務":"送信中の表示と操作の可否を切り替える","引数":{"on":"送信中なら true"}}
+  function setBusy(on) {
+    busy = on;
+    send.disabled = on;
+    regen.disabled = !canRegen();
+    clear.disabled = on;
+    stop.hidden = !on;
   }
 
   var resText = document.getElementById("resource-text");
@@ -40,6 +124,7 @@
     alts.forEach(function (alt) {
       var b = document.createElement("button");
       b.type = "button";
+      b.className = "secondary small";
       b.textContent = alt.id;
       b.title = alt.purpose || "";
       b.addEventListener("click", function () {
@@ -59,33 +144,217 @@
   }
   refreshResources();
 
-  form.addEventListener("submit", function (ev) {
-    ev.preventDefault();
-    var text = input.value.trim();
-    if (!text) { return; }
-    add("user", text);
-    input.value = "";
-    send.disabled = true;
-    status.textContent = "送信中…";
-    // モデルの場所は表示用の入力。配信側のパッケージは起動時に決まるため、要求には含めない。
-    fetch("/package", {
+  // {"責務":"POST /package の JSON 応答を取る","処理":["JSON を送る","応答の本文を読み、ok でなければ error を例外にする"],
+  //  "引数":{"body":"送る辞書","signal":"AbortSignal"},"戻り値":"Promise（応答の辞書）","エラー":"通信の失敗・中止・HTTP の失敗は例外"}
+  function post(body, signal) {
+    return fetch("/package", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind: "text", text: text })
+      body: JSON.stringify(body),
+      signal: signal
     }).then(function (res) {
       return res.json().then(function (doc) { return { ok: res.ok, doc: doc }; });
     }).then(function (r) {
       if (!r.ok) { throw new Error(r.doc.error || "エラーです"); }
-      add("bot", r.doc.text !== undefined ? String(r.doc.text) : JSON.stringify(r.doc));
-      var tps = r.doc.tokens_per_second;
-      var speed = typeof tps === "number" ? "速さ: " + tps.toFixed(1) + " トークン/秒" : "速さ: 不明";
-      status.textContent = (model.value ? "モデル: " + model.value + " / " : "") + speed;
+      return r.doc;
+    });
+  }
+
+  var capsPromise = post({ kind: "capabilities" }); // 機能の取得は一度だけ（モデルの切り替えと画像で共有する）
+
+  // {"責務":"モデルの切り替えを、配信が複数のモデルを持つ時だけ表示する","処理":["POST /package の capabilities を取る","models が 2 件以上の時だけ選択欄を出す","失敗した時は何も出さない"],"副作用":"選択欄の表示を変える"}
+  function initModels() {
+    capsPromise.then(function (caps) {
+      var models = Array.isArray(caps.models) ? caps.models : [];
+      if (models.length < 2) { return; }
+      models.forEach(function (m) {
+        var o = document.createElement("option");
+        o.value = m.id;
+        o.textContent = m.id;
+        modelSelect.appendChild(o);
+      });
+      modelSwitch.hidden = false;
+    }).catch(function () { /* 機能が無い配信では表示しない */ });
+  }
+  initModels();
+
+  // {"責務":"一回分の要求を送り、返答を表示する","処理":["fresh なら利用者の発言を履歴に足す","AbortController つきで POST する","onDoc で返答を表示する。中止された時は理由を出す"],
+  //  "引数":{"body":"POST の本文","userText":"履歴に足す利用者の発言（fresh の時だけ）","kind":"履歴の kind（image・gen・null）","fresh":"新しい発言なら true（再生成は false）","onDoc":"応答の辞書を表示する関数"},
+  //  "副作用":"通信・履歴の保存・画面の更新"}
+  function exchange(body, userText, kind, fresh, onDoc) {
+    if (fresh) { add("user", userText, kind); }
+    setBusy(true);
+    status.textContent = "送信中…（「停止」で止められます）";
+    controller = new AbortController();
+    if (body.kind === "text" && !modelSwitch.hidden && modelSelect.value) { body.model = modelSelect.value; }
+    return post(body, controller.signal).then(function (doc) {
+      onDoc(doc);
       refreshResources();
     }).catch(function (err) {
-      status.textContent = "失敗しました: " + err.message;
+      status.textContent = err && err.name === "AbortError" ? "停止しました。" : "失敗しました: " + err.message;
     }).then(function () {
-      send.disabled = false;
+      controller = null;
+      setBusy(false);
       input.focus();
     });
+  }
+
+  // {"責務":"会話の返答（text）を表示し、速さを状態欄に出す","引数":{"doc":"応答の辞書"},"副作用":"履歴と画面に返答を足す"}
+  function showText(doc) {
+    add("bot", doc.text !== undefined ? String(doc.text) : JSON.stringify(doc));
+    var tps = doc.tokens_per_second;
+    var speed = typeof tps === "number" ? "速さ: " + tps.toFixed(1) + " トークン/秒" : "速さ: 不明";
+    status.textContent = (model.value ? "モデル: " + model.value + " / " : "") + speed;
+  }
+
+  // {"責務":"種類に合わせて返答を表示する関数を返す","引数":{"kind":"image・gen・null"},"戻り値":"関数"}
+  function shower(kind) {
+    return kind === "gen" ? showGenerated : (kind === "image" ? showDescription : showText);
+  }
+
+  form.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var text = input.value.trim();
+    if (!text || busy) { return; }
+    input.value = "";
+    exchange({ kind: "text", text: text }, text, null, true, showText);
   });
+
+  stop.addEventListener("click", function () { if (controller) { controller.abort(); } });
+
+  // 再生成: 最後の返答を履歴と画面から外し、最後の利用者の発言をもう一度送る
+  regen.addEventListener("click", function () {
+    var req = regenRequest();
+    if (!req || busy) { return; }
+    if (history.length && history[history.length - 1].role === "bot") { history.pop(); saveHistory(); renderAll(); }
+    exchange(req.body, null, req.kind, false, shower(req.kind));
+  });
+
+  clear.addEventListener("click", function () {
+    history = [];
+    saveHistory();
+    renderAll();
+    status.textContent = "履歴を消しました。";
+  });
+
+  // ---- 画像（U395）。画像の機能は capabilities で使える時だけ表示する ----
+  var imageBar = document.getElementById("image-bar");
+  var imageNote = document.getElementById("image-note");
+  var fileInput = document.getElementById("image-file");
+  var pickBtn = document.getElementById("image-pick");
+  var genBtn = document.getElementById("image-gen");
+  var IMAGE_SIDE = 32; // 画像を送る時の一辺（画素）。patch の倍数で、本文の上限（64 KiB）に収まる大きさ
+  var MAX_IMAGE_FILE = 10 * 1024 * 1024; // 読み込む画像ファイルの上限（バイト）
+  var imageCaps = { image_describe: false, image_generate: false, image_channels: 1, image_patch: 4 };
+
+  // {"責務":"画像の機能の表示を、使える機能だけにする","処理":["使えるボタンだけを出す","使えない機能があれば、理由を一行出す"],"引数":{"caps":"capabilities の辞書。null なら配信が画像に対応していない"},"副作用":"画像の操作欄の表示を変える"}
+  function applyImageCaps(caps) {
+    imageCaps = caps || imageCaps;
+    pickBtn.hidden = !(caps && caps.image_describe);
+    genBtn.hidden = !(caps && caps.image_generate);
+    var reason = "";
+    if (!caps) { reason = "画像の機能は使えません: この配信は画像に対応していません。"; }
+    else if (!caps.image_describe && !caps.image_generate) { reason = "画像の機能は使えません: モデルのパッケージに画像の役割がありません。"; }
+    else if (!caps.image_describe) { reason = "画像の送信は使えません: 画像説明（img2txt）の役割がありません。"; }
+    else if (!caps.image_generate) { reason = "画像の生成は使えません: 画像生成（txt2img）の役割がありません。"; }
+    imageNote.textContent = reason;
+    imageBar.hidden = pickBtn.hidden && genBtn.hidden && reason === "";
+  }
+
+  // {"責務":"画像ファイルを縮小し、POST できる画素の配列にする","処理":["ビットマップに読み、IMAGE_SIDE 四方の canvas に白地へ描く","channels が 3 なら H×W×3、1 なら H×W の濃淡にする"],
+  //  "引数":{"file":"File","channels":"1 か 3"},"戻り値":"Promise（画素の配列）","エラー":"画像として読めない時は例外"}
+  function imagePixels(file, channels) {
+    return createImageBitmap(file).then(function (bmp) {
+      var c = document.createElement("canvas");
+      c.width = IMAGE_SIDE; c.height = IMAGE_SIDE;
+      var ctx = c.getContext("2d");
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, IMAGE_SIDE, IMAGE_SIDE);
+      ctx.drawImage(bmp, 0, 0, IMAGE_SIDE, IMAGE_SIDE);
+      var d = ctx.getImageData(0, 0, IMAGE_SIDE, IMAGE_SIDE).data;
+      var rows = [];
+      for (var y = 0; y < IMAGE_SIDE; y++) {
+        var row = [];
+        for (var x = 0; x < IMAGE_SIDE; x++) {
+          var k = (y * IMAGE_SIDE + x) * 4;
+          row.push(channels === 3 ? [d[k], d[k + 1], d[k + 2]] : Math.round(0.299 * d[k] + 0.587 * d[k + 1] + 0.114 * d[k + 2]));
+        }
+        rows.push(row);
+      }
+      return rows;
+    });
+  }
+
+  // {"責務":"PGM（P2）・PPM（P3）の文字列を canvas にする","処理":["空白で区切って読み、形と画素数を確かめる","maxval で 0〜255 に直して ImageData に入れる"],
+  //  "引数":{"pgm":"P2 か P3 の文字列"},"戻り値":"canvas。読めない時は null","補足":"画素数は 256×256 まで"}
+  function pgmCanvas(pgm) {
+    var t = String(pgm).split(/\s+/).filter(Boolean);
+    var color = t[0] === "P3";
+    var w = parseInt(t[1], 10), h = parseInt(t[2], 10), max = parseInt(t[3], 10);
+    if ((t[0] !== "P2" && !color) || !(w > 0 && h > 0 && max > 0) || w > 256 || h > 256) { return null; }
+    var per = color ? 3 : 1;
+    if (t.length < 4 + w * h * per) { return null; }
+    var c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    var img = c.getContext("2d").createImageData(w, h);
+    for (var i = 0; i < w * h; i++) {
+      var v = function (j) { return Math.max(0, Math.min(255, Math.round(parseInt(t[4 + i * per + j], 10) * 255 / max))) || 0; };
+      img.data[i * 4] = v(0);
+      img.data[i * 4 + 1] = color ? v(1) : v(0);
+      img.data[i * 4 + 2] = color ? v(2) : v(0);
+      img.data[i * 4 + 3] = 255;
+    }
+    c.getContext("2d").putImageData(img, 0, 0);
+    c.style.width = Math.max(1, Math.floor(256 / Math.max(w, h))) * Math.max(w, h) + "px";
+    c.setAttribute("role", "img");
+    return c;
+  }
+
+  // {"責務":"画像の説明（image_describe の応答）を表示する","引数":{"doc":"応答の辞書"},"副作用":"履歴と画面に説明を足す"}
+  function showDescription(doc) {
+    add("bot", "画像の説明: " + String(doc.text !== undefined ? doc.text : ""));
+    status.textContent = "画像を説明しました。";
+  }
+
+  // {"責務":"生成した画像（image_generate の応答）を表示する","処理":["指示文を履歴に足し、画面では指示文の下に画像を出す","画像は履歴に保存しない（再表示では指示文だけ）"],"引数":{"doc":"prompt と pgm を持つ応答の辞書"},"副作用":"履歴と画面に足す"}
+  function showGenerated(doc) {
+    var el = add("bot", "画像の指示文: " + String(doc.prompt || ""));
+    var c = pgmCanvas(doc.pgm);
+    if (c) { c.setAttribute("aria-label", "生成した画像"); el.appendChild(c); log.scrollTop = log.scrollHeight; }
+    status.textContent = c ? "画像を生成しました。" : "画像の形式を読めませんでした。";
+  }
+
+  pickBtn.addEventListener("click", function () { if (!busy) { fileInput.click(); } });
+  fileInput.addEventListener("change", function () {
+    var file = fileInput.files && fileInput.files[0];
+    fileInput.value = "";
+    if (!file || busy) { return; }
+    if (!/^image\//.test(file.type) || file.size > MAX_IMAGE_FILE) {
+      status.textContent = "画像ファイル（10 MB 以下）を選んでください。";
+      return;
+    }
+    imagePixels(file, imageCaps.image_channels === 3 ? 3 : 1).then(function (pixels) {
+      lastImageBody = { kind: "image_describe", pixels: pixels };
+      return exchange(lastImageBody, "（画像を送りました: " + file.name.slice(0, 60) + "）", "image", true, showDescription);
+    }).catch(function () { status.textContent = "画像を読めませんでした。"; });
+  });
+
+  // 画像の生成: 入力欄の文を会話モデルが指示文にし、その文で画像を作る
+  genBtn.addEventListener("click", function () {
+    var text = input.value.trim();
+    if (busy) { return; }
+    if (!text) { status.textContent = "作りたい画像の内容を入力欄に書いてください。"; input.focus(); return; }
+    input.value = "";
+    exchange({ kind: "image_generate", text: text }, text, "gen", true, showGenerated);
+  });
+
+  capsPromise.then(function (caps) {
+    applyImageCaps({
+      image_describe: caps.image_describe === true, image_generate: caps.image_generate === true,
+      image_channels: caps.image_channels, image_patch: caps.image_patch
+    });
+  }).catch(function () { applyImageCaps(null); });
+
+  history = loadHistory();
+  renderAll();
 })();

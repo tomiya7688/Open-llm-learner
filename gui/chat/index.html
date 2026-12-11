@@ -11,12 +11,27 @@
   <h1>チャット</h1>
   <label for="model">モデルの場所（任意）</label>
   <input id="model" type="text" value="" placeholder="例: ./models/my-package" autocomplete="off">
+  <div id="model-switch" class="toolbar" hidden>
+    <label for="model-select">モデル</label>
+    <select id="model-select"></select>
+  </div>
   <div id="log" class="log" role="log" aria-live="polite"></div>
   <form id="form" class="form">
     <label for="input" class="sr-only">メッセージ</label>
     <input id="input" type="text" placeholder="メッセージを入力" autocomplete="off">
     <button id="send" type="submit">送信</button>
   </form>
+  <div id="image-bar" class="toolbar" hidden>
+    <button id="image-pick" type="button" class="secondary small" hidden>画像を送る</button>
+    <button id="image-gen" type="button" class="secondary small" hidden>画像を生成</button>
+    <input id="image-file" type="file" accept="image/*" class="sr-only" tabindex="-1" aria-label="送る画像のファイル">
+    <span id="image-note" class="status"></span>
+  </div>
+  <div class="toolbar">
+    <button id="stop" type="button" class="secondary small" hidden>停止</button>
+    <button id="regen" type="button" class="secondary small" disabled>再生成</button>
+    <button id="clear" type="button" class="secondary small">履歴を消す</button>
+  </div>
   <p id="status" class="status" role="status"></p>
 </main>
 <aside id="resources" class="resources" aria-label="資源の使用量">
@@ -26,6 +41,7 @@
     <div id="resource-choices"></div>
   </div>
 </aside>
+<script src="/static/markdown.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>

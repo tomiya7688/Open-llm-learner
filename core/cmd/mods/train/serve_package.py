@@ -9,6 +9,7 @@ import tempfile
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
+import img2txt
 import package
 import serve_common
 
@@ -48,6 +49,8 @@ def make_package_handler(package_dir):
                     return self._error(400, "stream は true か false にしてください")
                 if body["stream"]:
                     return self._stream(package_dir, body)
+            if body.get("kind") == "capabilities":
+                return self._json(200, capabilities(package_dir))
             try:
                 res = _run(package_dir, body)
             except ValueError as exc:
@@ -93,6 +96,26 @@ def make_package_handler(package_dir):
             return
 
     return Handler
+
+
+# {"責務":{"capabilities":"この配信が使える機能（画像生成・画像説明）と、画面が画像を作る時に要る値を返す（kind が capabilities の要求）"},
+#  "処理":["package_describe で画像生成・画像説明の役割が揃うかを調べる","画像説明の成果物の config.json から channels（1 か 3）を読む（読めなければ 1）","配信が持つ成果物は一つなので models は、そのフォルダ名だけを持つ"],
+#  "引数":{"package_dir":"パッケージのフォルダ"},
+#  "戻り値":{"doc":"image_generate・image_describe・image_channels・image_patch・models を持つ辞書"},
+#  "副作用":{"ファイル":"package.json と画像説明の config.json を読む"},"補足":["読めない時は画像の機能を false にして返す（画面は機能を隠す）"]}
+def capabilities(package_dir):
+    doc = {"image_generate": False, "image_describe": False, "image_channels": 1,
+           "image_patch": img2txt.PATCH, "models": [{"id": os.path.basename(os.path.normpath(package_dir))}]}
+    try:
+        kinds = package.package_describe({"package_dir": package_dir})["kinds"]
+        doc["image_generate"] = bool(kinds["image_generate"]["available"])
+        doc["image_describe"] = bool(kinds["image_describe"]["available"])
+        if doc["image_describe"]:
+            with open(os.path.join(package._load(package_dir)["image_describe"], "config.json"), encoding="utf-8") as f:
+                doc["image_channels"] = 3 if int(json.load(f).get("channels", 1)) == 3 else 1
+    except (ValueError, OSError, KeyError, TypeError):
+        doc["image_generate"] = doc["image_describe"] = False
+    return doc
 
 
 # {"責務":{"_add_speed":"text の応答に、生成の秒数・トークン数・tokens_per_second を足す（既存のキーは変えない）"},
