@@ -4,19 +4,21 @@
 
 この文書は、利用者が手元で起動した OpenAI 互換のサーバー（`/v1/chat/completions`）へ接続し、文を送って本文を受け取る通信部分の設計です。接続先はこの機器のループバックだけに限り、外部へは通信しません。実装は `core/cmd/mods/train/openai_client.py`（標準ライブラリのみ）です。学習MODの op `openai_compat_generate`（`openai_compat.py`）から使います。
 
+要約（U473）: 応答の `usage`（入力と出力のトークン数）と終了の理由 `finish_reason` を結果に含めます。停止語 `stop`（既定は空行）を送り、停止語は本文に含めません。`stream=true` の SSE を一行ずつ読み、途中で切れた応答は `finish_reason` を `incomplete` にして、ここまでの本文を返します。接続先の制限（ループバックの http だけ）は変えません。
+
 ## 2. 目的と範囲
 
 - 目的: Strata 以外の言語モデルランタイムを、同じ形で評価・比較できるようにする。
-- 範囲: 一つの文を送り、本文を一つ受け取る（非ストリーミング）。モデルの配布や起動は範囲外です（利用者が起動します）。
-- 範囲外: ストリーミング、ツール呼び出し、画像入力、学習。
+- 範囲: 一つの文を送り、本文を一つ受け取る。非ストリーミングに加え、SSE（`stream=true`）を逐次読みます（U473）。モデルの配布や起動は範囲外です（利用者が起動します）。
+- 範囲外: ツール呼び出し、画像入力（画像生成は 7 節）、学習。
 
 ## 3. 入出力
 
 | 項目 | 内容 |
 | --- | --- |
 | 接続先 | `http` かつループバック（127.0.0.1・localhost・::1）だけ。それ以外は ValueError |
-| 送る本文 | `model`・`messages`（user の一件）・`max_tokens`（1〜4096）・`temperature` 0・`seed`・`stream` false |
-| 受け取る本文 | `choices[0].message.content` が文字列であること |
+| 送る本文 | `model`・`messages`（user の一件）・`max_tokens`（1〜4096）・`temperature` 0・`seed`・`stream`（既定 false）・`stop`（既定は `["\n\n"]`。1〜4 件・各 1〜64 字） |
+| 受け取る本文 | `choices[0].message.content` が文字列であること。`finish_reason` と `usage` は読み、無ければ None |
 | 失敗 | 接続できない → RuntimeUnavailable、HTTP の誤り・形の違い・応答が大きすぎる → RuntimeFault |
 
 ## 4. 試験の方針
@@ -28,7 +30,7 @@
 ## 5. 未決定
 
 - 実際のローカルサーバー（例: llama.cpp の server）との接続の確認は、利用者の環境で行う。
-- 応答の `usage` や終了理由（`finish_reason`）は、現時点では読まない。
+- `usage` と `finish_reason` の読取りは U473 で実装しました（10 節）。サーバーの実装ごとに、これらを返すかは利用者の環境で確認します。
 
 ## 6. 段階と実装状況
 
@@ -70,3 +72,15 @@
 - 戻り値: `{label, kind: external, prompt, expect, got, match, passed, total: 1}`。`build_match_table` にそのまま渡せます。
 - ループバック以外・https は `ChatClient` が ValueError で拒否します（通信は起きません）。
 - 試験は `test_openai_compat_eval.py` の `EvaltableOpenAIEvalTest`（一致・不一致・非ループバックの拒否・expect の誤り、偽サーバー）です。
+
+## 10. usage・終了の理由・停止語・SSE（U473）
+
+- 戻り値: `chat_full` は `{text, finish_reason, usage}` を返します。`usage` は `{prompt_tokens, completion_tokens}` で、取れない・負・真偽値の時は None です。`chat` は従来どおり本文だけを返します。
+- 停止語: 既定は `["\n\n"]` です。`stop` を省略しても送ります。サーバーが停止語を本文に含めても、停止語より前だけを残し、その時の `finish_reason` は `stop` にします。複数の停止語が現れたら、最も前の位置で切ります。
+- 終了の理由: サーバーの `finish_reason`（`stop`・`length` など）を、そのまま返します。無い・null の時は `incomplete` にします。
+- SSE（`stream=true`）: `data:` の行の `choices[0].delta.content` を連結し、`finish_reason` と `usage` は最後に受け取った値を採ります。`[DONE]` で止まります。
+- 途中で切れた応答: 終了の理由（`finish_reason`）を受け取る前に接続が切れた・時間切れになった時は、ここまでの本文と `finish_reason: incomplete` を返します（例外にしません）。`[DONE]` だけで終了の理由が無い時も `incomplete` です。
+- 誤り: SSE の一行が JSON でない・`error` を含む時は RuntimeFault です。総量が 4 MiB を超えた時も RuntimeFault です。
+- 接続先: 従来どおり、ループバックの http だけです。違う接続先は、通信の前に ValueError で拒否します。
+- op: `openai_compat_generate` は `stream`（真偽値・既定 false）と `stop` を受け取り、`finish_reason` と `usage` を結果に含めます。`openai_compat_check` は停止語を送るため、同じ既定を使います。
+- 試験: `test_openai_compat_usage.py`（偽のサーバーをループバックの一時ポートで立てます。usage と終了の理由・停止語の既定と指定・SSE の連結・途中で切れた応答・誤りの SSE・ループバック以外の拒否を確かめます）。

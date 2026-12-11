@@ -9,13 +9,11 @@ def _timeout_option(req):
     return timeout
 
 
-# {"責務":{"strata_judge":"候補のラベルの中から一つを Strata に選ばせ、答えが候補に一致した時だけラベルとして返す"},
-#  "処理":["候補のラベルと文を指示文にまとめる","Strata の chat で答えを得る","答えを候補と照らし、一致しなければ拒否する"],
-#  "引数":[],"戻り値":[],"副作用":{"ネットワーク":"Strata（127.0.0.1 などの接続先）へ問い合わせる"}}
 import math
 import os
 import re
 import sys
+import time
 
 # tools/strata_adapter の導入機の部品（StrataClient）を使う。リポジトリの場所から相対に見つける
 _ADAPTER = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "tools", "strata_adapter"))
@@ -51,23 +49,58 @@ def pick_label(reply, labels):
     return hits[0]
 
 
-# {"責務":{"strata_judge":"Strata に候補から一つを選ばせ、そのラベルを返す（op: strata_judge）"},
-#  "処理":["入力を検査して messages を作る","StrataClient.chat で答えを得る","pick_label で候補に照らす"],
-#  "引数":{"req":"text・labels・base_url（既定は導入機と同じ）・timeout（秒）"},
-#  "戻り値":{"label":"選ばれたラベル","reply":"Strata の答え"},
-#  "エラー":"Strata の接続・応答・答えの誤りは ValueError"}
-def strata_judge(req, client=None):
+# {"責務":{"StrataNoReply":"Strata に接続できない・応答を得られなかった時の例外（ValueError の一種。答えの誤りとは区別する）"}}
+class StrataNoReply(ValueError):
+    pass
+
+
+# {"責務":{"_ask":"Strata に指示文を送り、答えと応答にかかった秒数を測る（応答を得られなければ未測定として StrataNoReply）"},
+#  "処理":["入力を検査して messages を作る","timeout を検査する","client が無ければ導入機の StrataClient を作る","perf_counter で chat の前後を測る（健康確認と入力のトークン数の確認を含む）","接続・応答の失敗は StrataNoReply にする"],
+#  "引数":{"req":"text・labels・base_url（既定は導入機と同じ）・timeout（秒）","client":"chat を持つ相手（試験用。省略可）"},
+#  "戻り値":{"reply":"Strata の答え","seconds":"chat にかかった秒数（小数第 3 位まで・float）"},
+#  "副作用":{"ネットワーク":"Strata（127.0.0.1 などの接続先）へ問い合わせる"},
+#  "エラー":{"ValueError":"入力の誤り","StrataNoReply":"接続できない・応答を得られない（未測定）"}}
+def _ask(req, client=None):
     messages = build_messages(req.get("text"), req.get("labels"))
     timeout = _timeout_option(req)
     if client is None:
         import strata_client
         base_url = req.get("base_url", strata_client.DEFAULT_BASE_URL)
         client = strata_client.StrataClient(base_url=base_url, timeout=timeout)
+    started = time.perf_counter()
     try:
         reply = client.chat(messages, max_tokens=16)
     except Exception as e:  # 接続・応答の失敗は入力側の誤りとして返す（Strata の例外の種類に依存しない）
-        raise ValueError(f"Strata に問い合わせできませんでした: {e}") from e
-    return {"label": pick_label(reply, req["labels"]), "reply": reply}
+        raise StrataNoReply(f"Strata に問い合わせできませんでした: {e}") from e
+    seconds = round(time.perf_counter() - started, 3)
+    return {"reply": reply, "seconds": seconds}
+
+
+# {"責務":{"strata_judge":"候補のラベルの中から一つを Strata に選ばせ、答えが候補に一致した時だけラベルとして返す（応答の秒数も返す）"},
+#  "処理":["_ask で答えと秒数を得る（接続の失敗は StrataNoReply）","答えを候補と照らし、一致しなければ拒否する"],
+#  "引数":{"req":"text・labels・base_url（既定は導入機と同じ）・timeout（秒）","client":"試験用（省略可）"},
+#  "戻り値":{"label":"選ばれたラベル","reply":"Strata の答え","seconds":"応答にかかった秒数（float）"},
+#  "エラー":"Strata の接続・応答の失敗は StrataNoReply（ValueError の一種）。答えの誤りは ValueError"}
+def strata_judge(req, client=None):
+    res = _ask(req, client=client)
+    return {"label": pick_label(res["reply"], req["labels"]), "reply": res["reply"], "seconds": res["seconds"]}
+
+
+# {"責務":{"strata_judge_timed":"strata_judge と同じ判断を、未測定を含めて必ず辞書で返す（接続できない時は seconds を None にし、成功扱いにしない）"},
+#  "処理":["_ask を呼ぶ。接続の失敗は measured を false・seconds を None・label を None にして返す","答えの照合が失敗したら、測った秒数は残し label を None にする","成功なら measured を true にする"],
+#  "引数":{"req":"strata_judge と同じ","client":"試験用（省略可）"},
+#  "戻り値":{"label":"選ばれたラベルまたは None","reply":"答えまたは None","seconds":"測った秒数または None（未測定）","measured":"秒数を測れたか","error":"失敗の説明または None"},
+#  "エラー":"入力の誤り（labels・text・timeout の形）は ValueError のまま送出する"}
+def strata_judge_timed(req, client=None):
+    try:
+        res = _ask(req, client=client)
+    except StrataNoReply as e:
+        return {"label": None, "reply": None, "seconds": None, "measured": False, "error": str(e)}
+    try:
+        label, error = pick_label(res["reply"], req["labels"]), None
+    except ValueError as e:
+        label, error = None, str(e)
+    return {"label": label, "reply": res["reply"], "seconds": res["seconds"], "measured": True, "error": error}
 
 
 # {"責務":{"strata_evaluate":"ラベル付きデータ（ラベル<TAB>文）で、Strata の判断の正解率を返す。候補に無い答えは誤答として数える（op: strata_evaluate）"},

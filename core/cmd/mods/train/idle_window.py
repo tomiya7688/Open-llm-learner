@@ -12,7 +12,10 @@ import atomic_io
 import resources
 
 IDLE_DEFAULT_SECONDS = 300  # 入力の無音の既定（秒）。初期値で実測の根拠は無い（未確定）
+CPU_DEFAULT_PERCENT = 20.0  # 他のプロセスの CPU 使用率の既定の上限（%）。初期値で実測の根拠は無い（未確定）
 HHMM = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
+# 読取り関数が渡されなかったことを表す印（None は「取れなかった」を表し、区別する）
+UNUSED = object()
 
 
 # {"責務":{"IdleWindowError":"時間帯・検知値・設定の誤りを表す例外"}}
@@ -54,11 +57,12 @@ def read_idle_seconds():
 
 
 # {"責務":{"decide":"時刻と検知値から、走らせてよいかと理由を返す（時刻・検知値は引数。試験で固定できる）"},
-#  "処理":["無効なら制約なし","時間帯の外なら停止","検知が取れない時は、明示の許可と時間帯がある時だけ走らせる。それ以外は安全側で停止","無音が閾値未満なら停止"],
-#  "引数":{"cfg":"idle_enabled・idle_window_start・idle_window_end・idle_threshold_seconds・idle_allow_without_detection","now_minutes":"0 時からの分","idle_seconds":"最終入力からの経過秒（取れない時 None）"},
-#  "戻り値":{"result":"run（bool）と reason（disabled・outside_window・no_detection・window_only・user_active・idle）"},
-#  "エラー":{"IdleWindowError":"設定の型や時刻の誤り"}}
-def decide(cfg, now_minutes, idle_seconds):
+#  "処理":["無効なら制約なし","時間帯の外なら停止","画面ロックの読取りがあれば、ロック中は走らせる・取れなければ停止する","最終入力の検知が取れない時は、明示の許可と時間帯がある時だけ走らせる。それ以外は安全側で停止","無音が閾値未満なら停止","CPU の読取りがあれば、取れない時は停止、上限以上なら停止する"],
+#  "引数":{"cfg":"idle_enabled・idle_window_start・idle_window_end・idle_threshold_seconds・idle_allow_without_detection・idle_cpu_threshold_percent","now_minutes":"0 時からの分","idle_seconds":"最終入力からの経過秒（取れない時 None）",
+#         "locked":"画面がロック中か（真偽値）。None は取れなかった。UNUSED は読まない（既定）","cpu_percent":"他のプロセスの CPU 使用率（0〜100）。None は取れなかった。UNUSED は読まない（既定）"},
+#  "戻り値":{"result":"run（bool）と reason（disabled・outside_window・no_detection・window_only・locked・user_active・cpu_busy・idle）"},
+#  "エラー":{"IdleWindowError":"設定の型や時刻の誤り、読取り値の型の誤り"}}
+def decide(cfg, now_minutes, idle_seconds, locked=UNUSED, cpu_percent=UNUSED):
     enabled = cfg.get("idle_enabled", False)
     if not isinstance(enabled, bool):
         raise IdleWindowError("idle_enabled は真偽値にしてください")
@@ -70,6 +74,14 @@ def decide(cfg, now_minutes, idle_seconds):
         raise IdleWindowError("idle_window_start と idle_window_end は両方指定してください")
     if has_window and not in_window(now_minutes, start, end):
         return {"run": False, "reason": "outside_window"}
+    if locked is not UNUSED:
+        # 画面ロックは「操作していない」の補助。取れない時は安全側で止める
+        if locked is None:
+            return {"run": False, "reason": "no_detection"}
+        if not isinstance(locked, bool):
+            raise IdleWindowError("locked は真偽値か null にしてください")
+        if locked:
+            return {"run": True, "reason": "locked"}
     threshold = cfg.get("idle_threshold_seconds", IDLE_DEFAULT_SECONDS)
     if isinstance(threshold, bool) or not isinstance(threshold, (int, float)) or threshold < 0:
         raise IdleWindowError("idle_threshold_seconds は 0 以上の数にしてください")
@@ -79,7 +91,18 @@ def decide(cfg, now_minutes, idle_seconds):
         return {"run": False, "reason": "no_detection"}
     if isinstance(idle_seconds, bool) or not isinstance(idle_seconds, (int, float)) or idle_seconds < 0:
         raise IdleWindowError("idle_seconds は 0 以上の数か null にしてください")
-    return {"run": True, "reason": "idle"} if idle_seconds >= threshold else {"run": False, "reason": "user_active"}
+    if idle_seconds < threshold:
+        return {"run": False, "reason": "user_active"}
+    if cpu_percent is UNUSED:
+        return {"run": True, "reason": "idle"}
+    if cpu_percent is None:
+        return {"run": False, "reason": "no_detection"}
+    cpu_limit = cfg.get("idle_cpu_threshold_percent", CPU_DEFAULT_PERCENT)
+    if isinstance(cpu_limit, bool) or not isinstance(cpu_limit, (int, float)) or not 0 <= cpu_limit <= 100:
+        raise IdleWindowError("idle_cpu_threshold_percent は 0 から 100 の数にしてください")
+    if isinstance(cpu_percent, bool) or not isinstance(cpu_percent, (int, float)) or not 0 <= cpu_percent <= 100:
+        raise IdleWindowError("cpu_percent は 0 から 100 の数か null にしてください")
+    return {"run": False, "reason": "cpu_busy"} if cpu_percent >= cpu_limit else {"run": True, "reason": "idle"}
 
 
 # {"責務":{"apply_pause":"走らせない時は pause_file を立て、走らせる時は外す"},
@@ -102,22 +125,53 @@ def apply_pause(pause_file, run):
     return "unchanged"
 
 
+# {"責務":{"read_safely":"読取り関数を呼び、例外や型の違う値は取れなかった（None）として返す"},
+#  "処理":["関数を呼ぶ。例外は None にする","kind が bool なら真偽値だけ残す","kind が seconds なら 0 以上の数、percent なら 0〜100 の数だけ残す","それ以外は None"],
+#  "引数":{"reader":"引数なしで値を返す関数","kind":"bool・seconds（最終入力の経過秒）・percent（CPU 使用率）"},"戻り値":{"value":"読めた値または None"}}
+def read_safely(reader, kind):
+    try:
+        v = reader()
+    except Exception:  # 読取りの失敗は、取れなかったものとして安全側（停止）に倒す
+        return None
+    if kind == "bool":
+        return v if isinstance(v, bool) else None
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    if kind == "percent":
+        return v if 0 <= v <= 100 else None
+    return v if v >= 0 else None
+
+
 # {"責務":{"idle_window_check":"設定を判定し、pause_file があれば印を操作して結果を返す（op: idle_window_check の本体）"},
-#  "処理":["now（HH:MM）と idle_seconds が無ければ、現在時刻と read_idle_seconds を使う","decide の結果で apply_pause を呼ぶ"],
-#  "引数":{"req":"enabled に加え decide の設定、now（任意）、idle_seconds（任意・null 可）、pause_file（任意）"},
-#  "戻り値":{"result":"run・reason・pause_action・idle_seconds・now を持つ辞書"},
+#  "処理":["now（HH:MM）と idle_seconds が無ければ、現在時刻と読取り関数を使う（既定は read_idle_seconds）","locked・cpu_percent は、読取り関数があればそれで読み、無ければ req の値を使う（無ければ読まない）","decide の結果で apply_pause を呼ぶ"],
+#  "引数":{"req":"enabled に加え decide の設定、now（任意）、idle_seconds（任意・null 可）、locked（任意）、cpu_percent（任意）、pause_file（任意）",
+#         "idle_reader":"最終入力の秒数を返す関数（省略時は read_idle_seconds）","lock_reader":"画面ロックを真偽値で返す関数（省略時は読まない）","cpu_reader":"CPU 使用率（0〜100）を返す関数（省略時は読まない）"},
+#  "戻り値":{"result":"run・reason・pause_action・idle_seconds・now・locked・cpu_percent を持つ辞書"},
 #  "副作用":{"ファイル":"pause_file を指定した時だけ印を作る・消す"},"エラー":{"IdleWindowError":"設定・時刻・検知値の誤り"}}
-def idle_window_check(req):
+def idle_window_check(req, idle_reader=None, lock_reader=None, cpu_reader=None):
     cfg = dict(req, idle_enabled=req.get("enabled"))
     if "now" in req:
         now_min = parse_hhmm(req["now"])
     else:
         t = datetime.datetime.now()
         now_min = t.hour * 60 + t.minute
-    idle = req["idle_seconds"] if "idle_seconds" in req else read_idle_seconds()
-    out = decide(cfg, now_min, idle)
+    if "idle_seconds" in req:
+        idle = req["idle_seconds"]
+    else:
+        idle = read_safely(idle_reader or read_idle_seconds, "seconds")
+    if lock_reader is not None:
+        locked = read_safely(lock_reader, "bool")
+    else:
+        locked = req["locked"] if "locked" in req else UNUSED
+    if cpu_reader is not None:
+        cpu = read_safely(cpu_reader, "percent")
+    else:
+        cpu = req["cpu_percent"] if "cpu_percent" in req else UNUSED
+    out = decide(cfg, now_min, idle, locked, cpu)
     pause_file = req.get("pause_file", "")
     # 無効の時は印に触れない（利用者が手で立てた印を消さないため）
     out["pause_action"] = apply_pause(pause_file, out["run"]) if pause_file and out["reason"] != "disabled" else "none"
     out["idle_seconds"], out["now"] = idle, "%02d:%02d" % divmod(now_min, 60)
+    out["locked"] = None if locked is UNUSED else locked
+    out["cpu_percent"] = None if cpu is UNUSED else cpu
     return out

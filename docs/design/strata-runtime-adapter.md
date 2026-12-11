@@ -1,6 +1,7 @@
 # Strata連携Runtime MOD（導入機）
 
 > 目的: 外部のローカル推論エンジンStrataを、本プロジェクトのRuntime MODとして連携する方法を定める。Strataは同梱しない。
+> 要約: 導入機は、Strataのローカル APIへ要求を送ります。判断ラベル（`strata_judge`）は、応答にかかった秒数（`seconds`）を返します（U480）。接続できない・時間切れの時は秒数を測れなかったもの（未測定）として返し、成功扱いにしません。
 > 状態: ドラフト
 > 最終確認日: 2026-12-04
 > 関連: [Runtime Capability Contract](runtime-capability-contracts.md)、[Runtime Export草案](../runtime-export-v1-draft.md)、[ADR-0008](decisions/0008-strata-as-external-runtime-mod.md)
@@ -104,6 +105,7 @@ APIキーは環境変数 `STRATA_API_KEY` から読み、ファイルには保�
 - 評価: `strata_evaluate` はラベル付きデータ（ラベル<TAB>文）で正解率を返します。候補に一致しない答えは誤答として数え、件数（`unparsed`）を返します。接続の失敗は評価を止めます。
 - 限界: 判断の正しさは Strata のモデルに依ります。接続先は導入機と同じ既定（`http://127.0.0.1:8080`）で、本物の Strata の起動は環境に依ります。試験は接続の失敗と照合を確かめます。
 - 試験: `test_strata_judge.py`。
+- 応答時間（U480）: 下の 10 節。
 
 ## 9. 画像入力（U205・実装済み、実機未確認）
 
@@ -119,3 +121,15 @@ APIキーは環境変数 `STRATA_API_KEY` から読み、ファイルには保�
 
 画像は上限の 4 枚まで通り、5 枚は拒否します。`max_tokens` は 1 と 512 を通し、0 と 513 は拒否します。試験は `StrataImageBoundaryTest`（2 件）です。
 
+## 10. 判断の応答時間（U480・実装済み）
+
+- 目的: 判断ラベルの応答にかかった秒数を、評価表（benchtable 系）に載せる値として扱えるようにします。実機は使わず、偽のサーバーで確かめます。
+- `strata_judge(req)` の戻り値に `seconds`（float・小数第 3 位まで）を追加しました。測るのは、導入機の `chat` の呼び出し全体の時間です。`chat` の中で行う健康確認（`GET /health`）と入力のトークン数の確認（`count_tokens`）も含みます（導入機の内部を変えずに測るため。この分は未確定で、生成だけの時間は測っていません）。
+- 接続できない・時間切れ（応答が得られない）時は、`StrataNoReply`（ValueError の一種）を送出します。従来どおり、`strata_evaluate` はこれで評価を止めます。
+- `strata_judge_timed(req)` は、同じ判断を辞書で必ず返します。キーは `label`・`reply`・`seconds`・`measured`・`error` です。
+  - 成功: `measured` は true、`error` は None、`seconds` は秒数です。
+  - 接続できない・時間切れ: `measured` は false、`seconds` と `label` と `reply` は None です（成功扱いにしません）。
+  - 応答はあったが候補に一致しない: `measured` は true、`seconds` は残し、`label` は None、`error` に理由を入れます。
+- 入力の誤り（ラベル・文・timeout の形）は、測る前に ValueError で止めます。
+- 試験: `test_strata_timing.py`（偽の Strata をループバックの一時ポートで立てます。秒数の型と遅延との整合、未測定の扱い、時間切れ、答えの不一致と秒数の併存、`strata_evaluate` の従来の動作を確かめます）。
+- 未実装: `benchtable` への行の追加（`benchtable.py` は今回の作業範囲外のため）。値の形（float または None）は、そのまま表に載せられる形にしています。
