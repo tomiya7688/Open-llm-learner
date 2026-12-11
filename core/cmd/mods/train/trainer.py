@@ -19,6 +19,7 @@ import bm25
 import ranker
 import agent
 import preflight
+import hardware
 import target_json
 import bpe_fast
 import contract_columns
@@ -1048,6 +1049,10 @@ def load_initial_weights(model, model_dir, cfg, device):
 def train(req):
     started = time.monotonic()
     cfg = settings(req)
+    if not req.get("skip_hardware_check", False):  # 機器判定（U398）。明示的に skip_hardware_check を true にした時だけ通す
+        ok, reason = hardware.check_fits(cfg, hardware.detect())
+        if not ok:
+            fail(reason)
     catalog = catalog_match(cfg.get("recipe_id"), cfg["arch"])  # 公式カタログの言語モデルなら、版を成果物に残す
     contract = check_contract(req)
     dataset, out_dir = need_str(req, "dataset"), need_str(req, "out_dir")
@@ -2249,8 +2254,21 @@ def agent_config_run_op(req):
     return agent_config.agent_config_op(req)
 
 
+# {"責務":{"hardware_check_op":"学習を始めずに、設定がこの PC に入るかを見積もる（op: hardware_check）"},
+#  "引数":{"req":"学習の設定（settings と同じ）"},
+#  "戻り値":{"fits":"入るか","reason":"入らない理由（入る時 None）","hardware":"detect の結果","estimate_bytes":"必要量の概算","alternatives":"入る小さいプリセットの id"},
+#  "副作用":{"ファイル":"なし（学習は始めない）"}}
+def hardware_check_op(req):
+    cfg = settings(req)
+    hw = hardware.detect()
+    ok, reason = hardware.check_fits(cfg, hw)
+    return {"fits": ok, "reason": reason, "hardware": hw, "estimate_bytes": hardware.estimate_train_bytes(cfg),
+            "alternatives": [] if ok else hardware.alternatives(cfg, hw)}
+
+
 OPS = {
     "train": train,
+    "hardware_check": hardware_check_op,
     "inference_speed": inference_speed_op,
     "compile_check": compile_check_op,
     "int8_export": int8_export_op,

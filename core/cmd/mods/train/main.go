@@ -130,6 +130,7 @@ func main() {
 		"openai_compat_eval":          handler("openai_compat_eval"),
 		"strata_image_describe":       handler("strata_image_describe"),
 		"preset_list":                 handler("preset_list"),
+		"hardware_check":              handler("hardware_check"),
 		"preset_apply":                handler("preset_apply"),
 		"import_open_weights":         handler("import_open_weights"),
 		"lr_search":                   handler("lr_search"),

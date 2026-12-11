@@ -114,3 +114,26 @@ Resource表示は:
 を区別します。
 
 推定値を保証値として表示しません。
+
+## 8. 機器判定（U398）
+
+学習の前に、この PC の RAM・VRAM・コア数を読み、設定の規模が入るかを概算で見積もります（`core/cmd/mods/train/hardware.py`）。値は実測ではなく概算です。
+
+- `detect()` は RAM（`/proc/meminfo` の MemAvailable、無ければ MemTotal。取れない時は None）、コア数、VRAM（GPU が使える時だけ。使えなければ 0）を返します。
+- `estimate_train_bytes(cfg)` は、重み（float32 で 4 バイト）、Adam の状態（重みの 2 倍）、勾配（重みと同じ）、活性化（batch × context × d_model × n_layer × 16 バイト）を足します。
+- `check_fits(cfg, hw, margin=0.8)` は、必要量が利用可能量の margin 倍以内なら入ると判定します。VRAM が 0 の時は RAM で判定します。資源が読めない時は止めません。
+- op `hardware_check` は学習を始めず、`fits`・`reason`・`hardware`・`estimate_bytes` と、入る小さいプリセットの候補 `alternatives` を返します。
+- `train` は先頭で判定し、入らなければ InputError で拒否します。`skip_hardware_check: true` を明示した時だけ通します（既定は検査します）。
+
+### 仕様と試験の対応
+
+| 仕様 | 試験 |
+| --- | --- |
+| detect の形 | `test_detect_returns_dict_shape` |
+| 概算が d_model で増える | `test_estimate_grows_with_d_model` |
+| 小さければ入り、巨大なら理由つきで入らない | `test_check_fits_small_and_huge` |
+| margin の境界 | `test_check_fits_margin_boundary` |
+| VRAM が 0 なら RAM で判定 | `test_zero_vram_uses_ram` |
+| op は学習を始めない | `test_hardware_check_op_does_not_train` |
+| train の拒否と上書き | `test_train_rejects_unless_skipped` |
+| 小さいプリセットの候補 | `test_alternatives_lists_smaller_presets` |
