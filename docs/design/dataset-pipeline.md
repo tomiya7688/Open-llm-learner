@@ -142,6 +142,8 @@ Projectは:
 
 を保存します。
 
+実装(U523): `core/cmd/mods/train/dataset_manifest.py`。`build_manifest` が入力ファイルごとの sha256・source 参照（ファイル名とサイズ）・mapping・split seed を一つの manifest にし、整列した digest から入力順に依らない全体 digest を作ります。`write_manifest` は原子的に保存し、`verify_manifest` は `{"ok", "mismatches"}` で再現を検査します。不正な入力は `ValueError` です。試験は `test_dataset_manifest.py` の `DatasetManifestTest`（`test_same_input_same_digest`、`test_order_independent`、`test_changed_content_detected`、`test_invalid_inputs`、`test_write_roundtrip` ほか）です。
+
 ## 10. Streaming Dataset
 
 巨大Datasetでは全件をMemoryへ読み込まない。
