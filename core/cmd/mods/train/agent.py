@@ -174,9 +174,33 @@ def load_tool_declarations(path):
     return data["tools"]
 
 
+# {"責務":{"_ops_table":"trainer.py の OPS（既存の op の名前 → 関数）を返す"},
+#  "処理":["循環 import を避けるため、呼び出し時に trainer を読む","OPS の辞書を返す"],
+#  "戻り値":{"ops":"op 名から関数への辞書（変更しない前提で読む）"},
+#  "補足":["trainer.py は agent を import するため、agent の先頭では import しない"]}
+def _ops_table():
+    # 循環 import を避けるため、宣言を検査する時に読む
+    import trainer
+    return trainer.OPS
+
+
+# {"責務":{"_resolve_handler":"宣言の handler の名前から、呼び出す既存の関数を探す"},
+#  "処理":["TOOLS の名前なら TOOLS の関数を返す","無ければ OPS の名前の関数を返す"],
+#  "引数":{"handler":"宣言の handler の名前","tools":"合流前の TOOLS の辞書"},
+#  "戻り値":{"fn":"呼び出す関数（名前が TOOLS にも OPS にも無ければ ValueError）"},
+#  "補足":["同名は TOOLS が優先する（既存の挙動を変えないため）"]}
+def _resolve_handler(handler, tools):
+    if handler in tools:
+        return tools[handler]
+    ops = _ops_table()
+    if handler in ops:
+        return ops[handler]
+    raise ValueError(f"対応する処理 {handler!r} が TOOLS にも OPS にもありません")
+
+
 # {"責務":{"_check_declaration":"宣言 1 件の形を検査し、入力の項目の一覧を返す"},
-#  "引数":{"decl":"宣言の辞書","tools":"対応先の処理を探す辞書"},"戻り値":{"inputs":"検査済みの入力の項目のリスト"},
-#  "エラー":"名前・説明・処理名・入力の型や既定値の誤りは ValueError"}
+#  "引数":{"decl":"宣言の辞書","tools":"合流前の TOOLS の辞書（OPS の名前も指せる）"},"戻り値":{"inputs":"検査済みの入力の項目のリスト"},
+#  "エラー":"名前・説明・処理名（TOOLS にも OPS にも無い）・入力の型や既定値の誤りは ValueError"}
 def _check_declaration(decl, tools):
     if not isinstance(decl, dict):
         raise ValueError("宣言は辞書にしてください")
@@ -186,8 +210,13 @@ def _check_declaration(decl, tools):
     if not isinstance(decl.get("description"), str):
         raise ValueError(f"{name}: description は文字列にしてください")
     handler = decl.get("handler")
-    if not isinstance(handler, str) or handler not in tools:
-        raise ValueError(f"{name}: 対応する処理 {handler!r} が TOOLS にありません")
+    # 文字列でなければ辞書を引かない（型違いで例外にしない）
+    if not isinstance(handler, str):
+        raise ValueError(f"{name}: 対応する処理 {handler!r} が TOOLS にも OPS にもありません")
+    try:
+        _resolve_handler(handler, tools)
+    except ValueError:
+        raise ValueError(f"{name}: 対応する処理 {handler!r} が TOOLS にも OPS にもありません")
     inputs = decl.get("inputs", [])
     if not isinstance(inputs, list):
         raise ValueError(f"{name}: inputs は配列にしてください")
@@ -236,7 +265,7 @@ def _make_declared_tool(name, inputs, fn):
 #  "処理":["宣言ごとに形を検査する","既存の名前・先に出た宣言と同名なら拒否する","宣言の道具を作って加える"],
 #  "引数":{"tools":"既存の道具の辞書（変更しない）","declarations":"宣言のリスト"},"戻り値":{"merged":"合流後の新しい辞書"},
 #  "副作用":"なし（tools は書き換えない）","エラー":"検査に通らない宣言・同名は ValueError（一件でも誤れば全体を拒否）",
-#  "補足":["handler は合流前の tools の中の名前だけを指せる","TOOLS へ反映するには TOOLS.update(結果) か register_tool_declarations を使う"]}
+#  "補足":["handler は合流前の tools の名前か、trainer.OPS の名前を指せる（_resolve_handler で探す）","TOOLS へ反映するには TOOLS.update(結果) か register_tool_declarations を使う"]}
 def merge_declared_tools(tools, declarations):
     if not isinstance(declarations, list):
         raise ValueError("宣言は配列にしてください")
@@ -245,7 +274,7 @@ def merge_declared_tools(tools, declarations):
         inputs = _check_declaration(decl, tools)
         if decl["name"] in merged:
             raise ValueError(f"道具 {decl['name']} は既にあります")
-        merged[decl["name"]] = _make_declared_tool(decl["name"], inputs, tools[decl["handler"]])
+        merged[decl["name"]] = _make_declared_tool(decl["name"], inputs, _resolve_handler(decl["handler"], tools))
     return merged
 
 
