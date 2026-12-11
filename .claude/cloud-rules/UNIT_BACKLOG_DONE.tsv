@@ -232,3 +232,15 @@ U450	130	250	実装: 資源の設定（U396）を学習と応答に接続する�
 U451	140	200	実装: 認証付きの配信で使うトークンの入力欄（gui/chat）。入力は保存せず、そのタブの中だけで使い、Authorization: Bearer で送る。401 の時は入力欄を出す	docs/design/gui-chat.md
 U454	143	150	実装: 画像の送信の大きさを成果物の学習時の大きさに合わせる（capabilities に image_size を返し、画面はそれに縮小する）	docs/design/gui-chat.md
 U455	144	150	実装: 再読込の後も画像の生成を再実行できるようにする（画像の指示文を履歴に残す）	docs/design/gui-chat.md
+U452	141	350	実装: 複数の成果物の配信。serve_package の ALLOWED に model を足し、capabilities の models に一覧を返す。画面の切替（U394）を実際に効かせる。試験で未知の model を 400 にする	docs/design/model-package.md
+U453	142	250	評価の拡張: 履歴の保存と再表示、停止、再生成、画像の送信の四つを評価機（tools/gui/evaluate.js）の規則に足し、合否を出す	docs/design/gui-chat.md
+U456	145	250	実装: 用途プリセットに character（口調の学習、小さな Transformer）・calc（数式の文字列、短い文脈）・lora-base（LoRA の補正が効きやすい土台。lora_rank と注意層の対象を既定に持つ）を足し、preset_apply で trainer.settings を通ることと、土台の学習後に LoRA で口調を足せる往復を試験する	docs/design/first-language-model-training.md
+U457	146	250	実装: calc 用の決定的なデータ生成（seed から四則演算の式と答えを作る）と、答えの完全一致率を返す評価を足す。生成は学習データのフォルダ形式で書き、桁数の上限を設定にする	docs/design/specialized-model-examples.md
+U458	147	200	実装: 生成のサンプリングに top_k・top_p・repetition_penalty を足す（既定は従来と同じ出力、範囲外は INVALID_INPUT）。同じ seed で再現することと、top_k=1 が温度 0 と一致することを試験する	docs/design/first-language-model-training.md
+U459	148	200	実装: 学習規則の設定に weight_decay・grad_clip・label_smoothing を出す（今は 0.01・1.0 の固定）。既定は従来と同じ結果になることと、範囲の拒否を試験する	docs/design/training-methods.md
+U460	149	300	実装: llama 構造に GQA（n_kv_head）を足し、HF の取り込み（open_weights）が num_key_value_heads の違う Llama 形式を受けられるようにする。KV の複製と RoPE の数値一致を試験する	docs/design/first-language-model-training.md
+U461	150	250	実装: HF の取り込みを、分割された safetensors（model.safetensors.index.json）と tie_word_embeddings に対応させる。分割の欠け・形の不一致は理由つきで拒否する	docs/design/first-language-model-training.md
+U462	151	250	実装: GGUF の書き出しに Q4_0（型番号 2、32 要素ごとに f16 の scale と 4 ビット 32 個の 18 バイト）を足し、export_gguf の型の選択・往復・大きさの減りを試験する。llama.cpp での照合は check_llama_cpp に型を足す	docs/design/gguf-quantization-distribution.md
+U464	153	200	実装: 類型 J〜O のうち利用者が選ぶ型（L 推論のみ・M 夜と昼・N 不安定回線）を profile_defaults に重ね、厳しい側の値を採る規則（threads・ram_limit_mb は小さい方、nice は大きい方、pause は一つでも有効なら有効）と type の並びを試験する	docs/design/user-profiles.md
+U465	154	250	実装: 機器から判定する類型 J（他の利用者のセッション）・K（電池と電源）・O（取り外せるデバイス上の退避先）の検知関数を Linux の sysfs などから読み、読めない時は重ねない規則と、模擬の入力による試験を足す	docs/design/user-profiles.md
+U466	155	150	実装: エージェントの設定ファイル（agent_config）に宣言ファイル（道具の宣言の JSON）の指定を足し、周辺スクリプトで宣言した道具を使えるようにする。未知の handler の拒否を試験する	docs/design/agent-runner.md
