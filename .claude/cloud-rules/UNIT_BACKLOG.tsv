@@ -3,9 +3,6 @@ U442	122	150	既存部分の改良: 検査ツール check_subagent.py の対象�
 U503	105	250	実装: 退避の順を最適化の状態から適用し、退避からの再開を通す（train への接続の残り）。順は capacity-recycling の記載どおり	docs/design/user-profiles.md
 U510	109	30	既存部分の改良: evaltable の arch 一覧に hybrid を加え、試験を 1 件足す（設計書 first-language-model-training.md の記載と実装のずれ）	docs/design/first-language-model-training.md
 U511	110	250	実装: 生成の KV キャッシュを llama と hybrid にも広げる（今は TransformerLM だけ）。キャッシュの結果が全体の再計算と一致することを試験で確かめる	docs/design/first-language-model-training.md
-U512	111	200	実装: Windows・macOS・Wayland の入力の読取り関数を idle_window の差し替え口に入れる（U506 は Linux のロックと CPU だけ）。読めない時は止める	docs/design/user-profiles.md
-U513	112	120	実装: 曜日ごとの時間帯と、再開までの待ち時間（頻繁な停止・再開を避ける）を idle_window に入れ、境界値の試験を足す	docs/design/user-profiles.md
 U514	113	200	実装: 余った資源の計算（他プロセスの空きから threads と ram_limit_mb を決め直す純関数）を resources.py に入れる	docs/design/user-profiles.md
-U515	114	350	実装: アイドル監視の常駐（周期の実行・止める・再開する）と GET /resources のキー追加、GUI の状態表示	docs/design/user-profiles.md
 U516	115	80	既存部分の改良: 宣言の道具の永続登録（register_tool_declarations）を agent の設定の読込から呼ぶ配線と試験	docs/design/agent-runner.md
 U517	116	200	実装: atomic_io の rename の途中の kill で新旧が混ざる窓を、世代つきの読込みで解消する	docs/design/first-language-model-training.md
