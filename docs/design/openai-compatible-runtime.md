@@ -84,3 +84,11 @@
 - 接続先: 従来どおり、ループバックの http だけです。違う接続先は、通信の前に ValueError で拒否します。
 - op: `openai_compat_generate` は `stream`（真偽値・既定 false）と `stop` を受け取り、`finish_reason` と `usage` を結果に含めます。`openai_compat_check` は停止語を送るため、同じ既定を使います。
 - 試験: `test_openai_compat_usage.py`（偽のサーバーをループバックの一時ポートで立てます。usage と終了の理由・停止語の既定と指定・SSE の連結・途中で切れた応答・誤りの SSE・ループバック以外の拒否を確かめます）。
+
+## 11. 評価表の行と比較（U485・U486）
+
+- `benchtable.openai_bench_row(req)`: 各文頭を seed 固定・温度 0 で二回送り、同じ本文なら再現として数えます。`expected` があれば一回目の本文との不一致率を `loss` にします。戻り値は `runtime`・`label`・`measured`・`loss`・`loss_kind`・`reproducible_rate`・`expected_match_rate`・`seconds`・`cases`・`error` です。
+- 設計との違い（損失の意味）: 外部ランタイムは確率を返さないため、バイトの交差エントロピーは測れません。そこで `loss` は不一致率とし、`loss_kind: mismatch_rate` で区別します（モデルの損失とは直接比べません）。再現率は `generation_agreement` と同じ規則です。
+- 接続できない・応答の誤りは、例外にせず `measured: false` で値がすべて None の行にします。入力の形の誤りだけが ValueError です。
+- `benchcompare.compare_runtimes(req)`: `openai` と `strata`（どちらか一方でも可）を測り、同じ列（`loss`・`reproducible_rate`・`expected_match_rate`・`seconds`）の表に並べます。None・非数・未測定の行の値は文字列「未測定」にし、値を作りません。損失が数値の行を昇順に、未測定の行を後ろに置きます。
+- 試験: `test_benchtable_openai.py`（損失・再現率の行、再現しない応答、接続失敗、入力の誤り）と `test_benchcompare_runtimes.py`（同じ表への並び、未測定、接続失敗で表が壊れない、入力の誤り）。偽サーバーのみを使います。

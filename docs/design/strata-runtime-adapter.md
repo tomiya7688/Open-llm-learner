@@ -132,4 +132,4 @@ APIキーは環境変数 `STRATA_API_KEY` から読み、ファイルには保�
   - 応答はあったが候補に一致しない: `measured` は true、`seconds` は残し、`label` は None、`error` に理由を入れます。
 - 入力の誤り（ラベル・文・timeout の形）は、測る前に ValueError で止めます。
 - 試験: `test_strata_timing.py`（偽の Strata をループバックの一時ポートで立てます。秒数の型と遅延との整合、未測定の扱い、時間切れ、答えの不一致と秒数の併存、`strata_evaluate` の従来の動作を確かめます）。
-- 未実装: `benchtable` への行の追加（`benchtable.py` は今回の作業範囲外のため）。値の形（float または None）は、そのまま表に載せられる形にしています。
+- 評価表への接続（U485・実装済み）: `benchtable.strata_bench_row(req)` が、`strata_judge_timed` を各文で二回呼び、損失（期待ラベルとの不一致率）・再現率・平均秒数の行にします。一件も測れなければ値はすべて None の未測定の行です。比較は `benchcompare.compare_runtimes`（U486）で行い、OpenAI 互換と同じ列に並べます。

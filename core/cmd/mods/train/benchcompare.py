@@ -51,3 +51,45 @@ def compare_benchmarks(req):
     # sorted は安定ソートなので、同点は入力の順のまま並ぶ
     rows = sorted(rows, key=lambda r: r["perplexity"])
     return {"best": rows[0]["model_dir"], "rows": rows}
+
+
+# 計測が無い値の表示。値を作らず、この文字列にする。
+UNMEASURED = "未測定"
+RUNTIME_COLUMNS = ("loss", "reproducible_rate", "expected_match_rate", "seconds")
+
+
+def format_runtime_row(row):
+    # {"責務":{"format_runtime_row":"ランタイムの行を表示用の行にする。None・非数・測れていない行の値は「未測定」にする"},
+    #  "引数":{"row":"benchtable の openai_bench_row か strata_bench_row の行"},
+    #  "戻り値":"runtime・label・loss_kind・各列（数値または 未測定）・measured の辞書"}
+    ok = bool(row.get("measured"))
+    out = {"runtime": row.get("runtime"), "label": row.get("label"), "loss_kind": row.get("loss_kind"), "measured": ok}
+    for col in RUNTIME_COLUMNS:
+        v = row.get(col)
+        good = ok and isinstance(v, (int, float)) and not isinstance(v, bool) and v == v
+        out[col] = v if good else UNMEASURED
+    return out
+
+
+def compare_runtimes(req):
+    # {"責務":{"compare_runtimes":"Strata と OpenAI 互換の計測を、同じ列の一つの表に並べる（測れていない値は 未測定）"},
+    #  "処理":["openai（OpenAI 互換の入力）と strata（Strata の入力）を読み、指定された方だけ測る","それぞれ benchtable の行にする","format_runtime_row で表示用にし、損失が数値の行を昇順、未測定の行を後ろに置く"],
+    #  "引数":{"req":"openai・strata（どちらも省略可。少なくとも一つ）・client_openai・client_strata（試験用・省略可）"},
+    #  "戻り値":{"rows":"表示用の行の配列","columns":"列の名前"},"副作用":"ループバックへの通信のみ",
+    #  "エラー":"両方が無い・入力の形の誤りは trainer.InputError"}
+    jobs = []
+    if req.get("openai") is not None:
+        jobs.append((benchtable.openai_bench_row, req["openai"], req.get("client_openai")))
+    if req.get("strata") is not None:
+        jobs.append((benchtable.strata_bench_row, req["strata"], req.get("client_strata")))
+    if not jobs:
+        raise trainer.InputError("openai か strata の少なくとも一つを指定してください")
+    rows = []
+    for fn, sub, client in jobs:
+        try:
+            rows.append(format_runtime_row(fn(sub, client=client)))
+        except ValueError as e:
+            raise trainer.InputError(f"ランタイムの入力が不正です: {e}") from e
+    # 損失が数値の行を先に昇順、未測定は後ろ（安定ソート）
+    rows.sort(key=lambda r: (r["loss"] == UNMEASURED, r["loss"] if r["loss"] != UNMEASURED else 0.0))
+    return {"rows": rows, "columns": ["runtime", "label", "loss_kind", *RUNTIME_COLUMNS]}
