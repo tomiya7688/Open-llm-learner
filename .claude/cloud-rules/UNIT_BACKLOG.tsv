@@ -1,9 +1,6 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U442	122	150	既存部分の改良: 検査ツール check_subagent.py の対象を直す。ルール文書（WORKFLOW.md など）の変更は記録を要さず対象外。作業表（UNIT_BACKLOG*.tsv）だけの変更は、コミットに Backlog-Update: の行（対象の作業 ID）を必須にする。試験を追加する	docs/design/cloud-unit-workflow.md
 U503	105	250	実装: 退避の順を最適化の状態から適用し、退避からの再開を通す（train への接続の残り）。順は capacity-recycling の記載どおり	docs/design/user-profiles.md
-U504	106	200	実装: J・K・O の検知結果を profile_defaults の既定へ重ねる接続。検知が取れない時は既定を変えない	docs/design/user-profiles.md
-U505	107	150	実装: ストレージの空きを storage_path から shutil.disk_usage で読み、退避先の既定の判定に使う。読めない時は使わない（安全側）	docs/design/user-profiles.md
-U506	108	200	実装: Linux のロック・CPU の実読取り関数を idle_window の既定にする（U477 の差し替え口の既定実装）。読めない時は止める	docs/design/user-profiles.md
 U510	109	30	既存部分の改良: evaltable の arch 一覧に hybrid を加え、試験を 1 件足す（設計書 first-language-model-training.md の記載と実装のずれ）	docs/design/first-language-model-training.md
 U511	110	250	実装: 生成の KV キャッシュを llama と hybrid にも広げる（今は TransformerLM だけ）。キャッシュの結果が全体の再計算と一致することを試験で確かめる	docs/design/first-language-model-training.md
 U512	111	200	実装: Windows・macOS・Wayland の入力の読取り関数を idle_window の差し替え口に入れる（U506 は Linux のロックと CPU だけ）。読めない時は止める	docs/design/user-profiles.md
