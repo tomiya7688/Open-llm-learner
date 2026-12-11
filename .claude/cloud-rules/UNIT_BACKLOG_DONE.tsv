@@ -209,3 +209,7 @@ U371	51	40	堅牢化（バグ）: strata_judge の timeout に範囲（正の有
 U372	52	60	堅牢化（バグ）: seed・order の型違い（null・配列・真偽値）を InputError で拒否する（ngram_label・image_label・img2txt）。試験を追加	docs/design/first-language-model-training.md
 U373	53	120	堅牢化（バグ）: 成果物（model.pt・config.json など）の保存を一時ファイルから os.replace で置き換える共通関数にする（ngram_label・image_label・package・quantize・prune）。形式は変えない。途中失敗の試験を追加	docs/design/first-language-model-training.md
 U390	60	400	GUI: 内製のチャット画面をループバックで配信する（serve_main に GET / と静的ファイル。会話モデルを選び、POST /package の text を呼んで返答を表示）。設計書 docs/design/gui-chat.md を新規作成	docs/design/gui-chat.md
+U398	80	350	機器判定: 起動時に RAM・VRAM・コア数を読み、入る規模のプリセットだけを既定にする。入らない学習は開始前に見積もりを示して拒否する（設計書 model-size-and-budget.md）	docs/design/model-size-and-budget.md
+U399	81	300	短い計測で時間を見積もる: 数ステップを走らせ、その機器での 1 ステップの時間から残りの時間を出す（設計書 model-size-and-budget.md）	docs/design/model-size-and-budget.md
+U400	82	350	学習の資源の設定: 低い優先度（nice）で走らせ、CPU スレッド数と RAM の上限を設定できる。前景の作業で一時停止し、チェックポイントから再開する（設計書 capacity-recycling.md）	docs/design/capacity-recycling.md
+U401	83	250	チャットの資源表示: 応答の速さ（トークン毎秒）と資源の使用量を画面に出し、VRAM が足りない時はより小さいモデルへの切り替えを選べる（設計書 gui-chat.md）	docs/design/gui-chat.md
