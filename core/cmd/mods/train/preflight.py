@@ -3,16 +3,35 @@
 #  "処理":["データを読み、行ごとに形式を確かめる","空の正解・空の文・タブの無い行を、阻害する誤りとして数える","同じ行の重複と、少ない件数のラベルを警告として数える","参照データがあれば、評価の文が学習の文と一致する数を数える"],
 #  "引数":[],"戻り値":[],"副作用":{"ファイル":"なし（読むだけ）"}}
 import collections
+import os
+
+import datasets  # フォルダの検査（preflight_folder）と、フォルダの連結読込み（open_dataset）を使う（U351）
 
 MAX_TEXT_CHARS = 2000
 MIN_PER_LABEL = 2
 MAX_ISSUES = 20
 
 
-# {"責務":{"read_lines":"データファイルを読み、空行を除いた行の一覧を返す"},"引数":{"path":"データのパス"},"戻り値":"行の一覧","エラー":"読めない・空の時は ValueError"}
+# {"責務":{"read_lines":"データのファイルまたはフォルダを読み、空行を除いた行の一覧を返す"},
+#  "処理":["パスがフォルダなら、datasets.preflight_folder で存在・フォルダ・使えるファイルの有無を確かめ、学習と同じ連結でフォルダの中身を読む","それ以外は、ファイルとして読む（従来の挙動）"],
+#  "引数":{"path":"データのファイルまたはフォルダのパス"},"戻り値":"行の一覧",
+#  "エラー":"読めない・空の時は ValueError。フォルダの検査で ValueError になった時は、その理由を含めて ValueError にする"}
 def read_lines(path):
     if not isinstance(path, str) or not path:
         raise ValueError("dataset は空でない文字列で指定してください")
+    if os.path.isdir(path):
+        try:
+            datasets.preflight_folder(path)
+        except ValueError as exc:
+            raise ValueError(f"データのフォルダを検査できません: {exc}") from exc
+        try:
+            with datasets.open_dataset(path) as f:
+                lines = [ln.rstrip("\n") for ln in f if ln.strip()]
+        except (OSError, UnicodeDecodeError, ValueError) as exc:
+            raise ValueError(f"データを読めません: {exc}") from exc
+        if not lines:
+            raise ValueError("データが空です")
+        return lines
     try:
         with open(path, encoding="utf-8") as f:
             lines = [ln.rstrip("\n") for ln in f if ln.strip()]
