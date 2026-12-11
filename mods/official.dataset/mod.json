@@ -1,0 +1,18 @@
+{
+  "format": "open-llm-learner.mod",
+  "format_version": "1",
+  "id": "official.dataset",
+  "name": "Official Dataset MOD",
+  "version": "0.1.0",
+  "protocol": "1.0",
+  "entry": { "command": "bin/train-mod", "args": [] },
+  "concurrency": "serial",
+  "permissions": ["host.filesystem.read"],
+  "provides": {
+    "open": { "capability": "dataset.open", "title": "フォルダや .txt・.md・コードを Dataset として読む" },
+    "preflight": { "capability": "dataset.preflight", "title": "学習データのフォルダを事前に検査する" },
+    "map": { "capability": "dataset.map", "title": "Dataset Contract に従って列を写像する" },
+    "split_check": { "capability": "dataset.split_check", "title": "学習と評価の分割の重なりを検査する" }
+  },
+  "dependencies": []
+}
