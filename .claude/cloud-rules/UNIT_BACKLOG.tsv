@@ -1,1 +1,5 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
+U370	50	40	堅牢化（バグ）: ngram_label の k に無限大の拒否を足す（Infinity が成果物に入るのを防ぐ）。試験を追加	docs/design/first-language-model-training.md
+U371	51	40	堅牢化（バグ）: strata_judge の timeout に範囲（正の有限値）の検査を足す。負・0・inf・NaN は ValueError。試験を追加	docs/design/first-language-model-training.md
+U372	52	60	堅牢化（バグ）: seed・order の型違い（null・配列・真偽値）を InputError で拒否する（ngram_label・image_label・img2txt）。試験を追加	docs/design/first-language-model-training.md
+U373	53	120	堅牢化（バグ）: 成果物（model.pt・config.json など）の保存を一時ファイルから os.replace で置き換える共通関数にする（ngram_label・image_label・package・quantize・prune）。形式は変えない。途中失敗の試験を追加	docs/design/first-language-model-training.md
