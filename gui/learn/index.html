@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open LLM Learner 学習</title>
+<link rel="stylesheet" href="/learn/static/style.css">
+</head>
+<body>
+<main class="learn">
+  <h1>学習・評価・成果物</h1>
+  <p class="status">CLI と同じ操作・同じ保存形式です。値は学習の既定と検査に従い、不正な値は送りません。</p>
+  <form id="token-box" class="toolbar" hidden>
+    <label for="token-input">トークン</label>
+    <input id="token-input" type="password" autocomplete="off" spellcheck="false">
+    <button id="token-set" type="submit" class="secondary small">使う</button>
+    <span class="status">保存されません。ページを閉じると消えます。</span>
+  </form>
+
+  <section aria-labelledby="train-h">
+    <h2 id="train-h">学習</h2>
+    <form id="train-form" class="grid" novalidate>
+      <label for="t-dataset">学習データ（ファイルまたはフォルダ）</label>
+      <input id="t-dataset" type="text" placeholder="例: ./data/train.txt" autocomplete="off">
+      <label for="t-out">成果物の保存先</label>
+      <input id="t-out" type="text" placeholder="例: ./models/my-model" autocomplete="off">
+      <label for="t-arch">構造（arch）</label>
+      <select id="t-arch"><option>transformer</option><option>lstm</option></select>
+      <label for="t-steps">steps</label>
+      <input id="t-steps" type="text" inputmode="numeric" value="200">
+      <label for="t-batch">batch_size</label>
+      <input id="t-batch" type="text" inputmode="numeric" value="16">
+      <label for="t-lr">lr</label>
+      <input id="t-lr" type="text" inputmode="decimal" value="0.003">
+      <label for="t-seed">seed</label>
+      <input id="t-seed" type="text" inputmode="numeric" value="0">
+      <label for="t-valid">valid_fraction</label>
+      <input id="t-valid" type="text" inputmode="decimal" value="0.1">
+      <label for="t-dmodel">d_model</label>
+      <input id="t-dmodel" type="text" inputmode="numeric" value="64">
+      <label for="t-layer">n_layer</label>
+      <input id="t-layer" type="text" inputmode="numeric" value="2">
+      <label for="t-head">n_head</label>
+      <input id="t-head" type="text" inputmode="numeric" value="4">
+      <label for="t-context">context</label>
+      <input id="t-context" type="text" inputmode="numeric" value="64">
+      <label for="t-device">device</label>
+      <select id="t-device"><option>auto</option><option>cpu</option><option>cuda</option></select>
+      <label for="t-precision">precision</label>
+      <select id="t-precision"><option>fp32</option><option>bf16</option></select>
+    </form>
+    <div class="toolbar">
+      <button id="train-start" type="submit" form="train-form">学習を開始</button>
+    </div>
+    <p id="train-status" class="status" role="status" aria-live="polite"></p>
+  </section>
+
+  <section aria-labelledby="eval-h">
+    <h2 id="eval-h">評価</h2>
+    <form id="eval-form" class="grid" novalidate>
+      <label for="e-model">成果物の場所（model_dir）</label>
+      <input id="e-model" type="text" placeholder="例: ./models/my-model" autocomplete="off">
+      <label for="e-dataset">評価データ</label>
+      <input id="e-dataset" type="text" placeholder="例: ./data/valid.txt" autocomplete="off">
+      <label for="e-device">device</label>
+      <select id="e-device"><option>auto</option><option>cpu</option><option>cuda</option></select>
+    </form>
+    <div class="toolbar">
+      <button id="eval-start" type="submit" form="eval-form">評価を実行</button>
+    </div>
+    <p id="eval-status" class="status" role="status" aria-live="polite"></p>
+  </section>
+
+  <section aria-labelledby="art-h">
+    <h2 id="art-h">成果物の一覧</h2>
+    <p class="status">このブラウザで学習した保存先の一覧です（保存先の文字列だけを覚えます）。</p>
+    <ul id="artifacts" class="artifacts"></ul>
+    <p id="artifacts-empty" class="status">まだありません。</p>
+  </section>
+</main>
+<script src="/learn/static/app.js"></script>
+</body>
+</html>

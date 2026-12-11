@@ -1,0 +1,190 @@
+// 学習画面（U397）。POST /ops/train・/ops/evaluate を呼ぶ。値は trainer.py の既定と検査（settings）に合わせ、不正な値は送らない。
+// トークンは入力欄からメモリに持つだけで、保存しない。成果物の一覧は保存先の文字列だけを localStorage に覚える。
+(function () {
+  "use strict";
+
+  var LIST_KEY = "oll-learn-artifacts"; // 成果物の保存先の一覧（秘密は入れない）
+  var MAX_SEED = 4294967295; // trainer.MAX_SEED と同じ上限（32bit）
+  var token = null; // メモリだけ。保存しない
+  var busy = false;
+
+  // {"責務":"文字列が整数を表すか調べて数にする","引数":{"s":"入力の文字列"},"戻り値":"整数。整数でなければ null"}
+  function toInt(s) {
+    var t = String(s).trim();
+    return /^-?\d+$/.test(t) ? Number(t) : null;
+  }
+
+  // {"責務":"文字列が有限の小数を表すか調べて数にする","引数":{"s":"入力の文字列"},"戻り値":"数。数でなければ null"}
+  function toNum(s) {
+    var t = String(s).trim();
+    if (t === "" || !/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(t)) { return null; }
+    var n = Number(t);
+    return isFinite(n) ? n : null;
+  }
+
+  // {"責務":"学習の入力（フォームの値）を trainer.settings の検査に合わせて確かめ、送る要求を作る","引数":{"v":"{dataset,out_dir,arch,steps,batch_size,lr,seed,valid_fraction,d_model,n_layer,n_head,context,device,precision} の文字列"},"戻り値":"{ok, req, errors}。errors は {項目名: 理由}。ok が偽なら req は空"}
+  function validateTrain(v) {
+    var errors = {};
+    var req = {};
+    ["dataset", "out_dir"].forEach(function (k) {
+      if (typeof v[k] !== "string" || v[k].trim() === "") { errors[k] = k + " は空でない文字列で指定してください"; } else { req[k] = v[k].trim(); }
+    });
+    if (["transformer", "lstm"].indexOf(v.arch) < 0) { errors.arch = "arch は transformer か lstm にしてください"; } else { req.arch = v.arch; }
+    if (["auto", "cpu", "cuda"].indexOf(v.device) < 0) { errors.device = "device は auto、cpu、cuda のどれかにしてください"; } else { req.device = v.device; }
+    if (["fp32", "bf16"].indexOf(v.precision) < 0) { errors.precision = "precision は fp32 か bf16 にしてください"; } else { req.precision = v.precision; }
+    var limits = { steps: 1000000, batch_size: Infinity, d_model: Infinity, n_layer: Infinity, n_head: Infinity, context: 1024 };
+    Object.keys(limits).forEach(function (k) {
+      var n = toInt(v[k]);
+      if (n === null || n < 1) { errors[k] = k + " は 1 以上の整数で指定してください"; }
+      else if (n > limits[k]) { errors[k] = k + " は " + limits[k] + " 以下にしてください"; }
+      else { req[k] = n; }
+    });
+    var seed = toInt(v.seed);
+    if (seed === null || seed < 0 || seed > MAX_SEED) { errors.seed = "seed は 0 から " + MAX_SEED + " までの整数で指定してください"; } else { req.seed = seed; }
+    var lr = toNum(v.lr);
+    if (lr === null || !(lr > 0 && lr < 1)) { errors.lr = "lr は 0 より大きく 1 未満の数にしてください"; } else { req.lr = lr; }
+    var vf = toNum(v.valid_fraction);
+    if (vf === null || !(vf >= 0 && vf < 0.5)) { errors.valid_fraction = "valid_fraction は 0 以上 0.5 未満にしてください"; } else { req.valid_fraction = vf; }
+    if (req.d_model && req.n_head && !errors.d_model && !errors.n_head && req.d_model % req.n_head !== 0) {
+      errors.d_model = "d_model は n_head で割り切れる値にしてください";
+    }
+    return Object.keys(errors).length ? { ok: false, req: {}, errors: errors } : { ok: true, req: req, errors: {} };
+  }
+
+  // {"責務":"評価の入力を確かめ、送る要求を作る","引数":{"v":"{model_dir,dataset,device} の文字列"},"戻り値":"{ok, req, errors}"}
+  function validateEval(v) {
+    var errors = {};
+    var req = {};
+    ["model_dir", "dataset"].forEach(function (k) {
+      if (typeof v[k] !== "string" || v[k].trim() === "") { errors[k] = k + " は空でない文字列で指定してください"; } else { req[k] = v[k].trim(); }
+    });
+    if (["auto", "cpu", "cuda"].indexOf(v.device) < 0) { errors.device = "device は auto、cpu、cuda のどれかにしてください"; } else { req.device = v.device; }
+    return Object.keys(errors).length ? { ok: false, req: {}, errors: errors } : { ok: true, req: req, errors: {} };
+  }
+
+  // {"責務":"成果物の保存先の一覧を読む","戻り値":"文字列の配列（壊れていれば空）"}
+  function loadList() {
+    try {
+      var a = JSON.parse(localStorage.getItem(LIST_KEY) || "[]");
+      return Array.isArray(a) ? a.filter(function (x) { return typeof x === "string" && x; }) : [];
+    } catch (e) { return []; }
+  }
+
+  // {"責務":"成果物の保存先の一覧を保存する","引数":{"list":"文字列の配列"},"副作用":"localStorage に書く"}
+  function saveList(list) {
+    try { localStorage.setItem(LIST_KEY, JSON.stringify(list)); } catch (e) { /* 保存できなくても動かす */ }
+  }
+
+  // {"責務":"POST /ops/<name> を呼ぶ。401 の時はトークン欄を出す","引数":{"name":"op の名前","req":"検査済みの要求"},"戻り値":"Promise。{result, events} または例外（message に理由）"}
+  function callOp(name, req) {
+    var headers = { "Content-Type": "application/json" };
+    if (token) { headers.Authorization = "Bearer " + token; }
+    return fetch("/ops/" + name, { method: "POST", headers: headers, body: JSON.stringify(req) }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (doc) {
+        if (r.status === 401) { document.getElementById("token-box").hidden = false; throw new Error("認証が必要です。トークンを入力してください"); }
+        if (!r.ok) { throw new Error(doc.error || ("失敗しました（" + r.status + "）")); }
+        return doc;
+      });
+    });
+  }
+
+  // {"責務":"フォームの入力欄の値を読む","引数":{"map":"{項目名: 要素の id}"},"戻り値":"{項目名: 値の文字列}"}
+  function readForm(map) {
+    var out = {};
+    Object.keys(map).forEach(function (k) { out[k] = document.getElementById(map[k]).value; });
+    return out;
+  }
+
+  // {"責務":"検査の誤りを入力欄の aria-invalid と状態の表示に出す","引数":{"map":"{項目名: id}","errors":"{項目名: 理由}","statusEl":"状態の要素"},"副作用":"表示を更新する"}
+  function showErrors(map, errors, statusEl) {
+    Object.keys(map).forEach(function (k) {
+      var el = document.getElementById(map[k]);
+      if (errors[k]) { el.setAttribute("aria-invalid", "true"); } else { el.removeAttribute("aria-invalid"); }
+    });
+    var msgs = Object.keys(errors).map(function (k) { return errors[k]; });
+    statusEl.textContent = msgs.join(" / ");
+    statusEl.className = msgs.length ? "status error" : "status";
+  }
+
+  // {"責務":"成果物の一覧を画面に描く（保存先は textContent で入れる）","副作用":"一覧の表示を入れ替える"}
+  function renderArtifacts() {
+    var ul = document.getElementById("artifacts");
+    var list = loadList();
+    ul.textContent = "";
+    document.getElementById("artifacts-empty").hidden = list.length > 0;
+    list.forEach(function (p) {
+      var li = document.createElement("li");
+      var span = document.createElement("span");
+      span.className = "path";
+      span.textContent = p;
+      var use = document.createElement("button");
+      use.type = "button"; use.className = "secondary small"; use.textContent = "評価に使う";
+      use.addEventListener("click", function () { document.getElementById("e-model").value = p; });
+      var del = document.createElement("button");
+      del.type = "button"; del.className = "secondary small"; del.textContent = "一覧から外す";
+      del.addEventListener("click", function () { saveList(loadList().filter(function (x) { return x !== p; })); renderArtifacts(); });
+      li.appendChild(span); li.appendChild(use); li.appendChild(del);
+      ul.appendChild(li);
+    });
+  }
+
+  // {"責務":"操作中の表示とボタンの可否を切り替える","引数":{"on":"操作中なら true"}}
+  function setBusy(on) {
+    busy = on;
+    document.getElementById("train-start").disabled = on;
+    document.getElementById("eval-start").disabled = on;
+  }
+
+  var TRAIN_MAP = { dataset: "t-dataset", out_dir: "t-out", arch: "t-arch", steps: "t-steps", batch_size: "t-batch", lr: "t-lr", seed: "t-seed", valid_fraction: "t-valid", d_model: "t-dmodel", n_layer: "t-layer", n_head: "t-head", context: "t-context", device: "t-device", precision: "t-precision" };
+  var EVAL_MAP = { model_dir: "e-model", dataset: "e-dataset", device: "e-device" };
+
+  // {"責務":"検査を通った入力だけを op に送り、結果を状態に出す","引数":{"op":"op の名前","validate":"検査の関数","map":"入力欄の対応","statusId":"状態の要素の id","done":"(res, req)=>文字列。成功時の表示と後処理"},"副作用":"通信・表示"}
+  function run(op, validate, map, statusId, done) {
+    var statusEl = document.getElementById(statusId);
+    if (busy) { return; }
+    var chk = validate(readForm(map));
+    showErrors(map, chk.errors, statusEl);
+    if (!chk.ok) { return; } // 不正な値は送らない
+    setBusy(true);
+    statusEl.textContent = "実行中です…";
+    callOp(op, chk.req).then(function (res) {
+      statusEl.textContent = done(res, chk.req);
+      statusEl.className = "status";
+    }).catch(function (e) {
+      statusEl.textContent = String(e.message || e);
+      statusEl.className = "status error";
+    }).then(function () { setBusy(false); });
+  }
+
+  // {"責務":"数値を表示用に丸める","引数":{"x":"数"},"戻り値":"文字列"}
+  function fmt(x) { return typeof x === "number" ? String(Math.round(x * 10000) / 10000) : String(x); }
+
+  document.getElementById("train-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    run("train", validateTrain, TRAIN_MAP, "train-status", function (res, req) {
+      var list = loadList().filter(function (x) { return x !== req.out_dir; });
+      list.unshift(req.out_dir);
+      saveList(list);
+      renderArtifacts();
+      var r = res.result || {};
+      return "学習が終わりました。保存先: " + req.out_dir + (r.perplexity !== undefined ? "（perplexity " + fmt(r.perplexity) + "）" : "");
+    });
+  });
+  document.getElementById("eval-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    run("evaluate", validateEval, EVAL_MAP, "eval-status", function (res) {
+      var r = res.result || {};
+      return "loss " + fmt(r.loss) + " / perplexity " + fmt(r.perplexity) + " / tokens " + r.tokens;
+    });
+  });
+  document.getElementById("token-box").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var el = document.getElementById("token-input");
+    token = el.value || null;
+    el.value = "";
+    document.getElementById("token-box").hidden = true;
+  });
+
+  window.LearnApp = { validateTrain: validateTrain, validateEval: validateEval };
+  renderArtifacts();
+})();

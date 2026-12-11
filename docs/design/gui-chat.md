@@ -220,3 +220,32 @@
 |---|---|
 | 指示文が履歴に kind:gen で残る | `tools/gui/test_chat_app.js` の「U455: 画像の生成の指示文が履歴に残り…」 |
 | 再読込の後の再生成が同じ指示文を送る | 同上 |
+
+## 学習画面（U397）
+
+学習・評価・成果物の管理を GUI から行います。CLI と同じ op（`trainer.OPS`）を呼ぶため、操作も保存形式（`out_dir` の成果物）も同じです。
+
+### 配信と入口
+
+- `gui/learn/`（`index.html`・`app.js`・`style.css`、外部ライブラリなし）を、`serve_main.py` の `gui_file` が GET `/learn/` と GET `/learn/static/<file>` で配ります。chat と同じく直下の通常ファイルだけで、`..`・サブフォルダは 404 です。
+- 薄い入口として `with_ops` が POST `/ops/<名前>` を足します。呼べるのは許可リスト `LEARN_OPS`（`train`・`evaluate`・`package_describe`）だけで、他は 404 です。本文は 1 MiB 以下の JSON の辞書で、違えば 400 です。
+- 応答は `{"result": op の戻り値, "events": 標準出力の EVENT 行}` です。入力の誤り（`InputError`）は 400、その他の失敗は 500 と理由を返します。認証は既存の `with_auth` が外側で行い、トークンを設定した配信では Bearer が要ります（画面は 401 でトークン欄を出し、値はメモリだけに置いて保存しません）。
+
+### 操作の範囲
+
+- 学習（`train`）: dataset・out_dir・arch・steps・batch_size・lr・seed・valid_fraction・d_model・n_layer・n_head・context・device・precision。それ以外の設定は `trainer.DEFAULTS` のままです。
+- 評価（`evaluate`）: model_dir・dataset・device。
+- 成果物の一覧: このブラウザで学習した `out_dir` の文字列だけを localStorage に覚え、「評価に使う」「一覧から外す」ができます（ファイルは消しません）。
+
+### 不正な値を送らない
+
+`app.js` の `validateTrain`・`validateEval` が、`trainer.settings` と同じ範囲（steps は 1 から 1000000、context は 1024 以下、lr は 0 より大きく 1 未満、valid_fraction は 0 以上 0.5 未満、seed は 0 から 4294967295、d_model は n_head で割り切れる等）を送信前に確かめます。誤りがあれば該当の欄に `aria-invalid` と理由を出し、通信しません。最終の検査はサーバー側（`settings`）が行います。
+
+### 試験
+
+- `node --test tools/gui/test_learn_app.js`: 要素の存在、不正な値を送らないこと、train と evaluate の送信内容、トークンを保存しないこと。
+- `test_serve_gui.py`: `/learn/` の配信、`/ops/` の認証・許可リスト・400。
+
+### 未対応
+
+進捗の逐次表示（応答は完了後にまとめて返る）、学習の中断、成果物のフォルダ探索・削除、LoRA・チェックポイント等の詳細設定。

@@ -25,6 +25,8 @@ MODES_ENV = "OLL_SERVE_RESOURCE_MODES"  # 資源の設定（U450）の JSON。�
 REMOTE_ENV = "OLL_SERVE_ALLOW_REMOTE"  # "true" の時だけ外部のアドレスを許す
 MIN_TOKEN = 16  # トークンの最短の文字数
 GUI_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "gui", "chat"))  # 配信する画面のフォルダ（リポジトリの gui/chat）
+LEARN_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "gui", "learn"))  # 学習画面のフォルダ（リポジトリの gui/learn。U397）
+LEARN_OPS = ("train", "evaluate", "package_describe")  # 学習画面から POST /ops/<名前> で呼べる既存の op（trainer.OPS の中の許可リスト。U397）
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 
 
@@ -77,8 +79,12 @@ def with_auth(base, token):
 #  "処理":["/ は index.html にする","/static/ の後ろだけを取り、クエリを除く","区切り・.. ・NUL・隠しファイルを含む名前を拒否する","実パスが gui/chat の直下にあるかを確かめる"],
 #  "引数":{"path":"要求のパス","gui_dir":"画面のフォルダ"},"戻り値":{"path":"ファイルの実パス（配信できなければ None）"},
 #  "補足":["配信するのは gui/chat 直下の通常ファイルだけ（サブフォルダ・シンボリックリンクの脱出は不可）"]}
-def gui_file(path, gui_dir=GUI_DIR):
+def gui_file(path, gui_dir=GUI_DIR, learn_dir=LEARN_DIR):
     path = path.split("?", 1)[0].split("#", 1)[0]
+    if path in ("/learn", "/learn/"):  # 学習画面（U397）。/learn/static/<file> は gui/learn の直下だけ
+        path, gui_dir = "/", learn_dir
+    elif path.startswith("/learn/static/"):
+        path, gui_dir = path[len("/learn"):], learn_dir
     if path == "/":
         name = "index.html"
     elif path.startswith("/static/"):
@@ -143,6 +149,60 @@ def resources_doc():
     return {"ram_free_bytes": ram, "vram_free_bytes": vram, "cores": hw.get("cores"), "alternatives": alts}
 
 
+# {"責務":{"with_ops":"POST /ops/<名前> で、許可した既存の op（trainer.OPS の train・evaluate・package_describe）を呼ぶ入口を足した派生クラスを返す（U397）"},
+#  "処理":["/ops/ で始まらない POST は元の処理へ渡す","許可リストに無い名前は 404、本文が JSON の辞書でなければ 400","trainer.OPS の関数を呼び、標準出力の EVENT 行を events に集めて result と一緒に返す"],
+#  "引数":{"base":"既存の要求処理クラス"},"戻り値":"op の入口付きの要求処理クラス",
+#  "補足":["認証は with_auth が外側で行う（トークンを設定した配信では Bearer が要る）。値の検査は op 自身（trainer.settings）が行う","入力の誤りは 400、それ以外の失敗は 500 と理由を返す"]}
+def with_ops(base):
+    class OpsHandler(base):
+        # {"責務":{"_ops_json":"JSON の応答を返す"},"引数":{"status":"HTTP の状態","doc":"JSON にできる辞書"},"戻り値":"なし","エラー":"なし"}
+        def _ops_json(self, status, doc):
+            body = json.dumps(doc, ensure_ascii=False).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        # {"責務":{"do_POST":"/ops/<名前> を処理し、他の POST は元の do_POST へ渡す"},"引数":{},"戻り値":"なし","エラー":"400・404・500 の JSON"}
+        def do_POST(self):
+            if not self.path.startswith("/ops/"):
+                return super().do_POST()
+            name = self.path[len("/ops/"):]
+            if name not in LEARN_OPS:
+                return self._ops_json(404, {"error": "許可されていない op です"})
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 0 <= length <= 1 << 20:
+                    raise ValueError("長さ")
+                req = json.loads(self.rfile.read(length).decode("utf-8"))
+                if not isinstance(req, dict):
+                    raise ValueError("辞書")
+            except (ValueError, UnicodeDecodeError):
+                return self._ops_json(400, {"error": "本文は JSON の辞書にしてください"})
+            import contextlib
+            import io
+            import trainer  # 重い読込みは最初の呼び出しまで遅らせる
+            buf = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(buf):
+                    result = trainer.OPS[name](req)
+            except trainer.InputError as exc:
+                return self._ops_json(400, {"error": str(exc)})
+            except Exception as exc:  # 学習の失敗は理由を返す（サーバーは落とさない）
+                return self._ops_json(500, {"error": f"{type(exc).__name__}: {exc}"})
+            events = []
+            for line in buf.getvalue().splitlines():
+                if line.startswith("EVENT: "):
+                    try:
+                        events.append(json.loads(line[7:]))
+                    except ValueError:
+                        pass
+            self._ops_json(200, {"result": result, "events": events})
+
+    return OpsHandler
+
+
 # {"責務":{"with_resources":"既存の要求処理に、GET /resources（画面の表示用。認証なし・ループバックのみ）を足した派生クラスを返す"},
 #  "引数":{"base":"既存の要求処理クラス"},"戻り値":"資源付きの要求処理クラス",
 #  "補足":["接続元がループバックでない時は 403。それ以外の GET は元の処理へ渡す"]}
@@ -195,7 +255,7 @@ def build_server(kind, model_dir, host=HOST, port=0, allow_remote=False, token=N
     starter = {"ngram": serve.start, "package": serve_package.start_package, "neural": serve_neural.start_neural}[kind]
     # 成果物の読込みは既存の start（ループバック固定）に任せ、要求処理だけを借りて画面の配信を足す
     tmp = starter(model_dir, HOST, 0)
-    handler = with_resources(with_gui(tmp.RequestHandlerClass))
+    handler = with_ops(with_resources(with_gui(tmp.RequestHandlerClass)))
     tmp.server_close()
     if modes is not None:  # 資源の設定がある時だけ、応答の前後で切り替える（認証より内側）
         modes.on_idle()

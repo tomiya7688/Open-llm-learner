@@ -1,0 +1,33 @@
+/* gui/chat と同じトークン（色・余白・文字）。文字色と背景色の組は WCAG AA 以上。 */
+:root {
+  --color-bg: #f4f6fa; --color-surface: #ffffff; --color-text: #1b2230; --color-muted: #4a5568;
+  --color-line: #c5ccd8; --color-accent: #1d4ed8; --color-accent-text: #ffffff; --color-focus: #b45309;
+  --color-error: #9b1c1c;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --radius: 8px; --radius-sm: 6px;
+  --font-body: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --font-size: 16px; --font-size-sm: 14px; --font-size-title: 20px; --line-height: 1.6;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--color-bg); color: var(--color-text); font-family: var(--font-body); font-size: var(--font-size); line-height: var(--line-height); }
+.learn { max-width: 720px; margin: 0 auto; padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-3); }
+h1 { margin: 0; font-size: var(--font-size-title); line-height: 1.3; }
+h2 { margin: 0 0 var(--space-2); font-size: 18px; }
+section { background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius); padding: var(--space-3); }
+label { font-size: var(--font-size-sm); color: var(--color-muted); }
+.grid { display: grid; grid-template-columns: minmax(8em, 14em) 1fr; gap: var(--space-2) var(--space-3); align-items: center; margin-bottom: var(--space-3); }
+@media (max-width: 480px) { .grid { grid-template-columns: 1fr; } }
+input[type=text], input[type=password], select { padding: var(--space-2); border: 1px solid var(--color-line); border-radius: var(--radius-sm); font-size: var(--font-size); font-family: inherit; background: var(--color-surface); color: var(--color-text); min-width: 0; }
+input[aria-invalid=true] { border-color: var(--color-error); }
+button { padding: var(--space-2) var(--space-4); background: var(--color-accent); color: var(--color-accent-text); border: 0; border-radius: var(--radius-sm); font-size: var(--font-size); font-family: inherit; cursor: pointer; }
+button.secondary { background: var(--color-surface); color: var(--color-accent); border: 1px solid var(--color-accent); }
+button.small { padding: var(--space-1) var(--space-2); font-size: var(--font-size-sm); }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.status { margin: 0; min-height: 1.4em; font-size: var(--font-size-sm); color: var(--color-muted); overflow-wrap: anywhere; }
+.status.error { color: var(--color-error); }
+.artifacts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.artifacts li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); border: 1px solid var(--color-line); border-radius: var(--radius-sm); padding: var(--space-2); }
+.artifacts .path { flex: 1 1 12em; overflow-wrap: anywhere; font-size: var(--font-size-sm); }
+[hidden] { display: none !important; }

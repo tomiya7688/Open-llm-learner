@@ -74,6 +74,34 @@ class ServeGuiTest(unittest.TestCase):
         self.assertEqual(conn.getresponse().status, 401)
         conn.close()
 
+    def test_learn_screen_is_served(self):
+        # 学習画面（U397）は /learn/ と /learn/static/<file>。gui/learn の外へは出さない
+        status, ctype, body = self.get("/learn/")
+        self.assertEqual((status, ctype.split(";")[0]), (200, "text/html"))
+        self.assertIn("train-start", body.decode("utf-8"))
+        self.assertEqual(self.get("/learn/static/app.js")[0], 200)
+        for path in ["/learn/static/../index.html", "/learn/static/sub/x.js", "/learn/static/none.js"]:
+            self.assertEqual(self.get(path)[0], 404, path)
+
+    def post(self, path, body, token=None):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
+        headers = {"Content-Type": "application/json"}
+        if token:
+            headers["Authorization"] = "Bearer " + token
+        try:
+            conn.request("POST", path, body=body, headers=headers)
+            return conn.getresponse().status
+        finally:
+            conn.close()
+
+    def test_ops_entry_is_guarded(self):
+        # /ops/<名前> は認証が要り、許可リスト外は 404、不正な本文は 400、入力の誤りは 400
+        self.assertEqual(self.post("/ops/train", b"{}"), 401)
+        tok = "t" * 16
+        self.assertEqual(self.post("/ops/export", b"{}", tok), 404)
+        self.assertEqual(self.post("/ops/train", b"[1]", tok), 400)
+        self.assertEqual(self.post("/ops/train", b"{}", tok), 400)  # dataset 等が無い
+
 
 if __name__ == "__main__":
     unittest.main()
