@@ -6,6 +6,7 @@ import array
 import json
 from collections import Counter
 import codecs
+import concurrent.futures
 import math
 import os
 import random
@@ -317,10 +318,31 @@ def dataset_kinds(req):
     return set(kinds)
 
 
-def read_dataset_bytes(path, kinds=None):
+# {"責務":{"read_files_parallel":"複数ファイルのバイト列を、スレッドで並列に読む（I/O のみ。検査や変換はしない）"},
+#  "処理":["並列数は workers、省略時は min(8, ファイル数)","ThreadPoolExecutor.map で、入力のファイル順のまま結果を返す"],
+#  "引数":{"paths":"ファイルのパスの列","workers":"並列数（None で既定、1 以上）"},
+#  "戻り値":"入力と同じ順のバイト列のリスト","副作用":"ファイルを読む",
+#  "エラー":"読めないファイルの OSError はそのまま送出（先頭側の失敗が先に出る）"}
+def read_files_parallel(paths, workers=None):
+    paths = list(paths)
+    if not paths:
+        return []
+    n = min(8, len(paths)) if workers is None else max(1, min(int(workers), len(paths)))
+
+    def _read(p):
+        with open(p, "rb") as f:
+            return f.read()
+
+    if n == 1:
+        return [_read(p) for p in paths]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=n) as ex:
+        return list(ex.map(_read, paths))
+
+
+def read_dataset_bytes(path, kinds=None, workers=None):
     # {"責務":{"read_dataset_bytes":"学習・評価のデータを、一つのファイルかフォルダ（中の .txt を相対パスの順に連結）から読む"},
     #  "処理":["フォルダなら中の .txt を再帰的に集め、相対パスの昇順に並べる","各ファイルの内容を、区切りの改行を挟んで連結する","ファイルなら中身をそのまま読む"],
-    #  "引数":{"path":"データのファイルまたはフォルダ"},"戻り値":{"raw":"バイト列"},
+    #  "引数":{"path":"データのファイルまたはフォルダ","kinds":"種類の絞り込み","workers":"読み込みの並列数（省略時は min(8, ファイル数)）"},"戻り値":{"raw":"バイト列"},
     #  "エラー":"無い・空・.txt の無いフォルダは fail（入力の誤り）"}
     # 無いファイルは利用者が直せる入力の誤りなので、PyTorch の例外（TRAIN_FAILED）にせず入力の誤りとして返す
     if os.path.isdir(path):
@@ -333,9 +355,9 @@ def read_dataset_bytes(path, kinds=None):
         if not names:
             fail(f"フォルダに学習に使えるファイル（.txt・.md・主なコード）がありません: {path}")
         parts = []
-        for rel in sorted(names, key=lambda r: r.replace(os.sep, "/")):
-            with open(os.path.join(path, rel), "rb") as f:
-                raw = f.read()
+        ordered = sorted(names, key=lambda r: r.replace(os.sep, "/"))
+        # 読み込み（I/O）だけを並列にする。map は入力の順に結果を返すので、連結の順は変わらない
+        for rel, raw in zip(ordered, read_files_parallel([os.path.join(path, r) for r in ordered], workers)):
             try:
                 parts.append(textinput.normalize(raw, textinput.accepted_kind(rel)))
             except UnicodeDecodeError:

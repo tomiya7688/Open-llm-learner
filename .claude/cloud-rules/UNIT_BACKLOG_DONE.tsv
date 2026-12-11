@@ -201,3 +201,4 @@ U360	30	60	設計書の補完: Dataset MOD（mod.json の 4 操作）と、フ�
 U361	31	50	 Dataset MOD の配線の試験: mod.json の各 capability が参照する関数が実在し、trainer の OPS から呼べることを試験する（配線の退行を防ぐ）	docs/design/dataset-pipeline.md
 U362	40	90	check_ops の試験: tools/cloud/check_ops.py の 4 関数（trainer の op 抽出・Go の op 抽出・試験の有無・main）を、一時ディレクトリの偽の入力で試験する	tools/cloud/check_ops.py
 U363	41	80	check_subagent の試験と設計書: Implemented-By 検査（OK・記録なし・許可外の model）を一時 git リポジトリで試験し、cloud-unit-workflow.md に規則を書く	docs/design/cloud-unit-workflow.md
+U364	42	200	データの読み込みの並列化: read_dataset_bytes の逐次読みを、結果の順序を保ったまま並列化し、順序と内容が逐次と同じことを試験する	docs/design/first-language-model-training.md

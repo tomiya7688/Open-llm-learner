@@ -1,4 +1,3 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U341	13	40	フォルダ取込みの試験拡充: .md とコードのフォルダ取込みを試験し、フォルダ指定の事前検査の分岐を追加する	docs/design/first-language-model-training.md
 U349	21	250	Dataset MOD の作成（mod.json・試験）	docs/design/dataset-contracts.md
-U364	42	200	データの読み込みの並列化: read_dataset_bytes の逐次読みを、結果の順序を保ったまま並列化し、順序と内容が逐次と同じことを試験する	docs/design/first-language-model-training.md
