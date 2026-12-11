@@ -267,3 +267,4 @@ U491	99	150	試験の拡充: 学習画面の入力検査（dataset・out_dir の
 U473	82	500	実装: OpenAI 互換クライアントで usage と finish_reason を読み、停止語と SSE の逐次読込みを扱う。偽サーバーで試験する	docs/design/openai-compatible-runtime.md
 U477	86	400	実装: 夜間監視の入力を差し替え可能にし、画面ロック・CPU 負荷の読取り関数を足す。取れない時は安全側（止める）に倒す	docs/design/user-profiles.md
 U480	88	300	実装: Strata 判定の応答時間を測り、成果物の評価表に秒数として記録する。実機は使わず偽サーバーで試験する	docs/design/strata-runtime-adapter.md
+U481	89	300	実装: 容量退避の CapacityHook（U474）を trainer の train() と save_periodic_checkpoint に接続する。警告は checkpoint_warning の EVENT に流す。U474 の残り	docs/design/capacity-recycling.md

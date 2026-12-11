@@ -1,6 +1,5 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U442	122	150	既存部分の改良: 検査ツール check_subagent.py の対象を直す。ルール文書（WORKFLOW.md など）の変更は記録を要さず対象外。作業表（UNIT_BACKLOG*.tsv）だけの変更は、コミットに Backlog-Update: の行（対象の作業 ID）を必須にする。試験を追加する	docs/design/cloud-unit-workflow.md
-U481	89	300	実装: 容量退避の CapacityHook（U474）を trainer の train() と save_periodic_checkpoint に接続する。警告は checkpoint_warning の EVENT に流す。U474 の残り	docs/design/capacity-recycling.md
 U485	93	350	実装: OpenAI 互換ランタイムの応答を評価表（benchtable）に接続し、同じ評価規則（損失・再現率）で比べられるようにする。偽サーバーで試験する	docs/design/openai-compatible-runtime.md
 U486	94	300	実装: 評価表の比較（benchcompare）で、Strata と OpenAI 互換の計測の値を同じ表に並べる。計測されていない時は未測定と出す	docs/design/strata-runtime-adapter.md
 U494	100	150	実装: Text CNN の成果物に語彙の内容の確認（ハッシュ）を入れ、語彙の大きさが同じでも番号の入れ替えを拒否する（U493 の検査で見つかった残り）	docs/design/non-transformer-recipes.md
