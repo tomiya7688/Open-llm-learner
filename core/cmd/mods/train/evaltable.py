@@ -105,3 +105,25 @@ def build_match_table(rows):
 #  "引数":{"v":"調べる値"},"戻り値":"整数なら True"}
 def _is_int(v):
     return isinstance(v, int) and not isinstance(v, bool)
+
+
+# {"責務":{"openai_compat_eval":"ループバックの OpenAI 互換の接続先から一文の応答を得て、期待の続きとの一致を build_match_table に渡せる評価行として記録する（U347）"},
+#  "処理":["接続先と入力を検査する（ループバック以外は ChatClient が ValueError で拒否する）","一文を送って応答の本文を得る","本文の前後の空白を除いて expect と完全一致を比べる","一致なら passed=1、不一致なら passed=0 の一行にする"],
+#  "引数":{"base_url":"接続先（ループバックの http のみ）","model":"モデル名","prompt":"送る一文","expect":"期待する続き（文字列）","label":"評価行の名前（省略時は model）","seed":"整数（既定 0）","max_tokens":"1〜4096（既定 64）","timeout":"秒"},
+#  "戻り値":{"row":"{label, kind: external, prompt, expect, got, match, passed, total: 1} の辞書（build_match_table にそのまま渡せる）"},
+#  "副作用":{"通信":"ループバックへの HTTP POST のみ"},
+#  "エラー":"ループバック以外・形の誤りは ValueError、接続できない・応答の形が違う時は RuntimeUnavailable・RuntimeFault"}
+def openai_compat_eval(base_url, model, prompt, expect, label=None, seed=0, max_tokens=64, timeout=30.0):
+    import openai_client  # 通信部分は必要な時だけ読む
+
+    if not isinstance(expect, str):
+        raise ValueError("expect は文字列にしてください")
+    name = label if label is not None else model
+    if not isinstance(name, str) or not name:
+        raise ValueError("label か model を空でない文字列にしてください")
+    # ループバック以外はここで ValueError になり、通信は起きない
+    client = openai_client.ChatClient(base_url, timeout=timeout)
+    got = client.chat(model, prompt, max_tokens=max_tokens, seed=seed)
+    match = got.strip() == expect.strip()
+    return {"label": name, "kind": "external", "prompt": prompt, "expect": expect, "got": got,
+            "match": match, "passed": 1 if match else 0, "total": 1}

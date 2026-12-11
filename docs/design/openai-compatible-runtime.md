@@ -63,3 +63,10 @@
 
 時間切れは「接続できない」（RuntimeUnavailable）、JSON でない応答と `choices` が空の応答は「応答の誤り」（RuntimeFault）として止まります。試験は `TestChatClientEdgeCases`（3 件）です。
 
+## 評価表への接続（U347）
+
+`evaltable.openai_compat_eval(base_url, model, prompt, expect, label=None, seed=0, max_tokens=64, timeout=30.0)` は、ループバックの接続先へ一文を送り、応答と期待の続き `expect` の一致（前後の空白を除く完全一致）を一行で返します。
+
+- 戻り値: `{label, kind: external, prompt, expect, got, match, passed, total: 1}`。`build_match_table` にそのまま渡せます。
+- ループバック以外・https は `ChatClient` が ValueError で拒否します（通信は起きません）。
+- 試験は `test_openai_compat_eval.py` の `EvaltableOpenAIEvalTest`（一致・不一致・非ループバックの拒否・expect の誤り、偽サーバー）です。

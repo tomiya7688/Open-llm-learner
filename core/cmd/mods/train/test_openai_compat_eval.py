@@ -71,5 +71,39 @@ class OpenAICompatEvalTest(unittest.TestCase):
             evaltable.build_match_table([{"label": "x", "passed": 0, "total": 0}])
 
 
+class EvaltableOpenAIEvalTest(unittest.TestCase):
+    # {"責務":{"setUp":"偽のチャットサーバー（yes を含む文に yes、他に no）を起動する"}}
+    def setUp(self):
+        self.srv = HTTPServer(("127.0.0.1", 0), _Chat)
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.base = f"http://127.0.0.1:{self.srv.server_address[1]}"
+
+    # {"責務":{"tearDown":"偽サーバーを止める"}}
+    def tearDown(self):
+        self.srv.shutdown()
+        self.srv.server_close()
+
+    def test_match_is_recorded(self):
+        row = evaltable.openai_compat_eval(self.base, "m", "yes please", "yes")
+        self.assertTrue(row["match"])
+        self.assertEqual((row["passed"], row["total"], row["got"], row["label"]), (1, 1, "yes", "m"))
+
+    def test_mismatch_is_recorded(self):
+        row = evaltable.openai_compat_eval(self.base, "m", "hello", "yes", label="x")
+        self.assertFalse(row["match"])
+        self.assertEqual((row["passed"], row["got"], row["label"]), (0, "no", "x"))
+        # 評価表にそのまま載せられる
+        self.assertEqual(evaltable.build_match_table([row])["rows"][0]["exact_match"], 0.0)
+
+    def test_non_loopback_is_refused(self):
+        for url in ("http://example.com", "https://127.0.0.1:1", "http://192.168.0.1:8000"):
+            with self.assertRaises(ValueError):
+                evaltable.openai_compat_eval(url, "m", "yes", "yes")
+
+    def test_bad_expect_is_refused(self):
+        with self.assertRaises(ValueError):
+            evaltable.openai_compat_eval(self.base, "m", "yes", None)
+
+
 if __name__ == "__main__":
     unittest.main()
