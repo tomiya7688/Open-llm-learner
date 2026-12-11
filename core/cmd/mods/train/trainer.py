@@ -20,6 +20,7 @@ import ranker
 import agent
 import preflight
 import hardware
+import timing
 import target_json
 import bpe_fast
 import contract_columns
@@ -2266,9 +2267,26 @@ def hardware_check_op(req):
             "alternatives": [] if ok else hardware.alternatives(cfg, hw)}
 
 
+# {"責務":{"time_estimate_op":"数ステップだけ走らせて 1 ステップの時間を測り、total_steps の総時間を概算する（op: time_estimate）"},
+#  "引数":{"req":"学習の設定（settings と同じ）と total_steps（1 以上の整数）。measure_steps で計測回数を変えられる（既定 5）"},
+#  "戻り値":{"seconds_per_step":"1 ステップの平均秒数","total_seconds":"総時間の概算","note":"概算であることの注記","hardware":"detect の結果","measured_steps":"計測した回数"},
+#  "副作用":{"ファイル":"なし（学習の結果も一時フォルダも作らない）"},
+#  "エラー":{"InputError":"total_steps が 1 以上の整数でない時"}}
+def time_estimate_op(req):
+    total = req.get("total_steps")
+    if not is_int(total) or total < 1:
+        fail("total_steps は 1 以上の整数にしてください")
+    measured = req.get("measure_steps", 5)
+    sec = timing.measure_step_seconds(req, measured)
+    est = timing.estimate_total(sec, total)
+    return {"seconds_per_step": sec, "total_seconds": est["total_seconds"], "note": est["note"],
+            "hardware": hardware.detect(), "measured_steps": measured}
+
+
 OPS = {
     "train": train,
     "hardware_check": hardware_check_op,
+    "time_estimate": time_estimate_op,
     "inference_speed": inference_speed_op,
     "compile_check": compile_check_op,
     "int8_export": int8_export_op,

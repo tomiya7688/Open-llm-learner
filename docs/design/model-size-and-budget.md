@@ -137,3 +137,21 @@ Resource表示は:
 | op は学習を始めない | `test_hardware_check_op_does_not_train` |
 | train の拒否と上書き | `test_train_rejects_unless_skipped` |
 | 小さいプリセットの候補 | `test_alternatives_lists_smaller_presets` |
+
+## 9. 時間の見積もり（U399）
+
+本格的な学習の前に、同じ設定で数ステップだけ走らせ、この PC での 1 ステップの時間を測ります（`core/cmd/mods/train/timing.py`）。そこから指定したステップ数の総時間を出しますが、これは見積もりであり、実測の全体ではありません。
+
+- `measure_step_seconds(cfg, steps=5)` は、ウォームアップの 1 回を除いて `steps` 回の 1 ステップを実行し、平均の秒数を返します。モデル・最適化・学習率・バッチの取り出し・損失・勾配クリップは、`trainer.py` の `make_model`・`make_optimizer`・`lr_at`・`batch` と同じ部品を使い、新しい学習ループは作りません。
+- 学習の本体（`train`）は呼びません。そのため、データの読込・統合規則の学習・検証・保存・早期終了・チェックポイントは含みません。入力は実データではなくランダムなトークン列です。この差があるので、実際の時間は変わることがあります。
+- `estimate_total(seconds_per_step, total_steps)` は、総時間の秒数と「概算」の注記を返します。
+- op `time_estimate` は `cfg` と `total_steps` を受け、`seconds_per_step`・`total_seconds`・`note`・`hardware`・`measured_steps` を返します。学習の結果も一時フォルダも作りません。
+
+### 仕様と試験の対応
+
+| 仕様 | 試験 |
+| --- | --- |
+| 1 ステップ 2 秒・10 ステップで 20 秒 | `test_estimate_total_multiplies` |
+| 注記が必ず付く | `test_estimate_total_has_note` |
+| 計測が正の数を返す | `test_measure_returns_positive` |
+| op は成果物を書かない | `test_time_estimate_op_writes_nothing` |

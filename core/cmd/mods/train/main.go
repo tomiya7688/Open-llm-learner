@@ -131,6 +131,7 @@ func main() {
 		"strata_image_describe":       handler("strata_image_describe"),
 		"preset_list":                 handler("preset_list"),
 		"hardware_check":              handler("hardware_check"),
+		"time_estimate":               handler("time_estimate"),
 		"preset_apply":                handler("preset_apply"),
 		"import_open_weights":         handler("import_open_weights"),
 		"lr_search":                   handler("lr_search"),
