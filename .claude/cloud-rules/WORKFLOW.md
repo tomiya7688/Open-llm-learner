@@ -156,3 +156,14 @@ Claude-Session: https://claude.ai/code/session_01XBdQULposv2Hr6r71FdjC8
 
 Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01XBdQULposv2Hr6r71FdjC8
+
+## 15. サブエージェントの種類と検査（必須・毎回）
+
+- 実装はサブエージェント（Agent ツール）に任せる。既定は `model: haiku`。
+- 高度な作業（設計の判断が要る、複数ファイルにまたがる数値の検証、既存の仕組みの改造、原因の分からない不具合の調査）は `model: sonnet`。特に難しい設計・監査は `model: opus`。
+- 実装コミットには、コミット本文に次の行を必ず入れる（例: `Implemented-By: subagent model=haiku`）。
+- `python3 tools/cloud/check_subagent.py` は、origin/main より後の、コードか設計書を変えたコミットに、この行があるかを確かめる。無い・許可外の model は失敗する（exit 1）。
+- 作業の完了前に、この検査を実行して `NG` が無いことを確かめる。`NG` があれば、直してから origin/main へ反映する。
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01XBdQULposv2Hr6r71FdjC8
