@@ -147,3 +147,9 @@ quantization:
 - torch.compile の確認: `speedup.compile_check`（op: `compile_check`）。Transformer の順伝播を torch.compile し、通常の実行と最大の差（1e-4 以下で一致）と、初回のコンパイル時間を返します。コンパイルできない環境では、`compiled=false` と理由を返し、通常の実行はそのまま使えます。
 - 既に入っている軽量化: 勾配チェックポイント（`grad_checkpoint`）、スレッド数（`threads`）、int8 の動的量子化（`speedup.quantize_int8`）です。
 - データ読み込みの並列化は、この単位では入れていません。学習データは読み込み時に全部メモリに置き、一反復の窓を切り出すだけなので、並列化の効果がほぼ無いためです。
+
+## Q4_0 の量子化（U462）
+
+`quantize.py` の `quantize_q4_0`・`dequantize_q4_0` が ggml の Q4_0（型番号 2）を作ります。32 要素ごとに、f16 の scale（絶対値が最大の要素を -8 で割った値）と 4 ビット 32 個（下位に前半 16 個、上位に後半 16 個）の 18 バイトです。Q8_0（34 バイト）の約半分、F16 の約 4 分の 1 です。`q = clamp(floor(x / scale + 8.5), 0, 15)`、復元は `(q - 8) × scale` です。要素数が 32 の倍数でない時は拒否します。往復の誤差・並び・大きさは `test_quantize_q4_0.py` で確かめます。
+
+未実装: `trainer.write_gguf` の `GGUF_DTYPES` に `q4_0` を足し、`export_gguf` の型の選択と `tools/cloud/check_llama_cpp.py` に載せる作業は、`trainer.py` の変更が要るため別の単位で行います。

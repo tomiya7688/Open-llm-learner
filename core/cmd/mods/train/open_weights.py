@@ -58,8 +58,11 @@ def check_config(hf, tokenizer="bytes"):
         raise trainer.InputError("hidden_size は頭の数で割り切れ、頭の次元が偶数である必要があります")
     if hf["intermediate_size"] != 4 * d:
         raise trainer.InputError("中間次元（intermediate_size）は hidden_size の 4 倍である必要があります")
-    if hf.get("num_key_value_heads", heads) != heads:
-        raise trainer.InputError("グループ化された注意（GQA）の重みは取り込めません")
+    kv = hf.get("num_key_value_heads", heads)
+    if not isinstance(kv, int) or isinstance(kv, bool) or kv < 1 or heads % kv:
+        raise trainer.InputError("num_key_value_heads は 1 以上で、頭の数を割り切る整数にしてください")
+    if hf.get("head_dim", d // heads) != d // heads:
+        raise trainer.InputError("head_dim が hidden_size ÷ 頭の数と違う重みは取り込めません")
     vocab = hf["vocab_size"]
     if tokenizer not in TOKENIZERS:
         raise trainer.InputError("tokenizer は bytes か ids にしてください")
@@ -73,11 +76,31 @@ def check_config(hf, tokenizer="bytes"):
     return d, hf["num_hidden_layers"], heads, hf["intermediate_size"], vocab
 
 
+def kv_heads_of(hf):
+    # {"責務":{"kv_heads_of":"HF の設定から KV の頭の数（num_key_value_heads、無ければ頭の数）を返す"},
+    #  "引数":{"hf":"HF の設定（check_config を通ったもの）"},"戻り値":{"kv":"KV の頭の数"}}
+    return hf.get("num_key_value_heads", hf["num_attention_heads"])
+
+
+def expand_kv_rows(w, heads, kv):
+    # {"責務":{"expand_kv_rows":"GQA の k・v の重み（kv*hd 行）を、各 KV 頭を group 回ずつ並べて heads*hd 行に複製する（HF の repeat_kv と同じ並び）"},
+    #  "引数":{"w":"（kv*hd, d）の重み","heads":"問いの頭の数","kv":"KV の頭の数"},"戻り値":{"w":"（heads*hd, d）の重み"},
+    #  "補足":["複製した多頭注意は、元の GQA と数値が一致する（trainer.py の構造は変えない）"]}
+    if kv == heads:
+        return w
+    hd = w.shape[0] // kv
+    return w.reshape(kv, hd, -1).repeat_interleave(heads // kv, dim=0).reshape(heads * hd, -1)
+
+
 def hf_to_llama(hf_state, hf, tokenizer="bytes"):
     # {"責務":{"hf_to_llama":"HF の重みを、この MOD の llama の名前と並びに写す"},
     #  "引数":{"hf_state":"HF の重みの辞書","hf":"HF の設定","tokenizer":"bytes か ids"},"戻り値":{"state":"この MOD の重みの辞書"},
     #  "エラー":{"InputError":"必要な重みが無い・形が違う時"}}
     d, n_layer, heads, _, vocab = check_config(hf, tokenizer)
+    kv = kv_heads_of(hf)
+    hf_state = dict(hf_state)
+    if hf.get("tie_word_embeddings") and "lm_head.weight" not in hf_state and "model.embed_tokens.weight" in hf_state:
+        hf_state["lm_head.weight"] = hf_state["model.embed_tokens.weight"].clone()  # 重みの共有（U461）
     pairs = list(HF_NAMES) + [(f"model.layers.{i}.{h}", f"blocks.{i}.{m}")
                               for i in range(n_layer) for h, m in HF_LAYER_NAMES]
     state = {}
@@ -85,11 +108,20 @@ def hf_to_llama(hf_state, hf, tokenizer="bytes"):
         if src not in hf_state:
             raise trainer.InputError(f"HF の重みに {src} がありません")
         w = hf_state[src]
+        if dst.startswith("blocks.") and dst.split(".")[2] in ("k", "v"):
+            hd = d // heads
+            if tuple(w.shape) != (kv * hd, d):  # GQA の形（kv*hd, d）。違えば理由つきで拒否する（U461）
+                raise trainer.InputError(f"{src} の形が違います: {tuple(w.shape)}（期待 {(kv * hd, d)}）")
+            w = expand_kv_rows(w, heads, kv)
         if dst.startswith("blocks.") and dst.split(".")[2] in ("q", "k"):  # tok.weight の k と取り違えない
             # q・k の出力の行を、この MOD の RoPE の並びに直す
             w = w[rope_row_order(d, heads)]
         state[dst] = w
-    expect = {"tok.weight": (vocab, d), "head.weight": (vocab, d)}
+    expect = {"tok.weight": (vocab, d), "head.weight": (vocab, d), "norm.weight": (d,)}
+    for i in range(n_layer):
+        expect.update({f"blocks.{i}.{n}.weight": (d, d) for n in ("q", "k", "v", "o")})
+        expect.update({f"blocks.{i}.gate.weight": (4 * d, d), f"blocks.{i}.up.weight": (4 * d, d),
+                       f"blocks.{i}.down.weight": (d, 4 * d)})
     for name, shape in expect.items():
         if tuple(state[name].shape) != shape:
             raise trainer.InputError(f"{name} の形が違います: {tuple(state[name].shape)}")
@@ -121,11 +153,38 @@ def import_open_weights(req):
     os.makedirs(out_dir, exist_ok=True)
     config = {"format": "open-llm-learner.language-model", "arch": "llama", "d_model": d, "n_layer": n_layer,
               "n_head": heads, "context": context, "vocab_size": vocab, "vocab_merges": 0,
-              "pre_tokenizer": "none", "source": "open-weights-import", "tokenizer": tokenizer}
+              "pre_tokenizer": "none", "source": "open-weights-import", "tokenizer": tokenizer,
+              "source_n_kv_head": kv_heads_of(hf)}  # 元の KV 頭数。重みは多頭に複製済み（U460）
     with open(os.path.join(out_dir, "config.json"), "w", encoding="utf-8") as f:
         json.dump(config, f, ensure_ascii=False, indent=2)
     torch.save(state, os.path.join(out_dir, "model.pt"))
     return {"out_dir": out_dir, "n_layer": n_layer, "d_model": d}
+
+
+def _read_shards(hf_dir, index_path):
+    # {"責務":{"_read_shards":"model.safetensors.index.json の weight_map に従い、分割された safetensors を集めて一つの辞書にする"},
+    #  "引数":{"hf_dir":"フォルダ","index_path":"index.json のパス"},"戻り値":{"state":"重みの辞書"},
+    #  "エラー":{"InputError":"index が読めない・分割ファイルが欠ける・index の重みがファイルに無い時"}}
+    from safetensors.torch import load_file
+    try:
+        with open(index_path, encoding="utf-8") as f:
+            wmap = json.load(f).get("weight_map")
+    except (OSError, ValueError) as e:
+        raise trainer.InputError(f"model.safetensors.index.json が読めません: {e}")
+    if not isinstance(wmap, dict) or not wmap or not all(isinstance(v, str) for v in wmap.values()):
+        raise trainer.InputError("model.safetensors.index.json に weight_map がありません")
+    state = {}
+    for fname in sorted(set(wmap.values())):
+        if os.path.basename(fname) != fname:  # フォルダの外を読ませない
+            raise trainer.InputError(f"分割ファイル名が不正です: {fname}")
+        path = os.path.join(hf_dir, fname)
+        if not os.path.isfile(path):
+            raise trainer.InputError(f"分割ファイル {fname} がありません")
+        state.update(load_file(path))
+    missing = sorted(k for k in wmap if k not in state)
+    if missing:
+        raise trainer.InputError(f"index にある重みが分割ファイルにありません: {missing[0]}（ほか {len(missing) - 1} 件）")
+    return state
 
 
 def _read_weights(hf_dir):
@@ -134,6 +193,9 @@ def _read_weights(hf_dir):
     if os.path.isfile(st):
         from safetensors.torch import load_file
         return load_file(st)
+    index = os.path.join(hf_dir, "model.safetensors.index.json")
+    if os.path.isfile(index):
+        return _read_shards(hf_dir, index)
     pt = os.path.join(hf_dir, "pytorch_model.bin")
     if os.path.isfile(pt):
         return torch.load(pt, map_location="cpu", weights_only=True)

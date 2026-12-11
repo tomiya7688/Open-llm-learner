@@ -83,3 +83,56 @@ def quantize(req):
         result.update({"loss_source": loss_src, "loss_quant": loss_dst})
     atomic_io.atomic_write_json(os.path.join(dst, RECORD), record, ensure_ascii=False, indent=2, sort_keys=True)
     return result
+
+
+Q4_0_TYPE_ID = 2  # ggml の Q4_0 の型番号（F32=0・F16=1・Q8_0=8 と同じ表）
+Q4_0_BLOCK = 32  # 1 ブロックの要素数
+Q4_0_BYTES = 18  # 1 ブロックのバイト数（f16 の scale 2 + 4 ビット 32 個 = 16）
+
+
+# {"責務":{"quantize_q4_0":"テンソルを ggml の Q4_0 のバイト列にする（32 要素ごとに f16 の scale 1 つ + 4 ビット 32 個、1 ブロック 18 バイト）"},
+#  "処理":["要素数が 32 の倍数か確かめる","32 要素ごとに、絶対値が最大の要素（符号つき）を -8 で割って scale にする（f16 に丸める）","q = clamp(floor(x/scale + 8.5), 0, 15) とする","要素 j の下位 4 ビットに前半（j 番目）、上位 4 ビットに後半（j+16 番目）を詰める"],
+#  "引数":{"tensor":"量子化するテンソル（形は問わない。平坦化して使う）","name":"エラー表示用のテンソル名"},
+#  "戻り値":{"raw":"ブロックの並び（バイト列。長さ = 要素数/32 × 18）"},
+#  "エラー":"要素数が 32 の倍数でない時は ValueError",
+#  "補足":["trainer.write_gguf の dtype に q4_0（型番号 2）を足す時は、この関数を q8_0 と同じ位置で呼ぶ","scale は書く f16 に丸めてから割る（読み戻した値との誤差を scale の約 1 倍以内にするため）"]}
+def quantize_q4_0(tensor, name="tensor"):
+    import numpy as np
+    import torch
+
+    flat = tensor.detach().to(torch.float32).contiguous().reshape(-1)
+    if flat.numel() % Q4_0_BLOCK:
+        raise ValueError(f"q4_0 は要素数が 32 の倍数のテンソルだけ書けます（{name}: {flat.numel()} 要素）")
+    blocks = flat.reshape(-1, Q4_0_BLOCK)
+    # 絶対値が最大の要素（符号つき）を -8 に当てる。ggml の quantize_row_q4_0_ref と同じ
+    idx = blocks.abs().argmax(dim=1, keepdim=True)
+    biggest = blocks.gather(1, idx)
+    scale = (biggest / -8.0).to(torch.float16)
+    sf = scale.to(torch.float32)
+    safe = torch.where(sf == 0, torch.ones_like(sf), sf)
+    q = torch.where(sf == 0, torch.full_like(blocks, 8.0), torch.floor(blocks / safe + 8.5)).clamp(0, 15).to(torch.uint8)
+    packed = (q[:, :16] | (q[:, 16:] << 4)).numpy()
+    head = scale.numpy().reshape(-1, 1).view(np.uint8)  # （ブロック数, 2）のバイト
+    return np.concatenate([head, packed], axis=1).tobytes()
+
+
+# {"責務":{"dequantize_q4_0":"Q4_0 のバイト列を f32 のテンソルに戻す（往復の誤差を確かめるために使う）"},
+#  "引数":{"raw":"quantize_q4_0 のバイト列","shape":"戻す形（要素数の積がブロックの要素数と合うこと）"},"戻り値":{"tensor":"f32 のテンソル"},
+#  "エラー":"長さが 18 の倍数でない・形と合わない時は ValueError"}
+def dequantize_q4_0(raw, shape):
+    import numpy as np
+    import torch
+
+    if len(raw) % Q4_0_BYTES:
+        raise ValueError("Q4_0 のバイト列の長さが 18 の倍数ではありません")
+    arr = np.frombuffer(raw, dtype=np.uint8).reshape(-1, Q4_0_BYTES)
+    scale = torch.from_numpy(arr[:, :2].copy().view(np.float16).astype(np.float32))  # （ブロック数, 1）
+    qs = torch.from_numpy(arr[:, 2:].astype(np.int64))
+    q = torch.cat([qs & 15, qs >> 4], dim=1).to(torch.float32)
+    out = ((q - 8.0) * scale).reshape(-1)
+    n = 1
+    for s in shape:
+        n *= s
+    if out.numel() != n:
+        raise ValueError("形と Q4_0 のバイト列の要素数が合いません")
+    return out.reshape(shape)
