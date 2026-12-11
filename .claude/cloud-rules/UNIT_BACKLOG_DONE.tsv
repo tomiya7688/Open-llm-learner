@@ -213,3 +213,4 @@ U398	80	350	機器判定: 起動時に RAM・VRAM・コア数を読み、入る�
 U399	81	300	短い計測で時間を見積もる: 数ステップを走らせ、その機器での 1 ステップの時間から残りの時間を出す（設計書 model-size-and-budget.md）	docs/design/model-size-and-budget.md
 U400	82	350	学習の資源の設定: 低い優先度（nice）で走らせ、CPU スレッド数と RAM の上限を設定できる。前景の作業で一時停止し、チェックポイントから再開する（設計書 capacity-recycling.md）	docs/design/capacity-recycling.md
 U401	83	250	チャットの資源表示: 応答の速さ（トークン毎秒）と資源の使用量を画面に出し、VRAM が足りない時はより小さいモデルへの切り替えを選べる（設計書 gui-chat.md）	docs/design/gui-chat.md
+U412	92	250	設計: 類型ごとの既定の組み合わせ（A〜I）を決め、機器の判定から既定を選ぶ規則を書く（docs/design/user-profiles.md）	docs/design/user-profiles.md
