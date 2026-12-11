@@ -98,6 +98,8 @@ DEFAULTS = {
     "runtime_profile": "generic",  # generic（既定）か native（純正Runtime専用の制約で学習する。U269）
     "precision": "fp32",  # 学習の精度（fp32 または bf16 の自動混合精度。bf16 は CPU・GPU で速い）
     "warmup_steps": 0,
+    "step_size": None,  # step 規則で学習率を下げる間隔（None は steps の 1/3。1 以上の整数）
+    "gamma": 0.5,  # step 規則で、間隔ごとに学習率へ掛ける倍率（0 より大きく 1 以下）
     "threads": 0,  # CPU のスレッド数（0 は既定のまま）
     "grad_accum": 1,  # 勾配を積む回数（実効のバッチは batch_size × grad_accum）
     "tie_weights": False,  # 埋め込みと出力層の重みを共有する（transformer のみ、LoRA と併用不可）
@@ -217,8 +219,13 @@ def settings(req):
         fail("tie_weights は LoRA と併用できません（共有した重みに LoRA を当てられないため）")
     if (cfg["tie_weights"] or cfg["grad_checkpoint"]) and cfg["arch"] != "transformer":
         fail("tie_weights と grad_checkpoint は transformer だけで使えます")
-    if cfg["lr_schedule"] not in ("constant", "warmup_cosine"):
-        fail("lr_schedule は constant（一定）か warmup_cosine（ウォームアップの後にコサイン減衰）で指定してください")
+    if cfg["lr_schedule"] not in ("constant", "warmup_cosine", "linear", "step"):
+        fail("lr_schedule は constant（一定）、warmup_cosine（ウォームアップの後にコサイン減衰）、linear（ウォームアップの後に 0 まで直線減衰）、step（step_size ごとに gamma 倍）のいずれかで指定してください")
+    # step 規則の間隔（None は既定の steps の 1/3）と倍率を検査する
+    if cfg["step_size"] is not None and (not is_int(cfg["step_size"]) or cfg["step_size"] < 1):
+        fail("step_size は 1 以上の整数で指定してください（省略時は steps の 1/3）")
+    if not is_number(cfg["gamma"]) or not (0 < cfg["gamma"] <= 1):
+        fail("gamma は 0 より大きく 1 以下の数で指定してください")
     if not is_int(cfg["warmup_steps"]) or not (0 <= cfg["warmup_steps"] <= cfg["steps"]):
         fail("warmup_steps は 0 から steps の整数で指定してください")
     if cfg["arch"] not in ARCHES:
@@ -827,15 +834,25 @@ def evaluate_loss_counted(model, tokens, ctx, size, device):
     return total / count, count
 
 
-# {"責務":{"lr_at":"学習率の規則（lr_schedule）から、その step の学習率を決める（U209）"},
-#  "処理":["constant なら lr のまま","warmup_cosine なら、warmup_steps まで直線に上げ、その後 steps の終わりまでコサインで lr の 10% まで下げる"],
-#  "引数":{"cfg":"設定","step":"今の step（1 から始まる）"},"戻り値":{"lr":"学習率（正の数）"}}
+# {"責務":{"lr_at":"学習率の規則（lr_schedule）から、その step の学習率を決める（U209・U343）"},
+#  "処理":["constant なら lr のまま","warmup_steps 以内は直線に上げる（constant 以外の規則で共通）","linear なら、warmup_steps の後で lr から最後の step の 0 まで直線に減衰する","step なら、step_size（None は steps の 1/3）ごとに lr へ gamma を掛ける（step は 1 から数える）","warmup_cosine なら、warmup_steps の後で steps の終わりまでコサインで lr の 10% まで下げる"],
+#  "引数":{"cfg":"設定","step":"今の step（1 から始まる）"},"戻り値":{"lr":"学習率（正の数）"},
+#  "補足":["step 規則の減衰は warmup_steps と無関係に 1 step 目から数えるため、ウォームアップの直後に段差が出ることがある"]}
 def lr_at(cfg, step):
     if cfg["lr_schedule"] == "constant":
         return cfg["lr"]
     warm = cfg["warmup_steps"]
     if warm > 0 and step <= warm:
         return cfg["lr"] * step / warm
+    if cfg["lr_schedule"] == "linear":
+        # ウォームアップの後を 0 まで直線に減らす。最後の step で 0 になる
+        span = max(1, cfg["steps"] - warm)
+        progress = min(1.0, max(0.0, (step - warm) / span))
+        return cfg["lr"] * (1.0 - progress)
+    if cfg["lr_schedule"] == "step":
+        # 間隔が既定（None）なら steps の 1/3（1 未満にならない）。1 step 目から間隔ごとに gamma を掛ける
+        size = cfg["step_size"] if cfg["step_size"] is not None else max(1, cfg["steps"] // 3)
+        return cfg["lr"] * cfg["gamma"] ** ((step - 1) // size)
     span = max(1, cfg["steps"] - warm)
     progress = min(1.0, max(0.0, (step - warm) / span))
     return cfg["lr"] * (0.1 + 0.9 * 0.5 * (1.0 + math.cos(math.pi * progress)))

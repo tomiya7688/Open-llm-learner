@@ -29,7 +29,7 @@ class LrScheduleTest(unittest.TestCase):
     # {"責務":{"test_bad_schedule_is_refused":"未知の規則・範囲外のウォームアップは拒否される"}}
     def test_bad_schedule_is_refused(self):
         with self.assertRaises(trainer.InputError):
-            trainer.settings({"lr_schedule": "step"})
+            trainer.settings({"lr_schedule": "exponential"})
         with self.assertRaises(trainer.InputError):
             trainer.settings({"lr_schedule": "warmup_cosine", "warmup_steps": 999, "steps": 10})
 
