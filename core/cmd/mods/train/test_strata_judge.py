@@ -52,6 +52,14 @@ class StrataJudgeTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             strata_judge.build_messages("t", ["a", "a"])
 
+    def test_timeout_must_be_positive_and_finite(self):
+        # timeout は正の有限な秒数だけ許す（負・0・inf・NaN は拒否、2 は通る）。検査は接続の前に行う（U371）
+        for bad in (-1, 0, float("inf"), float("nan")):
+            with self.subTest(timeout=bad), self.assertRaises(ValueError):
+                strata_judge.strata_judge({"text": "great", "labels": ["good", "bad"], "timeout": bad})
+        res = strata_judge.strata_judge({"text": "great", "labels": ["good", "bad"], "timeout": 2}, client=StubClient("bad"))
+        self.assertEqual(res["label"], "bad")
+
     def test_unreachable_strata_is_a_value_error(self):
         # 閉じたポートへの接続は ValueError で返る（導入機の例外に依存しない）
         with self.assertRaises(ValueError):

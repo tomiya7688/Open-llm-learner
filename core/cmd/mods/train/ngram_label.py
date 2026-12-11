@@ -17,6 +17,17 @@ RUNTIME = "ngram-label"
 MAX_ORDER = 8
 
 
+# {"責務":{"_int_field":"整数の入力を読む。null・配列・辞書・真偽値は型違いとして InputError にする（U372）"},
+#  "引数":{"req":"入力（辞書）","key":"読む項目の名前","default":"項目が無い時の既定値"},
+#  "戻り値":{"value":"整数（int）"},"エラー":{"InputError":"型が整数でない時"},"副作用":{}}
+def _int_field(req, key, default):
+    value = req.get(key, default)
+    if value is None or isinstance(value, (bool, list, dict)):
+        import trainer  # 循環 import を避けるため、使う時だけ読む
+        trainer.fail(f"{key} は整数にしてください")
+    return int(value)
+
+
 # {"責務":{"ngram_label_train":"判断 Task（text→label）の N-gram 版を学習する（op: ngram_label_train）"},
 #  "処理":["判断 Task と ngram-label の Capability を照らす","ラベルごとに文を連ねて N-gram の表を作る","ngram_label.json と task.json を書く"],
 #  "引数":{"req":"dataset（ラベル<TAB>文）・out_dir・order（2〜8、既定 3）・k（既定 0.1）"},
@@ -24,9 +35,10 @@ MAX_ORDER = 8
 #  "エラー":"Task の矛盾・データ・order や k の誤りは ValueError"}
 def ngram_label_train(req):
     judgment.check_task({"input": "text", "output": "label"}, RUNTIME)
-    order = int(req.get("order", 3))
+    order = _int_field(req, "order", 3)
     k = float(req.get("k", 0.1))
-    if not (2 <= order <= MAX_ORDER) or not (k > 0):
+    # 無限大（inf）と NaN を除き、正の有限な値だけ許す
+    if not (2 <= order <= MAX_ORDER) or not (math.isfinite(k) and k > 0):
         raise ValueError(f"order は 2〜{MAX_ORDER}、k は正の数にしてください")
     rows = linear_text.read_rows(req.get("dataset"))
     labels = sorted({lab for lab, _ in rows})

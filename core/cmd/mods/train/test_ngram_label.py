@@ -62,6 +62,21 @@ class NgramLabelTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "order より短すぎ"):
             ngram_label.ngram_label_predict({"model_dir": self.out, "text": "a"})
 
+    def test_k_must_be_finite_and_positive(self):
+        # k は正の有限な数だけ許す（inf・負・0 は拒否、0.1 は通る）（U370）
+        for bad in (float("inf"), -1, 0):
+            with self.subTest(k=bad), self.assertRaises(ValueError):
+                ngram_label.ngram_label_train({"dataset": self.data, "out_dir": self.tmp.name, "order": 3, "k": bad})
+        ok = ngram_label.ngram_label_train({"dataset": self.data, "out_dir": self.tmp.name, "order": 3, "k": 0.1})
+        self.assertEqual(ok["labels"], 2)
+
+    def test_order_type_mismatch_is_an_input_error(self):
+        # order に null・配列・真偽値を渡すと InputError（ValueError の子）で拒否する（U372）
+        import trainer
+        for bad in (None, [3], True):
+            with self.subTest(order=bad), self.assertRaises(trainer.InputError):
+                ngram_label.ngram_label_train({"dataset": self.data, "out_dir": self.tmp.name, "order": bad})
+
     def test_artifact_bound_to_another_runtime_is_refused(self):
         other = os.path.join(self.tmp.name, "other")
         os.makedirs(other)

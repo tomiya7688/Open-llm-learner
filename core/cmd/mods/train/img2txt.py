@@ -84,6 +84,17 @@ def image_channels(pixels):
     return 3 if isinstance(pixels[0][0], list) else 1
 
 
+# {"責務":{"_int_field":"整数の入力を読む。null・配列・辞書・真偽値は型違いとして InputError にする（U372）"},
+#  "引数":{"req":"入力（辞書）","key":"読む項目の名前","default":"項目が無い時の既定値"},
+#  "戻り値":{"value":"整数（int）"},"エラー":{"InputError":"型が整数でない時"},"副作用":{}}
+def _int_field(req, key, default):
+    value = req.get(key, default)
+    if value is None or isinstance(value, (bool, list, dict)):
+        import trainer  # 循環 import を避けるため、使う時だけ読む
+        trainer.fail(f"{key} は整数にしてください")
+    return int(value)
+
+
 # {"責務":{"img2txt_train":"画像と説明文の組から学習し、成果物を out_dir に書く（op: img2txt_train）"},
 #  "引数":{"req":"dataset（JSON の配列で {pixels, text} の並び）・out_dir・d_model（8〜256、既定 32）・steps（1〜10000、既定 50）・lr（既定 0.01）・seed"},
 #  "戻り値":{"out_dir":"保存先","examples":"学習した組の数","final_loss":"最後の損失"},
@@ -93,7 +104,7 @@ def img2txt_train(req):
         rows = json.load(f)
     if not isinstance(rows, list) or not rows:
         raise ValueError("dataset は {pixels, text} の配列にしてください")
-    torch.manual_seed(int(req.get("seed", 0)))
+    torch.manual_seed(_int_field(req, "seed", 0))
     d_model, steps = int(req.get("d_model", 32)), int(req.get("steps", 50))
     lr = float(req.get("lr", 0.01))
     if not (8 <= d_model <= 256) or not (1 <= steps <= 10000) or not (lr > 0 and math.isfinite(lr)):

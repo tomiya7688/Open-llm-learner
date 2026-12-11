@@ -89,7 +89,7 @@ def image_label_train(req):
     if len(labels) < 2:
         raise ValueError("判断のラベルは 2 種類以上にしてください")
     encoder, vit_dir = img2txt._encoder_option(req)
-    res = train(rows, labels, channels, steps, lr, int(req.get("seed", 0)), vit_dir)
+    res = train(rows, labels, channels, steps, lr, img2txt._int_field(req, "seed", 0), vit_dir)
     out = req["out_dir"]
     os.makedirs(out, exist_ok=True)
     torch.save({"weight": res["weight"], "bias": res["bias"]}, os.path.join(out, "model.pt"))

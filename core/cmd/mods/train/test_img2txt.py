@@ -139,5 +139,19 @@ class Img2TxtEvaluateTest(unittest.TestCase):
             self.assertEqual(b["examples"], 2)
 
 
+class Img2TxtSeedTypeTest(unittest.TestCase):
+    # {"責務":{"Img2TxtSeedTypeTest":"seed の型違い（null・配列・真偽値）を InputError で拒否することを確かめる（U372）"},
+    #  "処理":["型違いの seed を渡し、InputError になることを見る"],"引数":[],"戻り値":[],"副作用":{"ファイル":"一時フォルダ"}}
+
+    def test_seed_of_wrong_type_is_an_input_error(self):
+        import trainer
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp) / "data.json"
+            data.write_text(json.dumps([{"pixels": image(10), "text": "dark"}]), encoding="utf-8")
+            for bad in (None, [0], True):
+                with self.subTest(seed=bad), self.assertRaises(trainer.InputError):
+                    img2txt.img2txt_train({"dataset": str(data), "out_dir": str(Path(tmp) / "o"), "seed": bad})
+
+
 if __name__ == "__main__":
     unittest.main()

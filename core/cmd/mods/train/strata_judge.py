@@ -1,7 +1,18 @@
 # Strata（導入済みの言語モデル Runtime）で判断ラベルを決める。Strata は文章で答え、その答えを候補のラベルに照らす。
+# {"責務":{"_timeout_option":"接続の待ち時間（秒）を読み、正の有限な数だけ許す（U371）"},
+#  "引数":{"req":"入力（辞書）。timeout が無い時は 30 秒"},
+#  "戻り値":{"timeout":"正の有限な数（float）"},"エラー":{"ValueError":"0 以下・無限大・NaN の時"},"副作用":{}}
+def _timeout_option(req):
+    timeout = float(req.get("timeout", 30))
+    if not (timeout > 0 and math.isfinite(timeout)):
+        raise ValueError("timeout は正の有限な秒数にしてください")
+    return timeout
+
+
 # {"責務":{"strata_judge":"候補のラベルの中から一つを Strata に選ばせ、答えが候補に一致した時だけラベルとして返す"},
 #  "処理":["候補のラベルと文を指示文にまとめる","Strata の chat で答えを得る","答えを候補と照らし、一致しなければ拒否する"],
 #  "引数":[],"戻り値":[],"副作用":{"ネットワーク":"Strata（127.0.0.1 などの接続先）へ問い合わせる"}}
+import math
 import os
 import re
 import sys
@@ -47,10 +58,11 @@ def pick_label(reply, labels):
 #  "エラー":"Strata の接続・応答・答えの誤りは ValueError"}
 def strata_judge(req, client=None):
     messages = build_messages(req.get("text"), req.get("labels"))
+    timeout = _timeout_option(req)
     if client is None:
         import strata_client
         base_url = req.get("base_url", strata_client.DEFAULT_BASE_URL)
-        client = strata_client.StrataClient(base_url=base_url, timeout=float(req.get("timeout", 30)))
+        client = strata_client.StrataClient(base_url=base_url, timeout=timeout)
     try:
         reply = client.chat(messages, max_tokens=16)
     except Exception as e:  # 接続・応答の失敗は入力側の誤りとして返す（Strata の例外の種類に依存しない）

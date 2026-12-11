@@ -115,6 +115,17 @@ class ImageLabelReportTest(unittest.TestCase):
             self.assertAlmostEqual(rep["accuracy"], correct / 4)
             self.assertEqual(set(rep["labels"]), {"dark", "light"})
 
+    def test_seed_of_wrong_type_is_an_input_error(self):
+        # seed に null・配列・真偽値を渡すと InputError で拒否する（U372）
+        import trainer
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = root / "img.json"
+            data.write_text(json.dumps([{"pixels": gray(20), "label": "dark"}, {"pixels": gray(230), "label": "light"}]), encoding="utf-8")
+            for bad in (None, [0], True):
+                with self.subTest(seed=bad), self.assertRaises(trainer.InputError):
+                    image_label.image_label_train({"dataset": str(data), "out_dir": str(root / "m"), "seed": bad})
+
 
 if __name__ == "__main__":
     unittest.main()
