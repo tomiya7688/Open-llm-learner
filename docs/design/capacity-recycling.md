@@ -81,6 +81,34 @@ accept rollback
 Next Cycle
 ```
 
+## 学習の資源の設定（U400）
+
+要約: 学習を、PCを使う人の作業を邪魔しないように走らせるための設定です。CPUスレッド数の上限、プロセス優先度の引き下げ、RAM上限の目安、一時停止と再開を選べます。実装は `core/cmd/mods/train/resources.py` で、`trainer.py` の `train()` から呼びます。
+
+### 設定
+
+| キー | 意味 | 既定 |
+| --- | --- | --- |
+| `threads` | CPUスレッド数の上限（`torch.set_num_threads`）。0は変えません。 | 0 |
+| `nice` | `os.nice` で増やす量（0から19）。失敗しても学習は止めず、結果の `limits.warnings` に残します。 | 0 |
+| `ram_limit_mb` | RAM上限の目安（MiB）。hardwareの見積もり（`check_fits`）が超える時は、開始前に拒否します。 | 0 |
+| `pause_file` | このファイルが現れたら、その時点のチェックポイントを保存して停止します。空文字は使いません。 | 空 |
+
+### 一時停止と再開
+
+各ステップの後に印のファイルを確かめ、あれば既存の `checkpoint.pt` に保存して `paused=True` で戻ります。最終ステップでは止めず、そのまま完走します。印を消して同じ設定に `resume: true` を付けると、続きから再開します。成果物の形式は新しく作りません。
+
+### 仕様と試験の対応
+
+| 仕様 | 試験 |
+| --- | --- |
+| threads 0 と nice 0 では何も適用しません。 | `test_threads_zero_does_nothing` |
+| nice の失敗は例外にせず記録します。 | `test_nice_failure_is_recorded` |
+| 印の有無で一時停止の要否が変わります。 | `test_pause_requested_follows_file` |
+| RAM上限を超える見積もりは拒否します。 | `test_ram_limit_rejects_when_too_small` |
+| pause_file や nice の型・範囲の誤りを拒否します。 | `test_settings_reject_bad_types` |
+| 一時停止して保存し、印を消して再開できます。 | `test_pause_then_resume` |
+
 ## 子文書と章の対応
 
 | 文書 | 何が分かるか | 対応する節 |

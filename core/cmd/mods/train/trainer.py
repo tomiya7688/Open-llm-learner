@@ -20,6 +20,7 @@ import ranker
 import agent
 import preflight
 import hardware
+import resources
 import timing
 import target_json
 import bpe_fast
@@ -104,6 +105,9 @@ DEFAULTS = {
     "step_size": None,  # step 規則で学習率を下げる間隔（None は steps の 1/3。1 以上の整数）
     "gamma": 0.5,  # step 規則で、間隔ごとに学習率へ掛ける倍率（0 より大きく 1 以下）
     "threads": 0,  # CPU のスレッド数（0 は既定のまま）
+    "nice": 0,  # プロセス優先度を下げる量（os.nice で増やす。0 は変えない。U400）
+    "pause_file": "",  # このファイルが現れたらチェックポイントを保存して一時停止する（空は使わない。U400）
+    "ram_limit_mb": 0,  # RAM の上限の目安（MiB）。見積もりが超える時は開始前に拒否（0 は検査しない。U400）
     "grad_accum": 1,  # 勾配を積む回数（実効のバッチは batch_size × grad_accum）
     "tie_weights": False,  # 埋め込みと出力層の重みを共有する（transformer のみ、LoRA と併用不可）
     "grad_checkpoint": False,  # 各層の途中結果を保存せず、逆伝播で計算し直して記憶を減らす（transformer のみ）
@@ -213,6 +217,12 @@ def settings(req):
             raise InputError("純正Runtime 向けの文脈長は 256 にしてください")
     if not is_int(cfg["threads"]) or not (0 <= cfg["threads"] <= 64):
         fail("threads は 0 から 64 の整数で指定してください（0 は既定）")
+    if not is_int(cfg["nice"]) or not (0 <= cfg["nice"] <= 19):
+        fail("nice は 0 から 19 の整数で指定してください（0 は変えない）")
+    if not isinstance(cfg["pause_file"], str):
+        fail("pause_file は文字列で指定してください（空は使わない）")
+    if not is_int(cfg["ram_limit_mb"]) or cfg["ram_limit_mb"] < 0:
+        fail("ram_limit_mb は 0 以上の整数で指定してください（0 は検査しない）")
     if not is_int(cfg["grad_accum"]) or not (1 <= cfg["grad_accum"] <= 1024):
         fail("grad_accum は 1 から 1024 の整数で指定してください")
     for key in ("tie_weights", "grad_checkpoint"):
@@ -1050,6 +1060,10 @@ def load_initial_weights(model, model_dir, cfg, device):
 def train(req):
     started = time.monotonic()
     cfg = settings(req)
+    limits = resources.apply_limits(cfg)  # スレッド数と優先度（U400）。失敗は警告に残して続ける
+    ok, reason = resources.check_ram_limit(cfg, hardware.detect())
+    if not ok:
+        fail(reason)
     if not req.get("skip_hardware_check", False):  # 機器判定（U398）。明示的に skip_hardware_check を true にした時だけ通す
         ok, reason = hardware.check_fits(cfg, hardware.detect())
         if not ok:
@@ -1058,8 +1072,6 @@ def train(req):
     contract = check_contract(req)
     dataset, out_dir = need_str(req, "dataset"), need_str(req, "out_dir")
     torch.manual_seed(cfg["seed"])
-    if cfg["threads"]:
-        torch.set_num_threads(cfg["threads"])  # CPU の計算に使うスレッド数
     random.seed(cfg["seed"])
     gen = torch.Generator().manual_seed(cfg["seed"])
     device = pick_device(cfg["device"])
@@ -1155,6 +1167,14 @@ def train(req):
             save_checkpoint(ckpt_path, model, opt, step, curve, gen, sig,
                             early={"best_loss": best_loss, "best_step": best_step, "bad": bad,
                                    "best_state": best_state})
+        if step < cfg["steps"] and resources.pause_requested(cfg["pause_file"]):
+            # 一時停止の印がある。既存のチェックポイントに保存して戻る（印が消えたら resume で続きから再開する）
+            save_checkpoint(ckpt_path, model, opt, step, curve, gen, sig,
+                            early={"best_loss": best_loss, "best_step": best_step, "bad": bad,
+                                   "best_state": best_state})
+            emit("paused", {"step": step, "steps": cfg["steps"]})
+            return {"out_dir": out_dir, "arch": cfg["arch"], "steps": cfg["steps"], "paused": True,
+                    "paused_step": step, "checkpoint": ckpt_path, "limits": limits}
     if cfg["patience"] and best_state is not None:
         model.load_state_dict(best_state)  # 早期終了の時も、途中で最良だった重みを成果物にする
     valid_loss = evaluate_loss(model, valid_tokens, cfg["context"], cfg["batch_size"], device)
@@ -1189,7 +1209,8 @@ def train(req):
     return {"out_dir": out_dir, "arch": cfg["arch"], "parameters": n_params, "steps": cfg["steps"],
             "device": str(device), "final_train_loss": curve[-1]["loss"] if curve else None,
             "valid_loss": valid_loss, "valid_perplexity": valid_ppl, "torch": torch.__version__,
-            "stopped_early": stopped_step is not None, "best_step": best_step, "stopped_step": stopped_step}
+            "stopped_early": stopped_step is not None, "best_step": best_step, "stopped_step": stopped_step,
+            "paused": False, "limits": limits}
 
 
 # {"責務":{"load_model":"成果物のフォルダから、設定と重みを読んで言語モデルを作る"},
