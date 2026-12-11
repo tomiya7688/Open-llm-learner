@@ -7,6 +7,7 @@
   var MAX_SEED = 4294967295; // trainer.MAX_SEED と同じ上限（32bit）
   var token = null; // メモリだけ。保存しない
   var busy = false;
+  var runningOut = null; // 実行中の学習の保存先（停止ボタンが宛先に使う。U482）
 
   // {"責務":"文字列が整数を表すか調べて数にする","引数":{"s":"入力の文字列"},"戻り値":"整数。整数でなければ null"}
   function toInt(s) {
@@ -39,6 +40,7 @@
       else if (n > limits[k]) { errors[k] = k + " は " + limits[k] + " 以下にしてください"; }
       else { req[k] = n; }
     });
+    if (v.resume === true) { req.resume = true; } // チェックポイントから続きを学習する（U482）
     var seed = toInt(v.seed);
     if (seed === null || seed < 0 || seed > MAX_SEED) { errors.seed = "seed は 0 から " + MAX_SEED + " までの整数で指定してください"; } else { req.seed = seed; }
     var lr = toNum(v.lr);
@@ -141,10 +143,13 @@
     return pump();
   }
 
-  // {"責務":"フォームの入力欄の値を読む","引数":{"map":"{項目名: 要素の id}"},"戻り値":"{項目名: 値の文字列}"}
+  // {"責務":"フォームの入力欄の値を読む（チェック欄は真偽で返す）","引数":{"map":"{項目名: 要素の id}"},"戻り値":"{項目名: 値の文字列（チェック欄は真偽）}"}
   function readForm(map) {
     var out = {};
-    Object.keys(map).forEach(function (k) { out[k] = document.getElementById(map[k]).value; });
+    Object.keys(map).forEach(function (k) {
+      var el = document.getElementById(map[k]);
+      out[k] = el.type === "checkbox" ? el.checked : el.value;
+    });
     return out;
   }
 
@@ -157,6 +162,22 @@
     var msgs = Object.keys(errors).map(function (k) { return errors[k]; });
     statusEl.textContent = msgs.join(" / ");
     statusEl.className = msgs.length ? "status error" : "status";
+  }
+
+  // {"責務":"バイト数を読みやすい単位の文字列にする（U483）","引数":{"n":"バイト数"},"戻り値":"例: 512 B・1.5 KB・2.0 MB。数でなければ「不明」"}
+  function formatBytes(n) {
+    if (typeof n !== "number" || !isFinite(n) || n < 0) { return "不明"; }
+    var units = ["B", "KB", "MB", "GB"];
+    var i = 0;
+    while (n >= 1024 && i < units.length - 1) { n /= 1024; i += 1; }
+    return (i === 0 ? String(n) : n.toFixed(1)) + " " + units[i];
+  }
+
+  // {"責務":"package_describe の結果を、種類と成果物の大きさの一行にする（U483）","引数":{"r":"result（kinds・roles・size_bytes を持つ辞書）"},"戻り値":"例: 種類: text, image_describe / 大きさ: 1.2 MB。使える種類が無ければ「種類: なし」"}
+  function describeSummary(r) {
+    var kinds = r && r.kinds && typeof r.kinds === "object" ? r.kinds : {};
+    var ok = Object.keys(kinds).filter(function (k) { return kinds[k] && kinds[k].available; });
+    return "種類: " + (ok.length ? ok.join(", ") : "なし") + " / 大きさ: " + formatBytes(r ? r.size_bytes : undefined);
   }
 
   // {"責務":"成果物の一覧を画面に描く（保存先は textContent で入れる）","副作用":"一覧の表示を入れ替える"}
@@ -176,7 +197,17 @@
       var del = document.createElement("button");
       del.type = "button"; del.className = "secondary small"; del.textContent = "一覧から外す";
       del.addEventListener("click", function () { saveList(loadList().filter(function (x) { return x !== p; })); renderArtifacts(); });
-      li.appendChild(span); li.appendChild(use); li.appendChild(del);
+      var desc = document.createElement("button");
+      desc.type = "button"; desc.className = "secondary small"; desc.textContent = "種類と大きさ";
+      var info = document.createElement("span");
+      info.className = "status"; info.setAttribute("role", "status");
+      desc.addEventListener("click", function () {
+        info.textContent = "調べています…";
+        callOp("package_describe", { package_dir: p }).then(function (res) {
+          info.textContent = describeSummary(res.result);
+        }).catch(function (e) { info.textContent = "調べられません: " + String(e.message || e); });
+      });
+      li.appendChild(span); li.appendChild(use); li.appendChild(desc); li.appendChild(del); li.appendChild(info);
       ul.appendChild(li);
     });
   }
@@ -186,9 +217,28 @@
     busy = on;
     document.getElementById("train-start").disabled = on;
     document.getElementById("eval-start").disabled = on;
+    document.getElementById("train-stop").disabled = !on || runningOut === null;
   }
 
-  var TRAIN_MAP = { dataset: "t-dataset", out_dir: "t-out", arch: "t-arch", steps: "t-steps", batch_size: "t-batch", lr: "t-lr", seed: "t-seed", valid_fraction: "t-valid", d_model: "t-dmodel", n_layer: "t-layer", n_head: "t-head", context: "t-context", device: "t-device", precision: "t-precision" };
+  // {"責務":"実行中の学習へ停止を要求する（POST /ops/stop。U482）","処理":["宛先は実行中の学習の保存先だけ","受け付けられたら状態を「停止を要求しました」にする"],"副作用":"通信・表示"}
+  function requestStop() {
+    var statusEl = document.getElementById("train-status");
+    if (runningOut === null) { return; }
+    var headers = { "Content-Type": "application/json" };
+    if (token) { headers.Authorization = "Bearer " + token; }
+    document.getElementById("train-stop").disabled = true;
+    fetch("/ops/stop", { method: "POST", headers: headers, body: JSON.stringify({ out_dir: runningOut }) }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (doc) {
+        if (r.status === 401) { document.getElementById("token-box").hidden = false; throw new Error("認証が必要です。トークンを入力してください"); }
+        if (!r.ok) { throw new Error(doc.error || ("停止に失敗しました（" + r.status + "）")); }
+        if (!busy) { return; } // 応答より先に学習が終わっていたら、終了の表示を上書きしない
+        statusEl.textContent = doc.accepted ? "停止を要求しました。次の反復の終わりに止まります…" : "実行中の学習がありません";
+        statusEl.className = "status";
+      });
+    }).catch(function (e) { statusEl.textContent = String(e.message || e); statusEl.className = "status error"; });
+  }
+
+  var TRAIN_MAP = { dataset: "t-dataset", out_dir: "t-out", arch: "t-arch", steps: "t-steps", batch_size: "t-batch", lr: "t-lr", seed: "t-seed", valid_fraction: "t-valid", d_model: "t-dmodel", n_layer: "t-layer", n_head: "t-head", context: "t-context", device: "t-device", precision: "t-precision", resume: "t-resume" };
   var EVAL_MAP = { model_dir: "e-model", dataset: "e-dataset", device: "e-device" };
 
   // {"責務":"検査を通った入力だけを op に送り、結果を状態に出す","引数":{"op":"op の名前","validate":"検査の関数","map":"入力欄の対応","statusId":"状態の要素の id","done":"(res, req)=>文字列。成功時の表示と後処理","onEvent":"進捗を一件ずつ受ける関数（省略可。U478）"},"副作用":"通信・表示"}
@@ -198,6 +248,7 @@
     var chk = validate(readForm(map));
     showErrors(map, chk.errors, statusEl);
     if (!chk.ok) { return; } // 不正な値は送らない
+    runningOut = op === "train" ? chk.req.out_dir : null;
     setBusy(true);
     statusEl.textContent = "実行中です…";
     callOp(op, chk.req, onEvent).then(function (res) {
@@ -206,7 +257,7 @@
     }).catch(function (e) {
       statusEl.textContent = String(e.message || e);
       statusEl.className = "status error";
-    }).then(function () { setBusy(false); });
+    }).then(function () { runningOut = null; setBusy(false); });
   }
 
   // {"責務":"数値を表示用に丸める","引数":{"x":"数"},"戻り値":"文字列"}
@@ -217,14 +268,16 @@
     var progress = document.getElementById("train-progress");
     if (!busy) { progress.textContent = ""; }
     run("train", validateTrain, TRAIN_MAP, "train-status", function (res, req) {
+      var r = res.result || {};
+      if (r.stopped) { return "学習を停止しました（step " + r.stopped_at_step + "）。「チェックポイントから再開」を選んで開始すると続きから学習します。保存先: " + req.out_dir; } // 完走していないので一覧には入れない
       var list = loadList().filter(function (x) { return x !== req.out_dir; });
       list.unshift(req.out_dir);
       saveList(list);
       renderArtifacts();
-      var r = res.result || {};
       return "学習が終わりました。保存先: " + req.out_dir + (r.perplexity !== undefined ? "（perplexity " + fmt(r.perplexity) + "）" : "");
     }, function (ev) { addProgress(eventLine(ev)); });
   });
+  document.getElementById("train-stop").addEventListener("click", requestStop);
   document.getElementById("eval-form").addEventListener("submit", function (ev) {
     ev.preventDefault();
     run("evaluate", validateEval, EVAL_MAP, "eval-status", function (res) {
@@ -240,6 +293,6 @@
     document.getElementById("token-box").hidden = true;
   });
 
-  window.LearnApp = { validateTrain: validateTrain, validateEval: validateEval, eventLine: eventLine };
+  window.LearnApp = { validateTrain: validateTrain, validateEval: validateEval, eventLine: eventLine, formatBytes: formatBytes, describeSummary: describeSummary };
   renderArtifacts();
 })();

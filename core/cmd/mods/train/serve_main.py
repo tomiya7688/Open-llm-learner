@@ -10,7 +10,8 @@ import json
 import os
 import mimetypes
 import sys
-from http.server import HTTPServer
+import threading
+from http.server import ThreadingHTTPServer
 
 import hardware
 import resource_modes
@@ -26,6 +27,7 @@ REMOTE_ENV = "OLL_SERVE_ALLOW_REMOTE"  # "true" の時だけ外部のアドレ�
 MIN_TOKEN = 16  # トークンの最短の文字数
 GUI_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "gui", "chat"))  # 配信する画面のフォルダ（リポジトリの gui/chat）
 LEARN_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "gui", "learn"))  # 学習画面のフォルダ（リポジトリの gui/learn。U397）
+SERIAL_LOCK = threading.Lock()  # /ops/ 以外の POST（生成など）を一件ずつにする錠。学習中に停止要求を受けるため並行で受けるが、従来の直列の動きは保つ（U482）
 LEARN_OPS = ("train", "evaluate", "package_describe")  # 学習画面から POST /ops/<名前> で呼べる既存の op（trainer.OPS の中の許可リスト。U397）
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 
@@ -183,6 +185,22 @@ class LineSink:
             self._cb(line)
 
 
+# {"責務":{"dir_size_bytes":"フォルダ以下のファイルの大きさの合計（バイト）を返す（U483。成果物の大きさの表示用）"},
+#  "処理":["os.walk で下りる（リンク先へは下りない）","読めないファイルは数えない"],
+#  "引数":{"path":"フォルダ"},"戻り値":{"size":"合計バイト。フォルダでなければ 0"},"副作用":{}}
+def dir_size_bytes(path):
+    total = 0
+    if not isinstance(path, str) or not os.path.isdir(path):
+        return 0
+    for root, _dirs, files in os.walk(path):
+        for name in files:
+            try:
+                total += os.path.getsize(os.path.join(root, name))
+            except OSError:
+                pass  # 消えた・読めないファイルは数えない
+    return total
+
+
 # {"責務":{"with_ops":"POST /ops/<名前> で、許可した既存の op（trainer.OPS の train・evaluate・package_describe）を呼ぶ入口を足した派生クラスを返す（U397）"},
 #  "処理":["/ops/ で始まらない POST は元の処理へ渡す","許可リストに無い名前は 404、本文が JSON の辞書でなければ 400","trainer.OPS の関数を呼び、標準出力の EVENT 行を events に集めて result と一緒に返す（stream: true の時は EVENT 行を NDJSON で逐次流し、最後に done の行。U478）"],
 #  "引数":{"base":"既存の要求処理クラス"},"戻り値":"op の入口付きの要求処理クラス",
@@ -198,11 +216,31 @@ def with_ops(base):
             self.end_headers()
             self.wfile.write(body)
 
+        # {"責務":{"_ops_stop":"POST /ops/stop（U482）。実行中の学習へ停止を要求する"},
+        #  "処理":["本文の out_dir を読む（文字列でなければ 400）","trainer.request_stop を呼び、実行中の学習にだけ印を立てる"],
+        #  "引数":{},"戻り値":"なし","エラー":"400 の JSON",
+        #  "補足":["実行中でない out_dir への要求は accepted: false を返すだけで、次の学習には持ち越さない"]}
+        def _ops_stop(self):
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 0 <= length <= 1 << 20:
+                    raise ValueError("長さ")
+                req = json.loads(self.rfile.read(length).decode("utf-8"))
+                if not isinstance(req, dict) or not isinstance(req.get("out_dir"), str) or not req["out_dir"]:
+                    raise ValueError("out_dir")
+            except (ValueError, UnicodeDecodeError):
+                return self._ops_json(400, {"error": "本文は out_dir を持つ JSON の辞書にしてください"})
+            import trainer
+            self._ops_json(200, {"accepted": trainer.request_stop(req["out_dir"])})
+
         # {"責務":{"do_POST":"/ops/<名前> を処理し、他の POST は元の do_POST へ渡す"},"引数":{},"戻り値":"なし","エラー":"400・404・500 の JSON"}
         def do_POST(self):
             if not self.path.startswith("/ops/"):
-                return super().do_POST()
+                with SERIAL_LOCK:  # 従来どおり一件ずつ処理する
+                    return super().do_POST()
             name = self.path[len("/ops/"):]
+            if name == "stop":
+                return self._ops_stop()
             if name not in LEARN_OPS:
                 return self._ops_json(404, {"error": "許可されていない op です"})
             try:
@@ -230,6 +268,8 @@ def with_ops(base):
                 return self._ops_json(400, {"error": str(exc)})
             except Exception as exc:  # 学習の失敗は理由を返す（サーバーは落とさない）
                 return self._ops_json(500, {"error": f"{type(exc).__name__}: {exc}"})
+            if name == "package_describe" and isinstance(result, dict):
+                result = dict(result, size_bytes=dir_size_bytes(req.get("package_dir")))  # 成果物の大きさ（U483）
             events = []
             for line in buf.getvalue().splitlines():
                 ev = parse_event_line(line)
@@ -354,7 +394,9 @@ def build_server(kind, model_dir, host=HOST, port=0, allow_remote=False, token=N
         handler = with_resource_modes(handler, modes)
     if token is not None:
         handler = with_auth(handler, token)
-    return HTTPServer((host, port), handler)
+    server = ThreadingHTTPServer((host, port), handler)  # 学習中も停止要求を受けるため並行で受ける（U482）
+    server.daemon_threads = True
+    return server
 
 
 # {"責務":{"build_parser":"起動口の引数の定義を作る"},"引数":{},"戻り値":"argparse.ArgumentParser","エラー":"なし"}

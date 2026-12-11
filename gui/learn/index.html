@@ -48,9 +48,12 @@
       <select id="t-device"><option>auto</option><option>cpu</option><option>cuda</option></select>
       <label for="t-precision">precision</label>
       <select id="t-precision"><option>fp32</option><option>bf16</option></select>
+      <label for="t-resume">チェックポイントから再開</label>
+      <input id="t-resume" type="checkbox" style="width:auto;justify-self:start">
     </form>
     <div class="toolbar">
       <button id="train-start" type="submit" form="train-form">学習を開始</button>
+      <button id="train-stop" type="button" class="secondary" disabled>学習を停止</button>
     </div>
     <p id="train-status" class="status" role="status" aria-live="polite"></p>
     <ul id="train-progress" class="progress" style="max-height:12em;overflow:auto;font-size:0.85em;padding-left:1.2em" aria-label="学習の進捗" aria-live="off"></ul>

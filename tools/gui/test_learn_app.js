@@ -171,3 +171,66 @@ test('U478: 進捗の途中の error の行は状態に出し、成果物の一�
     });
   } finally { server.close(); }
 });
+
+test('U482: 学習中だけ停止ボタンが使え、/ops/stop へ実行中の保存先を送る。停止した学習は一覧に入れず、再開の指定は resume: true で送る', async () => {
+  const seen = [];
+  let release = null;
+  const { server, port } = await startLearn((req, res, name, body) => {
+    seen.push({ name, body });
+    if (name === 'stop') { sendJson(res, 200, { accepted: true }); if (release) release(); return; }
+    res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8' });
+    res.write(JSON.stringify({ event: { name: 'progress', data: { step: 1 } } }) + '\n');
+    release = () => res.end(JSON.stringify({ done: true, result: { stopped: true, stopped_at_step: 1 } }) + '\n');
+  });
+  try {
+    await withPage(port, async (page) => {
+      assert.strictEqual(await page.locator('#train-stop').isDisabled(), true); // 学習前は使えない
+      await page.fill('#t-dataset', 'data.txt');
+      await page.fill('#t-out', 'models/stop1');
+      await page.check('#t-resume');
+      await page.click('#train-start');
+      await page.waitForFunction(() => document.querySelectorAll('#train-progress li').length === 1);
+      assert.strictEqual(await page.locator('#train-stop').isDisabled(), false);
+      await page.click('#train-stop');
+      await page.waitForFunction(() => /停止しました/.test(document.getElementById('train-status').textContent));
+      assert.strictEqual(seen[0].name, 'train');
+      assert.strictEqual(seen[0].body.resume, true);
+      const stop = seen.find((x) => x.name === 'stop');
+      assert.deepStrictEqual(stop.body, { out_dir: 'models/stop1' });
+      assert.strictEqual(await page.locator('#artifacts li').count(), 0);
+      assert.strictEqual(await page.locator('#train-stop').isDisabled(), true);
+    });
+  } finally { server.close(); }
+});
+
+test('U483: 成果物の一覧から package_describe を呼び、種類と大きさを表示する。失敗は理由を出す', async () => {
+  const seen = [];
+  const { server, port } = await startLearn((req, res, name, body) => {
+    seen.push({ name, body });
+    if (name === 'train') return sendJson(res, 200, { result: {}, events: [] });
+    if (body.package_dir === 'models/pkg') {
+      return sendJson(res, 200, { result: { roles: ['conversation'], kinds: { text: { available: true }, image_generate: { available: false } }, size_bytes: 1536 }, events: [] });
+    }
+    return sendJson(res, 500, { error: 'ValueError: package.json が見つかりません' });
+  });
+  try {
+    await withPage(port, async (page) => {
+      for (const out of ['models/pkg', 'models/plain']) {
+        await page.fill('#t-dataset', 'data.txt');
+        await page.fill('#t-out', out);
+        await page.click('#train-start');
+        await page.waitForFunction((n) => document.getElementById('artifacts').children.length === n, out === 'models/pkg' ? 1 : 2);
+      }
+      const rows = page.locator('#artifacts li');
+      await rows.nth(1).locator('button:has-text("種類と大きさ")').click(); // 先頭が新しい順なので 1 番目が pkg
+      await page.waitForFunction(() => /種類: text/.test(document.querySelectorAll('#artifacts li')[1].textContent));
+      assert.match(await rows.nth(1).innerText(), /種類: text \/ 大きさ: 1\.5 KB/);
+      await rows.nth(0).locator('button:has-text("種類と大きさ")').click();
+      await page.waitForFunction(() => /調べられません/.test(document.querySelectorAll('#artifacts li')[0].textContent));
+      assert.strictEqual(seen.filter((x) => x.name === 'package_describe').length, 2);
+      const fmt = await page.evaluate(() => [LearnApp.formatBytes(512), LearnApp.formatBytes(1048576 * 2), LearnApp.formatBytes(undefined),
+        LearnApp.describeSummary({ kinds: {}, size_bytes: 0 })]);
+      assert.deepStrictEqual(fmt, ['512 B', '2.0 MB', '不明', '種類: なし / 大きさ: 0 B']);
+    });
+  } finally { server.close(); }
+});

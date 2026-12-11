@@ -11,6 +11,7 @@ import math
 import os
 import random
 import re
+import threading  # 停止要求の登録簿の排他（U482）
 
 import crf
 import rule_recipe
@@ -1218,9 +1219,55 @@ def load_initial_weights(model, model_dir, cfg, device):
     model.load_state_dict(state)
 
 
-# {"責務":{"train":"テキストから言語モデルを学習し、成果物のフォルダ（設定・重み・学習の記録）を作る"},
-#  "引数":{"req":"入力（dataset・out_dir と設定）"},"戻り値":{"result":"学習の結果（検証の損失と複雑さを含む）"}}
+STOP_LOCK = threading.Lock()  # 停止要求の登録簿を守る錠
+ACTIVE_RUNS = {}  # 実行中の学習の out_dir（絶対パス）→ 停止要求の印（threading.Event）。同じ学習の中だけ停止を有効にする（U482）
+
+
+# {"責務":{"stop_key":"学習の要求から、停止要求の宛先（out_dir の絶対パス）を作る"},
+#  "処理":["out_dir が文字列なら絶対パスにして返す","無い・文字列でない時は None"],
+#  "引数":{"out_dir":"要求の out_dir"},"戻り値":"絶対パス、または None"}
+def stop_key(out_dir):
+    if not isinstance(out_dir, str) or not out_dir:
+        return None
+    return os.path.abspath(out_dir)
+
+
+# {"責務":{"request_stop":"実行中の学習へ停止を要求する（U482）"},
+#  "処理":["その out_dir の学習が実行中の時だけ、停止の印を立てる","実行中でなければ何もしない（次の学習へ持ち越さない）"],
+#  "引数":{"out_dir":"止めたい学習の out_dir"},"戻り値":{"accepted":"実行中の学習に印を立てられたら真"},
+#  "副作用":{"メモリ":"停止の印を立てる"}}
+def request_stop(out_dir):
+    key = stop_key(out_dir)
+    with STOP_LOCK:
+        ev = ACTIVE_RUNS.get(key) if key else None
+        if ev is None:
+            return False
+        ev.set()
+        return True
+
+
+# {"責務":{"train":"テキストから言語モデルを学習し、成果物のフォルダ（設定・重み・学習の記録）を作る。停止要求（U482）を受けられるよう、実行中の登録を前後に行う"},
+#  "処理":["out_dir を実行中として登録する（同じ out_dir が実行中なら入力の誤り）","本体 _train_body を呼ぶ","終わったら（失敗でも）登録を外す"],
+#  "引数":{"req":"入力（dataset・out_dir と設定）"},"戻り値":{"result":"学習の結果（検証の損失と複雑さを含む）。停止した時は stopped: true"}}
 def train(req):
+    key = stop_key(req.get("out_dir")) if isinstance(req, dict) else None
+    ev = threading.Event()
+    if key is not None:
+        with STOP_LOCK:
+            if key in ACTIVE_RUNS:
+                fail("同じ out_dir の学習が実行中です")
+            ACTIVE_RUNS[key] = ev
+    try:
+        return _train_body(req, ev)
+    finally:
+        if key is not None:
+            with STOP_LOCK:
+                ACTIVE_RUNS.pop(key, None)
+
+
+# {"責務":{"_train_body":"学習の本体。毎反復の終わりに停止の印を確かめ、あれば直近のチェックポイントを保存して stopped: true で正常終了する"},
+#  "引数":{"req":"入力（dataset・out_dir と設定）","stop_event":"停止の印（threading.Event）"},"戻り値":{"result":"学習の結果"}}
+def _train_body(req, stop_event):
     started = time.monotonic()
     cfg = settings(req)
     limits = resources.apply_limits(cfg)  # スレッド数と優先度（U400）。失敗は警告に残して続ける
@@ -1341,6 +1388,14 @@ def train(req):
                                      {"best_loss": best_loss, "best_step": best_step, "bad": bad, "best_state": best_state})
         if modes is not None and step % GPU_POLL_EVERY == 0 and step < cfg["steps"]:
             modes.poll_gpu()  # 他の作業が GPU を使う間は pause_file を立てる。直後の判定が既存の一時停止へ流す
+        if step < cfg["steps"] and stop_event.is_set():
+            # 停止要求（U482）。直近の状態を保存して正常終了する（resume: true で続きから再開できる）
+            save_checkpoint(ckpt_path, model, opt, step, curve, gen, sig,
+                            early={"best_loss": best_loss, "best_step": best_step, "bad": bad,
+                                   "best_state": best_state})
+            emit("stopped", {"step": step, "steps": cfg["steps"]})
+            return {"out_dir": out_dir, "arch": cfg["arch"], "steps": cfg["steps"], "stopped": True,
+                    "stopped_at_step": step, "paused": False, "checkpoint": ckpt_path, "limits": limits}
         if step < cfg["steps"] and resources.pause_requested(cfg["pause_file"]):
             # 一時停止の印がある。既存のチェックポイントに保存して戻る（印が消えたら resume で続きから再開する）
             save_checkpoint(ckpt_path, model, opt, step, curve, gen, sig,
