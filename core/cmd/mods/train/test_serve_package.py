@@ -123,7 +123,7 @@ class ServePackageTest(unittest.TestCase):
     def test_capabilities_resource_modes_has_get_resources_keys(self):
         status, doc = self._post({"kind": "capabilities"})
         self.assertEqual(status, 200)
-        self.assertEqual(set(doc["resource_modes"]), {"ram_free_bytes", "vram_free_bytes", "cores", "alternatives"})
+        self.assertEqual(set(doc["resource_modes"]), {"ram_free_bytes", "vram_free_bytes", "cores", "alternatives", "idle_monitor"})
 
     # {"責務":{"test_chat_defaults_match_resource_modes":"gui/chat/app.js の既定の資源の設定が、resource_modes.DEFAULTS と同じ（U488）"},"引数":{},"戻り値":"なし"}
     def test_chat_defaults_match_resource_modes(self):
