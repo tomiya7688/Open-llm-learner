@@ -1438,18 +1438,41 @@ def gguf_value(v):
 
 
 # GGUF に書ける重みの型名 → (ggml の型番号, torch の型)
-GGUF_DTYPES = {"f32": (0, torch.float32), "f16": (1, torch.float16)}
+GGUF_DTYPES = {"f32": (0, torch.float32), "f16": (1, torch.float16), "q8_0": (8, torch.float32)}
+
+
+# {"責務":{"quantize_q8_0":"テンソルを ggml の Q8_0 のバイト列にする（32 要素ごとに f16 の scale 1 つ + int8 を 32 個、1 ブロック 34 バイト）"},
+#  "処理":["要素数が 32 の倍数か確かめる","32 要素ごとに scale = max(|x|)/127 を求める（最大が 0 なら scale も量子化値も 0）","q = round(x/scale) を -127〜127 に収める","scale を f16 にして int8 の並びと連結する"],
+#  "引数":{"tensor":"量子化するテンソル（形は問わない。平坦化して使う）","name":"エラー表示用のテンソル名"},
+#  "戻り値":{"raw":"ブロックの並び（バイト列。長さ = 要素数/32 × 34）"},
+#  "エラー":{"InputError":"要素数が 32 の倍数でない時"},
+#  "補足":["scale はファイルに書く f16 に丸めてから割る（読み戻した値との誤差を scale の半分以内にするため）"]}
+def quantize_q8_0(tensor, name="tensor"):
+    flat = tensor.detach().to(torch.float32).contiguous().reshape(-1)
+    if flat.numel() % 32 != 0:
+        fail(f"q8_0 は要素数が 32 の倍数のテンソルだけ書けます（{name}: {flat.numel()} 要素）")
+    blocks = flat.reshape(-1, 32)
+    # ブロックごとの scale（f16 に丸めた値）
+    scale = (blocks.abs().amax(dim=1) / 127.0).to(torch.float16)
+    sf = scale.to(torch.float32).unsqueeze(1)
+    safe = torch.where(sf == 0, torch.ones_like(sf), sf)
+    q = torch.where(sf == 0, torch.zeros_like(blocks), torch.round(blocks / safe)).clamp(-127, 127).to(torch.int8)
+    out = bytearray()
+    sb, qb = scale.numpy().tobytes(), q.numpy().tobytes()
+    for i in range(blocks.shape[0]):
+        out += sb[2 * i:2 * i + 2] + qb[32 * i:32 * i + 32]
+    return bytes(out)
 
 
 # {"責務":{"write_gguf":"重みを GGUF（版 3）の形で一つのファイルに書く。浮動小数（F32）の重みと、項目（メタデータ）を入れる"},
 #  "処理":["ヘッダ（マジック・版・テンソルの数・項目の数）を書く","項目（キーと型と値）を書く","テンソルの名前・次元（ggml の順）・型・位置を書く","データを 32 バイトの境界に合わせて並べる"],
-#  "引数":{"out_path":"書き出すファイル","state":"重みの辞書（名前→テンソル）","meta":"項目の辞書（値は gguf_value の型に従う）","dtype":"重みの型。\"f32\"（既定）か \"f16\" だけ"},
+#  "引数":{"out_path":"書き出すファイル","state":"重みの辞書（名前→テンソル）","meta":"項目の辞書（値は gguf_value の型に従う）","dtype":"重みの型。\"f32\"（既定）・\"f16\"・\"q8_0\" だけ"},
 #  "戻り値":{"size":"書いたバイト数"},
-#  "エラー":{"InputError":"dtype が f32・f16 以外の時"},
-#  "補足":["ggml の次元は torch の形を逆にして書く","整列は 32 バイト（GGUF の既定の alignment）","型番号は ggml の F32=0・F16=1。F16 は半精度のバイト列で書く"]}
+#  "エラー":{"InputError":"dtype が f32・f16・q8_0 以外の時、または q8_0 でテンソルの要素数が 32 の倍数でない時"},
+#  "補足":["ggml の次元は torch の形を逆にして書く","整列は 32 バイト（GGUF の既定の alignment）","型番号は ggml の F32=0・F16=1。F16 は半精度のバイト列で書く","Q8_0 は型番号 8（quantize_q8_0 のブロック形式）"]}
 def write_gguf(out_path, state, meta, dtype="f32"):
     if dtype not in GGUF_DTYPES:
-        fail(f"GGUF の重みの型は f32 か f16 だけです（指定: {dtype!r}）")
+        fail(f"GGUF の重みの型は f32・f16・q8_0 だけです（指定: {dtype!r}）")
     ggml_type, torch_dtype = GGUF_DTYPES[dtype]
     GGUF_ALIGN = 32
     def s_(text):
@@ -1461,7 +1484,10 @@ def write_gguf(out_path, state, meta, dtype="f32"):
     names = list(state.keys())
     offsets, data_parts, pos = {}, [], 0
     for name in names:
-        raw = state[name].detach().to(torch_dtype).contiguous().numpy().tobytes()
+        if dtype == "q8_0":
+            raw = quantize_q8_0(state[name], name)
+        else:
+            raw = state[name].detach().to(torch_dtype).contiguous().numpy().tobytes()
         pad = (-pos) % GGUF_ALIGN
         data_parts.append(b"\x00" * pad)
         pos += pad
@@ -1472,7 +1498,7 @@ def write_gguf(out_path, state, meta, dtype="f32"):
     for name in names:
         dims = list(reversed(state[name].shape))
         infos += s_(name) + struct.pack("<I", len(dims)) + b"".join(struct.pack("<Q", d) for d in dims)
-        infos += struct.pack("<IQ", ggml_type, offsets[name])  # 0 は F32・1 は F16
+        infos += struct.pack("<IQ", ggml_type, offsets[name])  # 0 は F32・1 は F16・8 は Q8_0
     body = header + kvs + infos
     body += b"\x00" * ((-len(body)) % GGUF_ALIGN)
     with open(out_path, "wb") as f:
