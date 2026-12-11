@@ -7,6 +7,7 @@
 ## 要約
 
 - チャット画面は、このリポジトリに内製する。外部のアプリに頼らない。
+- 学習画面は進捗を一行ずつ表示する（U478）。配信は起動引数で複数の成果物を受ける（U475）。
 - 画面は、ループバックの HTTP で配信し、会話モデルのパッケージ（POST /package の text）を呼んで返答を表示する。
 - GUI の検査は二段で行う。自己レビュー（スクリーンショット・a11y・コンソールエラー）と、規則による評価機（合否を JSON で出す）。
 - デザインは、色・余白・文字をトークンにまとめ、評価機の規則を満たす形にする。
@@ -150,9 +151,9 @@
 
 ## 未確定の点（U393〜U395）
 
-- 複数の成果物を切り替える配信（`models` が 2 件以上）は、サーバー側が U452 で対応しました（`POST /package` が `model` を受け、一覧の名前で選びます。詳細は `model-package.md` の §13）。起動の引数（`serve_main`）は、まだ成果物を一つだけ渡します。
+- 複数の成果物を切り替える配信（`models` が 2 件以上）は、サーバー側が U452 で対応しました（`POST /package` が `model` を受け、一覧の名前で選びます。詳細は `model-package.md` の §13）。起動の引数（`serve_main`）は U475 で複数に対応し、`--model-dir` を繰り返せます（`--kind package` のみ）。
 - 履歴・停止・再生成・画像の画面操作の自動試験は未整備です（ブラウザの一時確認のみ）。評価機の規則に足す案があります。
-- 画像の送信の大きさは、成果物に `image_size` があればそれに合わせ、無ければ 32×32 のままです（U454）。現在の img2txt は `image_size` を config.json に書かないため、今の成果物では 32×32 になります。
+- 画像の送信の大きさは、成果物に `image_size` があればそれに合わせ、無ければ 32×32 のままです（U454）。img2txt は U476 から、学習の画像が同じ大きさの正方形の時に `image_size` を書きます。書かれていない従来の成果物では 32×32 のままです。
 - 認証付きの配信では、トークンを入れるまで画面の POST（capabilities を含む）は 401 になり、画像とモデルの機能は隠れます（U451）。
 
 ## 資源の表示（U401）
@@ -203,11 +204,12 @@
 
 - **検査**: 整数で、0 より大きく 256 以下、`image_patch` の倍数の時だけ使います（`serve_package._image_size`）。それ以外は省いたものとして扱います。
 - **画面**: `image_size` が上の条件を満たす時はその一辺に縮小し、無い時と不正な時は既定の 32×32 のままです（`sideOf`）。
-- **未対応**: img2txt の学習は `image_size` をまだ書きません。そのため今の成果物では省かれ、画面は 32×32 のままです。学習側で書くようにする時は、この節の検査の条件に合わせます。
+- **書込み（U476）**: img2txt の学習は、画像がすべて同じ大きさの正方形の時に `image_size` を書きます（揃わない時は書きません）。書かれていない従来の成果物では省かれ、画面は 32×32 のままです。
 
 | 仕様 | 試験 |
 |---|---|
 | image_size が無ければ capabilities に出さない | `test_serve_package.py` の `test_capabilities_omits_image_size_without_value` |
+| 学習が書いた image_size を返す | `test_capabilities_returns_trained_image_size`、`test_img2txt_image_size.py` |
 | 成果物の image_size を返す | `test_capabilities_returns_artifact_image_size` |
 | 整数・範囲・patch の倍数だけを使う | `test_image_size_accepts_only_valid_values` |
 | 送る画素の一辺が image_size に合う（無い時と不正な時は 32） | `tools/gui/test_chat_app.js` の「U454」の三件 |
@@ -229,13 +231,20 @@
 
 - `gui/learn/`（`index.html`・`app.js`・`style.css`、外部ライブラリなし）を、`serve_main.py` の `gui_file` が GET `/learn/` と GET `/learn/static/<file>` で配ります。chat と同じく直下の通常ファイルだけで、`..`・サブフォルダは 404 です。
 - 薄い入口として `with_ops` が POST `/ops/<名前>` を足します。呼べるのは許可リスト `LEARN_OPS`（`train`・`evaluate`・`package_describe`）だけで、他は 404 です。本文は 1 MiB 以下の JSON の辞書で、違えば 400 です。
-- 応答は `{"result": op の戻り値, "events": 標準出力の EVENT 行}` です。入力の誤り（`InputError`）は 400、その他の失敗は 500 と理由を返します。認証は既存の `with_auth` が外側で行い、トークンを設定した配信では Bearer が要ります（画面は 401 でトークン欄を出し、値はメモリだけに置いて保存しません）。
+- 応答は `{"result": op の戻り値, "events": 標準出力の EVENT 行}` です（`stream` を付けない時。従来どおり）。入力の誤り（`InputError`）は 400、その他の失敗は 500 と理由を返します。認証は既存の `with_auth` が外側で行い、トークンを設定した配信では Bearer が要ります（画面は 401 でトークン欄を出し、値はメモリだけに置いて保存しません）。
 
 ### 操作の範囲
 
 - 学習（`train`）: dataset・out_dir・arch・steps・batch_size・lr・seed・valid_fraction・d_model・n_layer・n_head・context・device・precision。それ以外の設定は `trainer.DEFAULTS` のままです。
 - 評価（`evaluate`）: model_dir・dataset・device。
 - 成果物の一覧: このブラウザで学習した `out_dir` の文字列だけを localStorage に覚え、「評価に使う」「一覧から外す」ができます（ファイルは消しません）。
+
+### 学習の進捗の逐次表示（U478）
+
+- 本文に `"stream": true` を付けると、`/ops/<名前>` は NDJSON（`application/x-ndjson`）で返します。標準出力の `EVENT: ` 行を一つずつ `{"event": {...}}` の行で流し、最後に `{"done": true, "result": ...}` の行を書きます。`stream` は op には渡しません。`stream` が真偽値でなければ 400 です。
+- 最初の EVENT か完了まで見出しを送らないため、入力の誤りは従来どおり 400（通常の JSON）です。流し始めた後の失敗は `{"error": "..."}` の行で知らせます。接続が切れても学習は続けます（中断は未対応）。
+- 画面は学習のときだけ `stream: true` を送り、進捗の欄（`#train-progress`）に一行ずつ足します（評価は従来のまとめて返す応答）。認証・許可リスト（`train`・`evaluate`・`package_describe`）は従来どおりです。
+- 実装: `serve_main.py` の `LineSink`・`parse_event_line`・`_ops_stream`、`app.js` の `readStream`。
 
 ### 不正な値を送らない
 
@@ -245,7 +254,8 @@
 
 - `node --test tools/gui/test_learn_app.js`: 要素の存在、不正な値を送らないこと、train と evaluate の送信内容、トークンを保存しないこと。
 - `test_serve_gui.py`: `/learn/` の配信、`/ops/` の認証・許可リスト・400。
+- `test_serve_multi.py`: `/ops/train` の段階応答（途中で届く・stream を op に渡さない・まとめて返す従来の応答・誤りの扱い）。`node --test` の U478 の二件: 進捗の欄への表示と error の行。
 
 ### 未対応
 
-進捗の逐次表示（応答は完了後にまとめて返る）、学習の中断、成果物のフォルダ探索・削除、LoRA・チェックポイント等の詳細設定。
+学習の中断（U478 でも未対応。接続が切れても学習は続く）、成果物のフォルダ探索・削除、LoRA・チェックポイント等の詳細設定。

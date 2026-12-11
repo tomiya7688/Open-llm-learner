@@ -128,3 +128,46 @@ test('U397: 正しい学習は train を送り、成果物の一覧に入り、�
     });
   } finally { server.close(); }
 });
+
+test('U478: 学習の進捗を NDJSON で一行ずつ受け、進捗の欄に表示する。stream: true を送る', async () => {
+  const seen = [];
+  const { server, port } = await startLearn((req, res, name, body) => {
+    seen.push({ name, body });
+    res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8' });
+    res.write(JSON.stringify({ event: { name: 'step', data: { step: 1 } } }) + '\n');
+    setTimeout(() => {
+      res.write(JSON.stringify({ event: { name: 'step', data: { step: 2 } } }) + '\n');
+      res.end(JSON.stringify({ done: true, result: { perplexity: 2.5 } }) + '\n');
+    }, 50);
+  });
+  try {
+    await withPage(port, async (page) => {
+      await page.fill('#t-dataset', 'data.txt');
+      await page.fill('#t-out', 'models/m2');
+      await page.click('#train-start');
+      await page.waitForFunction(() => /perplexity 2.5/.test(document.getElementById('train-status').textContent));
+      const lines = await page.$$eval('#train-progress li', (els) => els.map((e) => e.textContent));
+      assert.deepStrictEqual(lines, ['step {"step":1}', 'step {"step":2}']);
+      assert.strictEqual(seen[0].name, 'train');
+      assert.strictEqual(seen[0].body.stream, true);
+    });
+  } finally { server.close(); }
+});
+
+test('U478: 進捗の途中の error の行は状態に出し、成果物の一覧には入れない', async () => {
+  const { server, port } = await startLearn((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8' });
+    res.write(JSON.stringify({ event: { name: 'step', data: { step: 1 } } }) + '\n');
+    res.end(JSON.stringify({ error: 'RuntimeError: 失敗' }) + '\n');
+  });
+  try {
+    await withPage(port, async (page) => {
+      await page.fill('#t-dataset', 'data.txt');
+      await page.fill('#t-out', 'models/m3');
+      await page.click('#train-start');
+      await page.waitForFunction(() => /RuntimeError/.test(document.getElementById('train-status').textContent));
+      assert.strictEqual(await page.locator('#train-progress li').count(), 1);
+      assert.strictEqual(await page.locator('#artifacts li').count(), 0);
+    });
+  } finally { server.close(); }
+});

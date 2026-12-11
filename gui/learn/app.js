@@ -75,17 +75,70 @@
     try { localStorage.setItem(LIST_KEY, JSON.stringify(list)); } catch (e) { /* 保存できなくても動かす */ }
   }
 
-  // {"責務":"POST /ops/<name> を呼ぶ。401 の時はトークン欄を出す","引数":{"name":"op の名前","req":"検査済みの要求"},"戻り値":"Promise。{result, events} または例外（message に理由）"}
-  function callOp(name, req) {
+  // {"責務":"進捗の EVENT 一件を、一行の表示用文字列にする","引数":{"ev":"{name, data} の辞書"},"戻り値":"文字列（name と data の JSON）"}
+  function eventLine(ev) {
+    var name = ev && typeof ev.name === "string" ? ev.name : "event";
+    var data = ev && ev.data !== undefined ? " " + JSON.stringify(ev.data) : "";
+    return name + data;
+  }
+
+  // {"責務":"進捗の欄に一行を足す（textContent で入れ、末尾へ寄せる）","引数":{"line":"表示する文字列"},"副作用":"欄の表示を更新する"}
+  function addProgress(line) {
+    var ul = document.getElementById("train-progress");
+    if (!ul) { return; }
+    var li = document.createElement("li");
+    li.textContent = line;
+    ul.appendChild(li);
+    ul.scrollTop = ul.scrollHeight;
+  }
+
+  // {"責務":"POST /ops/<name> を呼ぶ。401 の時はトークン欄を出す。onEvent があれば stream: true を付け、NDJSON の進捗を一行ずつ渡す（U478）","引数":{"name":"op の名前","req":"検査済みの要求","onEvent":"(ev)=>なし。省略時は従来のまとめて返す応答"},"戻り値":"Promise。{result, events} または例外（message に理由）"}
+  function callOp(name, req, onEvent) {
     var headers = { "Content-Type": "application/json" };
     if (token) { headers.Authorization = "Bearer " + token; }
-    return fetch("/ops/" + name, { method: "POST", headers: headers, body: JSON.stringify(req) }).then(function (r) {
+    var body = onEvent ? Object.assign({ stream: true }, req) : req;
+    return fetch("/ops/" + name, { method: "POST", headers: headers, body: JSON.stringify(body) }).then(function (r) {
+      var ctype = r.headers.get("Content-Type") || "";
+      if (r.ok && onEvent && ctype.indexOf("application/x-ndjson") === 0 && r.body && r.body.getReader) {
+        return readStream(r.body.getReader(), onEvent);
+      }
       return r.json().catch(function () { return {}; }).then(function (doc) {
         if (r.status === 401) { document.getElementById("token-box").hidden = false; throw new Error("認証が必要です。トークンを入力してください"); }
         if (!r.ok) { throw new Error(doc.error || ("失敗しました（" + r.status + "）")); }
         return doc;
       });
     });
+  }
+
+  // {"責務":"NDJSON の応答を一行ずつ読み、event は onEvent へ渡し、done の結果を返す","引数":{"reader":"ReadableStream のリーダー","onEvent":"(ev)=>なし"},"戻り値":"Promise。{result, events}。error の行や done が無いまま切れた時は例外"}
+  function readStream(reader, onEvent) {
+    var dec = new TextDecoder();
+    var buf = "";
+    var events = [];
+    var final = null;
+    function handle(line) {
+      if (!line.trim()) { return; }
+      var doc;
+      try { doc = JSON.parse(line); } catch (e) { return; }
+      if (doc.event !== undefined) { events.push(doc.event); onEvent(doc.event); }
+      else if (doc.error) { throw new Error(doc.error); }
+      else if (doc.done) { final = { result: doc.result, events: events }; }
+    }
+    function pump() {
+      return reader.read().then(function (chunk) {
+        if (chunk.done) {
+          handle(buf);
+          if (!final) { throw new Error("学習の応答が途中で切れました"); }
+          return final;
+        }
+        buf += dec.decode(chunk.value, { stream: true });
+        var parts = buf.split("\n");
+        buf = parts.pop();
+        parts.forEach(handle);
+        return pump();
+      });
+    }
+    return pump();
   }
 
   // {"責務":"フォームの入力欄の値を読む","引数":{"map":"{項目名: 要素の id}"},"戻り値":"{項目名: 値の文字列}"}
@@ -138,8 +191,8 @@
   var TRAIN_MAP = { dataset: "t-dataset", out_dir: "t-out", arch: "t-arch", steps: "t-steps", batch_size: "t-batch", lr: "t-lr", seed: "t-seed", valid_fraction: "t-valid", d_model: "t-dmodel", n_layer: "t-layer", n_head: "t-head", context: "t-context", device: "t-device", precision: "t-precision" };
   var EVAL_MAP = { model_dir: "e-model", dataset: "e-dataset", device: "e-device" };
 
-  // {"責務":"検査を通った入力だけを op に送り、結果を状態に出す","引数":{"op":"op の名前","validate":"検査の関数","map":"入力欄の対応","statusId":"状態の要素の id","done":"(res, req)=>文字列。成功時の表示と後処理"},"副作用":"通信・表示"}
-  function run(op, validate, map, statusId, done) {
+  // {"責務":"検査を通った入力だけを op に送り、結果を状態に出す","引数":{"op":"op の名前","validate":"検査の関数","map":"入力欄の対応","statusId":"状態の要素の id","done":"(res, req)=>文字列。成功時の表示と後処理","onEvent":"進捗を一件ずつ受ける関数（省略可。U478）"},"副作用":"通信・表示"}
+  function run(op, validate, map, statusId, done, onEvent) {
     var statusEl = document.getElementById(statusId);
     if (busy) { return; }
     var chk = validate(readForm(map));
@@ -147,7 +200,7 @@
     if (!chk.ok) { return; } // 不正な値は送らない
     setBusy(true);
     statusEl.textContent = "実行中です…";
-    callOp(op, chk.req).then(function (res) {
+    callOp(op, chk.req, onEvent).then(function (res) {
       statusEl.textContent = done(res, chk.req);
       statusEl.className = "status";
     }).catch(function (e) {
@@ -161,6 +214,8 @@
 
   document.getElementById("train-form").addEventListener("submit", function (ev) {
     ev.preventDefault();
+    var progress = document.getElementById("train-progress");
+    if (!busy) { progress.textContent = ""; }
     run("train", validateTrain, TRAIN_MAP, "train-status", function (res, req) {
       var list = loadList().filter(function (x) { return x !== req.out_dir; });
       list.unshift(req.out_dir);
@@ -168,7 +223,7 @@
       renderArtifacts();
       var r = res.result || {};
       return "学習が終わりました。保存先: " + req.out_dir + (r.perplexity !== undefined ? "（perplexity " + fmt(r.perplexity) + "）" : "");
-    });
+    }, function (ev) { addProgress(eventLine(ev)); });
   });
   document.getElementById("eval-form").addEventListener("submit", function (ev) {
     ev.preventDefault();
@@ -185,6 +240,6 @@
     document.getElementById("token-box").hidden = true;
   });
 
-  window.LearnApp = { validateTrain: validateTrain, validateEval: validateEval };
+  window.LearnApp = { validateTrain: validateTrain, validateEval: validateEval, eventLine: eventLine };
   renderArtifacts();
 })();

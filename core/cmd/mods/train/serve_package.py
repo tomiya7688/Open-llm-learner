@@ -142,7 +142,7 @@ def make_package_handler(package_dirs):
 # {"責務":{"_image_size":"画像説明の成果物の config.json から、画面が縮小する一辺（画素）を読む"},
 #  "処理":["image_size が整数で、0 より大きく IMAGE_SIZE_MAX 以下、patch の倍数の時だけ返す","それ以外（無い・不正・bool）は None を返す"],
 #  "引数":{"cfg":"config.json の辞書","patch":"パッチの一辺（画素）"},"戻り値":{"size":"一辺（画素）。使えない時は None"},
-#  "補足":["img2txt は image_size をまだ書かないため、今の成果物では省かれる（その時は画面が 32×32 のまま）"]}
+#  "補足":["img2txt は学習の画像が同じ大きさの正方形の時に image_size を書く（U476）。書かれていない従来の成果物では省かれ、その時は画面が 32×32 のまま"]}
 def _image_size(cfg, patch):
     size = cfg.get("image_size")
     if isinstance(size, bool) or not isinstance(size, int):

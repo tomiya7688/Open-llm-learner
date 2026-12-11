@@ -84,6 +84,18 @@ def image_channels(pixels):
     return 3 if isinstance(pixels[0][0], list) else 1
 
 
+# {"責務":{"_square_size":"学習の画像がすべて同じ大きさの正方形なら、その一辺（画素）を返す（U476）"},
+#  "処理":["各画像の縦（行数）と横（先頭行の長さ）を調べる","全部が同じ正方形の時だけ一辺を返し、それ以外は None を返す"],
+#  "引数":{"rows":"検査済みの {pixels, text} の一覧"},"戻り値":{"size":"一辺（画素）。大きさが揃わない・正方形でない時は None"},
+#  "補足":["None の時は config に image_size を書かない（配信の画面は従来の大きさのまま）"]}
+def _square_size(rows):
+    sizes = {(len(r["pixels"]), len(r["pixels"][0])) for r in rows}
+    if len(sizes) != 1:
+        return None
+    h, w = next(iter(sizes))
+    return h if h == w else None
+
+
 # {"責務":{"_int_field":"整数の入力を読む。null・配列・辞書・真偽値は型違いとして InputError にする（U372）"},
 #  "引数":{"req":"入力（辞書）","key":"読む項目の名前","default":"項目が無い時の既定値"},
 #  "戻り値":{"value":"整数（int）"},"エラー":{"InputError":"型が整数でない時"},"副作用":{}}
@@ -142,6 +154,9 @@ def img2txt_train(req):
     with open(os.path.join(out, "config.json"), "w", encoding="utf-8") as f:
         cfg = {"format": FORMAT, "format_version": FORMAT_VERSION, "d_model": d_model, "patch": PATCH,
                "channels": channels, "encoder": encoder}
+        size = _square_size(rows)
+        if size is not None:  # 学習の画像の一辺。配信の capabilities が画面へ返す（U476）
+            cfg["image_size"] = size
         if vit_dir:
             cfg.update({"vit_dir": vit_dir, "vit_dim": vit_dim})
         json.dump(cfg, f, ensure_ascii=False, indent=2, sort_keys=True)

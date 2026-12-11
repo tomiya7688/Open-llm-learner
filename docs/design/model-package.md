@@ -6,7 +6,7 @@
 
 ## 1. 要約
 
-モデルパッケージは、学習した成果物（会話モデル・txt2img・img2txt）を一つの `package.json` にまとめます。利用者が会話モデルを選び、「こんな画像を作って」と頼むと、会話モデルが画像の指示文を書き、その指示文で txt2img モデルが画像を作ります。画像を入力した時は、img2txt モデルが説明文を返します。
+モデルパッケージは、学習した成果物（会話モデル・txt2img・img2txt）を一つの `package.json` にまとめます。利用者が会話モデルを選び、「こんな画像を作って」と頼むと、会話モデルが画像の指示文を書き、その指示文で txt2img モデルが画像を作ります。画像を入力した時は、img2txt モデルが説明文を返します。 配信は起動引数で複数の成果物を受け、`model` の名前で選べます（U475）。
 
 重み（Weight Export）と AI パッケージは別の工程です（[ADR-0003](decisions/0003-separate-weight-and-ai-package-generation.md)）。パッケージは、重みから派生したものとして作ります。重みだけを使う利用者は、パッケージを作らなくてかまいません。
 
@@ -102,7 +102,7 @@
 
 併せて、学習 MOD の言語モデルの成果物（形式 `open-llm-learner.language-model`）を、会話の役割として受け付けるようにしました。これまで神経の会話モデルはパッケージに入れられませんでした。
 
-## 13. 複数の成果物の配信（U452）
+## 13. 複数の成果物の配信（U452・U475）
 
 `serve_package.start_package` は、成果物のフォルダを一つの文字列でも、フォルダの一覧でも受けます。一覧の時は、フォルダ名（末尾の名前）で成果物を選びます。
 
@@ -111,6 +111,7 @@
 - **一覧の返し方**: `capabilities` の `models` は、読み込んだ成果物の名前を一覧の順に並べます（`[{"id": "名前"}, ...]`）。
 - **機能の返し方**: 画像の機能（`image_generate`・`image_describe`・`image_channels`・`image_size`）は、一覧の先頭の成果物から読みます。`model` で別の成果物を選んだ時に、その成果物に画像の役割が無ければ、その要求は既存の誤りとして 400 で返ります。
 - **読込み**: 起動時に、一覧の成果物を一つずつ読みます（誤りは起動の時に分かります）。
+- **起動引数（U475）**: `serve_main` の `--model-dir` は繰り返せます（`--kind package` のときだけ。例: `--model-dir ./a --model-dir ./b`）。名前はフォルダ名で、同じ名前は起動時にエラー（終了コード 2）、`model` を省くと先頭です。`build_server` も一覧を受けます。`ngram`・`neural` で二つ以上を渡すと拒否します。`--model-dir` が一つだけの起動は従来と同じ動きです。
 - **未対応**: 成果物ごとの機能を一度に返すこと、一覧の成果物を後から追加すること（配信を止めずに入れ替えること）は未対応です。
 
 | 仕様 | 試験 |
@@ -121,4 +122,6 @@
 | 未知の名前と文字列でない `model` は 400 | `test_unknown_or_non_string_model_is_400` |
 | 単一の成果物でも名前で選べ、未知の名前は 400 | `test_single_package_accepts_its_name_and_refuses_unknown` |
 | 同じ名前と空の一覧は拒否 | `test_duplicate_or_empty_list_is_refused` |
+| 起動引数の複数指定・先頭が既定・model で選択 | `test_serve_multi.py` の `test_model_selects_and_default_is_first`・`test_parser_collects_repeated_model_dir` |
+| 起動時の同名の拒否（終了コード 2）・ngram の複数拒否 | `test_duplicate_names_fail_at_startup`・`test_non_package_kind_rejects_multiple` |
 

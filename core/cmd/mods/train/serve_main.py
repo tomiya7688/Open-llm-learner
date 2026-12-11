@@ -149,8 +149,42 @@ def resources_doc():
     return {"ram_free_bytes": ram, "vram_free_bytes": vram, "cores": hw.get("cores"), "alternatives": alts}
 
 
+# {"責務":{"parse_event_line":"標準出力の一行が EVENT 行なら、JSON の辞書として読む（U478）"},
+#  "引数":{"line":"標準出力の一行"},"戻り値":{"event":"EVENT: の後ろの JSON。EVENT 行でない・JSON として読めない時は None"}}
+def parse_event_line(line):
+    if not line.startswith("EVENT: "):
+        return None
+    try:
+        return json.loads(line[7:])
+    except ValueError:
+        return None
+
+
+# {"責務":{"LineSink":"書かれた文字列を行に分け、一行そろうたびに callback へ渡す標準出力の代わり（U478）"},
+#  "フィールド":{"_cb":"一行ごとに呼ぶ関数","_buf":"改行までの未完の文字列"},"補足":["flush は呼ばない限り未完の行を渡さない。close の呼出しでは何もしない"]}
+class LineSink:
+    # {"責務":{"__init__":"callback を覚える"},"引数":{"callback":"一行（改行なし）を受ける関数"},"戻り値":"なし"}
+    def __init__(self, callback):
+        self._cb = callback
+        self._buf = ""
+
+    # {"責務":{"write":"文字列を溜め、完成した行を callback へ渡す"},"引数":{"text":"書かれた文字列"},"戻り値":{"n":"文字数"}}
+    def write(self, text):
+        self._buf += text
+        while "\n" in self._buf:
+            line, self._buf = self._buf.split("\n", 1)
+            self._cb(line)
+        return len(text)
+
+    # {"責務":{"flush":"未完の行が残っていれば callback へ渡す"},"引数":{},"戻り値":"なし"}
+    def flush(self):
+        if self._buf:
+            line, self._buf = self._buf, ""
+            self._cb(line)
+
+
 # {"責務":{"with_ops":"POST /ops/<名前> で、許可した既存の op（trainer.OPS の train・evaluate・package_describe）を呼ぶ入口を足した派生クラスを返す（U397）"},
-#  "処理":["/ops/ で始まらない POST は元の処理へ渡す","許可リストに無い名前は 404、本文が JSON の辞書でなければ 400","trainer.OPS の関数を呼び、標準出力の EVENT 行を events に集めて result と一緒に返す"],
+#  "処理":["/ops/ で始まらない POST は元の処理へ渡す","許可リストに無い名前は 404、本文が JSON の辞書でなければ 400","trainer.OPS の関数を呼び、標準出力の EVENT 行を events に集めて result と一緒に返す（stream: true の時は EVENT 行を NDJSON で逐次流し、最後に done の行。U478）"],
 #  "引数":{"base":"既存の要求処理クラス"},"戻り値":"op の入口付きの要求処理クラス",
 #  "補足":["認証は with_auth が外側で行う（トークンを設定した配信では Bearer が要る）。値の検査は op 自身（trainer.settings）が行う","入力の誤りは 400、それ以外の失敗は 500 と理由を返す"]}
 def with_ops(base):
@@ -180,9 +214,14 @@ def with_ops(base):
                     raise ValueError("辞書")
             except (ValueError, UnicodeDecodeError):
                 return self._ops_json(400, {"error": "本文は JSON の辞書にしてください"})
+            stream = req.pop("stream", False)  # 進捗の段階応答を求める印（op には渡さない）
+            if not isinstance(stream, bool):
+                return self._ops_json(400, {"error": "stream は true か false にしてください"})
             import contextlib
             import io
             import trainer  # 重い読込みは最初の呼び出しまで遅らせる
+            if stream:
+                return self._ops_stream(name, req, trainer)
             buf = io.StringIO()
             try:
                 with contextlib.redirect_stdout(buf):
@@ -193,12 +232,60 @@ def with_ops(base):
                 return self._ops_json(500, {"error": f"{type(exc).__name__}: {exc}"})
             events = []
             for line in buf.getvalue().splitlines():
-                if line.startswith("EVENT: "):
-                    try:
-                        events.append(json.loads(line[7:]))
-                    except ValueError:
-                        pass
+                ev = parse_event_line(line)
+                if ev is not None:
+                    events.append(ev)
             self._ops_json(200, {"result": result, "events": events})
+
+        # {"責務":{"_ops_stream":"op を実行しながら、標準出力の EVENT 行を NDJSON の一行ずつ流す（U478）"},
+        #  "処理":["最初の EVENT 行か完了まで、応答の先頭（ヘッダー）を送らない（入力の誤りは通常の 400 で返す）","EVENT 行ごとに {\"event\": ...} を書いて flush する","完了したら {\"done\": true, \"result\": ...} を書く","始めた後の失敗は {\"error\": ...} の行で知らせる"],
+        #  "引数":{"name":"許可済みの op の名前","req":"検査前の要求の辞書","trainer":"読み込み済みの trainer モジュール"},"戻り値":"なし",
+        #  "副作用":{"通信":"応答を段階的に書く","標準出力":"op の間だけ差し替える"},
+        #  "補足":["接続が切れても学習は続ける（中断は未対応）。書込みの失敗は無視する"]}
+        def _ops_stream(self, name, req, trainer):
+            import contextlib
+            started = [False]
+            dead = [False]
+
+            def write(doc):
+                if dead[0]:
+                    return
+                try:
+                    if not started[0]:
+                        started[0] = True
+                        self.send_response(200)
+                        self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+                        self.send_header("Connection", "close")
+                        self.end_headers()
+                    self.wfile.write((json.dumps(doc, ensure_ascii=False) + "\n").encode("utf-8"))
+                    self.wfile.flush()
+                except OSError:
+                    dead[0] = True  # 切れた接続には書かない。学習は止めない
+
+            def on_line(line):
+                ev = parse_event_line(line)
+                if ev is not None:
+                    write({"event": ev})
+
+            sink = LineSink(on_line)
+            try:
+                with contextlib.redirect_stdout(sink):
+                    result = trainer.OPS[name](req)
+                sink.flush()
+            except trainer.InputError as exc:
+                sink.flush()
+                if not started[0]:
+                    return self._ops_json(400, {"error": str(exc)})
+                write({"error": str(exc)})
+            except Exception as exc:  # 学習の失敗は理由を返す（サーバーは落とさない）
+                sink.flush()
+                msg = f"{type(exc).__name__}: {exc}"
+                if not started[0]:
+                    return self._ops_json(500, {"error": msg})
+                write({"error": msg})
+            else:
+                write({"done": True, "result": result})
+            self.close_connection = True
 
     return OpsHandler
 
@@ -246,12 +333,17 @@ def with_resource_modes(base, modes):
 
 # {"責務":{"build_server":"検査と認証を足した配信サーバーを作る（起動はしない）"},
 #  "処理":["check_bind で組み合わせを検査する","既存の start で成果物を読み込んだ一時サーバーから要求処理を取る","トークンがあれば認証を足し、指定のアドレスで HTTPServer を作る"],
-#  "引数":{"kind":"ngram・neural・package","model_dir":"成果物のフォルダ","host":"待ち受けるアドレス","port":"ポート","allow_remote":"外部を許すか","token":"認証トークン（無ければ None）","modes":"ResourceModes（無ければ None で今と同じ動き。U450）"},
+#  "引数":{"kind":"ngram・neural・package","model_dir":"成果物のフォルダ（package だけは一覧も可。名前＝フォルダ名で model から選ぶ。U475）","host":"待ち受けるアドレス","port":"ポート","allow_remote":"外部を許すか","token":"認証トークン（無ければ None）","modes":"ResourceModes（無ければ None で今と同じ動き。U450）"},
 #  "戻り値":{"server":"HTTPServer"},"副作用":{"通信":"ポートを開く"},"エラー":{"ValueError":"組み合わせ・成果物の誤り","OSError":"ポートを開けない"}}
 def build_server(kind, model_dir, host=HOST, port=0, allow_remote=False, token=None, modes=None):
     check_bind(host, allow_remote, token)
     if token is not None and (not isinstance(token, str) or len(token) < MIN_TOKEN):
         raise ValueError(f"トークンは {MIN_TOKEN} 文字以上にしてください")
+    if isinstance(model_dir, (list, tuple)):  # 複数の成果物は package だけ（U475）。一つの一覧は単一と同じ扱い
+        if kind != "package" and len(model_dir) != 1:
+            raise ValueError("複数の成果物は --kind package の時だけ指定できます")
+        if kind != "package":
+            model_dir = model_dir[0]
     starter = {"ngram": serve.start, "package": serve_package.start_package, "neural": serve_neural.start_neural}[kind]
     # 成果物の読込みは既存の start（ループバック固定）に任せ、要求処理だけを借りて画面の配信を足す
     tmp = starter(model_dir, HOST, 0)
@@ -269,7 +361,7 @@ def build_server(kind, model_dir, host=HOST, port=0, allow_remote=False, token=N
 def build_parser():
     p = argparse.ArgumentParser(description="純正 Runtime の配信（ループバックだけ）")
     p.add_argument("--kind", choices=["ngram", "neural", "package"], required=True, help="成果物の種類")
-    p.add_argument("--model-dir", required=True, help="成果物のフォルダ")
+    p.add_argument("--model-dir", required=True, action="append", help="成果物のフォルダ（package は繰り返して複数指定でき、フォルダ名が model の名前。同じ名前は不可。先頭が既定）")
     p.add_argument("--port", type=int, default=0, help="ポート（0 で空き）")
     return p
 

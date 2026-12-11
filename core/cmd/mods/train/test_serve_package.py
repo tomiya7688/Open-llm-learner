@@ -106,10 +106,30 @@ class ServePackageTest(unittest.TestCase):
         self.assertFalse(doc["image_generate"])
         self.assertFalse(doc["image_describe"])
 
-    # {"責務":{"test_capabilities_omits_image_size_without_value":"成果物に image_size が無い時は、capabilities に image_size を出さない"},"引数":{},"戻り値":"なし"}
-    def test_capabilities_omits_image_size_without_value(self):
+    # {"責務":{"test_capabilities_returns_trained_image_size":"img2txt が書いた image_size（学習の画像の一辺。U476）を capabilities が返す"},"引数":{},"戻り値":"なし"}
+    def test_capabilities_returns_trained_image_size(self):
         status, doc = self._post({"kind": "capabilities"})
         self.assertEqual(status, 200)
+        self.assertEqual(doc["image_size"], len(_image(0)))
+
+    # {"責務":{"test_capabilities_omits_image_size_without_value":"成果物に image_size が無い（従来の成果物）時は、capabilities に image_size を出さない"},"引数":{},"戻り値":"なし"}
+    def test_capabilities_omits_image_size_without_value(self):
+        src = os.path.join(self.tmp.name, "img_desc")
+        dst = os.path.join(self.tmp.name, "img_desc_legacy")
+        shutil.copytree(src, dst)
+        cfg_path = os.path.join(dst, "config.json")
+        with open(cfg_path, encoding="utf-8") as f:
+            cfg = json.load(f)
+        cfg.pop("image_size", None)
+        with open(cfg_path, "w", encoding="utf-8") as f:
+            json.dump(cfg, f)
+        pkg = os.path.join(self.tmp.name, "pkg_legacy")
+        package.package_build({"out_dir": pkg, "roles": {
+            "conversation": os.path.join(self.tmp.name, "conv"),
+            "image_gen": os.path.join(self.tmp.name, "img_gen"),
+            "image_describe": dst}})
+        doc = serve_package.capabilities(pkg)
+        self.assertTrue(doc["image_describe"])
         self.assertNotIn("image_size", doc)
 
     # {"責務":{"test_capabilities_returns_artifact_image_size":"画像説明の成果物の config.json に image_size があれば、capabilities はその値を返す"},"引数":{},"戻り値":"なし"}
