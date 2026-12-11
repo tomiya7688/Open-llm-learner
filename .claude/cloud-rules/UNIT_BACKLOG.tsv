@@ -1,5 +1,4 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U391	61	300	GUI の自己レビュー: Playwright でスクリーンショットを撮り、axe-core で a11y 違反を検査し、コンソールエラーを集める検査スクリプト（tools/gui/self_review.js）と試験	docs/design/gui-chat.md
 U392	62	300	GUI の評価機: 画面の規則（要素の存在・コントラスト・崩れ・送信の往復）を JSON で合否判定する評価（tools/gui/evaluate.js）と試験	docs/design/gui-chat.md
 U393	63	250	GUI のデザインの改善: 色・余白・文字のトークン化と、評価機の規則を満たすまでの修正	docs/design/gui-chat.md
 U394	70	400	チャットの普通の機能: 会話履歴の保存と再表示、モデルの切り替え、応答の停止と再生成、Markdown とコードの表示（設計書 gui-chat.md の要件）	docs/design/gui-chat.md
@@ -12,3 +11,6 @@ U422	102	300	実装: 類型の既定の選択（U412）。機器の判定から�
 U430	110	300	既存部分の改良: model.pt と config.json の保存を一組の原子的な保存にする（今は別々に置き換えるため、途中の停止で新旧が混ざる）。試験で、途中で止めても読める組だけが残ることを確かめる	docs/design/first-language-model-training.md
 U431	111	250	既存部分の改良: 学習の時間見積もり（timing.py）に、データの読み込みと保存の時間を別の項として足す。実測の値を無い時は未測定と返す	docs/design/model-size-and-budget.md
 U432	112	250	既存部分の改良: 機器の判定の RAM 判定で、学習の対象機器（CPU か GPU）を引数で受け、対象ごとに空きを見る。試験で機器の種類の違いを確かめる	docs/design/model-size-and-budget.md
+U440	120	300	設計: 利用者の類型を 9 種類（A〜I）より広げる。既存の類型の前提（資源・時間・用途）から、欠けている利用者（例: 共有の小型機で複数人が使う、外付けストレージのみで学習する、ノートPCで電源に依存する、学習結果の配布だけを行う等）を自分で洗い出し、類型と設定項目を user-profiles.md に追記する	docs/design/user-profiles.md
+U441	121	600	実装: 学習のチェックポイントの定期保存と保持上限。保存の間隔（ステップ数）、保持する数、合計の容量、最良の値の保持、空きの下限を設定で指定し、上限を超えたら古い順に消す（最良と最新は消さない）。試験で上限ごとの残り方を確かめる	docs/design/first-language-model-training.md
+U442	122	150	既存部分の改良: 検査ツール check_subagent.py の対象を直す。ルール文書（WORKFLOW.md など）の変更は記録を要さず対象外。作業表（UNIT_BACKLOG*.tsv）だけの変更は、コミットに Backlog-Update: の行（対象の作業 ID）を必須にする。試験を追加する	docs/design/cloud-unit-workflow.md
