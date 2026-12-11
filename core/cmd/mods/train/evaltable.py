@@ -21,7 +21,7 @@ def kind_of(model_dir):
             cfg = json.load(f)
         if cfg.get("format") == "open-llm-learner.img2txt":
             return "img2txt"
-        if cfg.get("arch") in ("transformer", "lstm", "gru", "llama"):
+        if cfg.get("arch") in ("transformer", "lstm", "gru", "llama", "hybrid"):
             return "neural"
     raise ValueError(f"言語モデルの成果物ではありません: {model_dir}")
 

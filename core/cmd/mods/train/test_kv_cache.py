@@ -60,5 +60,45 @@ class KvCacheTest(unittest.TestCase):
         self.assertEqual(cached, plain)
 
 
+# {"責務":{"KvCacheLlamaHybridTest":"llama（GQA を含む）と hybrid の逐次計算・生成が、全体の再計算と一致することを確かめる（U511）"}}
+class KvCacheLlamaHybridTest(unittest.TestCase):
+    # {"責務":{"_models":"小さな llama（多頭・GQA）と hybrid（3 層・GQA）を作る"},"戻り値":"（名前, モデル）の列"}
+    def _models(self):
+        torch.manual_seed(1)
+        return [("llama", trainer.LlamaLM(d=32, layers=2, heads=4, vocab=40).eval()),
+                ("llama-gqa", trainer.LlamaLM(d=32, layers=2, heads=4, vocab=40, kv_heads=2).eval()),
+                ("hybrid", trainer.HybridLM(d=32, layers=3, heads=4, vocab=40, kv_heads=2).eval())]
+
+    # {"責務":{"test_step_matches_full_forward":"各位置のキャッシュ付きロジットが forward と一致する"}}
+    def test_step_matches_full_forward(self):
+        for name, model in self._models():
+            ids = torch.randint(0, 40, (2, 20))
+            with torch.no_grad():
+                full = model(ids)
+                caches = [None] * len(model.blocks)
+                for pos in range(ids.size(1)):
+                    logits, caches = model.step(ids[:, pos:pos + 1], pos, caches)
+                    self.assertTrue(torch.allclose(logits, full[:, pos], atol=1e-4), f"{name} の位置 {pos} が一致しません")
+
+    # {"責務":{"test_sampling_matches_recompute":"貪欲な生成で、キャッシュと再計算が同じ続きになる（文脈を超える長さも含む）"}}
+    def test_sampling_matches_recompute(self):
+        class Plain(torch.nn.Module):
+            # {"責務":{"forward":"キャッシュを持たない再計算の経路として、同じモデルを呼ぶ"}}
+            def __init__(self, inner):
+                super().__init__()
+                self.inner = inner
+
+            def forward(self, x):
+                return self.inner(x)
+
+        dev = torch.device("cpu")
+        for name, model in self._models():
+            # 文脈内だけの生成は完全に一致する。文脈を超える所は両者とも再計算に切り替わる
+            for ctx, n in ((64, 20), (12, 24)):
+                cached = list(trainer._sample_ids(model, [3, 7, 1], ctx, n, 0, torch.Generator().manual_seed(0), dev))
+                plain = list(trainer._sample_ids(Plain(model), [3, 7, 1], ctx, n, 0, torch.Generator().manual_seed(0), dev))
+                self.assertEqual(cached, plain, f"{name} ctx={ctx}")
+
+
 if __name__ == "__main__":
     unittest.main()

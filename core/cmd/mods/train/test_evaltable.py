@@ -32,6 +32,12 @@ class EvalTableTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             evaltable.build_table([])
 
+    # {"責務":{"test_hybrid_arch_is_neural":"config.json の arch が hybrid の成果物を神経として見分ける（U510）"}}
+    def test_hybrid_arch_is_neural(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "config.json").write_text(json.dumps({"arch": "hybrid"}), encoding="utf-8")
+            self.assertEqual(evaltable.kind_of(tmp), "neural")
+
     def test_unknown_folder_is_not_a_model(self):
         # 言語モデルの置かれていないフォルダは拒否
         with tempfile.TemporaryDirectory() as tmp:

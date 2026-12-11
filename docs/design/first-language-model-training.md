@@ -276,6 +276,8 @@ CPU 4 コア・メモリ 15 GB・GPU なしで、約 2561 万パラメータ（d
 
 生成は、文脈に収まる間は過去の鍵と値をキャッシュして、一つの語彙ずつ計算します（`TransformerLM.step`）。文脈を超えたら従来の再計算に切り替えます。キャッシュの計算は全体の再計算と同じ値になることを試験で確かめています（`test_kv_cache.py`、3 件）。
 
+U511 で llama（GQA を含む）と hybrid にも広げました。`LlamaLM.step` は新しい位置の RoPE だけを当て、鍵と値を KV の頭数のまま積みます。`HybridLM.step` は、線形状態の層には前の状態（`StateBlock.step` が一回の再帰で更新）、注意の層には鍵と値を渡します。生成（`_sample_ids`）は TransformerLM・LlamaLM・HybridLM でキャッシュを使い、文脈を超えたら再計算に切り替えます。試験は `test_kv_cache.py` に 2 件足しました（逐次計算が forward と一致、貪欲な生成がキャッシュと再計算で同じ続きになること）。評価表（`evaltable.py`）の arch の一覧にも hybrid を加えました（U510）。
+
 実測（CPU 2 スレッド・学習の裏で動いている状態、d_model 256・4 層・200 トークン）: 再計算が約 1.33 秒、キャッシュが約 0.26 秒で、約 5 倍です。文脈を超えた後は速さの利点がありません。
 
 ## 推論の高速化の計測（U271）
@@ -494,6 +496,6 @@ CPU 4 コア・メモリ 15 GB・GPU なしで、約 2561 万パラメータ（d
 
 - Hybrid（`arch: "hybrid"`、U463）: 偶数番目の層を線形状態（`StateBlock`: 対角の線形再帰 `h_t = a ⊙ h_{t-1} + u_t`、`a` は sigmoid で 0 から 1、ゲートと SwiGLU の全結合）、奇数番目の層を注意（`LlamaBlock`: RoPE・GQA）にします。層が 1 つなら線形状態だけです。因果的で、位置は状態の減衰と RoPE が担います。設計は `non-transformer-recipes.md` の Hybrid の節です。
 - 設定: `d_model` が `n_head` で割り切れ、頭の次元が偶数であること。`n_kv_head` は注意の層に効きます。LoRA は出力層（`lora_target: head`）だけで、`all` は拒否します。再開の署名（`arch_signature`）は `arch: hybrid` と既存の項目で、既存の arch の署名は変えません。
-- 未対応: GGUF の書き出しは llama だけです。生成は KV キャッシュを使わず毎回計算し直します。評価表（`evaltable.py`）の arch の一覧には hybrid をまだ入れていません。
+- 未対応: GGUF の書き出しは llama だけです。
 - 試験: `test_hybrid_arch.py`（層の交互・因果性・GQA・設定の拒否・学習と生成と保存・再開が中断なしと一致・署名）。
 - 容量の確認（U474）: `spill.py` の `CapacityHook(cfg, default_dir)` は、保存（チェックポイント・成果物）の直前に `before_save(kind, need_bytes)` で書く先を決めます。退避先の専用サブフォルダに収まれば退避先、上限か空きを超える時・退避先が無い時・書けない時・設定が誤りの時は、止めずに既存の保存先を返し、その旨を警告に入れます（同じ警告は繰り返さない）。試験は `test_capacity_hook.py` です。`train()` の保存処理への組み込みは、まだ行っていません。

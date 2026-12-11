@@ -790,6 +790,30 @@ class LlamaBlock(nn.Module):
         f = self.ffn_norm(h)
         return h + self.down(F.silu(self.gate(f)) * self.up(f))
 
+    # {"責務":{"step":"新しい一つの位置を、過去の鍵と値（RoPE 適用済み・KV の頭数のまま）のキャッシュを使って計算する（U270 の拡張）"},
+    #  "処理":["新しい位置の q・k に、その位置の RoPE を当てる","k・v をキャッシュの後ろに足す","GQA なら繰り返して Q の頭数に合わせ、因果のマスクなしで注意を取る","全結合を通し、新しいキャッシュを返す"],
+    #  "引数":{"h":"新しい位置の表現（B, 1, d）","cos":"その位置の RoPE の cos（1, hd/2）","sin":"同 sin","kv":"過去の（鍵, 値）。最初は None"},
+    #  "戻り値":"（新しい表現, 新しい（鍵, 値））","補足":["forward の一位置ずつの結果と同じ値になる（試験で確かめる）"]}
+    def step(self, h, cos, sin, kv=None):
+        b, t, d = h.shape
+        hd = d // self.heads
+        a = self.attn_norm(h)
+        def heads_of(lin, n):
+            return lin(a).view(b, t, n, hd).transpose(1, 2)
+        q = apply_rope(heads_of(self.q, self.heads), cos, sin)
+        k = apply_rope(heads_of(self.k, self.kv_heads), cos, sin)
+        v = heads_of(self.v, self.kv_heads)
+        if kv is not None:
+            k, v = torch.cat([kv[0], k], dim=2), torch.cat([kv[1], v], dim=2)
+        new = (k, v)  # キャッシュは繰り返す前（KV の頭数）で持つ
+        if self.kv_heads != self.heads:
+            group = self.heads // self.kv_heads
+            k, v = k.repeat_interleave(group, dim=1), v.repeat_interleave(group, dim=1)
+        att = F.scaled_dot_product_attention(q, k, v, is_causal=False)
+        h = h + self.o(att.transpose(1, 2).reshape(b, t, d))
+        f = self.ffn_norm(h)
+        return h + self.down(F.silu(self.gate(f)) * self.up(f)), new
+
 
 # {"責務":{"LlamaLM":"Llama 系の言語モデル（RMSNorm・RoPE・SwiGLU。GGUF の llama の構造と同じ名前と規則で、llama.cpp で読める）"}}
 class LlamaLM(nn.Module):
@@ -816,6 +840,19 @@ class LlamaLM(nn.Module):
         for blk in self.blocks:
             h = blk(h, cos, sin)
         return self.head(self.norm(h))
+
+    # {"責務":{"step":"一つの新しい語彙を、キャッシュを使って最後の位置のロジットにする（U270 の拡張）"},
+    #  "引数":{"x":"語彙の番号（batch, 1）","pos":"今の位置の番号","caches":"層ごとの（鍵, 値）。最初は None の並び"},
+    #  "戻り値":"（ロジット（batch, 語彙）, 新しいキャッシュのリスト）"}
+    def step(self, x, pos, caches):
+        h = self.tok(x)
+        cos, sin = rope_angles(pos + 1, h.shape[-1] // self.blocks[0].heads, x.device)
+        cos, sin = cos[pos:pos + 1], sin[pos:pos + 1]  # 今の位置の行だけ使う
+        new = []
+        for blk, kv in zip(self.blocks, caches):
+            h, kv2 = blk.step(h, cos, sin, kv)
+            new.append(kv2)
+        return self.head(self.norm(h))[:, -1], new
 
 
 # {"責務":{"StateBlock":"線形状態の一層（対角の線形再帰 h_t = a ⊙ h_{t-1} + u_t と、SwiGLU の全結合。どちらも RMSNorm の前置・残差つき。U463）"},
@@ -852,6 +889,18 @@ class StateBlock(nn.Module):
         f = self.ffn_norm(h)
         return h + self.ffn_down(F.silu(self.ffn_gate(f)) * self.ffn_up(f))
 
+    # {"責務":{"step":"新しい一つの位置を、前の状態（キャッシュ）から一回の再帰で計算する（U270 の拡張）"},
+    #  "引数":{"h":"新しい位置の表現（B, 1, d）","state":"前の状態（B, d）。最初は None（零）"},
+    #  "戻り値":"（新しい表現, 新しい状態）","補足":["forward の一位置ずつの結果と同じ値になる"]}
+    def step(self, h, state=None):
+        a = self.norm(h)
+        u = self.inp(a)
+        prev = torch.zeros_like(u[:, 0]) if state is None else state
+        state = torch.sigmoid(self.decay_raw) * prev + u[:, 0]
+        h = h + self.out(state.unsqueeze(1) * torch.sigmoid(self.gate(a)))
+        f = self.ffn_norm(h)
+        return h + self.ffn_down(F.silu(self.ffn_gate(f)) * self.ffn_up(f)), state
+
 
 # {"責務":{"HybridLM":"線形状態の層と注意の層を交互に重ねた言語モデル（偶数番目が StateBlock、奇数番目が LlamaBlock。U463）"},
 #  "フィールド":{"tok":"埋め込み","blocks":"層の列（偶数番目が StateBlock、奇数番目が LlamaBlock）","norm":"最後の正規化","head":"出力層"},
@@ -878,6 +927,23 @@ class HybridLM(nn.Module):
         for blk in self.blocks:
             h = blk(h) if isinstance(blk, StateBlock) else blk(h, cos, sin)
         return self.head(self.norm(h))
+
+    # {"責務":{"step":"一つの新しい語彙を、キャッシュを使って最後の位置のロジットにする（U270 の拡張）"},
+    #  "処理":["StateBlock には状態、LlamaBlock には（鍵, 値）をキャッシュとして渡す"],
+    #  "引数":{"x":"語彙の番号（batch, 1）","pos":"今の位置の番号","caches":"層ごとのキャッシュ。最初は None の並び"},
+    #  "戻り値":"（ロジット（batch, 語彙）, 新しいキャッシュのリスト）"}
+    def step(self, x, pos, caches):
+        h = self.tok(x)
+        cos, sin = rope_angles(pos + 1, h.shape[-1] // self.heads, x.device)
+        cos, sin = cos[pos:pos + 1], sin[pos:pos + 1]
+        new = []
+        for blk, c in zip(self.blocks, caches):
+            if isinstance(blk, StateBlock):
+                h, c2 = blk.step(h, c)
+            else:
+                h, c2 = blk.step(h, cos, sin, c)
+            new.append(c2)
+        return self.head(self.norm(h))[:, -1], new
 
 
 # {"責務":{"LSTMLM":"LSTM の言語モデル（比較用の、Transformer 以外の古典的な系列モデル）"}}
@@ -1669,7 +1735,7 @@ def _generate_core(req, on_token=None, hf=None):
 def _sample_ids(model, ids, ctx, max_new, temperature, gen, device, bf16=False, top_k=0, top_p=1.0, repetition_penalty=1.0):
     local = list(ids)
     # 文脈に収まる間は KV キャッシュで一つずつ計算する（速い）。文脈を超えたら従来の再計算に切り替える
-    use_cache = isinstance(model, TransformerLM)
+    use_cache = isinstance(model, (TransformerLM, LlamaLM, HybridLM))
     caches = None
     # bf16 の指定時は自動混合精度で計算する（値は fp32 に戻して選ぶ）
     with torch.no_grad(), torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=bf16):
