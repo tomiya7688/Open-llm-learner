@@ -32,6 +32,13 @@ def main():
     if gate.returncode == 0:
         (state / "active").unlink(missing_ok=True)
         return
+    # 同じ判定の通知は、一度出したら繰り返さない（判定が変わった時だけ出す）。ゲート自体は変えない。
+    import hashlib
+    digest = hashlib.sha256(gate.stdout.encode("utf-8")).hexdigest()
+    seen_file = state / "last_notice"
+    if seen_file.exists() and seen_file.read_text().strip() == digest:
+        return
+    seen_file.write_text(digest)
     loops_file = state / "loops"
     loops = int(loops_file.read_text().strip() if loops_file.exists() else 0) + 1
     (state / "loops").write_text(str(loops))
