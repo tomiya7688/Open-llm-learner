@@ -199,3 +199,5 @@ U346	18	80	外部アプリ向けの配信設定	docs/design/serve-native.md
 U340	12	200	道具の登録（agent-runner の制限）: 設定に、既存の op だけを指す宣言式の道具を登録できるようにする（任意のコードは実行しない）。agent.py の固定 TOOLS に加えて、検査済みの登録を読む	docs/design/agent-runner.md
 U360	30	60	設計書の補完: Dataset MOD（mod.json の 4 操作）と、フォルダの事前検査（U351）を dataset-pipeline.md に書き、試験名を実在の試験に結び付ける	docs/design/dataset-pipeline.md
 U361	31	50	 Dataset MOD の配線の試験: mod.json の各 capability が参照する関数が実在し、trainer の OPS から呼べることを試験する（配線の退行を防ぐ）	docs/design/dataset-pipeline.md
+U362	40	90	check_ops の試験: tools/cloud/check_ops.py の 4 関数（trainer の op 抽出・Go の op 抽出・試験の有無・main）を、一時ディレクトリの偽の入力で試験する	tools/cloud/check_ops.py
+U363	41	80	check_subagent の試験と設計書: Implemented-By 検査（OK・記録なし・許可外の model）を一時 git リポジトリで試験し、cloud-unit-workflow.md に規則を書く	docs/design/cloud-unit-workflow.md

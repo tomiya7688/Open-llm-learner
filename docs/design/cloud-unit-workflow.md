@@ -2,7 +2,7 @@
 
 > 目的: 「次」1回で、設計・実装・評価を一つの作業単位として閉じ、量のゲートが通るまで同じターンで続ける仕組みを定める。
 > 状態: 実装済み（開発の運用。アプリの機能ではない）
-> 最終確認日: 2026-12-08
+> 最終確認日: 2026-12-11
 
 ## 要約
 
@@ -29,6 +29,7 @@
 | `.claude/cloud-rules/UNIT_BACKLOG.tsv` | 候補（id・順番・見積もり・作業・設計書） | 候補表 |
 | `tools/cloud/check_backlog.py` | 候補表の形（列・id の重複・見積もり・設計書の実在）を検査する | 問題の一覧・終了コード |
 | `tools/cloud/check_ops.py` | trainer.OPS の各 op が Go の入口（handler）と試験に載っているかを確かめる | 問題の一覧・終了コード |
+| `tools/cloud/check_subagent.py` | 実装コミットに Implemented-By の記録があり、model が許可内かを確かめる | OK・NG の一覧・終了コード |
 | `tools/cloud/pick_units.py` | 候補を順番に選び、目安に近い合計を出す | 選んだ候補と合計 |
 | `tools/cloud/unit_start.sh` | 「次」の開始時に、基点（HEAD）・ループ数・有効の印を `.git/unit` に記録する | 状態ファイル |
 | `tools/cloud/unit_size.sh` | 基点からの追加・削除の合計を測る | 合計と目安の割合 |
@@ -46,6 +47,37 @@
 - 変更量: `tools/cloud/test_unit_size.py` が、追加と削除の合計・生成物の除外・バイナリの扱いを確かめる。
 - 候補表: `tools/cloud/test_pick_units.py` が候補の選び方を確かめる。`tools/cloud/test_check_backlog.py` が候補表の検査（列の数・id の重複・見積もり・設計書の実在）の誤りを見つけることを確かめる。`check_backlog.py` は CI でも候補表の形を確かめる。
 - 量のゲート: `tools/cloud/test_unit_gate.py` が、測定だけを偽物にして `unit_gate.sh` の exit 0・2・3 と証跡の追記を確かめる。
+- 学習MODの op: `tools/cloud/test_check_ops.py` が、`check_ops.py` の読み取り・検出・終了コードを一時フォルダの偽の入力で確かめる（`CheckOpsTest`）。
+- 実装の委任: `tools/cloud/test_check_subagent.py` が、`check_subagent.py` の記録の有無と model の許可を一時 git リポジトリで確かめる（`CheckSubagentTest`）。
+
+## check_ops.py
+
+- 目的: 学習MODの trainer.OPS にある各 op が、Go の入口（main.go の `handler("op")`）と試験に載っていることを確かめる。載っていない op を、追加の作業の前に見つける。
+- 失敗の条件（いずれも exit 1）:
+  - Go の入口が無い: trainer.OPS にあり、main.go の `handler` に無い op。
+  - 試験に現れない: trainer.OPS にあり、試験のファイル（`test_*.py`・`*_test.go`）に名前が現れない op。
+  - trainer.OPS に無い: main.go にだけある op。
+- 成功の条件: 三つの対応が揃うと exit 0 を返し、「問題なし（件数）」を表示する。
+- 試験（`tools/cloud/test_check_ops.py`）:
+  - `CheckOpsTest.test_ops_in_trainer_reads_op_names`: OPS の辞書から op の名前だけを読む。
+  - `CheckOpsTest.test_ops_in_go_reads_handler_names`: `handler("op")` の名前だけを読む。
+  - `CheckOpsTest.test_op_missing_in_go_is_found`: Go の入口が無い op を見つける。
+  - `CheckOpsTest.test_op_without_test_is_found`: 試験に現れない op を見つける。
+  - `CheckOpsTest.test_go_only_op_is_found`: trainer.OPS に無い op を見つける。
+  - `CheckOpsTest.test_main_returns_zero_when_no_problem`: 問題が無いとき 0 を返す。
+
+## check_subagent.py
+
+- 目的: 「次」で作った実装コミットに、実装したサブエージェントの種類と model の記録（`Implemented-By: subagent model=...`）があることを確かめる。`origin/main` より後のコミットのうち、`core/`・`tools/`・`docs/`・`.claude/cloud-rules/` を変えたものだけを対象にする。
+- 失敗の条件（いずれも exit 1）:
+  - 記録が無い: 対象のコミット本文に `Implemented-By` の行が無い。
+  - model が許可外: model が haiku・sonnet・opus のどれでもない（例: `model=gpt`）。
+- 成功の条件: 対象のコミットがすべて記録済みで許可内なら exit 0 を返す。対象外のコミット（上の範囲に無いファイルだけのコミット）は検査せず、表示もしない。
+- 試験（`tools/cloud/test_check_subagent.py`）:
+  - `CheckSubagentTest.test_allowed_model_passes`: 許可内の `model=haiku` の記録がある実装コミットを OK にする。
+  - `CheckSubagentTest.test_missing_record_fails`: 記録の無い実装コミットを失敗にする。
+  - `CheckSubagentTest.test_disallowed_model_fails`: 許可外の `model=gpt` を失敗にする。
+  - `CheckSubagentTest.test_non_code_commit_is_skipped`: 対象の外のコミットを検査しない。
 
 ## 制限と残件
 
