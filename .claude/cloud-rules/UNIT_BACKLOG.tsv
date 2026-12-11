@@ -1,7 +1,18 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U397	73	400	学習の GUI: 学習・評価・成果物の管理を GUI から行い、CLI と同じ操作・同じ保存形式にする	docs/design/gui-chat.md
-U430	110	300	既存部分の改良: model.pt と config.json の保存を一組の原子的な保存にする（今は別々に置き換えるため、途中の停止で新旧が混ざる）。試験で、途中で止めても読める組だけが残ることを確かめる	docs/design/first-language-model-training.md
 U431	111	250	既存部分の改良: 学習の時間見積もり（timing.py）に、データの読み込みと保存の時間を別の項として足す。実測の値を無い時は未測定と返す	docs/design/model-size-and-budget.md
 U432	112	250	既存部分の改良: 機器の判定の RAM 判定で、学習の対象機器（CPU か GPU）を引数で受け、対象ごとに空きを見る。試験で機器の種類の違いを確かめる	docs/design/model-size-and-budget.md
 U442	122	150	既存部分の改良: 検査ツール check_subagent.py の対象を直す。ルール文書（WORKFLOW.md など）の変更は記録を要さず対象外。作業表（UNIT_BACKLOG*.tsv）だけの変更は、コミットに Backlog-Update: の行（対象の作業 ID）を必須にする。試験を追加する	docs/design/cloud-unit-workflow.md
-U450	130	250	実装: 資源の設定（U396）を学習と応答に接続する。serve の応答の前後で on_busy・on_idle を呼び、学習の途中で poll_gpu の結果により pause_file を立てる。試験で呼び出しの順序を確かめる	docs/design/user-profiles.md
+U452	141	350	実装: 複数の成果物の配信。serve_package の ALLOWED に model を足し、capabilities の models に一覧を返す。画面の切替（U394）を実際に効かせる。試験で未知の model を 400 にする	docs/design/model-package.md
+U453	142	250	評価の拡張: 履歴の保存と再表示、停止、再生成、画像の送信の四つを評価機（tools/gui/evaluate.js）の規則に足し、合否を出す	docs/design/gui-chat.md
+U456	145	250	実装: 用途プリセットに character（口調の学習、小さな Transformer）・calc（数式の文字列、短い文脈）・lora-base（LoRA の補正が効きやすい土台。lora_rank と注意層の対象を既定に持つ）を足し、preset_apply で trainer.settings を通ることと、土台の学習後に LoRA で口調を足せる往復を試験する	docs/design/first-language-model-training.md
+U457	146	250	実装: calc 用の決定的なデータ生成（seed から四則演算の式と答えを作る）と、答えの完全一致率を返す評価を足す。生成は学習データのフォルダ形式で書き、桁数の上限を設定にする	docs/design/specialized-model-examples.md
+U458	147	200	実装: 生成のサンプリングに top_k・top_p・repetition_penalty を足す（既定は従来と同じ出力、範囲外は INVALID_INPUT）。同じ seed で再現することと、top_k=1 が温度 0 と一致することを試験する	docs/design/first-language-model-training.md
+U459	148	200	実装: 学習規則の設定に weight_decay・grad_clip・label_smoothing を出す（今は 0.01・1.0 の固定）。既定は従来と同じ結果になることと、範囲の拒否を試験する	docs/design/training-methods.md
+U460	149	300	実装: llama 構造に GQA（n_kv_head）を足し、HF の取り込み（open_weights）が num_key_value_heads の違う Llama 形式を受けられるようにする。KV の複製と RoPE の数値一致を試験する	docs/design/first-language-model-training.md
+U461	150	250	実装: HF の取り込みを、分割された safetensors（model.safetensors.index.json）と tie_word_embeddings に対応させる。分割の欠け・形の不一致は理由つきで拒否する	docs/design/first-language-model-training.md
+U462	151	250	実装: GGUF の書き出しに Q4_0（型番号 2、32 要素ごとに f16 の scale と 4 ビット 32 個の 18 バイト）を足し、export_gguf の型の選択・往復・大きさの減りを試験する。llama.cpp での照合は check_llama_cpp に型を足す	docs/design/gguf-quantization-distribution.md
+U463	152	350	実装: Hybrid の言語モデル（状態空間のブロックの後に注意のブロックを重ね、デコーダの頭で次のバイトを予測する）を arch として足し、学習・生成・評価・再開を試験する	docs/design/non-transformer-recipes.md
+U464	153	200	実装: 類型 J〜O のうち利用者が選ぶ型（L 推論のみ・M 夜と昼・N 不安定回線）を profile_defaults に重ね、厳しい側の値を採る規則（threads・ram_limit_mb は小さい方、nice は大きい方、pause は一つでも有効なら有効）と type の並びを試験する	docs/design/user-profiles.md
+U465	154	250	実装: 機器から判定する類型 J（他の利用者のセッション）・K（電池と電源）・O（取り外せるデバイス上の退避先）の検知関数を Linux の sysfs などから読み、読めない時は重ねない規則と、模擬の入力による試験を足す	docs/design/user-profiles.md
+U466	155	150	実装: エージェントの設定ファイル（agent_config）に宣言ファイル（道具の宣言の JSON）の指定を足し、周辺スクリプトで宣言した道具を使えるようにする。未知の handler の拒否を試験する	docs/design/agent-runner.md

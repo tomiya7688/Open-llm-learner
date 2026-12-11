@@ -14,8 +14,8 @@ const VIEWPORT = { width: 390, height: 844 };
 const API_PATH = '/package';
 // サーバーが /package を持たない時の応答。この時は不合格ではなく未確認にする
 const MISSING_API_STATUS = [404, 405, 501];
-const INPUT_SELECTOR = 'form input[type="text"]';
-const SEND_SELECTOR = 'form button[type="submit"], form input[type="submit"]';
+const INPUT_SELECTOR = '#form input[type="text"]'; // 発言の入力欄（トークン欄など他の form は含めない）
+const SEND_SELECTOR = '#form button[type="submit"], #form input[type="submit"]';
 const BOT_SELECTOR = '.msg.bot';
 const ROUND_TRIP_TIMEOUT_MS = 5000;
 const BOT_WAIT_MS = 3000;

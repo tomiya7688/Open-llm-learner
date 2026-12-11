@@ -14,6 +14,7 @@ import package
 import serve_common
 
 LOOPBACK = {"127.0.0.1"}
+IMAGE_SIZE_MAX = 256  # 画面が画像を縮小する一辺の上限（画素）。画面の canvas の大きさに合わせる
 ALLOWED = {"kind", "text", "pixels", "max_new_tokens", "temperature", "seed", "base_url", "width", "height", "stream"}
 
 
@@ -98,10 +99,23 @@ def make_package_handler(package_dir):
     return Handler
 
 
+# {"責務":{"_image_size":"画像説明の成果物の config.json から、画面が縮小する一辺（画素）を読む"},
+#  "処理":["image_size が整数で、0 より大きく IMAGE_SIZE_MAX 以下、patch の倍数の時だけ返す","それ以外（無い・不正・bool）は None を返す"],
+#  "引数":{"cfg":"config.json の辞書","patch":"パッチの一辺（画素）"},"戻り値":{"size":"一辺（画素）。使えない時は None"},
+#  "補足":["img2txt は image_size をまだ書かないため、今の成果物では省かれる（その時は画面が 32×32 のまま）"]}
+def _image_size(cfg, patch):
+    size = cfg.get("image_size")
+    if isinstance(size, bool) or not isinstance(size, int):
+        return None
+    if size <= 0 or size > IMAGE_SIZE_MAX or size % patch:
+        return None
+    return size
+
+
 # {"責務":{"capabilities":"この配信が使える機能（画像生成・画像説明）と、画面が画像を作る時に要る値を返す（kind が capabilities の要求）"},
-#  "処理":["package_describe で画像生成・画像説明の役割が揃うかを調べる","画像説明の成果物の config.json から channels（1 か 3）を読む（読めなければ 1）","配信が持つ成果物は一つなので models は、そのフォルダ名だけを持つ"],
+#  "処理":["package_describe で画像生成・画像説明の役割が揃うかを調べる","画像説明の成果物の config.json から channels（1 か 3）と image_size（あれば）を読む（channels は読めなければ 1）","配信が持つ成果物は一つなので models は、そのフォルダ名だけを持つ"],
 #  "引数":{"package_dir":"パッケージのフォルダ"},
-#  "戻り値":{"doc":"image_generate・image_describe・image_channels・image_patch・models を持つ辞書"},
+#  "戻り値":{"doc":"image_generate・image_describe・image_channels・image_patch・models を持ち、image_size は成果物に値がある時だけ持つ辞書"},
 #  "副作用":{"ファイル":"package.json と画像説明の config.json を読む"},"補足":["読めない時は画像の機能を false にして返す（画面は機能を隠す）"]}
 def capabilities(package_dir):
     doc = {"image_generate": False, "image_describe": False, "image_channels": 1,
@@ -112,9 +126,14 @@ def capabilities(package_dir):
         doc["image_describe"] = bool(kinds["image_describe"]["available"])
         if doc["image_describe"]:
             with open(os.path.join(package._load(package_dir)["image_describe"], "config.json"), encoding="utf-8") as f:
-                doc["image_channels"] = 3 if int(json.load(f).get("channels", 1)) == 3 else 1
-    except (ValueError, OSError, KeyError, TypeError):
+                cfg = json.load(f)
+            doc["image_channels"] = 3 if int(cfg.get("channels", 1)) == 3 else 1
+            size = _image_size(cfg, img2txt.PATCH)
+            if size is not None:
+                doc["image_size"] = size
+    except (ValueError, OSError, KeyError, TypeError, AttributeError):
         doc["image_generate"] = doc["image_describe"] = False
+        doc.pop("image_size", None)
     return doc
 
 

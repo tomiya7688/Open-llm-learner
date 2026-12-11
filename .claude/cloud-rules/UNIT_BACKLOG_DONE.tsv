@@ -227,3 +227,8 @@ U396	72	350	資源の設定: 応答待ちの CPU の優先度（nice）、応答
 U393	63	250	GUI のデザインの改善: 色・余白・文字のトークン化と、評価機の規則を満たすまでの修正	docs/design/gui-chat.md
 U394	70	400	チャットの普通の機能: 会話履歴の保存と再表示、モデルの切り替え、応答の停止と再生成、Markdown とコードの表示（設計書 gui-chat.md の要件）	docs/design/gui-chat.md
 U395	71	350	チャットの画像: 画像の送信（入力の画像を img2txt の経路へ）と、画像の生成（会話モデルが指示文を書き、txt2img の経路で作る）	docs/design/gui-chat.md
+U430	110	300	既存部分の改良: model.pt と config.json の保存を一組の原子的な保存にする（今は別々に置き換えるため、途中の停止で新旧が混ざる）。試験で、途中で止めても読める組だけが残ることを確かめる	docs/design/first-language-model-training.md
+U450	130	250	実装: 資源の設定（U396）を学習と応答に接続する。serve の応答の前後で on_busy・on_idle を呼び、学習の途中で poll_gpu の結果により pause_file を立てる。試験で呼び出しの順序を確かめる	docs/design/user-profiles.md
+U451	140	200	実装: 認証付きの配信で使うトークンの入力欄（gui/chat）。入力は保存せず、そのタブの中だけで使い、Authorization: Bearer で送る。401 の時は入力欄を出す	docs/design/gui-chat.md
+U454	143	150	実装: 画像の送信の大きさを成果物の学習時の大きさに合わせる（capabilities に image_size を返し、画面はそれに縮小する）	docs/design/gui-chat.md
+U455	144	150	実装: 再読込の後も画像の生成を再実行できるようにする（画像の指示文を履歴に残す）	docs/design/gui-chat.md

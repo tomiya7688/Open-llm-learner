@@ -15,6 +15,12 @@
     <label for="model-select">モデル</label>
     <select id="model-select"></select>
   </div>
+  <form id="token-box" class="toolbar" hidden>
+    <label for="token-input">トークン</label>
+    <input id="token-input" type="password" autocomplete="off" spellcheck="false">
+    <button id="token-set" type="submit" class="secondary small">使う</button>
+    <span class="status">保存されません。ページを閉じると消えます。</span>
+  </form>
   <div id="log" class="log" role="log" aria-live="polite"></div>
   <form id="form" class="form">
     <label for="input" class="sr-only">メッセージ</label>

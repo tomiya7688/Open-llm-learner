@@ -4,6 +4,7 @@
 #  "引数":{},"戻り値":"なし（失敗時は unittest の失敗）","副作用":"一時フォルダに書く"}
 import json
 import os
+import shutil
 import tempfile
 import threading
 import unittest
@@ -104,6 +105,40 @@ class ServePackageTest(unittest.TestCase):
         doc = serve_package.capabilities(os.path.join(self.tmp.name, "conv_only"))
         self.assertFalse(doc["image_generate"])
         self.assertFalse(doc["image_describe"])
+
+    # {"責務":{"test_capabilities_omits_image_size_without_value":"成果物に image_size が無い時は、capabilities に image_size を出さない"},"引数":{},"戻り値":"なし"}
+    def test_capabilities_omits_image_size_without_value(self):
+        status, doc = self._post({"kind": "capabilities"})
+        self.assertEqual(status, 200)
+        self.assertNotIn("image_size", doc)
+
+    # {"責務":{"test_capabilities_returns_artifact_image_size":"画像説明の成果物の config.json に image_size があれば、capabilities はその値を返す"},"引数":{},"戻り値":"なし"}
+    def test_capabilities_returns_artifact_image_size(self):
+        src = os.path.join(self.tmp.name, "img_desc")
+        dst = os.path.join(self.tmp.name, "img_desc_sized")
+        shutil.copytree(src, dst)
+        with open(os.path.join(dst, "config.json"), encoding="utf-8") as f:
+            cfg = json.load(f)
+        cfg["image_size"] = 16
+        with open(os.path.join(dst, "config.json"), "w", encoding="utf-8") as f:
+            json.dump(cfg, f)
+        pkg = os.path.join(self.tmp.name, "pkg_sized")
+        package.package_build({"out_dir": pkg, "roles": {
+            "conversation": os.path.join(self.tmp.name, "conv"),
+            "image_gen": os.path.join(self.tmp.name, "img_gen"),
+            "image_describe": dst}})
+        doc = serve_package.capabilities(pkg)
+        self.assertEqual(doc["image_size"], 16)
+        self.assertTrue(doc["image_describe"])
+
+    # {"責務":{"test_image_size_accepts_only_valid_values":"image_size は整数で 0 より大きく、patch の倍数で上限以下の時だけ使う"},"引数":{},"戻り値":"なし"}
+    def test_image_size_accepts_only_valid_values(self):
+        patch = img2txt.PATCH
+        self.assertEqual(serve_package._image_size({"image_size": 16}, patch), 16)
+        self.assertEqual(serve_package._image_size({"image_size": 256}, patch), 256)
+        for bad in [None, True, "16", 16.0, 0, -4, 6, 512]:
+            self.assertIsNone(serve_package._image_size({"image_size": bad}, patch), bad)
+        self.assertIsNone(serve_package._image_size({}, patch))
 
     def test_unknown_field_is_refused(self):
         # 許されていない項目（保存先の指定など）は 400 で拒否する

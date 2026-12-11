@@ -13,6 +13,10 @@
   var model = document.getElementById("model");
   var modelSwitch = document.getElementById("model-switch");
   var modelSelect = document.getElementById("model-select");
+  var tokenBox = document.getElementById("token-box"); // トークンの入力欄（401 の時だけ出す）
+  var tokenInput = document.getElementById("token-input");
+  var token = ""; // 認証に使うトークン。メモリだけに持ち、保存しない（localStorage にも入れない）
+  var authNeeded = false; // 直近の要求が 401 だったか（画像の機能の理由の文に使う）
 
   var HISTORY_KEY = "oll.chat.history.v1";
   var MAX_HISTORY = 50; // 保存する発言の上限（古いものから捨てる）
@@ -144,28 +148,66 @@
   }
   refreshResources();
 
-  // {"責務":"POST /package の JSON 応答を取る","処理":["JSON を送る","応答の本文を読み、ok でなければ error を例外にする"],
+  // {"責務":"401 の時に、トークンの入力欄を出す","処理":["入力欄を表示する","案内を一行出す"],"副作用":"入力欄の表示と状態欄の文を変える"}
+  function askToken() {
+    authNeeded = true;
+    tokenBox.hidden = false;
+    status.textContent = "認証が必要です。トークンを入力してください。";
+    tokenInput.focus();
+  }
+
+  // {"責務":"POST /package の JSON 応答を取る","処理":["JSON を送る（トークンがあれば Authorization: Bearer を付ける）","401 なら入力欄を出して例外にする","応答の本文を読み、ok でなければ error を例外にする"],
   //  "引数":{"body":"送る辞書","signal":"AbortSignal"},"戻り値":"Promise（応答の辞書）","エラー":"通信の失敗・中止・HTTP の失敗は例外"}
   function post(body, signal) {
+    var headers = { "Content-Type": "application/json" };
+    if (token) { headers.Authorization = "Bearer " + token; }
     return fetch("/package", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: headers,
       body: JSON.stringify(body),
       signal: signal
     }).then(function (res) {
-      return res.json().then(function (doc) { return { ok: res.ok, doc: doc }; });
+      return res.json().then(function (doc) { return { ok: res.ok, status: res.status, doc: doc }; });
     }).then(function (r) {
+      if (r.status === 401) { askToken(); throw new Error("認証が必要です。トークンを入力してください"); }
       if (!r.ok) { throw new Error(r.doc.error || "エラーです"); }
+      authNeeded = false;
+      tokenBox.hidden = true;
       return r.doc;
     });
   }
 
-  var capsPromise = post({ kind: "capabilities" }); // 機能の取得は一度だけ（モデルの切り替えと画像で共有する）
+  // {"責務":"トークンを受け取り、メモリに置いて機能の取得をやり直す","処理":["入力欄の値を読み、欄を空にする","空なら何もしない","機能の取得をやり直す"],"副作用":"メモリのトークンを変える。保存はしない"}
+  tokenBox.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var value = tokenInput.value.trim();
+    tokenInput.value = "";
+    if (!value) { return; }
+    token = value;
+    status.textContent = "トークンを設定しました。送り直してください。";
+    loadCaps();
+  });
+
+  var capsPromise = null; // 機能の取得（モデルの切り替えと画像で共有する）。loadCaps で作り直す
+
+  // {"責務":"capabilities を取り直し、モデルの切り替えと画像の機能の表示に使う","副作用":"capsPromise を作り、表示を更新する"}
+  function loadCaps() {
+    capsPromise = post({ kind: "capabilities" });
+    initModels();
+    capsPromise.then(function (caps) {
+      applyImageCaps({
+        image_describe: caps.image_describe === true, image_generate: caps.image_generate === true,
+        image_channels: caps.image_channels, image_patch: caps.image_patch, image_size: caps.image_size
+      });
+    }).catch(function () { applyImageCaps(null); });
+  }
 
   // {"責務":"モデルの切り替えを、配信が複数のモデルを持つ時だけ表示する","処理":["POST /package の capabilities を取る","models が 2 件以上の時だけ選択欄を出す","失敗した時は何も出さない"],"副作用":"選択欄の表示を変える"}
   function initModels() {
     capsPromise.then(function (caps) {
       var models = Array.isArray(caps.models) ? caps.models : [];
+      modelSwitch.hidden = true;
+      modelSelect.textContent = "";
       if (models.length < 2) { return; }
       models.forEach(function (m) {
         var o = document.createElement("option");
@@ -176,7 +218,6 @@
       modelSwitch.hidden = false;
     }).catch(function () { /* 機能が無い配信では表示しない */ });
   }
-  initModels();
 
   // {"責務":"一回分の要求を送り、返答を表示する","処理":["fresh なら利用者の発言を履歴に足す","AbortController つきで POST する","onDoc で返答を表示する。中止された時は理由を出す"],
   //  "引数":{"body":"POST の本文","userText":"履歴に足す利用者の発言（fresh の時だけ）","kind":"履歴の kind（image・gen・null）","fresh":"新しい発言なら true（再生成は false）","onDoc":"応答の辞書を表示する関数"},
@@ -243,17 +284,28 @@
   var fileInput = document.getElementById("image-file");
   var pickBtn = document.getElementById("image-pick");
   var genBtn = document.getElementById("image-gen");
-  var IMAGE_SIDE = 32; // 画像を送る時の一辺（画素）。patch の倍数で、本文の上限（64 KiB）に収まる大きさ
+  var DEFAULT_IMAGE_SIDE = 32; // 画像を送る時の既定の一辺（画素）。patch の倍数で、本文の上限（64 KiB）に収まる大きさ
+  var imageSide = DEFAULT_IMAGE_SIDE; // 画像を送る時の一辺。capabilities の image_size があればそれに合わせる（U454）
   var MAX_IMAGE_FILE = 10 * 1024 * 1024; // 読み込む画像ファイルの上限（バイト）
   var imageCaps = { image_describe: false, image_generate: false, image_channels: 1, image_patch: 4 };
+
+  // {"責務":"capabilities の image_size から、画像を送る時の一辺（画素）を決める","処理":["image_size が 1〜256 の整数で、image_patch の倍数の時はそれを使う","それ以外（無い・不正・null）は既定の 32 にする"],"引数":{"caps":"capabilities の辞書（null 可）"},"戻り値":"一辺（画素）"}
+  function sideOf(caps) {
+    var s = caps ? caps.image_size : undefined;
+    var patch = caps && typeof caps.image_patch === "number" && caps.image_patch > 0 ? caps.image_patch : 1;
+    var ok = typeof s === "number" && s % 1 === 0 && s > 0 && s <= 256 && s % patch === 0;
+    return ok ? s : DEFAULT_IMAGE_SIDE;
+  }
 
   // {"責務":"画像の機能の表示を、使える機能だけにする","処理":["使えるボタンだけを出す","使えない機能があれば、理由を一行出す"],"引数":{"caps":"capabilities の辞書。null なら配信が画像に対応していない"},"副作用":"画像の操作欄の表示を変える"}
   function applyImageCaps(caps) {
     imageCaps = caps || imageCaps;
+    imageSide = sideOf(caps);
     pickBtn.hidden = !(caps && caps.image_describe);
     genBtn.hidden = !(caps && caps.image_generate);
     var reason = "";
-    if (!caps) { reason = "画像の機能は使えません: この配信は画像に対応していません。"; }
+    if (!caps && authNeeded) { reason = "画像の機能は、トークンを入れると使えます。"; }
+    else if (!caps) { reason = "画像の機能は使えません: この配信は画像に対応していません。"; }
     else if (!caps.image_describe && !caps.image_generate) { reason = "画像の機能は使えません: モデルのパッケージに画像の役割がありません。"; }
     else if (!caps.image_describe) { reason = "画像の送信は使えません: 画像説明（img2txt）の役割がありません。"; }
     else if (!caps.image_generate) { reason = "画像の生成は使えません: 画像生成（txt2img）の役割がありません。"; }
@@ -261,22 +313,23 @@
     imageBar.hidden = pickBtn.hidden && genBtn.hidden && reason === "";
   }
 
-  // {"責務":"画像ファイルを縮小し、POST できる画素の配列にする","処理":["ビットマップに読み、IMAGE_SIDE 四方の canvas に白地へ描く","channels が 3 なら H×W×3、1 なら H×W の濃淡にする"],
+  // {"責務":"画像ファイルを縮小し、POST できる画素の配列にする","処理":["ビットマップに読み、imageSide 四方の canvas に白地へ描く","channels が 3 なら H×W×3、1 なら H×W の濃淡にする"],
   //  "引数":{"file":"File","channels":"1 か 3"},"戻り値":"Promise（画素の配列）","エラー":"画像として読めない時は例外"}
   function imagePixels(file, channels) {
     return createImageBitmap(file).then(function (bmp) {
+      var side = imageSide;
       var c = document.createElement("canvas");
-      c.width = IMAGE_SIDE; c.height = IMAGE_SIDE;
+      c.width = side; c.height = side;
       var ctx = c.getContext("2d");
       ctx.fillStyle = "#fff";
-      ctx.fillRect(0, 0, IMAGE_SIDE, IMAGE_SIDE);
-      ctx.drawImage(bmp, 0, 0, IMAGE_SIDE, IMAGE_SIDE);
-      var d = ctx.getImageData(0, 0, IMAGE_SIDE, IMAGE_SIDE).data;
+      ctx.fillRect(0, 0, side, side);
+      ctx.drawImage(bmp, 0, 0, side, side);
+      var d = ctx.getImageData(0, 0, side, side).data;
       var rows = [];
-      for (var y = 0; y < IMAGE_SIDE; y++) {
+      for (var y = 0; y < side; y++) {
         var row = [];
-        for (var x = 0; x < IMAGE_SIDE; x++) {
-          var k = (y * IMAGE_SIDE + x) * 4;
+        for (var x = 0; x < side; x++) {
+          var k = (y * side + x) * 4;
           row.push(channels === 3 ? [d[k], d[k + 1], d[k + 2]] : Math.round(0.299 * d[k] + 0.587 * d[k + 1] + 0.114 * d[k + 2]));
         }
         rows.push(row);
@@ -348,12 +401,7 @@
     exchange({ kind: "image_generate", text: text }, text, "gen", true, showGenerated);
   });
 
-  capsPromise.then(function (caps) {
-    applyImageCaps({
-      image_describe: caps.image_describe === true, image_generate: caps.image_generate === true,
-      image_channels: caps.image_channels, image_patch: caps.image_patch
-    });
-  }).catch(function () { applyImageCaps(null); });
+  loadCaps();
 
   history = loadHistory();
   renderAll();

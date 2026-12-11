@@ -1,0 +1,188 @@
+// gui/chat/app.js の試験（U451・U454・U455）。一時的な静的サーバーで gui/chat を配り、
+// /package は試験用の応答（fetch を置き換える代わり）で返す。ブラウザは Playwright の Chromium を使う。
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { chromium } = require('playwright');
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const CHAT_DIR = path.join(__dirname, '..', '..', 'gui', 'chat');
+
+/**
+ * {"責務":"gui/chat を配る一時サーバーを起動する（/package は api に任せる）","引数":{"api":"(req,res,body)=>なし。/package の POST を受ける関数"},"戻り値":"{server,port}"}
+ */
+function startChat(api) {
+  const server = http.createServer((req, res) => {
+    if (req.method === 'POST' && req.url === '/package') {
+      let raw = '';
+      req.on('data', (c) => { raw += c; });
+      req.on('end', () => api(req, res, raw ? JSON.parse(raw) : {}));
+      return;
+    }
+    const name = req.url === '/' ? 'index.html' : path.basename(req.url.split('?')[0]);
+    const file = path.join(CHAT_DIR, name);
+    if (req.url.startsWith('/resources') || !fs.existsSync(file)) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
+    res.end(fs.readFileSync(file));
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port })));
+}
+
+/**
+ * {"責務":"JSON の応答を返す","引数":{"res":"応答","status":"HTTP の状態","doc":"JSON の辞書"}}
+ */
+function sendJson(res, status, doc) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify(doc));
+}
+
+/**
+ * {"責務":"ブラウザで画面を開き、試験の処理を行って閉じる","引数":{"port":"配信のポート","fn":"(page)=>Promise の試験の処理"},"副作用":"ブラウザを起動して閉じる"}
+ */
+async function withPage(port, fn) {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.goto(`http://127.0.0.1:${port}/`);
+    await fn(page);
+  } finally {
+    await browser.close();
+  }
+}
+
+const SECRET = 's3cret-token-value';
+
+test('U451: 401 の時にトークンの入力欄が出て、入れた後は Bearer で送る', async () => {
+  const seen = []; // 受け取った Authorization の値
+  const { server, port } = await startChat((req, res, body) => {
+    seen.push(req.headers.authorization || '');
+    if (req.headers.authorization !== `Bearer ${SECRET}`) { sendJson(res, 401, { error: '認証が必要です' }); return; }
+    if (body.kind === 'capabilities') { sendJson(res, 200, { image_generate: false, image_describe: false, models: [{ id: 'm' }] }); return; }
+    sendJson(res, 200, { text: '返答です' });
+  });
+  try {
+    await withPage(port, async (page) => {
+      // 最初の capabilities が 401 なので、入力欄が出る
+      await page.waitForSelector('#token-box:not([hidden])', { timeout: 10000 });
+      assert.strictEqual(await page.getAttribute('#token-input', 'type'), 'password');
+
+      // トークンを入れると欄は消え、以後の要求に Bearer が付く
+      await page.fill('#token-input', SECRET);
+      await page.click('#token-set');
+      await page.waitForSelector('#token-box', { state: 'hidden', timeout: 10000 });
+      assert.strictEqual(await page.inputValue('#token-input'), '', '入力欄は送った後に空になる');
+      await page.fill('#input', 'こんにちは');
+      await page.click('#send');
+      await page.waitForSelector('.msg.bot', { timeout: 10000 });
+      assert.strictEqual(await page.textContent('.msg.bot'), '返答です');
+      assert.ok(seen.includes(`Bearer ${SECRET}`), '要求は Bearer で送られる');
+
+      // トークンは保存されない（localStorage に値も鍵も無い）
+      const stored = await page.evaluate(() => JSON.stringify(window.localStorage));
+      assert.ok(!stored.includes(SECRET), 'localStorage にトークンが無い');
+
+      // 再読込では保存されていないので、入力欄がまた出る
+      await page.reload();
+      await page.waitForSelector('#token-box:not([hidden])', { timeout: 10000 });
+    });
+  } finally {
+    server.close();
+  }
+});
+
+test('U451: 401 でないなら入力欄は出ない', async () => {
+  const { server, port } = await startChat((req, res, body) => {
+    if (body.kind === 'capabilities') { sendJson(res, 200, { image_generate: false, image_describe: false, models: [] }); return; }
+    sendJson(res, 200, { text: '返答です' });
+  });
+  try {
+    await withPage(port, async (page) => {
+      await page.waitForTimeout(500);
+      assert.strictEqual(await page.isVisible('#token-box'), false);
+    });
+  } finally {
+    server.close();
+  }
+});
+
+// 1×1 の PNG（画像として読める最小の見本）
+const PNG_1X1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
+
+/**
+ * {"責務":"画像の送信を一回行い、送られた画素の一辺を返す（capabilities の image_size を指定できる）","引数":{"imageSize":"capabilities に載せる image_size（undefined なら載せない）"},"戻り値":"Promise<送られた画素の一辺>"}
+ */
+async function sentSide(imageSize) {
+  let sent = null;
+  const caps = { image_describe: true, image_generate: false, image_channels: 1, image_patch: 4, models: [] };
+  if (imageSize !== undefined) caps.image_size = imageSize;
+  const { server, port } = await startChat((req, res, body) => {
+    if (body.kind === 'capabilities') { sendJson(res, 200, caps); return; }
+    if (body.kind === 'image_describe') { sent = body.pixels; sendJson(res, 200, { text: '説明です' }); return; }
+    sendJson(res, 200, { text: '返答です' });
+  });
+  try {
+    await withPage(port, async (page) => {
+      await page.waitForSelector('#image-pick:not([hidden])', { timeout: 10000 });
+      await page.setInputFiles('#image-file', { name: 'a.png', mimeType: 'image/png', buffer: PNG_1X1 });
+      await page.waitForSelector('.msg.bot', { timeout: 10000 });
+    });
+  } finally {
+    server.close();
+  }
+  assert.ok(Array.isArray(sent), '画像の説明の要求が送られる');
+  assert.strictEqual(sent[0].length, sent.length, '縦と横が同じ一辺になる');
+  return sent.length;
+}
+
+test('U454: capabilities の image_size があれば、画像はその大きさで送る', async () => {
+  assert.strictEqual(await sentSide(16), 16);
+});
+
+test('U454: image_size が無ければ、画像は既定の 32×32 で送る', async () => {
+  assert.strictEqual(await sentSide(undefined), 32);
+});
+
+test('U454: image_size が patch の倍数でなければ、既定の 32×32 で送る', async () => {
+  assert.strictEqual(await sentSide(6), 32);
+});
+
+test('U455: 画像の生成の指示文が履歴に残り、再読込の後の再生成で使われる', async () => {
+  const gens = []; // 受け取った image_generate の要求の text
+  const { server, port } = await startChat((req, res, body) => {
+    if (body.kind === 'capabilities') {
+      sendJson(res, 200, { image_describe: false, image_generate: true, image_channels: 1, image_patch: 4, models: [] });
+      return;
+    }
+    if (body.kind === 'image_generate') {
+      gens.push(body.text);
+      sendJson(res, 200, { prompt: 'a bright sun', pgm: 'P2 2 2 255 0 255 255 0' });
+      return;
+    }
+    sendJson(res, 200, { text: '返答です' });
+  });
+  try {
+    await withPage(port, async (page) => {
+      await page.waitForSelector('#image-gen:not([hidden])', { timeout: 10000 });
+      await page.fill('#input', '太陽の絵');
+      await page.click('#image-gen');
+      await page.waitForSelector('canvas[aria-label="生成した画像"]', { timeout: 10000 });
+
+      // 履歴（localStorage）に、利用者の指示文が kind:gen つきで残る
+      const saved = JSON.parse(await page.evaluate(() => window.localStorage.getItem('oll.chat.history.v1')));
+      assert.ok(saved.some((m) => m.role === 'user' && m.text === '太陽の絵' && m.kind === 'gen'), '指示文が履歴に残る');
+
+      // 再読込の後も、再生成のボタンが使え、同じ指示文で生成し直す
+      await page.reload();
+      await page.waitForSelector('#regen:not([disabled])', { timeout: 10000 });
+      await page.click('#regen');
+      await page.waitForFunction(() => document.querySelectorAll('canvas[aria-label="生成した画像"]').length >= 1);
+      await page.waitForTimeout(300);
+    });
+  } finally {
+    server.close();
+  }
+  assert.deepStrictEqual(gens, ['太陽の絵', '太陽の絵'], '最初と再読込の後の再生成で、同じ指示文を送る');
+});
