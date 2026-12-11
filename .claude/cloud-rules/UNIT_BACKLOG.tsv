@@ -1,8 +1,3 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U397	73	400	学習の GUI: 学習・評価・成果物の管理を GUI から行い、CLI と同じ操作・同じ保存形式にする	docs/design/gui-chat.md
-U431	111	250	既存部分の改良: 学習の時間見積もり（timing.py）に、データの読み込みと保存の時間を別の項として足す。実測の値を無い時は未測定と返す	docs/design/model-size-and-budget.md
-U432	112	250	既存部分の改良: 機器の判定の RAM 判定で、学習の対象機器（CPU か GPU）を引数で受け、対象ごとに空きを見る。試験で機器の種類の違いを確かめる	docs/design/model-size-and-budget.md
 U442	122	150	既存部分の改良: 検査ツール check_subagent.py の対象を直す。ルール文書（WORKFLOW.md など）の変更は記録を要さず対象外。作業表（UNIT_BACKLOG*.tsv）だけの変更は、コミットに Backlog-Update: の行（対象の作業 ID）を必須にする。試験を追加する	docs/design/cloud-unit-workflow.md
 U463	152	350	実装: Hybrid の言語モデル（状態空間のブロックの後に注意のブロックを重ね、デコーダの頭で次のバイトを予測する）を arch として足し、学習・生成・評価・再開を試験する	docs/design/non-transformer-recipes.md
-U470	60	700	実装: GQA（注意の K・V の頭数を Q と分けて持つ）を LlamaBlock と GGUF の head_count_kv に反映する。U460 で読み込みだけ対応したため、構造の実装が残っている	docs/design/first-language-model-training.md
-U471	61	500	実装: Q4_0 を GGUF_DTYPES・write_gguf・export_gguf・check_llama_cpp に接続し、書き出しと llama.cpp での読込み検査まで通す（U462 は量子化の関数だけ）	docs/design/gguf-quantization-distribution.md

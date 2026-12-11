@@ -244,3 +244,8 @@ U462	151	250	実装: GGUF の書き出しに Q4_0（型番号 2、32 要素ご�
 U464	153	200	実装: 類型 J〜O のうち利用者が選ぶ型（L 推論のみ・M 夜と昼・N 不安定回線）を profile_defaults に重ね、厳しい側の値を採る規則（threads・ram_limit_mb は小さい方、nice は大きい方、pause は一つでも有効なら有効）と type の並びを試験する	docs/design/user-profiles.md
 U465	154	250	実装: 機器から判定する類型 J（他の利用者のセッション）・K（電池と電源）・O（取り外せるデバイス上の退避先）の検知関数を Linux の sysfs などから読み、読めない時は重ねない規則と、模擬の入力による試験を足す	docs/design/user-profiles.md
 U466	155	150	実装: エージェントの設定ファイル（agent_config）に宣言ファイル（道具の宣言の JSON）の指定を足し、周辺スクリプトで宣言した道具を使えるようにする。未知の handler の拒否を試験する	docs/design/agent-runner.md
+U397	73	400	学習の GUI: 学習・評価・成果物の管理を GUI から行い、CLI と同じ操作・同じ保存形式にする	docs/design/gui-chat.md
+U431	111	250	既存部分の改良: 学習の時間見積もり（timing.py）に、データの読み込みと保存の時間を別の項として足す。実測の値を無い時は未測定と返す	docs/design/model-size-and-budget.md
+U432	112	250	既存部分の改良: 機器の判定の RAM 判定で、学習の対象機器（CPU か GPU）を引数で受け、対象ごとに空きを見る。試験で機器の種類の違いを確かめる	docs/design/model-size-and-budget.md
+U470	60	700	実装: GQA（注意の K・V の頭数を Q と分けて持つ）を LlamaBlock と GGUF の head_count_kv に反映する。U460 で読み込みだけ対応したため、構造の実装が残っている	docs/design/first-language-model-training.md
+U471	61	500	実装: Q4_0 を GGUF_DTYPES・write_gguf・export_gguf・check_llama_cpp に接続し、書き出しと llama.cpp での読込み検査まで通す（U462 は量子化の関数だけ）	docs/design/gguf-quantization-distribution.md
