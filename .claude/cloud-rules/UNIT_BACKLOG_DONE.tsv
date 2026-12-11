@@ -249,3 +249,9 @@ U431	111	250	既存部分の改良: 学習の時間見積もり（timing.py）�
 U432	112	250	既存部分の改良: 機器の判定の RAM 判定で、学習の対象機器（CPU か GPU）を引数で受け、対象ごとに空きを見る。試験で機器の種類の違いを確かめる	docs/design/model-size-and-budget.md
 U470	60	700	実装: GQA（注意の K・V の頭数を Q と分けて持つ）を LlamaBlock と GGUF の head_count_kv に反映する。U460 で読み込みだけ対応したため、構造の実装が残っている	docs/design/first-language-model-training.md
 U471	61	500	実装: Q4_0 を GGUF_DTYPES・write_gguf・export_gguf・check_llama_cpp に接続し、書き出しと llama.cpp での読込み検査まで通す（U462 は量子化の関数だけ）	docs/design/gguf-quantization-distribution.md
+U463	152	350	実装: Hybrid の言語モデル（状態空間のブロックの後に注意のブロックを重ね、デコーダの頭で次のバイトを予測する）を arch として足し、学習・生成・評価・再開を試験する	docs/design/non-transformer-recipes.md
+U472	80	600	実装: HF 取り込みで GQA の K・V を複製せず、config の num_key_value_heads のまま成果物に残す（U470 の kv_heads を使う）。複製版との出力一致を試験で確かめる	docs/design/first-language-model-training.md
+U474	83	400	実装: 容量の退避（spill）を学習の保存先に接続する。保存前に退避先を確かめ、上限を超えたら学習を止めずに警告を出す	docs/design/capacity-recycling.md
+U475	84	500	実装: 配信（serve）で複数の成果物を起動引数で受け、model 名で選べるようにする（U452 の残り）	docs/design/model-package.md
+U476	85	300	実装: img2txt の成果物 config に image_size を書き、配信の capabilities がそれを返す（U454 の残り）	docs/design/multimodal-tasks.md
+U478	87	500	実装: 学習の進捗を配信の /ops/train で逐次返す（EVENT 行を SSE で流す）。U397 の残り。学習の中断は別（未対応として設計書に残す）	docs/design/gui-chat.md
