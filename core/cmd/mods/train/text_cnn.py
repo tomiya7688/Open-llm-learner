@@ -2,6 +2,7 @@
 # {"責務":{"module":"文字の列を畳み込みで分類する小さなモデルを学習・予測・評価する"},
 #  "処理":["文字を語彙の番号にし、埋め込みを通す","幅の違う畳み込みを掛けて、各幅の最大値を取る","連結して線形層でラベルに分ける"],
 #  "補足":"語彙は学習データの文字から作り、成果物に残す。乱数は seed で固定する。"}
+import hashlib
 import json
 import os
 import random
@@ -118,6 +119,7 @@ def text_cnn_train(req):
         "format_version": FORMAT_VERSION,
         "labels": labels,
         "vocab": vocab,
+        "vocab_sha256": vocab_digest(vocab),
         "emb": emb,
         "filters": filters,
         "widths": widths,
@@ -126,6 +128,17 @@ def text_cnn_train(req):
         json.dump(body, f, ensure_ascii=False)
     correct = sum(1 for x, y in zip(xs, ys) if _predict_ids(model, x)[0] == y)
     return {"out_dir": out_dir, "labels": len(labels), "train_accuracy": correct / len(rows)}
+
+
+# {"責務":{"vocab_digest":"語彙（文字→番号）の内容のハッシュを返す。番号の入れ替えを検出するために成果物へ保存する"},
+#  "処理":["番号の昇順に (文字, 番号) の並びを JSON にし、SHA-256 の 16 進を返す"],
+#  "引数":{"vocab":"文字から番号への辞書"},"戻り値":"16 進のハッシュ文字列。辞書でなければ空文字列","エラー":"なし"}
+def vocab_digest(vocab):
+    if not isinstance(vocab, dict):
+        return ""
+    items = sorted(vocab.items(), key=lambda kv: (kv[1], kv[0]))
+    blob = json.dumps(items, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()
 
 
 # {"責務":{"load_model":"cnn.json と cnn.pt を読み、モデルと設定を返す"},
@@ -143,6 +156,10 @@ def load_model(model_dir):
         raise ValueError(f"Text CNN の成果物を読めません: {exc}") from exc
     if cfg.get("format") != FORMAT or cfg.get("format_version") != FORMAT_VERSION:
         raise ValueError("Text CNN の成果物の形式・版が違います")
+    expected = cfg.get("vocab_sha256")
+    if expected is not None and expected != vocab_digest(cfg.get("vocab")):
+        # 語彙の大きさが同じでも、番号の入れ替え・文字の差し替えは別のモデルになるので拒否する
+        raise ValueError("Text CNN の成果物の語彙が、保存時のハッシュと合いません")
     model = TextCNN(len(cfg["vocab"]) + 2, len(cfg["labels"]), cfg["emb"], cfg["filters"], cfg["widths"])
     try:
         model.load_state_dict(state)

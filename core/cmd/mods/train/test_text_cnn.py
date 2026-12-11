@@ -54,6 +54,29 @@ class TextCNNTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             tc.load_model(self.out)
 
+    # {"責務":{"test_vocab_swap_rejected_and_legacy_loads":"語彙の番号の入れ替えを読込みで拒否し、ハッシュの無い古い成果物は読めることを確かめる"},
+    #  "処理":["学習して cnn.json にハッシュが入ることを確かめる","同じ大きさのまま二つの文字の番号を入れ替えると ValueError","ハッシュを消した成果物は従来どおり読める"]}
+    def test_vocab_swap_rejected_and_legacy_loads(self):
+        import json
+        tc.text_cnn_train({"dataset": self.data, "out_dir": self.out, "emb": 8, "filters": 8, "widths": [2], "epochs": 1})
+        path = os.path.join(self.out, "cnn.json")
+        with open(path, encoding="utf-8") as f:
+            cfg = json.load(f)
+        self.assertEqual(cfg["vocab_sha256"], tc.vocab_digest(cfg["vocab"]))
+        tc.load_model(self.out)  # そのままなら読める
+        legacy = dict(cfg)
+        del legacy["vocab_sha256"]
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(legacy, f, ensure_ascii=False)
+        tc.load_model(self.out)  # 古い成果物（ハッシュ無し）は読める
+        swapped = dict(cfg)
+        a, b = sorted(cfg["vocab"])[:2]
+        swapped["vocab"] = dict(cfg["vocab"], **{a: cfg["vocab"][b], b: cfg["vocab"][a]})
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(swapped, f, ensure_ascii=False)
+        with self.assertRaises(ValueError):
+            tc.load_model(self.out)
+
 
 class TextCnnReportTest(unittest.TestCase):
     # {"責務":{"TextCnnReportTest":"Text CNN の判断の詳細が正解率と整合することを確かめる"},

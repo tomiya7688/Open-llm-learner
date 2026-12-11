@@ -125,3 +125,6 @@
 | 起動引数の複数指定・先頭が既定・model で選択 | `test_serve_multi.py` の `test_model_selects_and_default_is_first`・`test_parser_collects_repeated_model_dir` |
 | 起動時の同名の拒否（終了コード 2）・ngram の複数拒否 | `test_duplicate_names_fail_at_startup`・`test_non_package_kind_rejects_multiple` |
 
+## 14. 大きさの境界の試験（U496）
+
+`/ops/package_describe` の `size_bytes`（配信側の `dir_size_bytes`）の境界を `test_package_size.py` で確かめます。空のフォルダ・空のファイル・存在しない場所・文字列でない入力は 0、深い入れ子の大きなファイルは正確に合計し、読めない項目（行き先の無いリンク・大きさを取れないファイル）は数えず、フォルダへのリンクの先へは下りません。

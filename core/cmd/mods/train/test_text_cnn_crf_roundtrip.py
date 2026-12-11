@@ -53,7 +53,7 @@ class TextCnnRoundTripTest(unittest.TestCase):
     # {"責務":{"test_saved_config_and_weight_shapes":"保存形式の config と、重みの項目の形が設定（語彙・埋め込み・畳み込み・ラベル）と一致することを確かめる"}}
     def test_saved_config_and_weight_shapes(self):
         body = self._read_json()
-        self.assertEqual(set(body), {"format", "format_version", "labels", "vocab", "emb", "filters", "widths"})
+        self.assertEqual(set(body), {"format", "format_version", "labels", "vocab", "vocab_sha256", "emb", "filters", "widths"})
         self.assertEqual(body["format"], tc.FORMAT)
         self.assertEqual(body["format_version"], tc.FORMAT_VERSION)
         self.assertEqual(body["labels"], ["food", "sports"])
