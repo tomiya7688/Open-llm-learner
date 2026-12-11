@@ -1,4 +1,3 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U503	105	250	実装: 退避の順を最適化の状態から適用し、退避からの再開を通す（train への接続の残り）。順は capacity-recycling の記載どおり	docs/design/user-profiles.md
-U523	120	250	実装: 処理済み dataset の manifest（source 参照・mapping・split seed・digest）の記録と再現	docs/design/dataset-pipeline.md
 U524	121	150	実装: 人の修正ラベルの保持（original・corrected・source・reviewer）と生成元 metadata	docs/design/dataset-contracts.md

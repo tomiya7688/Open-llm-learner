@@ -301,3 +301,4 @@ U535	132	80	既存部分の改良: 自己レビューと評価機を CI に組�
 U525	122	400	実装: 枝刈りで空いた構造へ容量を再配分し、重点学習の後 rollback か accept を判定する（Recycling の基本 Cycle）	docs/design/capacity-recycling.md
 U531	128	250	実装: KV cache の量子化（生成部の KV の型を下げる）	docs/design/footprint-reduction-methods.md
 U442	122	150	既存部分の改良: 検査ツール check_subagent.py の対象を直す。ルール文書（WORKFLOW.md など）の変更は記録を要さず対象外。作業表（UNIT_BACKLOG*.tsv）だけの変更は、コミットに Backlog-Update: の行（対象の作業 ID）を必須にする。試験を追加する	docs/design/cloud-unit-workflow.md
+U523	120	250	実装: 処理済み dataset の manifest（source 参照・mapping・split seed・digest）の記録と再現	docs/design/dataset-pipeline.md
