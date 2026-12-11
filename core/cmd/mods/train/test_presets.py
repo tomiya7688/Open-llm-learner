@@ -45,6 +45,30 @@ class PresetsTest(unittest.TestCase):
         self.assertEqual(len(res["presets"]), len(presets.PRESETS))
         self.assertEqual(len(res["rules"]), len(presets.RULES))
 
+    # {"責務":{"test_size_presets_exist":"大きさのプリセット size-small と size-large がある（U342）"}}
+    def test_size_presets_exist(self):
+        ids = [p["id"] for p in presets.PRESETS]
+        self.assertIn("size-small", ids)
+        self.assertIn("size-large", ids)
+
+    # {"責務":{"test_every_settings_key_is_a_trainer_default":"全プリセットの設定キーが trainer.DEFAULTS にある（U342）"}}
+    def test_every_settings_key_is_a_trainer_default(self):
+        for p in presets.PRESETS:
+            with self.subTest(preset=p["id"]):
+                unknown = set(p["settings"]) - set(trainer.DEFAULTS)
+                self.assertEqual(unknown, set())
+
+    # {"責務":{"test_size_large_has_more_parameters_than_size_small":"size-large の既存の make_model で数えたパラメータ数が size-small より多い（U342）"},
+    #  "処理":["両方の recipe を作って trainer.settings で検査する","trainer.make_model で作り、パラメータ数を数える"]}
+    def test_size_large_has_more_parameters_than_size_small(self):
+        def count(preset_id):
+            res = presets.preset_apply({"preset": preset_id})
+            cfg = trainer.settings({"recipe": res["recipe"]})
+            model = trainer.make_model(cfg)
+            return sum(p.numel() for p in model.parameters())
+
+        self.assertGreater(count("size-large"), count("size-small"))
+
 
 if __name__ == "__main__":
     unittest.main()

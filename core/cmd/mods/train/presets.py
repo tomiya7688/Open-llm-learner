@@ -14,6 +14,12 @@ PRESETS = (
     {"id": "code-tiny", "purpose": "短い記号の列（コードの断片）の生成",
      "settings": {"arch": "transformer", "d_model": 128, "n_layer": 3, "n_head": 4, "context": 256, "steps": 3000,
                   "vocab_merges": 300}},
+    # モデルの大きさの目安（U342）。size-small は数十万パラメータで速く試す、size-large は docs で測った約 2561 万パラメータ（d_model 512・8 層・文脈 256）
+    {"id": "size-small", "purpose": "数十万パラメータの小さな Transformer（速く試す）",
+     "settings": {"arch": "transformer", "d_model": 96, "n_layer": 3, "n_head": 4, "context": 64, "steps": 800}},
+    {"id": "size-large", "purpose": "約 2500 万パラメータの Transformer（測定済みの大きさ）",
+     "settings": {"arch": "transformer", "d_model": 512, "n_layer": 8, "n_head": 8, "context": 256, "steps": 3000,
+                  "batch_size": 16}},
 )
 
 # {"責務":{"RULES":"学習規則（最適化の手法・学習率・反復数）の名前付きの組。プリセットと組み合わせて使う"},
