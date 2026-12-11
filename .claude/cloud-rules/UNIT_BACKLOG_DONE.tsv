@@ -255,3 +255,6 @@ U474	83	400	実装: 容量の退避（spill）を学習の保存先に接続す�
 U475	84	500	実装: 配信（serve）で複数の成果物を起動引数で受け、model 名で選べるようにする（U452 の残り）	docs/design/model-package.md
 U476	85	300	実装: img2txt の成果物 config に image_size を書き、配信の capabilities がそれを返す（U454 の残り）	docs/design/multimodal-tasks.md
 U478	87	500	実装: 学習の進捗を配信の /ops/train で逐次返す（EVENT 行を SSE で流す）。U397 の残り。学習の中断は別（未対応として設計書に残す）	docs/design/gui-chat.md
+U482	90	400	実装: 学習の中断。GUI の停止ボタンで学習を止め、チェックポイントから再開できる状態で終える（U397 の残り）。学習ループは停止要求の有無を毎ステップ確かめる	docs/design/gui-chat.md
+U483	91	250	実装: 学習画面の成果物一覧に、package_describe の結果（種類・成果物の大きさ）を表示する（U397 の残り）	docs/design/gui-chat.md
+U484	92	200	実装: 学習画面を tools/gui/self_review.js で検査し、見つかった欠陥（ラベル・コントラスト・横スクロール）を直す	docs/design/gui-chat.md
