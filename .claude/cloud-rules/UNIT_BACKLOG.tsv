@@ -6,3 +6,7 @@ U394	70	400	チャットの普通の機能: 会話履歴の保存と再表示、
 U395	71	350	チャットの画像: 画像の送信（入力の画像を img2txt の経路へ）と、画像の生成（会話モデルが指示文を書き、txt2img の経路で作る）	docs/design/gui-chat.md
 U396	72	350	資源の設定: 応答待ちの CPU の優先度（nice）、応答時だけの占有または使い切る、他の作業が GPU を使う時の VRAM と RAM の一時退避を設定で選べる	docs/design/gui-chat.md
 U397	73	400	学習の GUI: 学習・評価・成果物の管理を GUI から行い、CLI と同じ操作・同じ保存形式にする	docs/design/gui-chat.md
+U398	80	350	機器判定: 起動時に RAM・VRAM・コア数を読み、入る規模のプリセットだけを既定にする。入らない学習は開始前に見積もりを示して拒否する（設計書 model-size-and-budget.md）	docs/design/model-size-and-budget.md
+U399	81	300	短い計測で時間を見積もる: 数ステップを走らせ、その機器での 1 ステップの時間から残りの時間を出す（設計書 model-size-and-budget.md）	docs/design/model-size-and-budget.md
+U400	82	350	学習の資源の設定: 低い優先度（nice）で走らせ、CPU スレッド数と RAM の上限を設定できる。前景の作業で一時停止し、チェックポイントから再開する（設計書 capacity-recycling.md）	docs/design/capacity-recycling.md
+U401	83	250	チャットの資源表示: 応答の速さ（トークン毎秒）と資源の使用量を画面に出し、VRAM が足りない時はより小さいモデルへの切り替えを選べる（設計書 gui-chat.md）	docs/design/gui-chat.md
