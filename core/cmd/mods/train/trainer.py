@@ -20,7 +20,9 @@ import ranker
 import agent
 import preflight
 import hardware
+import atomic_io
 import resources
+import resource_modes
 import checkpoint_retention
 import timing
 import target_json
@@ -931,6 +933,30 @@ def arch_signature(cfg, train_bytes):
             "schedule_steps": cfg["steps"] if cfg["lr_schedule"] != "constant" else None}
 
 
+GPU_POLL_EVERY = 10  # 他の作業の GPU 使用を調べる間隔（反復数）。nvidia-smi を毎回呼ばないため。実測の根拠は無い（未確定）
+
+
+# {"責務":{"make_resource_modes":"要求の resource_modes から、学習の途中で GPU 使用を調べる ResourceModes を作る（U450）"},
+#  "処理":["resource_modes が無い（None）なら None を返し、既存の動きを変えない","辞書でなければ INVALID_INPUT","resource_modes.ResourceModes に pause_file と一緒に渡して検査する","退避が使えない時の警告は warning として通知する"],
+#  "引数":{"req":"学習の要求","cfg":"検査済みの学習設定（pause_file を読む）"},
+#  "戻り値":{"modes":"ResourceModes。設定が無ければ None"},
+#  "副作用":{"外部":"退避が有効な時、検知の確認で nvidia-smi を 1 回呼ぶ","出力":"警告があれば warning を出す"},
+#  "エラー":{"InputError":"resource_modes が辞書でない、または設定の誤り"}}
+def make_resource_modes(req, cfg):
+    raw = req.get("resource_modes")
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        fail("resource_modes は辞書で指定してください")
+    try:
+        modes = resource_modes.ResourceModes(dict(raw, pause_file=cfg["pause_file"]))
+    except resource_modes.ResourceModeError as e:
+        fail(str(e))
+    for w in modes.warnings:
+        emit("warning", {"message": w})
+    return modes
+
+
 # {"責務":{"save_checkpoint":"学習の途中の状態を一時ファイル経由で保存する（途中で壊れないように置き換える）"},
 #  "引数":{"path":"保存先","model":"モデル","opt":"オプティマイザ","step":"完了した step","curve":"損失の推移",
 #    "gen":"データの乱数の生成器","sig":"構造の要約"}}
@@ -1165,6 +1191,7 @@ def train(req):
     if early_saved:  # 再開した時は、保存された早期終了の状態を引き継ぐ
         best_loss, best_step, bad = early_saved["best_loss"], early_saved["best_step"], early_saved["bad"]
         best_state = early_saved["best_state"]
+    modes = make_resource_modes(req, cfg)  # 資源の設定（U450）。req に resource_modes が無ければ None（今と同じ動き）
     for step in range(start, cfg["steps"] + 1):
         for group in opt.param_groups:
             group["lr"] = lr_at(cfg, step)
@@ -1203,6 +1230,8 @@ def train(req):
         if cfg["checkpoint_every"] and step % cfg["checkpoint_every"] == 0 and step < cfg["steps"]:
             save_periodic_checkpoint(out_dir, ckpt_path, cfg, ckpt_losses, ckpt_warnings, model, opt, step, curve, gen, sig,
                                      {"best_loss": best_loss, "best_step": best_step, "bad": bad, "best_state": best_state})
+        if modes is not None and step % GPU_POLL_EVERY == 0 and step < cfg["steps"]:
+            modes.poll_gpu()  # 他の作業が GPU を使う間は pause_file を立てる。直後の判定が既存の一時停止へ流す
         if step < cfg["steps"] and resources.pause_requested(cfg["pause_file"]):
             # 一時停止の印がある。既存のチェックポイントに保存して戻る（印が消えたら resume で続きから再開する）
             save_checkpoint(ckpt_path, model, opt, step, curve, gen, sig,
@@ -1219,18 +1248,16 @@ def train(req):
     valid_ppl = safe_exp(valid_loss)  # 保存の前に確かめ、溢れる時は成果物を残さない
     if cfg["lora_rank"] > 0:
         model = merge_lora(model)  # 成果物は通常の重みにしてから書く（読み込み側を変えないため）
-    torch.save(model.state_dict(), os.path.join(out_dir, "model.pt"))
-    with open(os.path.join(out_dir, "tokenizer.json"), "w", encoding="utf-8") as f:
-        json.dump({"format": "open-llm-learner.tokenizer", "format_version": 1,
-                   "type": "bpe" if merges else "byte", "pre": PRE_TOKENIZER if merges else "none",
-                   "merges": merges}, f, ensure_ascii=False, indent=2)
+    tok_bytes = json.dumps({"format": "open-llm-learner.tokenizer", "format_version": 1,
+                            "type": "bpe" if merges else "byte", "pre": PRE_TOKENIZER if merges else "none",
+                            "merges": merges}, ensure_ascii=False, indent=2).encode("utf-8")
     meta = {"format": "open-llm-learner.language-model", "format_version": "1",
             "tokenizer": "bpe" if merges else "byte", "vocab_size": VOCAB + len(merges), **cfg,
             "recipe_catalog": catalog}
     if contract is not None:
         meta["dataset_contract"] = contract
-    with open(os.path.join(out_dir, "config.json"), "w", encoding="utf-8") as f:
-        json.dump(meta, f, ensure_ascii=False, indent=2)
+    # tokenizer.json・model.pt・config.json を一組で置き換える（途中で止まっても新旧が混ざらない。U430）
+    atomic_io.atomic_save_model_pair(out_dir, model.state_dict(), meta, extra=[("tokenizer.json", tok_bytes)])
     seconds = round(time.monotonic() - started, 3)
     log = {"curve": curve, "valid_loss": valid_loss, "torch": torch.__version__, "dataset_contract": contract,
            "dataset_files": dataset_listing(req.get("dataset", "")),

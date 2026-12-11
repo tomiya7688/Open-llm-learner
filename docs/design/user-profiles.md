@@ -251,7 +251,7 @@
 
 ## 資源の設定（U396）
 
-要約: 応答を待つ間の CPU の優先度、応答時だけ使うか使い切るか、他の作業が GPU を使う時の退避を、設定で選べるようにしました。実装は `core/cmd/mods/train/resource_modes.py`（試験は `test_resource_modes.py`）で、`resources.py`（U400）の `apply_limits` は変えていません。`trainer` や `serve` への接続と実測はまだで、未確定です。
+要約: 応答を待つ間の CPU の優先度、応答時だけ使うか使い切るか、他の作業が GPU を使う時の退避を、設定で選べるようにしました。実装は `core/cmd/mods/train/resource_modes.py`（試験は `test_resource_modes.py`）で、`resources.py`（U400）の `apply_limits` は変えていません。学習と応答への接続（U450）は下の「接続（U450）」に書きました。実測はまだで、未確定です。
 
 ### 設定
 
@@ -270,6 +270,14 @@
 - 退避の動き: `yield_when_gpu_busy` が有効な間、`poll_gpu` を周期で呼びます。使用中なら `pause_file` を立て、既存の `pause_requested` の仕組みがチェックポイントを残して止めます。使われなくなったら、自分が立てた印だけを外します。時間帯の判定（U421）など他が立てた印は外しません。
 - 検知の方法: `nvidia-smi --query-compute-apps=pid,used_memory` で、自分以外の計算用プロセスの使用量を読みます（読むのは番号とメモリ量だけ）。`nvidia-smi` が無い・失敗した時は検知できないものとし、`yield_when_gpu_busy` は有効にせず警告します。`pause_file` が空の時も、止める手段が無いため無効のままで警告します。途中で検知できなくなった時は、印を変えず警告だけ残します。
 - 退避の範囲: 今の退避は「学習を止めてチェックポイントを残す」までです。VRAM と RAM は、止まったプロセスが終了する時に解放される前提で、プロセス内で VRAM を解放し続ける仕組みは持ちません。
+
+### 接続（U450）
+
+- 学習: 要求の `resource_modes`（上の表の項目を持つ辞書）がある時だけ、`trainer.py` の学習ループが `GPU_POLL_EVERY`（10 反復）ごとに `poll_gpu` を呼びます。使用中なら `pause_file` が立ち、直後の既存の `pause_requested` が、チェックポイントを残して `paused` で戻します。`pause_file` が空、または GPU の使用を検知できない時は退避が無効のまま警告（`warning`）になります。`resource_modes` が無い時は検知を一度も呼ばず、結果も `config.json` も今と同じです。`config.json` には `resource_modes` を書きません。
+- 応答: `serve_main.build_server` の引数 `modes`（`ResourceModes`）がある時だけ、起動時に `on_idle`、POST の前に `on_busy`、後（例外時も）に `on_idle` を呼びます。認証より内側なので、認証に失敗した要求では切り替えません。起動口は環境変数 `OLL_SERVE_RESOURCE_MODES`（JSON）で受け取り、無ければ何もしません。
+- 印を外す側: 学習が `paused` で戻った後は、印を外すのは呼び出し側（時間帯の判定や利用者）です。学習中に GPU が空いた時だけ、自分が立てた印を `poll_gpu` が外します。
+- 試験: `test_resource_wiring.py`（呼び出しの順序・使用中の一時停止・設定が無い時の不変・誤った設定の拒否）。
+- 未確定: 検知の間隔（10 反復）の根拠は無く、`nvidia-smi` の呼び出しの負荷も未測定です。応答の同時処理中は、最初の応答の終了で `on_idle` が呼ばれます（`serve_common.slot` で同時は 429 にしているため、実害は小さい見込みです）。
 
 ### 未確定のこと
 

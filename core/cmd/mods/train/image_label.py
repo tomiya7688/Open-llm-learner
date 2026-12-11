@@ -93,12 +93,13 @@ def image_label_train(req):
     res = train(rows, labels, channels, steps, lr, img2txt._int_field(req, "seed", 0), vit_dir)
     out = req["out_dir"]
     os.makedirs(out, exist_ok=True)
-    atomic_io.atomic_torch_save({"weight": res["weight"], "bias": res["bias"]}, os.path.join(out, "model.pt"))
     cfg = {"format": FORMAT, "format_version": FORMAT_VERSION, "labels": labels,
            "channels": channels, "grid": GRID, "arch": "image-label", "encoder": encoder}
     if vit_dir:
         cfg["vit_dir"] = vit_dir
-    atomic_io.atomic_write_json(os.path.join(out, "config.json"), cfg, ensure_ascii=False, indent=2, sort_keys=True)
+    # model.pt と config.json は一組で置き換える（途中で止まっても新旧が混ざらない。U430）
+    atomic_io.atomic_save_model_pair(out, {"weight": res["weight"], "bias": res["bias"]}, cfg,
+                                     json_kwargs={"ensure_ascii": False, "indent": 2, "sort_keys": True})
     return {"out_dir": out, "examples": len(rows), "labels": len(labels), "final_loss": res["final_loss"]}
 
 

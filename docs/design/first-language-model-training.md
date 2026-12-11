@@ -384,7 +384,17 @@ CPU 4 コア・メモリ 15 GB・GPU なしで、約 2561 万パラメータ（d
 - ngram_label・image_label・package・quantize・prune の保存箇所を置き換えました。出力の形式・ファイル名・内容（indent・sort_keys・ensure_ascii を含む）は変えていません。
 - 試験は `core/cmd/mods/train/test_atomic_io.py` の `test_bytes_written_without_temp`、`test_failure_keeps_existing`、`test_failure_without_existing`、`test_json_same_as_json_dump`、`test_torch_save_roundtrip` です。
 
-残り: ファイルごとに原子的になっただけで、model.pt と config.json は別々に置き換えるため、2 つの間で落ちると新旧が混ざる可能性があります。2 ファイルの整合（同時の置き換え）は今後の課題です。
+### 組の保存（U430）
+
+`atomic_io.atomic_write_group` と `atomic_save_model_pair` で、`model.pt` と `config.json`（学習の最終保存では `tokenizer.json` も）を一組として置き換えます。成果物の形式・ファイル名・読み込み側は変えていません。
+
+- 全ファイルを先に一時ファイルへ書き切ります。書き込み中の失敗では既存の組に触れません。
+- 置き換えの前に既存のファイルをハードリンク（できなければコピー）で退避し、順に `os.replace` します。順序は `tokenizer.json`、`model.pt`、`config.json` で、読み込み側が最初に見る `config.json` を最後に置きます。
+- 置き換えの途中で例外が出たら、置き換え済みを退避から戻し、元に無かったファイルは消します。読める組（旧または新）だけが残ります。
+- 適用先は `trainer.py` の最終保存と `image_label.py` です。他の保存（ngram_label・package・quantize・prune など）は単一ファイルの `atomic_write` のままです。
+- 試験は `test_atomic_pair.py` です（正常・置き換えの直前の停止・model.pt の後の停止・書き込み中の停止・初回保存の停止）。
+
+未確定: プロセスの強制終了（kill）が数回の rename の間に重なると、新旧が混ざる窓がごく短く残ります（例外では必ず戻ります）。完全に無くすにはフォルダごとの入れ替えか世代つきの読み込みが要り、読み込み側の変更を伴うため見送りました。
 
 ## チェックポイントの保持上限（U441）
 
