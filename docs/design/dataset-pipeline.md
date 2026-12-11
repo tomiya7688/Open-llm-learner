@@ -162,3 +162,33 @@ Dataset MODは:
 - 揃え方: `.txt` は中身を変えません（既存の成果物の大きさと一致させるため）。Markdown と コードは、BOM を取り、CRLF を LF にします。Markdown のコードブロックの中は、行末の空白も含めてそのまま残します。コードは行末の空白だけを取り、字下げは変えません。
 - 拒否: UTF-8 でないファイルは入力の誤りとして拒否します。学習に使えるファイルが一つも無いフォルダも拒否します。
 - 共通読込み（`datasets.py`）も同じ規則を使います（U282）。文字コードは UTF-8 だけです。
+
+## Dataset MOD の操作（U360）
+
+Dataset の読込みと検査は、`mods/official.dataset/mod.json` の 4 つの操作として宣言します。各操作の capability 名は `dataset.<操作名>` の形です。
+
+| 操作 | capability | 役割 | 実装（関数） |
+| --- | --- | --- | --- |
+| open | `dataset.open` | フォルダや `.txt`・`.md`・コードを Dataset として読みます。 | `datasets.open_dataset` |
+| preflight | `dataset.preflight` | 学習データのフォルダを、読む前に事前に検査します。 | `datasets.preflight_folder` |
+| map | `dataset.map` | Dataset Contract に従って列を写像します。 | `dataset_map.dataset_map` |
+| split_check | `dataset.split_check` | 学習と評価の分割の重なりを検査します。 | `split_check.split_check` |
+
+- 宣言: `mods/official.dataset/mod.json` の `provides` に 4 操作を書きます。`permissions` は `host.filesystem.read` だけです。
+- 配線: 各操作の関数が実在し、呼び出せることを試験で確かめます。試験は `test_dataset_mod_wiring.py` の `DatasetModWiringTest` です。宣言の形と実在は `test_dataset_mod_manifest.py` の `DatasetModManifestTest` でも確かめます。
+
+## フォルダの事前検査（U351）
+
+- 実装: `core/cmd/mods/train/preflight.py` は、入力がフォルダの時に `datasets.preflight_folder` を使います（U351）。存在・フォルダであること・学習に使えるファイルの有無を、読む前に確かめます。その後の中身の読込みは、学習と同じ連結（`datasets.open_dataset`）を使います。ファイルの入力は従来どおり、ファイルとして読みます。
+- 受け付ける拡張子: `.txt`・`.md`・`.markdown`、およびコード系の `.py`・`.go`・`.js`・`.ts`・`.c`・`.h` など（`textinput.py` の規則と同じです）。それ以外の拡張子は、学習データに含めません。
+- 拒否: 存在しないパス、フォルダでないパス、使えるファイルが一つも無いフォルダは、理由を付けて拒否します（`ValueError`）。
+- 試験は `test_preflight_folder.py` の `PreflightFolderTest` です。使えるファイルのあるフォルダが通ること（`test_folder_with_usable_files_passes`）と、空のフォルダが拒否されること（`test_empty_folder_is_rejected`）を確かめます。
+
+### 仕様と試験の対応
+
+| 仕様 | 試験 |
+| --- | --- |
+| 4 操作の capability が `dataset.<操作名>` で、関数が callable である | `test_capability_names_follow_operation`、`test_each_capability_maps_to_callable` |
+| 宣言された操作と配線の表が一致する | `test_operations_match_wiring_table` |
+| mod.json の形と、操作に対応する関数の実在 | `test_required_keys_and_id`、`test_every_operation_has_real_function` |
+| フォルダの事前検査（使えるファイルの有無） | `test_folder_with_usable_files_passes`、`test_empty_folder_is_rejected` |

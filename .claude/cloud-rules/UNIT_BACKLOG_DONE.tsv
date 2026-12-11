@@ -197,3 +197,5 @@ U351	23	60	事前検査の接続	docs/design/dataset-pipeline.md
 U331	11	250	評価の履歴の自動追記	docs/design/first-language-model-training.md
 U346	18	80	外部アプリ向けの配信設定	docs/design/serve-native.md
 U340	12	200	道具の登録（agent-runner の制限）: 設定に、既存の op だけを指す宣言式の道具を登録できるようにする（任意のコードは実行しない）。agent.py の固定 TOOLS に加えて、検査済みの登録を読む	docs/design/agent-runner.md
+U360	30	60	設計書の補完: Dataset MOD（mod.json の 4 操作）と、フォルダの事前検査（U351）を dataset-pipeline.md に書き、試験名を実在の試験に結び付ける	docs/design/dataset-pipeline.md
+U361	31	50	 Dataset MOD の配線の試験: mod.json の各 capability が参照する関数が実在し、trainer の OPS から呼べることを試験する（配線の退行を防ぐ）	docs/design/dataset-pipeline.md
