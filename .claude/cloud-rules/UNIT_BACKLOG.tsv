@@ -1,3 +1,4 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U330	10	250	評価の履歴の op 化: benchhistory の追記と読み戻しを op（benchmark_history_append / benchmark_history_read）として公開し、Go の入口と拒否試験を追加する	docs/design/first-language-model-training.md
 U331	11	250	評価の履歴の自動追記: benchmark_suite の結果を、model_dir があれば bench_history.jsonl に自動で追記する（既存の結果の形は変えない）	docs/design/first-language-model-training.md
+U340	12	200	道具の登録（agent-runner の制限）: 設定に、既存の op だけを指す宣言式の道具を登録できるようにする（任意のコードは実行しない）。agent.py の固定 TOOLS に加えて、検査済みの登録を読む	docs/design/agent-runner.md
