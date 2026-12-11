@@ -23,11 +23,15 @@ Task: classification、intent detection、character/short-sequence tasks。
 
 Config: kernel sizes、channels、pooling、embedding、head。
 
+- 往復の試験（U493）: `test_text_cnn_crf_roundtrip.py` で、保存→読込→判定が一致すること（cnn.json の config と重みの形）と、読込み時に構造（畳み込みの本数）・語彙の大きさ・ラベル数が違えば拒否されることを確かめます。既知の問題として、現状の読込みは ValueError ではなく RuntimeError を出すため、この拒否の試験は失敗します。
+
 ## 4. CRF / Structured Sequence Recipe
 
 Task: extraction、sequence labeling。
 
 Standalone statistical CRFとNeural Encoder + CRFを別Recipeにできます。
+
+- 往復の試験（U493）: `test_text_cnn_crf_roundtrip.py` で、保存→読込→判定が一致すること（crf.json の config・重みと遷移の形、評価・判断の詳細・予測 op）と、読込み時にラベル数と遷移の表の形が違えば拒否されることを確かめます。既知の問題として、現状の読込みはラベル数と遷移の形を検査せず、拒否せずに読むため、この拒否の試験は失敗します。
 
 ## 5. N-gram Recipe
 
@@ -48,6 +52,8 @@ Input: word/character n-gram、TF-IDF、optional external embedding。
 Model: logistic regression、linear SVM等。
 
 実装状況（Text CNN）: 4 節の「Text CNN」の系統は `core/cmd/mods/train/text_cnn.py` に実装しました。文字の埋め込み・幅の違う 1 次元畳み込み・最大値プーリング・線形層です。op は `text_cnn_train`・`text_cnn_predict`・`text_cnn_evaluate`、成果物は `cnn.json`（format `open-llm-learner.text-cnn`、版 1）と `cnn.pt` です。試験は `test_text_cnn.py`（3 件）です。CRF（系列ラベル）は `core/cmd/mods/train/crf.py` に、文字単位の特徴（文字・前後の文字）と線形連鎖の遷移を持つ実装として追加しました。学習は前向き・後ろ向きの周辺確率による対数尤度の勾配、復号は Viterbi です。op は `crf_train`・`crf_predict`・`crf_evaluate`、成果物は `crf.json`（format `open-llm-learner.crf`、版 1）です。試験は `test_crf.py`（4 件）です。状態空間モデル（SSM）は `core/cmd/mods/train/ssm.py` に、対角の線形再帰（`h_t = a ⊙ h_{t-1} + B x_t`、a は sigmoid で 0〜1）と次の文字の予測として追加しました。op は `ssm_train`・`ssm_generate`・`ssm_evaluate`・`ssm_report`、成果物は `ssm.json`（format `open-llm-learner.ssm`、版 1）と `ssm.pt` です。`ssm_evaluate` は文字あたりの平均負の対数尤度と困惑度を返し、`ssm_report` は次の文字の正解率と文字ごとの適合率・再現率・F1・混同表を返します（判断の指標と同じ形）。語彙に無い文字や成果物の無い入力は ValueError にします。試験は `test_ssm.py`（6 件）と Go の `TestSsmTrainThenEvaluateOverGo` です。Hybrid（CNN エンコーダ → GRU → 分類）は `core/cmd/mods/train/hybrid.py` に実装しました。op は `hybrid_train`・`hybrid_predict`・`hybrid_evaluate`、成果物は `hybrid.json`（format `open-llm-learner.hybrid`、版 1）と `hybrid.pt` です。試験は `test_hybrid.py`（2 件）です。これで 4 節の Recipe（Text CNN・CRF・SSM・Hybrid）が揃いました。
+
+- 往復の試験（U492）: `test_linear_text_roundtrip.py` で、学習→保存→読込→判定が一致すること（linear.json の config と重みの形・値、読込んだ分類器の判定と予測 op）と、重みの次元が config と合わない時の拒否を確かめます。
 
 ## 7. State Space Language Model Recipe
 

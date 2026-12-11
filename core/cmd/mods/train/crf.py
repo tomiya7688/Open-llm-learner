@@ -197,7 +197,19 @@ def load(model_dir):
         raise ValueError(f"CRF の成果物を読めません: {exc}") from exc
     if body.get("format") != FORMAT or body.get("format_version") != FORMAT_VERSION:
         raise ValueError("CRF の成果物の形式・版が違います")
-    return body["labels"], body["weights"], body["trans"]
+    labels, weights, trans = body.get("labels"), body.get("weights"), body.get("trans")
+    # 形を確かめる。ラベル数と遷移の表（ラベル数×ラベル数）・各素性の重み（ラベル数）が合わなければ拒否する。
+    if not isinstance(labels, list) or not labels:
+        raise ValueError("CRF の成果物のラベルが不正です")
+    k = len(labels)
+    if not isinstance(trans, list) or len(trans) != k or any(not isinstance(r, list) or len(r) != k for r in trans):
+        raise ValueError("CRF の成果物の遷移の表の形が、ラベル数と合いません")
+    if not isinstance(weights, dict):
+        raise ValueError("CRF の成果物の重みが不正です")
+    for feat, row in weights.items():
+        if not isinstance(row, list) or len(row) != k:
+            raise ValueError(f"CRF の成果物の重みの長さが、ラベル数と合いません: {feat}")
+    return labels, weights, trans
 
 
 # {"責務":{"crf_predict":"文字列にラベルを付けて返す（op: crf_predict）"},

@@ -144,7 +144,11 @@ def load_model(model_dir):
     if cfg.get("format") != FORMAT or cfg.get("format_version") != FORMAT_VERSION:
         raise ValueError("Text CNN の成果物の形式・版が違います")
     model = TextCNN(len(cfg["vocab"]) + 2, len(cfg["labels"]), cfg["emb"], cfg["filters"], cfg["widths"])
-    model.load_state_dict(state)
+    try:
+        model.load_state_dict(state)
+    except RuntimeError as exc:
+        # 構造（畳み込みの本数・語彙・ラベル数）が保存時と違う時は、内部の例外ではなく入力の誤りとして返す。
+        raise ValueError(f"Text CNN の成果物の構造が設定と合いません: {exc}") from exc
     model.eval()
     return model, cfg
 
