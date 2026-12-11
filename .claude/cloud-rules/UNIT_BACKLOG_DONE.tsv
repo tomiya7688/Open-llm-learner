@@ -281,3 +281,5 @@ U506	108	200	実装: Linux のロック・CPU の実読取り関数を idle_wind
 U512	111	200	実装: Windows・macOS・Wayland の入力の読取り関数を idle_window の差し替え口に入れる（U506 は Linux のロックと CPU だけ）。読めない時は止める	docs/design/user-profiles.md
 U513	112	120	実装: 曜日ごとの時間帯と、再開までの待ち時間（頻繁な停止・再開を避ける）を idle_window に入れ、境界値の試験を足す	docs/design/user-profiles.md
 U515	114	350	実装: アイドル監視の常駐（周期の実行・止める・再開する）と GET /resources のキー追加、GUI の状態表示	docs/design/user-profiles.md
+U510	109	30	既存部分の改良: evaltable の arch 一覧に hybrid を加え、試験を 1 件足す（設計書 first-language-model-training.md の記載と実装のずれ）	docs/design/first-language-model-training.md
+U511	110	250	実装: 生成の KV キャッシュを llama と hybrid にも広げる（今は TransformerLM だけ）。キャッシュの結果が全体の再計算と一致することを試験で確かめる	docs/design/first-language-model-training.md
