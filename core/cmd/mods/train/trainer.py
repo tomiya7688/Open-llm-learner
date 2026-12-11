@@ -1078,26 +1078,60 @@ def save_checkpoint(path, model, opt, step, curve, gen, sig, early=None):
     os.replace(tmp, path)
 
 
-# {"責務":{"save_periodic_checkpoint":"定期保存を世代ファイルとして書き、最新の保存を更新し、保持上限を守る（U441）"},
-#  "処理":["保存の直前に空きの下限を確かめ、足りなければ古い世代を消す","世代ファイルを書き、checkpoint.pt を同じ実体にして置き換える","個数と合計容量の上限を超えた古い世代を消す","警告は warnings に足し、学習は止めない"],
-#  "引数":{"out_dir":"保存先","ckpt_path":"最新の保存のパス","cfg":"設定","losses":"反復数から損失への辞書（更新する）","warnings":"警告の一覧（更新する）","model":"モデル","opt":"最適化器","step":"反復","curve":"損失の曲線","gen":"乱数","sig":"構造の署名","early":"早期終了の状態"},
-#  "戻り値":{"none":"なし"},"副作用":{"ファイル":"世代ファイルと checkpoint.pt を書き、古い世代を消す","出力":"警告があれば checkpoint_warning を出す"}}
-def save_periodic_checkpoint(out_dir, ckpt_path, cfg, losses, warnings, model, opt, step, curve, gen, sig, early):
+# {"責務":{"checkpoint_need_bytes":"定期保存の見込みバイト数を、モデルと最適化器の状態の大きさから概算する（U481）"},
+#  "引数":{"model":"モデル","opt":"最適化器"},"戻り値":{"bytes":"見込みバイト数（概算）"}}
+def checkpoint_need_bytes(model, opt):
+    total = 0
+    for t in list(model.state_dict().values()):
+        if torch.is_tensor(t):
+            total += t.numel() * t.element_size()
+    for st in opt.state.values():
+        for t in st.values():
+            if torch.is_tensor(t):
+                total += t.numel() * t.element_size()
+    return total
+
+
+# {"責務":{"save_periodic_checkpoint":"定期保存を世代ファイルとして書き、最新の保存を更新し、保持上限を守る（U441）。退避の hook があれば保存の直前に書く先を決める（U481）"},
+#  "処理":["hook があれば before_save(checkpoint, 見込み) を呼び、返った警告を checkpoint_warning として出す","保存の直前に空きの下限を確かめ、足りなければ古い世代を消す","世代ファイルを（退避時は退避先に）書き、checkpoint.pt を同じ実体にして置き換える","個数と合計容量の上限を超えた古い世代を消す","SpillError は学習を止めず、警告を出して保存を見送る","警告は warnings に足し、学習は止めない"],
+#  "引数":{"out_dir":"保存先","ckpt_path":"最新の保存のパス","cfg":"設定","losses":"反復数から損失への辞書（更新する）","warnings":"警告の一覧（更新する）","model":"モデル","opt":"最適化器","step":"反復","curve":"損失の曲線","gen":"乱数","sig":"構造の署名","early":"早期終了の状態","hook":"CapacityHook か None（既定 None は従来どおり）"},
+#  "戻り値":{"saved":"保存したら True、見送ったら False"},"副作用":{"ファイル":"世代ファイルと checkpoint.pt を書き、古い世代を消す","出力":"警告があれば checkpoint_warning を出す"}}
+def save_periodic_checkpoint(out_dir, ckpt_path, cfg, losses, warnings, model, opt, step, curve, gen, sig, early, hook=None):
     keep_best = cfg["checkpoint_keep_best"]
-    pre = checkpoint_retention.ensure_free_space(out_dir, cfg["checkpoint_min_free_bytes"], keep_best, losses)
-    new = list(pre["warnings"])
-    gen_path = os.path.join(out_dir, checkpoint_retention.generation_name(step))
-    save_checkpoint(gen_path, model, opt, step, curve, gen, sig, early=early)
-    checkpoint_retention.link_or_copy(gen_path, ckpt_path)
-    if curve and isinstance(curve[-1].get("loss"), (int, float)):
-        losses[step] = curve[-1]["loss"]
-    post = checkpoint_retention.enforce_retention(out_dir, cfg["checkpoint_keep_last"], cfg["checkpoint_max_bytes"],
-                                                  keep_best, losses)
-    new += post["warnings"]
+    new = []
+    target = out_dir
+    saved = True
+    try:
+        if hook is not None:
+            plan = hook.before_save("checkpoint", checkpoint_need_bytes(model, opt))
+            new += plan["warnings"]
+            target = plan["dir"]
+        pre = checkpoint_retention.ensure_free_space(out_dir, cfg["checkpoint_min_free_bytes"], keep_best, losses)
+        new += pre["warnings"]
+        gen_path = os.path.join(target, checkpoint_retention.generation_name(step))
+        save_checkpoint(gen_path, model, opt, step, curve, gen, sig, early=early)
+        checkpoint_retention.link_or_copy(gen_path, ckpt_path)
+        if curve and isinstance(curve[-1].get("loss"), (int, float)):
+            losses[step] = curve[-1]["loss"]
+        post = checkpoint_retention.enforce_retention(out_dir, cfg["checkpoint_keep_last"], cfg["checkpoint_max_bytes"],
+                                                      keep_best, losses)
+        new += post["warnings"]
+    except Exception as e:  # 退避の失敗は学習を止めず、保存を見送る（hook が無い時は従来どおり例外を返す）
+        if hook is None or not _is_spill_failure(e):
+            raise
+        new.append(f"退避の失敗のため、step {step} の定期保存を見送りました: {e}")
+        saved = False
     for w in new:
         if w not in warnings:  # 同じ警告は繰り返さない
             warnings.append(w)
             emit("checkpoint_warning", {"step": step, "message": w})
+    return saved
+
+
+# {"責務":{"_is_spill_failure":"例外が退避の失敗（SpillError）かを返す"},"引数":{"e":"例外"},"戻り値":{"flag":"SpillError なら True"}}
+def _is_spill_failure(e):
+    import spill
+    return isinstance(e, spill.SpillError)
 
 
 # {"責務":{"write_model_card":"成果物のフォルダに、人が読める説明書（model_card.md）を書く"},
@@ -1312,6 +1346,10 @@ def _train_body(req, stop_event):
     start = 1
     os.makedirs(out_dir, exist_ok=True)
     ckpt_path = os.path.join(out_dir, "checkpoint.pt")
+    capacity_hook = None  # 退避の接続（U481）。spill_dir を指定した時だけ有効
+    if req.get("spill_dir"):
+        import spill
+        capacity_hook = spill.CapacityHook({k: req[k] for k in ("spill_dir", "spill_limit_bytes") if k in req}, out_dir)
     sig = arch_signature(cfg, len(train_tokens))
     early_saved = None
     if not cfg["resume"] and os.path.exists(ckpt_path):
@@ -1385,7 +1423,8 @@ def _train_body(req, stop_event):
                     break
         if cfg["checkpoint_every"] and step % cfg["checkpoint_every"] == 0 and step < cfg["steps"]:
             save_periodic_checkpoint(out_dir, ckpt_path, cfg, ckpt_losses, ckpt_warnings, model, opt, step, curve, gen, sig,
-                                     {"best_loss": best_loss, "best_step": best_step, "bad": bad, "best_state": best_state})
+                                     {"best_loss": best_loss, "best_step": best_step, "bad": bad, "best_state": best_state},
+                                     hook=capacity_hook)
         if modes is not None and step % GPU_POLL_EVERY == 0 and step < cfg["steps"]:
             modes.poll_gpu()  # 他の作業が GPU を使う間は pause_file を立てる。直後の判定が既存の一時停止へ流す
         if step < cfg["steps"] and stop_event.is_set():
