@@ -1,7 +1,5 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U442	122	150	既存部分の改良: 検査ツール check_subagent.py の対象を直す。ルール文書（WORKFLOW.md など）の変更は記録を要さず対象外。作業表（UNIT_BACKLOG*.tsv）だけの変更は、コミットに Backlog-Update: の行（対象の作業 ID）を必須にする。試験を追加する	docs/design/cloud-unit-workflow.md
-U501	103	250	実装: 配信（POST /package）で成果物ごとの機能（capabilities）を一度に返す。成果物の一覧の中の一つだけを指す model 指定を受け、他の成果物の機能は変えない	docs/design/model-package.md
-U502	104	200	実装: 配信を止めずに成果物の一覧を入れ替える（--model-dir の再読込）。入れ替えの途中で一つでも読めなければ、古い一覧のまま残す	docs/design/model-package.md
 U503	105	250	実装: 退避の順を最適化の状態から適用し、退避からの再開を通す（train への接続の残り）。順は capacity-recycling の記載どおり	docs/design/user-profiles.md
 U504	106	200	実装: J・K・O の検知結果を profile_defaults の既定へ重ねる接続。検知が取れない時は既定を変えない	docs/design/user-profiles.md
 U505	107	150	実装: ストレージの空きを storage_path から shutil.disk_usage で読み、退避先の既定の判定に使う。読めない時は使わない（安全側）	docs/design/user-profiles.md
