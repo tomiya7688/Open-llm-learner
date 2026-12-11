@@ -124,6 +124,11 @@ MoEでは実際のRoutingがあるため:
 
 MoEでは「ほとんど選ばれないExpert」という利用統計が特に分かりやすいですが、単純なFrequencyだけで削るとは限りません。
 
+### 実装状況（U526・U527）
+
+- `structured_prune` は、FFN のチャネルに加えて `head_ratio`（注意の頭を削る割合）と `importance`（`norm` か `activation`）を受け付けます。頭の剪定は qkv の頭の行と proj の対応する列を 0 にします。`activation` は数バッチの活性化の平均の大きさの小さい順に削ります。既定（`head_ratio` 0・`norm`）は従来と同じ結果です。
+- `prune_rounds`（`prune.py`）は、非減少の割合の列 `ratios` に沿って剪定→回復を最大 8 ラウンド回し、ラウンドごとの割合・0 の割合・回復前後の損失を `rounds.json` に記録します。
+
 ## 子文書
 
 | 文書 | 何が分かるか | 対応する節 |

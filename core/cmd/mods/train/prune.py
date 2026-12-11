@@ -99,7 +99,7 @@ RECOVER_VALID = 0.1  # データの末尾の割合を、損失の測定（前後
 #  "戻り値":{"loss_before":"微調整の前の検証の損失","loss_after":"微調整の後の検証の損失（recover_steps が 0 なら loss_before と同じ）","recover_steps":"実行した微調整の step 数"},
 #  "エラー":{"ValueError":"recover_steps が負・整数でない・上限超え、dataset が無い、データが短すぎる時"},
 #  "副作用":{"ファイル":"派生の成果物と記録は prune と同じ（out_dir）。微調整の重みは保存しない（測定のみ）"},
-#  "補足":["微調整は枝刈りで 0 にした位置を 0 のまま保つ（削った重みが戻らないように、毎 step 後にマスクをかける）","測定は末尾 10% の検証用データで行い、微調整には残りの 90% だけを使う"]}
+#  "補足":["save_recovered が true の時だけ、回復後の重みを out_dir の model.pt に書き戻す（U527）","微調整は枝刈りで 0 にした位置を 0 のまま保つ（削った重みが戻らないように、毎 step 後にマスクをかける）","測定は末尾 10% の検証用データで行い、微調整には残りの 90% だけを使う"]}
 def recover_after_prune(req):
     import torch
     import torch.nn.functional as F
@@ -157,6 +157,10 @@ def recover_after_prune(req):
 
     # 微調整の後の損失
     loss_after = trainer.evaluate_loss(model, valid_t, ctx, size, device)
+    if req.get("save_recovered") is True and os.path.isfile(os.path.join(dst, quantize.WEIGHTS)):
+        # 複数ラウンド用: 回復後の重みを派生に書き戻す（密な保存のときだけ。0 の位置は保たれている）
+        atomic_io.atomic_torch_save({k: v.detach().cpu() for k, v in model.state_dict().items()},
+                                    os.path.join(dst, quantize.WEIGHTS))
     return {"loss_before": float(loss_before), "loss_after": float(loss_after), "recover_steps": steps}
 
 
@@ -182,13 +186,91 @@ def _ffn_groups(state):
     return groups
 
 
+IMPORTANCE_KINDS = ("norm", "activation")  # 重要度の指標（重みのノルム・活性化の大きさ）
+ACT_BATCHES = 4  # 活性化の測定に使うバッチ数（短く保つための上限）
+
+
+# {"責務":{"_head_groups":"層ごとの注意の頭の組（qkv の重み・バイアス・出力の proj の重みの名前）を挙げる"},
+#  "処理":["qkv.weight の名前から層の接頭辞を取り、proj.weight が揃う層を組にする"],
+#  "引数":{"state":"名前からテンソルへの辞書"},
+#  "戻り値":{"groups":"組（prefix・qkv・bias・proj）の列"},
+#  "補足":["qkv は問い・鍵・値を縦に並べた（3d, d）の重み。片方しか無い層は対象にしない"]}
+def _head_groups(state):
+    groups = []
+    for p in sorted({n[: -len("qkv.weight")] for n in state if n.endswith("qkv.weight")}):
+        if p + "proj.weight" in state:
+            bias = p + "qkv.bias" if p + "qkv.bias" in state else None
+            groups.append({"prefix": p, "qkv": p + "qkv.weight", "bias": bias, "proj": p + "proj.weight"})
+    return groups
+
+
+# {"責務":{"_activation_stats":"データを数バッチ流し、FFN のチャネルと注意の頭の活性化の平均の大きさを測る"},
+#  "処理":["モデルを読み、データを符号化する","linear1 の出力（ゲル後）と proj の入力（頭ごと）に hook を付ける","固定の種で数バッチを流して絶対値の平均を集める"],
+#  "引数":{"src":"成果物のフォルダ","dataset":"データ","req":"device・dataset_kinds を含む入力"},
+#  "戻り値":{"ffn":"接頭辞からチャネルごとの平均の辞書","head":"接頭辞から頭ごとの平均の辞書"},
+#  "エラー":{"ValueError":"データが短すぎる時"},
+#  "補足":["重みは変えない（測定のみ）"]}
+def _activation_stats(src, dataset, req):
+    import torch
+    import torch.nn.functional as F
+    import trainer
+
+    device = trainer.pick_device(req.get("device", "cpu"))
+    model, cfg, merges = trainer.load_model(src, device)
+    raw = trainer.load_tokens(dataset, trainer.dataset_kinds(req))
+    tokens = trainer.encode_bpe(raw, merges, cfg.get("pre_tokenizer", "none"))
+    ctx, size = cfg["context"], cfg["batch_size"]
+    if len(tokens) <= ctx + 1:
+        raise ValueError("データが短すぎます（context より長いデータにしてください）")
+    ffn, head, sums = {}, {}, {}
+    hooks = []
+
+    def add(store, key, vec):
+        # 平均の和と回数を貯める
+        acc = sums.setdefault((id(store), key), [store, key, torch.zeros_like(vec), 0])
+        acc[2] += vec
+        acc[3] += 1
+
+    for name, mod in model.named_modules():
+        if name.endswith("linear1") and hasattr(mod, "weight"):
+            pre = name[: -len("linear1")]
+            hooks.append(mod.register_forward_hook(
+                lambda m, i, o, pre=pre: add(ffn, pre, F.gelu(o).abs().float().mean(dim=(0, 1)).detach())))
+        if name.endswith("proj") and name[: -len("proj")] + "qkv" in dict(model.named_modules()):
+            pre, h = name[: -len("proj")], model.blocks[0].heads
+            hooks.append(mod.register_forward_pre_hook(
+                lambda m, i, pre=pre, h=h: add(head, pre, i[0].abs().float().reshape(*i[0].shape[:2], h, -1)
+                                               .mean(dim=(0, 1, 3)).detach())))
+    gen = torch.Generator().manual_seed(0)
+    model.eval()
+    with torch.no_grad():
+        for _ in range(ACT_BATCHES):
+            x, _y = trainer.batch(tokens, ctx, size, gen)
+            model(x.to(device))
+    for h in hooks:
+        h.remove()
+    for store, key, total, n in sums.values():
+        store[key] = (total / n).cpu()
+    return {"ffn": ffn, "head": head}
+
+
+# {"責務":{"_read_n_head":"成果物の config.json から注意の頭の数を読む"},"引数":{"src":"成果物のフォルダ"},"戻り値":{"n_head":"頭の数（読めなければ 0）"}}
+def _read_n_head(src):
+    try:
+        with open(os.path.join(src, "config.json"), encoding="utf-8") as f:
+            n = json.load(f).get("n_head", 0)
+    except (OSError, ValueError):
+        return 0
+    return n if isinstance(n, int) and not isinstance(n, bool) else 0
+
+
 # {"責務":{"structured_prune":"中間層（FFN）の出力チャネルを、行の L2 ノルムの小さい順に ratio の割合まで削り、次の層の対応する列も 0 にした派生を作る（op: structured_prune）"},
 #  "処理":["割合（0 以上 0.9 以下の有限の数）と出力先を検査する","model.pt を読み、FFN の組を挙げる","組ごとに、チャネルの大きさ（複数の行なら二乗和の平方根）を測り、小さい順に int(ratio × チャネル数) 本を選ぶ","選んだ行（重み・バイアス）と次の層の対応する列を 0 にする","派生を書き、0 の割合と（あれば）損失の差を記録する"],
-#  "引数":{"req":"model_dir・out_dir・ratio（既定 0.3）と、任意で dataset・device・sparse"},
-#  "戻り値":{"zero_fraction":"削った層の重み（バイアスを含む）のうち 0 の割合","pruned_channels":"削ったチャネルの数","total_channels":"FFN のチャネルの総数","loss_delta":"損失の差（dataset があれば）"},
+#  "引数":{"req":"model_dir・out_dir・ratio（既定 0.3）と、任意で dataset・device・sparse・head_ratio（注意の頭を削る割合、既定 0）・importance（norm か activation、既定 norm。activation は dataset が必要）"},
+#  "戻り値":{"zero_fraction":"削った層の重み（バイアスを含む）のうち 0 の割合","pruned_channels":"削ったチャネルの数","total_channels":"FFN のチャネルの総数","pruned_heads":"削った頭の数","total_heads":"頭の総数","loss_delta":"損失の差（dataset があれば）"},
 #  "エラー":{"ValueError":"割合・出力先・成果物が不正な時、対象の FFN が無い時"},
 #  "副作用":{"ファイル":"out_dir に派生の成果物（model.pt か疎な形）と quant.json を書く。正本は変えない"},
-#  "補足":["ratio 0 は何も削らず、重みは元と同じになる","削る列の 0 は、チャネルの出力を 0 にする（バイアスも 0 にする）"]}
+#  "補足":["ratio 0 は何も削らず、重みは元と同じになる","削る列の 0 は、チャネルの出力を 0 にする（バイアスも 0 にする）","head_ratio が 0 より大きい時、qkv の頭の行（問い・鍵・値）と proj の対応する列を 0 にして頭の出力を 0 にする（U526）","importance が activation の時、FFN のチャネルと頭は活性化の平均の大きさの小さい順に削る（SwiGLU の組は norm のまま）","head_ratio=0 と importance=norm の既定では従来と同じ結果になる"]}
 def structured_prune(req):
     import math
     import torch
@@ -208,9 +290,23 @@ def structured_prune(req):
     state = torch.load(weights, map_location="cpu", weights_only=True)
     if not isinstance(state, dict) or not state:
         raise ValueError("model.pt の中身が重みの辞書ではありません")
+    # 頭の割合と重要度の指標の検査（既定は従来どおり: 頭は削らず、重みのノルムで決める）
+    head_ratio = req.get("head_ratio", 0)
+    if isinstance(head_ratio, bool) or not isinstance(head_ratio, (int, float)) or not math.isfinite(head_ratio) \
+            or not 0 <= head_ratio <= RATIO_MAX:
+        raise ValueError(f"head_ratio は 0 以上 {RATIO_MAX} 以下の数にしてください")
+    importance = req.get("importance", "norm")
+    if importance not in IMPORTANCE_KINDS:
+        raise ValueError(f"importance は {list(IMPORTANCE_KINDS)} のどれかにしてください")
+    if importance == "activation" and not req.get("dataset"):
+        raise ValueError("importance が activation の時は dataset（活性化を測るデータ）が必要です")
     groups = _ffn_groups(state)
-    if not groups:
+    hgroups = _head_groups(state) if head_ratio > 0 else []
+    if not groups and not hgroups:
         raise ValueError("構造化の枝刈りの対象（中間層の線形層）がありません")
+    if head_ratio > 0 and not hgroups:
+        raise ValueError("注意の頭の枝刈りの対象（qkv・proj）がありません")
+    stats = _activation_stats(src, req["dataset"], req) if importance == "activation" else {"ffn": {}, "head": {}}
 
     # 組ごとに、チャネルの大きさの小さい順に削る（元の重みは変えず、複製を書き換える）
     pruned = dict(state)
@@ -218,6 +314,9 @@ def structured_prune(req):
     for g in groups:
         # 各チャネル（行）の大きさ。複数の行（gate・up）があれば二乗和の平方根
         score = sum(state[n].float().pow(2).sum(dim=1) for n in g["rows"]).sqrt()
+        act = stats["ffn"].get(g["rows"][0][: -len("linear1.weight")])
+        if act is not None and len(g["rows"]) == 1 and act.numel() == score.numel():
+            score = act  # 活性化の指標（GELU 型の組だけ）
         n_ch = score.numel()
         k = int(ratio * n_ch)
         drop = torch.argsort(score)[:k]  # 小さい順の先頭 k 本
@@ -238,6 +337,44 @@ def structured_prune(req):
         d[:, drop] = 0
         pruned[g["down"]] = d
         touched.append(d)
+        for t in touched:
+            count += 1
+            numel += t.numel()
+            zeros += int((t == 0).sum())
+
+    # 注意の頭を、重要度の小さい順に削る（qkv の頭の行と proj の対応する列を 0 にする）
+    total_heads = dropped_heads = 0
+    if hgroups:
+        n_head = _read_n_head(src)
+    for g in hgroups:
+        w = state[g["qkv"]]
+        d = w.shape[1]
+        if n_head <= 0 or d % n_head != 0 or w.shape[0] != 3 * d:
+            raise ValueError("config.json の n_head と qkv の形が合いません")
+        hd = d // n_head
+        # 頭 h の行は、問い・鍵・値の三つの塊の h*hd から (h+1)*hd まで
+        idx = lambda h: [r for part in range(3) for r in range(part * d + h * hd, part * d + (h + 1) * hd)]
+        proj = state[g["proj"]]
+        act = stats["head"].get(g["prefix"])
+        if act is not None and act.numel() == n_head:
+            score = act
+        else:
+            score = torch.stack([(w[idx(h)].float().pow(2).sum() + proj[:, h * hd:(h + 1) * hd].float().pow(2).sum()).sqrt()
+                                 for h in range(n_head)])
+        k = int(head_ratio * n_head)
+        total_heads += n_head
+        dropped_heads += k
+        qw, pw = w.clone(), proj.clone()
+        qb = state[g["bias"]].clone() if g["bias"] else None
+        for h in torch.argsort(score)[:k].tolist():
+            qw[idx(h)] = 0
+            if qb is not None:
+                qb[idx(h)] = 0
+            pw[:, h * hd:(h + 1) * hd] = 0
+        pruned[g["qkv"]], pruned[g["proj"]] = qw, pw
+        touched = [qw, pw] + ([qb] if qb is not None else [])
+        if qb is not None:
+            pruned[g["bias"]] = qb
         for t in touched:
             count += 1
             numel += t.numel()
@@ -264,10 +401,14 @@ def structured_prune(req):
 
     zero_fraction = zeros / numel if numel else 0.0
     result = {"zero_fraction": zero_fraction, "pruned_channels": dropped_ch, "total_channels": total_ch,
-              "pruned_tensors": count, "ratio": float(ratio), "sparse": sparse, "weights_bytes": nbytes}
+              "pruned_tensors": count, "ratio": float(ratio), "sparse": sparse, "weights_bytes": nbytes,
+              "pruned_heads": dropped_heads, "total_heads": total_heads}
     record = {"format": PRUNE_FORMAT, "format_version": "1", "method": STRUCT_METHOD, "ratio": float(ratio),
               "sparse": sparse, "zero_fraction": zero_fraction, "pruned_channels": dropped_ch,
               "total_channels": total_ch, "pruned_tensors": count}
+    if head_ratio > 0 or importance != "norm":  # 拡張を使った時だけ記録に足す（既定の記録は従来のまま）
+        record.update({"head_ratio": float(head_ratio), "importance": importance,
+                       "pruned_heads": dropped_heads, "total_heads": total_heads})
     dataset = req.get("dataset")
     if dataset:  # 損失の差を、正本と派生で同じデータに対して測る
         device = req.get("device", "cpu")
@@ -278,3 +419,45 @@ def structured_prune(req):
     atomic_io.atomic_write_json(os.path.join(dst, quantize.RECORD), record, ensure_ascii=False, indent=2,
                                 sort_keys=True)
     return result
+
+
+ROUNDS_MAX = 8  # 剪定→回復を回すラウンド数の上限
+ROUNDS_FILE = "rounds.json"  # ラウンドごとの記録の保存先（out_dir の直下）
+
+
+# {"責務":{"prune_rounds":"剪定→回復を複数ラウンド繰り返し、ラウンドごとの割合と損失を記録する（op: prune_rounds）"},
+#  "処理":["ratios（非減少の割合の列・1 から 8 個）・recover_steps・dataset を検査する","ラウンドごとに、前のラウンドの派生（最初は正本）を入力に recover_after_prune を呼ぶ（回復後の重みを保存する）","割合・0 の割合・回復の前後の損失を行にして貯める","rounds.json に全ラウンドの記録を書く"],
+#  "引数":{"req":"model_dir・out_dir・dataset・ratios（累積の目標の割合の列）・recover_steps（既定 0）・device"},
+#  "戻り値":{"rounds":"ラウンドごとの行（round・ratio・zero_fraction・loss_before・loss_after・recover_steps・out_dir）","final_dir":"最後のラウンドの派生","final_zero_fraction":"最後の 0 の割合"},
+#  "エラー":{"ValueError":"ratios が不正（空・多すぎ・減少・範囲外）、dataset が無い、recover_steps が不正な時"},
+#  "副作用":{"ファイル":"out_dir/round-N に各ラウンドの派生、out_dir/rounds.json に記録を書く。正本は変えない"},
+#  "補足":["割合は累積の目標（すでに 0 の重みも数える）なので、非減少の列だけを許す","密な保存で回すため sparse は指定できない","単発の剪定と回復は prune_recover、割合の掃引は tools/cloud/prune_sweep.py を使う"]}
+def prune_rounds(req):
+    ratios = req.get("ratios")
+    if not isinstance(ratios, list) or not 1 <= len(ratios) <= ROUNDS_MAX:
+        raise ValueError(f"ratios は 1 から {ROUNDS_MAX} 個の数の列にしてください")
+    prev = 0.0
+    for r in ratios:
+        if isinstance(r, bool) or not isinstance(r, (int, float)) or not 0 < r <= RATIO_MAX or r < prev:
+            raise ValueError(f"ratios は 0 より大きく {RATIO_MAX} 以下の非減少の数の列にしてください")
+        prev = r
+    if req.get("sparse"):
+        raise ValueError("prune_rounds は密な保存だけを使います（sparse は指定できません）")
+    src, out = quantize._need(req, "model_dir"), quantize._need(req, "out_dir")
+    if os.path.realpath(src) == os.path.realpath(out):
+        raise ValueError("派生の出力先は正本と別のフォルダにしてください（正本を消さないため）")
+    rows, cur = [], src
+    for i, r in enumerate(ratios, start=1):
+        dst = os.path.join(out, f"round-{i}")
+        sub = {k: v for k, v in req.items() if k not in ("ratios", "out_dir", "model_dir")}
+        sub.update({"model_dir": cur, "out_dir": dst, "ratio": r, "save_recovered": True})
+        res = recover_after_prune(sub)
+        with open(os.path.join(dst, quantize.RECORD), encoding="utf-8") as f:
+            zero_fraction = json.load(f)["zero_fraction"]
+        rows.append({"round": i, "ratio": float(r), "zero_fraction": zero_fraction,
+                     "loss_before": res["loss_before"], "loss_after": res["loss_after"],
+                     "recover_steps": res["recover_steps"], "out_dir": dst})
+        cur = dst
+    atomic_io.atomic_write_json(os.path.join(out, ROUNDS_FILE), {"rounds": rows}, ensure_ascii=False, indent=2,
+                                sort_keys=True)
+    return {"rounds": rows, "final_dir": cur, "final_zero_fraction": rows[-1]["zero_fraction"]}

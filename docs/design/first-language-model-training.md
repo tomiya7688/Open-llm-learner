@@ -375,13 +375,13 @@ U511 で llama（GQA を含む）と hybrid にも広げました。`LlamaLM.ste
 
 - BPE の成果物は、config.json の語彙の大きさと統合の数、tokenizer.json の統合の数が合わない時、読み込みで拒否します。試験 `test_vocab_integrity.py` で、改ざんした成果物が拒否されることを確かめています。
 
-- HF の BPE トークナイザ（U307）: `hf_tokenizer.py` は HF の tokenizer.json（BPE の vocab と merges、`<0xXX>` のバイトフォールバック）を読み、文字列を ID の列にします。文字を全体で一列にしてから統合するため、語をまたいだ統合も優先度どおりに行われます。復号はバイトの列を UTF-8 として戻します。試験は `test_hf_tokenizer.py` の 3 件です。統合はヒープと連結リストで行い、語の長さに対して概ね線形の計算量です（素朴な統合と同じ結果になることを試験で確かめています）。ID の生成への接続は未実装です。
-- tokenize / detokenize の op（U311）: 成果物のフォルダの `tokenizer.json` を使い、文字列を ID の列にしたり、ID の列を文字列に戻したりします（`tokenize`・`detokenize`）。Go の入口から往復を確かめる試験（`TestTokenizeOverGo`）と、Python の試験 `test_tokenize_ops.py` があります。ID の生成（`prompt_ids`）の前段として使えますが、文字列から直接生成する経路への接続は未実装です。
+- HF の BPE トークナイザ（U307）: `hf_tokenizer.py` は HF の tokenizer.json（BPE の vocab と merges、`<0xXX>` のバイトフォールバック）を読み、文字列を ID の列にします。文字を全体で一列にしてから統合するため、語をまたいだ統合も優先度どおりに行われます。復号はバイトの列を UTF-8 として戻します。試験は `test_hf_tokenizer.py` の 3 件です。統合はヒープと連結リストで行い、語の長さに対して概ね線形の計算量です（素朴な統合と同じ結果になることを試験で確かめています）。ID の生成への接続は、後続の U312・U313 で実装済みです（下記）。
+- tokenize / detokenize の op（U311）: 成果物のフォルダの `tokenizer.json` を使い、文字列を ID の列にしたり、ID の列を文字列に戻したりします（`tokenize`・`detokenize`）。Go の入口から往復を確かめる試験（`TestTokenizeOverGo`）と、Python の試験 `test_tokenize_ops.py` があります。ID の生成（`prompt_ids`）の前段として使えます。文字列から直接生成する経路は U312 で接続済みです（下記）。
 - 文字列の prompt での生成（U312）: `tokenizer` が `ids` の成果物でも、`prompt`（文字列）を渡せば、フォルダの `tokenizer.json` で ID にして生成し、続きを文字列で返します（`generate` のみ。`stream` は未対応のままです）。文脈より長い prompt は拒否します。
 - stream での文字列の prompt（U313）: HF 語彙の成果物では、`stream` でも文字列の prompt を渡せます。増えた文字列は、UTF-8 の途中で切れていない分だけ送ります。本文は `generate` の続き（`continuation`）と一致します（試験 `test_stream_text_prompt.py`）。
 - データ読み込みの先読み（U323）: 実測の結果、対応しない（効果が無い）。バッチの作成は 1 回あたり約 0.04 ミリ秒で、一ステップの約 2,800 ミリ秒（25.6M のモデル、CPU）に比べて無視できるため、別スレッドで先読みしても速くならない。作業表からは完了（対応しない）へ移す。
 - 学習データの種類の絞り込み（U314）: フォルダの学習データは、既定では `.txt`・Markdown・主なコードを読みます。`dataset_kinds`（`text`・`markdown`・`code` の配列）を渡すと、その種類のファイルだけを読みます。知らない種類や配列でない指定は拒否します（試験 `test_dataset_kinds.py`）。
-- 評価の固定表（U315）: `bench_table` は、学習に入れていない固定の文章で、バイトの語彙の成果物の損失と困惑度を測ります。文章の sha256 を一緒に返すため、同じ成果物と同じ文章なら同じ値になることを確かめられます（試験 `test_bench_table.py`）。生成の一致率のベンチマークは未実装です。
+- 評価の固定表（U315）: `bench_table` は、学習に入れていない固定の文章で、バイトの語彙の成果物の損失と困惑度を測ります。文章の sha256 を一緒に返すため、同じ成果物と同じ文章なら同じ値になることを確かめられます（試験 `test_bench_table.py`）。生成の一致率のベンチマークは `benchmark_suite`（U316）で実装済みです（下記の評価の結果の項を参照）。
 - 評価の比較表（benchcompare）: `compare_benchmarks` は、同じ固定の文章で複数のバイトの成果物（`model_dirs`、1 から 8 件・重複なし）の困惑度を `bench_table` で測り、困惑度の低い順の `rows` と最良の成果物 `best` を返す。同点は入力の順を保つ。成果物の評価に失敗した時は、そのフォルダ名を付けて入力の誤りとして伝える。試験は `test_benchcompare.py` の 5 件。
 - 評価の結果（benchmark_suite）は、モデルのフォルダの `bench_history.jsonl` に1行ずつ追記し、合否・困惑度・再現率・データの指紋を読み戻せるようにします（benchhistory）。
 - トークナイザの往復検査（tokenizer_roundtrip）は、データの非空の行を符号化して復号し、元に戻らない行を数えて報告します。語彙に無い文字の行は不一致として扱い、学習前に tokenizer の抜けを見つけられるようにします。
