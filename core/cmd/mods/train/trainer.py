@@ -1437,12 +1437,20 @@ def gguf_value(v):
     raise ValueError("GGUF の項目の型に対応していません")
 
 
+# GGUF に書ける重みの型名 → (ggml の型番号, torch の型)
+GGUF_DTYPES = {"f32": (0, torch.float32), "f16": (1, torch.float16)}
+
+
 # {"責務":{"write_gguf":"重みを GGUF（版 3）の形で一つのファイルに書く。浮動小数（F32）の重みと、項目（メタデータ）を入れる"},
 #  "処理":["ヘッダ（マジック・版・テンソルの数・項目の数）を書く","項目（キーと型と値）を書く","テンソルの名前・次元（ggml の順）・型・位置を書く","データを 32 バイトの境界に合わせて並べる"],
-#  "引数":{"out_path":"書き出すファイル","state":"重みの辞書（名前→テンソル）","meta":"項目の辞書（値は gguf_value の型に従う）"},
+#  "引数":{"out_path":"書き出すファイル","state":"重みの辞書（名前→テンソル）","meta":"項目の辞書（値は gguf_value の型に従う）","dtype":"重みの型。\"f32\"（既定）か \"f16\" だけ"},
 #  "戻り値":{"size":"書いたバイト数"},
-#  "補足":["ggml の次元は torch の形を逆にして書く","整列は 32 バイト（GGUF の既定の alignment）"]}
-def write_gguf(out_path, state, meta):
+#  "エラー":{"InputError":"dtype が f32・f16 以外の時"},
+#  "補足":["ggml の次元は torch の形を逆にして書く","整列は 32 バイト（GGUF の既定の alignment）","型番号は ggml の F32=0・F16=1。F16 は半精度のバイト列で書く"]}
+def write_gguf(out_path, state, meta, dtype="f32"):
+    if dtype not in GGUF_DTYPES:
+        fail(f"GGUF の重みの型は f32 か f16 だけです（指定: {dtype!r}）")
+    ggml_type, torch_dtype = GGUF_DTYPES[dtype]
     GGUF_ALIGN = 32
     def s_(text):
         # 文字列は長さ（uint64）と UTF-8 のバイト列で書く
@@ -1453,7 +1461,7 @@ def write_gguf(out_path, state, meta):
     names = list(state.keys())
     offsets, data_parts, pos = {}, [], 0
     for name in names:
-        raw = state[name].detach().to(torch.float32).contiguous().numpy().tobytes()
+        raw = state[name].detach().to(torch_dtype).contiguous().numpy().tobytes()
         pad = (-pos) % GGUF_ALIGN
         data_parts.append(b"\x00" * pad)
         pos += pad
@@ -1464,7 +1472,7 @@ def write_gguf(out_path, state, meta):
     for name in names:
         dims = list(reversed(state[name].shape))
         infos += s_(name) + struct.pack("<I", len(dims)) + b"".join(struct.pack("<Q", d) for d in dims)
-        infos += struct.pack("<IQ", 0, offsets[name])  # 0 は F32
+        infos += struct.pack("<IQ", ggml_type, offsets[name])  # 0 は F32・1 は F16
     body = header + kvs + infos
     body += b"\x00" * ((-len(body)) % GGUF_ALIGN)
     with open(out_path, "wb") as f:
@@ -1991,9 +1999,12 @@ def llama_tensor_names(layers):
 
 # {"責務":{"export_gguf":"llama の成果物を、llama.cpp が読める GGUF（版 3・llama の構造・GPT-2 形式の BPE の語彙）へ書く"},
 #  "処理":["成果物の config.json・model.pt・tokenizer.json を読む","構造の項目（文脈・次元・層・頭・RoPE・正規化）と語彙（トークン・統合の規則）を入れる","重みを llama の名前で書く"],
-#  "引数":{"req":"model_dir と out_path を持つ辞書"},"戻り値":{"result":"書いた先・テンソルの数・パラメータ数・バイト数"},
-#  "エラー":{"InputError":"成果物が無い時・書き出し先が無い時・構造が llama でない時"}}
+#  "引数":{"req":"model_dir と out_path を持つ辞書。dtype（\"f32\" 既定・\"f16\"）を任意で足せる"},"戻り値":{"result":"書いた先・テンソルの数・パラメータ数・バイト数"},
+#  "エラー":{"InputError":"成果物が無い時・書き出し先が無い時・構造が llama でない時・dtype が f32・f16 以外の時"}}
 def export_gguf(req):
+    dtype = req.get("dtype", "f32")
+    if dtype not in GGUF_DTYPES:
+        fail(f"GGUF の重みの型は f32 か f16 だけです（指定: {dtype!r}）")
     model_dir, out_path = need_str(req, "model_dir"), need_str(req, "out_path")
     if not (os.path.isfile(os.path.join(model_dir, "config.json")) and os.path.isfile(os.path.join(model_dir, "model.pt"))):
         fail("成果物のフォルダに config.json と model.pt がありません（train で作った out_dir を指定してください）")
@@ -2039,7 +2050,7 @@ def export_gguf(req):
         "tokenizer.ggml.token_type": ("arr_i32", [1] * len(tokens)),
         "tokenizer.ggml.merges": [f"{tokens[a]} {tokens[b]}" for a, b in merges],
     }
-    size = write_gguf(out_path, weights, meta)
+    size = write_gguf(out_path, weights, meta, dtype)
     return {"out_path": out_path, "tensors": len(weights),
             "parameters": sum(t.numel() for t in weights.values()), "bytes": size}
 
