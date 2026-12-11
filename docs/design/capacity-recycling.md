@@ -1,6 +1,6 @@
 # Capacity Recycling / Structural Reallocation
 
-> 状態: ドラフト（容量の退避の最小実装は U420・U474 で `spill.py` に実装済み）
+> 状態: ドラフト（容量の退避の最小実装は U420・U474 で `spill.py`、基本 Cycle の最小実装は U525 で `recycle.py` に実装済み）
 > 最終確認日: 2026-12-04
 
 Status: **draft**
@@ -80,6 +80,16 @@ accept rollback
   v
 Next Cycle
 ```
+
+### 基本 Cycle の最小実装（U525）
+
+要約: `core/cmd/mods/train/recycle.py` の `run_cycle` が基本 Cycle を一回まわします。構造化の枝刈り（`prune.structured_prune`）で空いたチャネルへ新しい重みを入れ、重点学習の後に `decide`（純関数）で accept か rollback を決めます。
+
+- 再配分（`reinit_freed`）: 行がすべて 0 で、次の層の列も 0 のチャネルに、種を固定した正規乱数（標準偏差 0.02）を入れます。次の層の列は 0 のままなので、直後の出力は変わりません。
+- 重点学習: 新データ（`new_dataset`、無ければ旧データ）で `focus_steps`（既定 20、上限 1000）だけ学習します。
+- 判定（`decide`）: 旧データの損失の悪化が `max_regression`（既定 0.05）以内で、新データの損失の改善が `min_gain`（既定 0）以上なら accept、そうでなければ rollback です。
+- rollback の時は派生（`out_dir`）を消し、正本だけを残します。accept の時だけ重みを `out_dir` に残します。
+- 統合学習と、再配分の場所を選ぶ分析（重要度の比較）は未実装です。`prune_recover` の微調整は、重点学習が全体を更新する必要があるため使わず、同じ学習の骨組みを `recycle.py` に持ちます。
 
 ## 学習の資源の設定（U400）
 

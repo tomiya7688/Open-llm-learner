@@ -1727,12 +1727,71 @@ def _generate_core(req, on_token=None, hf=None):
     return ids, merges, prompt_len, max_new
 
 
+KV_DTYPES = ("int8",)  # KV キャッシュの量子化で選べる型（U531。None は従来の float のまま）
+
+
+# {"責務":{"_kv_quant":"KV の一つの塊（B, 頭, T, 頭の次元）を、位置と頭ごとの最大値を尺度にした int8 に量子化する（U531）"},
+#  "処理":["最後の次元の絶対値の最大を 127 で割って尺度にする（0 は 1 にする）","尺度で割って丸め、int8 にする"],
+#  "引数":{"t":"float のテンソル"},"戻り値":{"packed":"(int8 の値, 尺度, 元の型)"},
+#  "補足":["尺度は位置ごとなので、新しい位置を足しても過去の位置の量子化は変わらない"]}
+def _kv_quant(t):
+    scale = (t.detach().abs().amax(dim=-1, keepdim=True).float() / 127.0)
+    scale = torch.where(scale == 0, torch.ones_like(scale), scale)
+    return torch.clamp(torch.round(t.float() / scale), -127, 127).to(torch.int8), scale, t.dtype
+
+
+# {"責務":{"_kv_dequant":"_kv_quant の結果を元の型の float に戻す（U531）"},
+#  "引数":{"packed":"(int8 の値, 尺度, 元の型)"},"戻り値":{"t":"float のテンソル"}}
+def _kv_dequant(packed):
+    q, scale, dtype = packed
+    return (q.float() * scale).to(dtype)
+
+
+# {"責務":{"_kv_pack":"層ごとの KV（鍵, 値）を量子化して持つ。過去の分は量子化済みのまま残し、新しい位置（末尾）だけを量子化して足す（U531）"},
+#  "処理":["KV が（鍵, 値）の組でなければ（線形状態など）そのまま返す","過去が無ければ全体を、あれば末尾 1 位置だけを量子化して連結する"],
+#  "引数":{"old":"過去の量子化済みの組か None","kv":"今の step が返した完全な（鍵, 値）"},
+#  "戻り値":{"packed":"量子化済みの（鍵, 値）の組。それぞれ (int8, 尺度, 型)"}}
+def _kv_pack(old, kv):
+    if not isinstance(kv, tuple):
+        return kv
+    parts = []
+    for i, full in enumerate(kv):
+        if old is None:
+            parts.append(_kv_quant(full))
+        else:
+            q, scale, dtype = old[i]
+            nq, nscale, _ = _kv_quant(full[:, :, -1:])
+            parts.append((torch.cat([q, nq], dim=2), torch.cat([scale, nscale], dim=2), dtype))
+    return tuple(parts)
+
+
+# {"責務":{"_kv_unpack":"量子化済みの KV を、モデルの step に渡せる float の（鍵, 値）に戻す（U531）"},
+#  "引数":{"packed":"_kv_pack の結果か None か線形状態"},"戻り値":{"kv":"float の（鍵, 値）か、そのままの値"}}
+def _kv_unpack(packed):
+    if isinstance(packed, tuple):
+        return tuple(_kv_dequant(p) for p in packed)
+    return packed
+
+
+# {"責務":{"_step_cached":"キャッシュを使って一つ進める。kv_dtype が指定なら、キャッシュは量子化したまま持ち、step の間だけ float に戻す（U531）"},
+#  "引数":{"model":"言語モデル","tok":"語彙の番号","pos":"位置","caches":"層ごとのキャッシュ","kv_dtype":"None か \"int8\"","device":"実行先"},
+#  "戻り値":{"result":"(ロジット, 新しいキャッシュ)"},"補足":["kv_dtype が None なら従来と同じ呼び出しだけをする"]}
+def _step_cached(model, tok, pos, caches, kv_dtype, device):
+    x = torch.tensor([[tok]], dtype=torch.long, device=device)
+    if kv_dtype is None:
+        return model.step(x, pos, caches)
+    logits, full = model.step(x, pos, [_kv_unpack(c) for c in caches])
+    return logits, [_kv_pack(old, kv) for old, kv in zip(caches, full)]
+
+
 # {"責務":{"_sample_ids":"履歴から次の値を一つずつ選ぶ。generate と stream で同じ規則を使うため、ここに一つだけ置く"},
 #  "処理":["履歴の末尾 ctx 個を文脈にし、既定でなければ罰則・top_k・top_p で logits を絞り、temperature が 0 なら最大の値、それ以外は確率に比例して選ぶ","選んだ値を yield する（呼び出し側が履歴に足す）"],
-#  "引数":{"model":"学習済みの言語モデル","ids":"現在の履歴（読むだけ）","ctx":"文脈の長さ","max_new":"選ぶ個数","temperature":"0 以上の温度","gen":"乱数の生成器","device":"実行先","top_k":"上位の個数（0 は使わない）","top_p":"累積確率の上限（1 は使わない）","repetition_penalty":"繰り返しの罰則（1 は使わない。U458）"},
+#  "引数":{"model":"学習済みの言語モデル","ids":"現在の履歴（読むだけ）","ctx":"文脈の長さ","max_new":"選ぶ個数","temperature":"0 以上の温度","gen":"乱数の生成器","device":"実行先","top_k":"上位の個数（0 は使わない）","top_p":"累積確率の上限（1 は使わない）","repetition_penalty":"繰り返しの罰則（1 は使わない。U458）","kv_dtype":"KV キャッシュの型。None は従来の float、\"int8\" は量子化して持つ（U531）"},
 #  "戻り値":"次の値（int）を max_new 回 yield する生成器",
 #  "副作用":"乱数の生成器の状態を進める"}
-def _sample_ids(model, ids, ctx, max_new, temperature, gen, device, bf16=False, top_k=0, top_p=1.0, repetition_penalty=1.0):
+def _sample_ids(model, ids, ctx, max_new, temperature, gen, device, bf16=False, top_k=0, top_p=1.0, repetition_penalty=1.0, kv_dtype=None):
+    if kv_dtype is not None and kv_dtype not in KV_DTYPES:
+        raise ValueError(f"kv_dtype は {KV_DTYPES} のどれかか None にしてください")
     local = list(ids)
     # 文脈に収まる間は KV キャッシュで一つずつ計算する（速い）。文脈を超えたら従来の再計算に切り替える
     use_cache = isinstance(model, (TransformerLM, LlamaLM, HybridLM))
@@ -1744,10 +1803,9 @@ def _sample_ids(model, ids, ctx, max_new, temperature, gen, device, bf16=False, 
                 if caches is None:
                     caches, logits = [None] * len(model.blocks), None
                     for pos, tok in enumerate(local):
-                        logits, caches = model.step(torch.tensor([[tok]], dtype=torch.long, device=device), pos, caches)
+                        logits, caches = _step_cached(model, tok, pos, caches, kv_dtype, device)
                 else:
-                    logits, caches = model.step(torch.tensor([[local[-1]]], dtype=torch.long, device=device),
-                                                len(local) - 1, caches)
+                    logits, caches = _step_cached(model, local[-1], len(local) - 1, caches, kv_dtype, device)
                 logits = logits[0]
             else:
                 use_cache, caches = False, None
