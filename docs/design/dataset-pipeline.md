@@ -71,6 +71,8 @@ Normalize例:
 
 Normalize処理はTask-specificでも構いません。
 
+実装(U520): `core/cmd/mods/train/dataset_normalize.py`。NFC・改行LF・空白の統一、不正行(空・制御文字・長すぎ)の除外、初出順を保つ重複除去を行い、件数の内訳を返します。BOMとCRLFだけを扱う `textinput.normalize` は変えていません。
+
 ## 5. Split
 
 train / validation / testは明示的に扱います。
@@ -83,6 +85,8 @@ Split方法:
 - time-aware;
 - project/repository-aware;
 - user-provided.
+
+実装(U521): `core/cmd/mods/train/dataset_split.py`。random・stratified・group-awareをseed付きで生成し、`write_splits` の出力は既存の `split_check` にそのまま渡せます。time-aware等は未実装です。
 
 Code Taskでは同一Repository由来Sampleがtrain/testへ跨がないようにするなど、Leakage対策をRecipeが推奨できます。
 
@@ -150,6 +154,8 @@ Dataset MODは:
 - sample index;
 
 を提供可能です。
+
+実装(U522): `core/cmd/mods/train/dataset_streaming.py`。行のstreaming、塊分け、shuffle buffer、行頭オフセットのsample indexを提供します。既存の `read_dataset_bytes` は変えず、大きい入力用の別経路です。
 
 ## 評価表の不正行の拒否（U254）
 
