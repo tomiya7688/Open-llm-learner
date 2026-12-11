@@ -54,6 +54,26 @@
 - 評価機（U392）、デザインの改善（U393）は、作業表に登録済みで未実装。自己レビューは、サーバー経由の配信（`/static/` の取得）での検査を CI に組み込むところが未実装。
 - 認証付きの配信で使うトークンの入力欄は未実装。
 
+## 資源の表示（U401）
+
+チャット画面に、応答の速さと、この PC の空き資源（RAM・VRAM）を表示します。足りない時は、小さいモデルへの切り替えを利用者が選べます。自動では切り替えません。
+
+- **応答の速さ**: `POST /package` の `text` の応答に、既存のキーを変えずに `elapsed_seconds`（生成の秒数）、`tokens`、`tokens_per_second` を足します。語彙がバイトのため、`tokens` は返答の UTF-8 のバイト数（概算）です。画面は応答のたびに表示します。
+- **資源の取得**: `GET /resources` が `hardware.detect()` の結果を返します。キーは `ram_free_bytes`・`vram_free_bytes`・`cores`・`alternatives`（`id` と `purpose`）です。取れない値（GPU なしを含む）は `null` で、画面は「不明」と出します。
+- **認証**: `POST` の認証は変えません。`GET /resources` は画面の表示用なので認証なしで、接続元がループバックの時だけ答えます（それ以外は 403）。
+- **切り替えの案内**: 空き RAM か空き VRAM が 2 GiB 未満の時、`hardware.alternatives` の候補をボタンで出します。押すと、モデルの欄に候補の id を入れるだけです。
+
+| 仕様 | 試験 |
+|---|---|
+| GET /resources が JSON と必須のキーを返す | `test_resources_returns_json_with_keys` |
+| 資源が取れない時は null | `test_resources_null_when_unavailable` |
+| 検出が失敗しても null で返す | `test_resources_null_when_detect_fails` |
+| 少ない時も候補の形を保つ | `test_resources_lists_small_alternatives_when_low` |
+| text の応答に tokens_per_second がある | `test_package_text_has_tokens_per_second` |
+| POST は従来の認証のまま | `test_post_still_needs_token`（`test_serve_resources.py`） |
+
+残り: トークン数はバイト数の概算で、実トークナイザーの数ではありません。
+
 ## 要件（追加）
 
 - **学習の GUI**: 学習・評価・成果物の管理を GUI からも行えること。CLI と同じ操作を持ち、結果は同じ形式で保存する。

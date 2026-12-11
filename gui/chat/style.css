@@ -13,3 +13,7 @@ button { padding: 8px 16px; background: var(--accent); color: #fff; border: 0; b
 button:disabled { opacity: .5; cursor: default; }
 .status { margin: 0; min-height: 1.2em; font-size: 14px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.resources { position: fixed; right: 0; bottom: 0; max-width: 360px; padding: 8px 12px; background: #fff; border: 1px solid var(--line); font-size: 13px; }
+.resources p { margin: 0 0 4px; }
+.hint { border-top: 1px solid var(--line); padding-top: 4px; }
+.hint button { margin: 2px 4px 2px 0; padding: 4px 8px; font-size: 13px; }

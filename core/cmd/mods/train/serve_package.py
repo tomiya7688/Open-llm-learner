@@ -6,6 +6,7 @@ import itertools
 import json
 import os
 import tempfile
+import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import package
@@ -94,13 +95,27 @@ def make_package_handler(package_dir):
     return Handler
 
 
+# {"責務":{"_add_speed":"text の応答に、生成の秒数・トークン数・tokens_per_second を足す（既存のキーは変えない）"},
+#  "処理":["kind が text で text が文字列の時だけ足す","トークン数は、バイト語彙のため生成した文字列の UTF-8 のバイト数とする","秒数が 0 の時の tokens_per_second は 0.0"],
+#  "引数":{"res":"package_run の結果の辞書","elapsed":"生成にかかった秒数"},"戻り値":{"res":"キーを足した辞書"},"補足":["tokens は概算（バイト単位）"]}
+def _add_speed(res, elapsed):
+    if res.get("kind") == "text" and isinstance(res.get("text"), str):
+        tokens = len(res["text"].encode("utf-8"))
+        res["elapsed_seconds"] = round(elapsed, 6)
+        res["tokens"] = tokens
+        res["tokens_per_second"] = round(tokens / elapsed, 3) if elapsed > 0 else 0.0
+    return res
+
+
 # {"責務":{"_run":"package_run を呼ぶ。画像生成は一時ファイルの PGM を読んで、文字列として返す"},
 #  "処理":["画像生成なら一時ファイルの保存先を作り、package_run に渡す","PGM を読み、一時ファイルを消す"],
 #  "引数":{"package_dir":"パッケージのフォルダ","body":"要求の辞書"},"戻り値":{"結果の辞書":"package_run の結果（画像生成は pgm を含む）"},
 #  "副作用":{"ファイル":"画像生成の時だけ一時ファイルを作り、消す"},"エラー":"誤りは ValueError"}
 def _run(package_dir, body):
     if body.get("kind") != "image_generate":
-        return package.package_run(dict(body, package_dir=package_dir))
+        start = time.perf_counter()
+        res = package.package_run(dict(body, package_dir=package_dir))
+        return _add_speed(res, time.perf_counter() - start)
     fd, path = tempfile.mkstemp(suffix=".pgm")
     os.close(fd)
     try:

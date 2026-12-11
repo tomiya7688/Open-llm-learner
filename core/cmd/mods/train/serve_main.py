@@ -12,6 +12,7 @@ import mimetypes
 import sys
 from http.server import HTTPServer
 
+import hardware
 import serve
 import serve_neural
 import serve_package
@@ -117,6 +118,53 @@ def with_gui(base, gui_dir=GUI_DIR):
     return GuiHandler
 
 
+# {"責務":{"resources_doc":"GET /resources の本文（RAM・VRAM の空きと、小さいモデルの候補）を作る"},
+#  "処理":["hardware.detect を呼ぶ（失敗しても落とさない）","RAM が取れない時は null、VRAM は 0（GPU なし）または取れない時を null にする","hardware.alternatives の id に、presets の用途の説明を添えて候補にする"],
+#  "引数":{},"戻り値":{"doc":"ram_free_bytes・vram_free_bytes・cores・alternatives を持つ辞書"},
+#  "補足":["VRAM が 0 は GPU が無い扱いのため null で返す"]}
+def resources_doc():
+    try:
+        hw = hardware.detect()
+    except Exception:  # 資源が読めない時は、すべて不明として返す
+        hw = {}
+    ram = hw.get("ram_bytes")
+    vram = hw.get("vram_bytes")
+    ram = ram if isinstance(ram, int) and ram > 0 else None
+    vram = vram if isinstance(vram, int) and vram > 0 else None
+    try:
+        import presets
+        purposes = {p["id"]: p["purpose"] for p in presets.PRESETS}
+        ids = hardware.alternatives({}, {"ram_bytes": ram, "vram_bytes": vram or 0})
+        alts = [{"id": i, "purpose": purposes.get(i, "")} for i in ids]
+    except Exception:
+        alts = []
+    return {"ram_free_bytes": ram, "vram_free_bytes": vram, "cores": hw.get("cores"), "alternatives": alts}
+
+
+# {"責務":{"with_resources":"既存の要求処理に、GET /resources（画面の表示用。認証なし・ループバックのみ）を足した派生クラスを返す"},
+#  "引数":{"base":"既存の要求処理クラス"},"戻り値":"資源付きの要求処理クラス",
+#  "補足":["接続元がループバックでない時は 403。それ以外の GET は元の処理へ渡す"]}
+def with_resources(base):
+    class ResourceHandler(base):
+        # {"責務":{"do_GET":"/resources だけをここで返し、他は元の do_GET へ渡す"},"引数":{},"戻り値":"なし","エラー":"ループバック以外は 403"}
+        def do_GET(self):
+            if self.path.split("?", 1)[0] != "/resources":
+                return super().do_GET()
+            if self.client_address[0] != HOST:
+                doc, status = {"error": "ループバックからだけ使えます"}, 403
+            else:
+                doc, status = resources_doc(), 200
+            body = json.dumps(doc, ensure_ascii=False).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+    return ResourceHandler
+
+
 # {"責務":{"build_server":"検査と認証を足した配信サーバーを作る（起動はしない）"},
 #  "処理":["check_bind で組み合わせを検査する","既存の start で成果物を読み込んだ一時サーバーから要求処理を取る","トークンがあれば認証を足し、指定のアドレスで HTTPServer を作る"],
 #  "引数":{"kind":"ngram・neural・package","model_dir":"成果物のフォルダ","host":"待ち受けるアドレス","port":"ポート","allow_remote":"外部を許すか","token":"認証トークン（無ければ None）"},
@@ -128,7 +176,7 @@ def build_server(kind, model_dir, host=HOST, port=0, allow_remote=False, token=N
     starter = {"ngram": serve.start, "package": serve_package.start_package, "neural": serve_neural.start_neural}[kind]
     # 成果物の読込みは既存の start（ループバック固定）に任せ、要求処理だけを借りて画面の配信を足す
     tmp = starter(model_dir, HOST, 0)
-    handler = with_gui(tmp.RequestHandlerClass)
+    handler = with_resources(with_gui(tmp.RequestHandlerClass))
     tmp.server_close()
     if token is not None:
         handler = with_auth(handler, token)
