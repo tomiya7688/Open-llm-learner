@@ -12,6 +12,7 @@
 - 作るものは、言語モデルに限らない。キャラクター特化・コード特化・計算特化・LoRA に染まりやすいモデルも、大きいものから小さいものまで扱う。
 - 手法は Transformer に限らない。新しい手法を取り入れられる形にする。
 - 類型は A〜I の 9 種類に、J〜O の 6 種類（共有機・電池のノート PC・推論のみ・夜は学習昼は推論・不安定な回線・外付けストレージ）を足した 15 種類です（U440）。
+- 資源の設定（U396）は、内製チャットの設定欄（U488）で既定の値を確かめられ、配信の capabilities の `resource_modes`（U490）で画面が読めます。チャットの送信には含めず、起動時の JSON として使います（U488・U490 の節）。
 
 ## 利用者の類型
 
@@ -185,7 +186,7 @@
 
 ## 夜間・アイドル時と余った資源（U411）
 
-要約: 利用者が PC を使っていない時間だけ、学習を走らせる設計です。使っている兆しを検知したら、既存の一時停止（U400 の `pause_file`）で止め、チェックポイントから再開します。夜間の時間帯は設定で決め、既定は無効です。走らせる量は、他のプロセスの CPU・RAM の空きから上限を決め、U400 の `threads` と `ram_limit_mb` に渡します。この節は設計だけで、実装と実測はまだありません。実測が要るものは「未確定」と書きます。対象の類型は G（余りでレビュー）と H（長時間の学習）です。
+要約: 利用者が PC を使っていない時間だけ、学習を走らせる設計です。使っている兆しを検知したら、既存の一時停止（U400 の `pause_file`）で止め、チェックポイントから再開します。夜間の時間帯は設定で決め、既定は無効です。走らせる量は、他のプロセスの CPU・RAM の空きから上限を決め、U400 の `threads` と `ram_limit_mb` に渡します。実装は、時間帯の判定と最終入力の読取りに加え、画面ロックと CPU 負荷の読取りを引数で差し替えられる最小版です（U477）。既定の読取りは従来どおり（最終入力は xprintidle）で、読取りが取れない時は安全側（止める）に倒します。走らせる量の計算と、常駐の監視は未実装です。実測が要るものは「未確定」と書きます。対象の類型は G（余りでレビュー）と H（長時間の学習）です。
 
 ### 1. 操作の検知
 
@@ -247,7 +248,10 @@
 - 実装済み（U421 の最小版）: `core/cmd/mods/train/idle_window.py` と op `idle_window_check`（試験は `test_idle_window.py`）。判定関数 `decide` は時刻（0 時からの分）と最終入力からの経過秒を引数で受けます。
 - 実装で決めたこと: 設定名は `idle_enabled`（op では `enabled`）・`idle_window_start`・`idle_window_end`（HH:MM。終了が開始より前なら日またぎ。開始は含み終了は含まない）・`idle_threshold_seconds`（既定 300 秒の初期値）・`idle_allow_without_detection`（既定 false）です。時間帯は曜日ごとではなく毎日同じです。検知が取れない時（`None`）は、明示の許可と時間帯の両方がある時だけ走らせ、それ以外は `no_detection` で印を立てたままにします。無効の時は印に触れません。印の作成は `atomic_write` です。入力の最終時刻は `xprintidle` があれば読み、無ければ取れないものとして扱います。
 - 試験との対応: 時間帯の境界・日またぎ・安全側・印の作成と除去・op の拒否は `test_idle_window.py` で、時刻を固定して確かめています。
-- 未実装: 画面のロックと CPU 使用率の信号、Windows・macOS・Wayland の最終入力、曜日ごとの時間帯、再開までの待ち時間、余った資源の計算（`threads`・`ram_limit_mb` の決め直し）、監視の常駐（周期の実行）、状態の GUI 表示は未確定です。
+- 実装済み（U477）: 読取り関数の差し替えです。`idle_window_check(req, idle_reader=None, lock_reader=None, cpu_reader=None)` は、最終入力の読取り（既定は `read_idle_seconds`）、画面ロックの読取り（既定は読まない）、CPU 使用率の読取り（既定は読まない）を受け取ります。読取り関数が例外を投げた時や型の違う値を返した時は、取れなかったもの（None）として扱います。
+- 実装で決めたこと（U477）: 画面がロック中（真）なら、入力の閾値を待たずに走らせ、理由は `locked` です。ロックが取れない時は止めます（理由は `no_detection`。設計の「取れない時は使わない」より安全側に倒した点です）。CPU は、入力の閾値で使用中と判定されなかった時だけ見ます。取れない時は止めます（`no_detection`）。上限以上なら止めます（`cpu_busy`）。上限の設定は `idle_cpu_threshold_percent`（既定 20。初期値で実測の根拠は無い・未確定）です。読取り関数を渡さない時は、判定は従来と同じです。出力には `locked` と `cpu_percent` を足します（読まなかった時は None）。op では、読取り関数の代わりに要求の `locked` と `cpu_percent` の値を読みます。
+- 試験: `test_idle_inputs.py`（偽の読取り関数だけを使います。差し替えの順序、ロックの真・偽・取れない時、CPU の上限と取れない時、印の立て外し、op の経路）。
+- 未実装: Windows・macOS・Wayland の最終入力と、ロック・CPU の実際の読取り関数（OS ごとの実装）、曜日ごとの時間帯、再開までの待ち時間、余った資源の計算（`threads`・`ram_limit_mb` の決め直し）、監視の常駐（周期の実行）、状態の GUI 表示は未確定です。
 
 ## 資源の設定（U396）
 
@@ -398,3 +402,41 @@ A〜I が前提にする軸は、資源の量（VRAM・RAM・ストレージの�
 - 退避先は、設計済み（U410）で、最小版を実装済み（U420: `spill.py`・op `spill_check`）。`train` への接続と実測は残っている。
 - 夜間・アイドル時のみは、設計済み（U411）で、判定と印の操作を実装済み（U421: `idle_window.py`・op `idle_window_check`）。常駐の監視、余った資源の使用、実測は残っている。
 - 類型ごとの既定の組み合わせは、設計済み（U412）で、実装済み（U422: `user_profile.py`・op `profile_defaults`）。実測が要る値は、その節の「未確定のこと」に残している。
+
+## 資源の設定欄と配信の資源（U488・U490）
+
+要約: 内製チャットの設定欄に、資源の設定（serve_mode・on_busy・on_idle・poll_gpu）を出しました。既定の値は U396 の表と同じです。配信の capabilities は、GET /resources と同じ内容の `resource_modes` を返し、取れない時は省きます。設定欄の値は検査して起動時の JSON として表示するだけで、`POST /package` の本文には含めません。実装は `gui/chat/app.js`（設定欄）と `core/cmd/mods/train/serve_package.py`（capabilities）です。
+
+### 設定欄の項目
+
+| 画面の項目 | 設定のキー | 範囲 | 既定 |
+| --- | --- | --- | --- |
+| serve_mode | `serve_mode` | `limited` か `full` の語だけ | `limited` |
+| on_busy | `busy_nice`・`busy_threads` | 0 から 19・0 から 1024 | 0・0 |
+| on_idle | `idle_nice`・`idle_threads` | 0 から 19・1 から 1024 | 10・1 |
+| poll_gpu | `yield_when_gpu_busy`・`gpu_busy_min_mb` | 真偽・1 から 1048576 | 無効・256 |
+
+### 決めたこと
+
+- on_busy・on_idle・poll_gpu は、`ResourceModes` の同名の操作の名前を画面の項目名に使い、その中の設定のキーを並べました。
+- 既定は `gui/chat/app.js` の `RESOURCE_DEFAULTS` に一か所で持ち、`resource_modes.DEFAULTS` と同じ値であることを `test_serve_package.py` で突き合わせます。`GET /resources` 自体には既定が無いため、既定の出どころは `resource_modes.DEFAULTS` です。
+- 誤った値（語が未知・範囲外・小数・空・真偽でない値）は、その欄に `aria-invalid` を付け、起動時の JSON に入れません。表示は直前の正しい値のままです。
+- 送らない理由: `POST /package` の許す項目（`ALLOWED`）に資源の設定を足すと、既存の配信の受け付けが変わるため、この単位では送りません。配信の起動時は環境変数 `OLL_SERVE_RESOURCE_MODES`（U450）で受けるので、画面の JSON をそのまま使えます。
+- capabilities の `resource_modes` は `serve_main.resources_doc()` の結果（`ram_free_bytes`・`vram_free_bytes`・`cores`・`alternatives`）です。`serve_main` は本モジュールを読むため、循環 import を避けて呼び出し時に読みます。例外が出た時は省きます（従来の応答と同じ）。
+- 画面は `resource_modes` があるときだけ設定欄を出し、無い従来の配信では隠します。設定欄には「この機の目安」として空き RAM と空き VRAM を一行出します。
+
+### 試験
+
+| 仕様 | 試験 |
+|---|---|
+| capabilities が resource_modes を返す | `test_capabilities_returns_resource_modes` |
+| 取れない時は省き、他の項目は従来どおり | `test_capabilities_omits_resource_modes_when_unavailable` |
+| 実際の値は GET /resources と同じキーを持つ | `test_capabilities_resource_modes_has_get_resources_keys` |
+| 画面の既定は resource_modes.DEFAULTS と同じ | `test_chat_defaults_match_resource_modes` |
+
+- 画面の動き（欄の表示と隠し、既定の JSON、誤った値を入れないこと、送信の本文に資源の設定を含めないこと）は、ブラウザの試験で確かめました。ただし、その試験は `tools/gui/test_chat_app.js` に入れる必要があり、この単位の変更範囲外のため、リポジトリには入っていません。次の単位で追加します（未対応）。
+
+### 未確定のこと
+
+- 設定を実行中の配信へ届ける方法（起動し直しなしで変える方法）は未確定です。今は起動時の JSON として使います。
+- 画面の項目名（on_busy・on_idle・poll_gpu）は、この単位で決めた名前です。

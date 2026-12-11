@@ -8,11 +8,14 @@
   var token = null; // メモリだけ。保存しない
   var busy = false;
   var runningOut = null; // 実行中の学習の保存先（停止ボタンが宛先に使う。U482）
+  var stopSentFor = null; // 今の学習で停止を送った保存先。同じ学習に二度送らないため（U489）
 
-  // {"責務":"文字列が整数を表すか調べて数にする","引数":{"s":"入力の文字列"},"戻り値":"整数。整数でなければ null"}
+  // {"責務":"文字列が整数を表すか調べて数にする（安全な整数の範囲だけ。桁が多すぎる値は Infinity や丸めにせず拒否する。U491）","処理":["整数の書式（符号と数字だけ）でなければ null","Number.isSafeInteger でなければ null（Infinity や 2 の 53 乗を超える丸めを送らない）"],"引数":{"s":"入力の文字列"},"戻り値":"整数。整数でなければ null"}
   function toInt(s) {
     var t = String(s).trim();
-    return /^-?\d+$/.test(t) ? Number(t) : null;
+    if (!/^-?\d+$/.test(t)) { return null; }
+    var n = Number(t);
+    return Number.isSafeInteger(n) ? n : null;
   }
 
   // {"責務":"文字列が有限の小数を表すか調べて数にする","引数":{"s":"入力の文字列"},"戻り値":"数。数でなければ null"}
@@ -109,10 +112,17 @@
         if (!r.ok) { throw new Error(doc.error || ("失敗しました（" + r.status + "）")); }
         return doc;
       });
-    });
+    }, function () { throw disconnectError("接続が切れました"); }); // 送信の段階での通信の失敗（U489）
   }
 
-  // {"責務":"NDJSON の応答を一行ずつ読み、event は onEvent へ渡し、done の結果を返す","引数":{"reader":"ReadableStream のリーダー","onEvent":"(ev)=>なし"},"戻り値":"Promise。{result, events}。error の行や done が無いまま切れた時は例外"}
+  // {"責務":"接続が切れたことを示す例外を作る（U489）","引数":{"msg":"表示する文字列"},"戻り値":"disconnected の印を付けた Error"}
+  function disconnectError(msg) {
+    var e = new Error(msg);
+    e.disconnected = true; // 学習の途中で切れた時の停止の判定に使う（サーバーが返した error とは区別する）
+    return e;
+  }
+
+  // {"責務":"NDJSON の応答を一行ずつ読み、event は onEvent へ渡し、done の結果を返す","引数":{"reader":"ReadableStream のリーダー","onEvent":"(ev)=>なし"},"戻り値":"Promise。{result, events}。error の行は例外。done が無いまま切れた時や読めなくなった時は接続の切れた例外（disconnected）"}
   function readStream(reader, onEvent) {
     var dec = new TextDecoder();
     var buf = "";
@@ -130,7 +140,7 @@
       return reader.read().then(function (chunk) {
         if (chunk.done) {
           handle(buf);
-          if (!final) { throw new Error("学習の応答が途中で切れました"); }
+          if (!final) { throw disconnectError("学習の応答が途中で切れました"); }
           return final;
         }
         buf += dec.decode(chunk.value, { stream: true });
@@ -138,7 +148,7 @@
         buf = parts.pop();
         parts.forEach(handle);
         return pump();
-      });
+      }, function () { throw disconnectError("学習の接続が切れました"); }); // 読みの途中で通信が切れた（U489）
     }
     return pump();
   }
@@ -223,19 +233,43 @@
   // {"責務":"実行中の学習へ停止を要求する（POST /ops/stop。U482）","処理":["宛先は実行中の学習の保存先だけ","受け付けられたら状態を「停止を要求しました」にする"],"副作用":"通信・表示"}
   function requestStop() {
     var statusEl = document.getElementById("train-status");
-    if (runningOut === null) { return; }
+    if (runningOut === null || stopSentFor === runningOut) { return; }
+    stopSentFor = runningOut;
+    document.getElementById("train-stop").disabled = true;
+    sendStop(runningOut).then(function (doc) {
+      if (!busy) { return; } // 応答より先に学習が終わっていたら、終了の表示を上書きしない
+      statusEl.textContent = doc.accepted ? "停止を要求しました。次の反復の終わりに止まります…" : "実行中の学習がありません";
+      statusEl.className = "status";
+    }).catch(function (e) { statusEl.textContent = String(e.message || e); statusEl.className = "status error"; });
+  }
+
+  // {"責務":"実行中の学習の保存先へ POST /ops/stop を送る（停止の入口は一つ。U482・U489）","引数":{"out":"学習の保存先（out_dir）"},"戻り値":"Promise<応答の辞書>。送れない・拒否は例外（401 はトークン欄を出す）","副作用":"通信"}
+  function sendStop(out) {
     var headers = { "Content-Type": "application/json" };
     if (token) { headers.Authorization = "Bearer " + token; }
-    document.getElementById("train-stop").disabled = true;
-    fetch("/ops/stop", { method: "POST", headers: headers, body: JSON.stringify({ out_dir: runningOut }) }).then(function (r) {
+    return fetch("/ops/stop", { method: "POST", headers: headers, body: JSON.stringify({ out_dir: out }) }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (doc) {
         if (r.status === 401) { document.getElementById("token-box").hidden = false; throw new Error("認証が必要です。トークンを入力してください"); }
         if (!r.ok) { throw new Error(doc.error || ("停止に失敗しました（" + r.status + "）")); }
-        if (!busy) { return; } // 応答より先に学習が終わっていたら、終了の表示を上書きしない
-        statusEl.textContent = doc.accepted ? "停止を要求しました。次の反復の終わりに止まります…" : "実行中の学習がありません";
-        statusEl.className = "status";
+        return doc;
       });
-    }).catch(function (e) { statusEl.textContent = String(e.message || e); statusEl.className = "status error"; });
+    });
+  }
+
+  // {"責務":"学習の途中で接続が切れた時、その学習を POST /ops/stop で一度だけ止める（U489）","処理":["同じ学習で停止を送っていれば何もしない（一度だけ）","停止の入口（sendStop）を使い、結果を状態欄に出す","送れなかった時も理由を状態欄に出す（画面は止めない）"],
+  //  "引数":{"out":"切れた学習の保存先","statusEl":"学習の状態の要素"},"戻り値":"なし","副作用":"通信・状態欄の表示"}
+  function stopAfterDisconnect(out, statusEl) {
+    if (stopSentFor === out) { return; }
+    stopSentFor = out;
+    statusEl.textContent = "学習の接続が切れたため、停止を要求しています…";
+    statusEl.className = "status";
+    sendStop(out).then(function (doc) {
+      statusEl.textContent = doc.accepted ? "学習の接続が切れたため、停止を要求しました。保存先: " + out : "学習の接続が切れましたが、実行中の学習が見つかりません。保存先: " + out;
+      statusEl.className = "status";
+    }).catch(function (e) {
+      statusEl.textContent = "学習の接続が切れ、停止の要求も送れませんでした: " + String(e.message || e);
+      statusEl.className = "status error";
+    });
   }
 
   var TRAIN_MAP = { dataset: "t-dataset", out_dir: "t-out", arch: "t-arch", steps: "t-steps", batch_size: "t-batch", lr: "t-lr", seed: "t-seed", valid_fraction: "t-valid", d_model: "t-dmodel", n_layer: "t-layer", n_head: "t-head", context: "t-context", device: "t-device", precision: "t-precision", resume: "t-resume" };
@@ -249,6 +283,8 @@
     showErrors(map, chk.errors, statusEl);
     if (!chk.ok) { return; } // 不正な値は送らない
     runningOut = op === "train" ? chk.req.out_dir : null;
+    var out = runningOut; // 切れた時に止める宛先（この実行の中で固定する）
+    stopSentFor = null; // 新しい実行は、まだ停止を送っていない（U489）
     setBusy(true);
     statusEl.textContent = "実行中です…";
     callOp(op, chk.req, onEvent).then(function (res) {
@@ -257,6 +293,7 @@
     }).catch(function (e) {
       statusEl.textContent = String(e.message || e);
       statusEl.className = "status error";
+      if (e && e.disconnected && out !== null) { stopAfterDisconnect(out, statusEl); } // 学習の途中で切れた時だけ止める（U489）
     }).then(function () { runningOut = null; setBusy(false); });
   }
 

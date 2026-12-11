@@ -8,6 +8,7 @@
 
 - チャット画面は、このリポジトリに内製する。外部のアプリに頼らない。
 - 学習画面は進捗を一行ずつ表示し（U478）、停止ボタンで学習を止めてチェックポイントから再開でき（U482）、成果物の種類と大きさを表示します（U483）。自己レビューで検査済みです（U484）。配信は起動引数で複数の成果物を受ける（U475）。
+- 内製チャットに資源の設定欄（U488）を足し、配信の capabilities が `resource_modes`（GET /resources と同じ内容）を返すようにしました（U490）。設定欄の値は送らず、起動時の JSON として表示します。学習画面は、接続が切れた時に学習を一度だけ止めます（U489）。入力検査は node --test で確かめます（U491）。
 - 画面は、ループバックの HTTP で配信し、会話モデルのパッケージ（POST /package の text）を呼んで返答を表示する。
 - GUI の検査は二段で行う。自己レビュー（スクリーンショット・a11y・コンソールエラー）と、規則による評価機（合否を JSON で出す）。
 - デザインは、色・余白・文字をトークンにまとめ、評価機の規則を満たす形にする。
@@ -275,4 +276,53 @@
 
 ### 未対応
 
-接続が切れた時の学習の自動停止、成果物のフォルダ探索・削除、LoRA・チェックポイント等の詳細設定。
+成果物のフォルダ探索・削除、LoRA・チェックポイント等の詳細設定。（接続が切れた時の学習の停止は U489 で対応済みです。）
+
+## 資源の設定欄と capabilities の資源（U488・U490）
+
+要約: 内製チャットの設定欄に、資源の設定（serve_mode・on_busy・on_idle・poll_gpu）を出しました。既定の値は U396 の `resource_modes.DEFAULTS` と同じです。配信の capabilities は、GET /resources と同じ内容の `resource_modes` を返し、取れない時は省きます。設定欄の値は送らず、検査を通った値だけを起動時の JSON として表示します。
+
+- 設定欄: `index.html` の `#settings`（`<details>`）。項目は serve_mode（`limited` か `full`）、busy_nice・busy_threads（応答中）、idle_nice・idle_threads（待機中）、yield_when_gpu_busy・gpu_busy_min_mb（GPU の使用中の退避）です。範囲と既定は、U396 の表と `user-profiles.md` の「資源の設定欄と配信の資源（U488・U490）」に従います。
+- 検査: 誤った値は欄に `aria-invalid` を付け、JSON に入れません。表示は直前の正しい値です。
+- 表示の切り替え: capabilities に `resource_modes` が無い時（従来の配信）は、設定欄を隠します。あれば、「この機の目安」として空き RAM と空き VRAM を出します。
+- 送らない: `POST /package` の本文には資源の設定を入れません。配信の許す項目（`ALLOWED`）を増やさないためです。起動時は環境変数 `OLL_SERVE_RESOURCE_MODES`（U450）に JSON を入れます。
+
+| 仕様 | 試験 |
+|---|---|
+| capabilities が resource_modes を返す | `test_capabilities_returns_resource_modes`（`test_serve_package.py`） |
+| 取れない時は resource_modes を省く | `test_capabilities_omits_resource_modes_when_unavailable` |
+| 画面の既定は resource_modes.DEFAULTS と同じ | `test_chat_defaults_match_resource_modes` |
+| 設定欄の表示・誤った値を入れない・送信の本文に含めない | ブラウザで確認済み（リポジトリの試験には未追加。`test_chat_app.js` は変更範囲外） |
+
+## 学習の接続が切れた時の停止（U489）
+
+要約: 学習の途中（NDJSON の読み取り中）で接続が切れたら、その学習を `POST /ops/stop` で一度だけ止めます。停止の入口は U482 と同じです。
+
+- 切れたとみなすのは、送信の段階で通信が失敗した時、読み取りの途中で失敗した時、done の行が無いまま終わった時の三つです。サーバーが返した `error` の行は接続の切れではないので、止めません。
+- 停止の宛先は、実行中の学習の保存先（`out_dir`）だけです。本文は `{"out_dir": "..."}` です。
+- 同じ実行の中で停止を送るのは一回だけです。停止ボタンで送った後に切れても、二度目は送りません（`stopSentFor`）。
+- 結果（受け付けた・実行中の学習が無い・送れなかった）は、学習の状態欄に出します。止められなくても、画面は動かなくなりません。
+- 注意: 切れたのは画面との接続だけで、学習は続いている場合があります。止める要求は次の反復の終わりに効きます。
+
+| 仕様 | 試験 |
+|---|---|
+| 切れた時に一度だけ /ops/stop を送る | `test_learn_app.js`（U489 の一件目） |
+| 停止の後に切れても二度送らない | `test_learn_app.js`（U489 の二件目） |
+| サーバーの error の行では止めない | `test_learn_app.js`（U489 の三件目） |
+
+## 入力検査の試験（U491）
+
+要約: 学習と評価の入力検査（`validateTrain`・`validateEval`）を、実際の学習画面で呼んで確かめます。試験は `tools/gui/test_learn_validation.js` で、通信はしません。
+
+- 確かめること: dataset・out_dir の空・空白だけ・文字列でない時は拒否する。前後の空白は除き、中の空白と相対パス・絶対パスは書き換えずに送る。steps・context・batch_size・n_layer・d_model の上限と下限、seed・lr・valid_fraction の範囲、d_model と n_head の割り切れ、arch・device・precision の語、resume の真偽。
+- 見つかった不具合: `toInt` は桁の多い整数を `Infinity` に丸め、上限の無い項目（batch_size など）では `null` として JSON に送っていました。安全な整数（`Number.isSafeInteger`）だけを通すように直しました。
+- 「長さ」の扱い: 数の上限（steps・context など）と、桁数の多すぎる整数として扱いました。パスの文字数の上限は設計に無いので検査を足していません（未確定）。
+- 相対パスは、配信プロセスの作業フォルダを基準に扱われます（既存の動作のまま。学習の側で解決する）。
+
+| 仕様 | 試験 |
+|---|---|
+| 空・空白・非文字列の dataset・out_dir を拒否し、req に入れない | `test_learn_validation.js`（U491 の一件目） |
+| 前後の空白を除く・相対パスと絶対パスを書き換えない | 同（二件目・三件目） |
+| 評価の model_dir・dataset の空を拒否する | 同（四件目） |
+| 上限と下限・桁が多すぎる整数を拒否する | 同（五件目・六件目） |
+| seed・lr・valid_fraction・d_model と n_head・語・resume | 同（七件目から九件目） |

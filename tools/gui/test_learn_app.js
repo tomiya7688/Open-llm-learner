@@ -234,3 +234,75 @@ test('U483: 成果物の一覧から package_describe を呼び、種類と大�
     });
   } finally { server.close(); }
 });
+
+test('U489: 学習の途中で接続が切れたら、その学習を /ops/stop へ保存先を送って一度だけ止める', async () => {
+  const seen = [];
+  let cut = null; // 学習の応答の接続を切る関数（学習の途中で切れた状態を作る）
+  const { server, port } = await startLearn((req, res, name, body) => {
+    seen.push({ name, body });
+    if (name === 'stop') { sendJson(res, 200, { accepted: true }); return; }
+    res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8' });
+    res.write(JSON.stringify({ event: { name: 'progress', data: { step: 1 } } }) + '\n');
+    cut = () => res.socket.destroy(); // done の行を送らずに切る
+  });
+  try {
+    await withPage(port, async (page) => {
+      await page.fill('#t-dataset', 'data.txt');
+      await page.fill('#t-out', 'models/cut1');
+      await page.click('#train-start');
+      await page.waitForFunction(() => document.querySelectorAll('#train-progress li').length === 1);
+      cut();
+      await page.waitForFunction(() => /学習の接続が切れたため、停止を要求しました/.test(document.getElementById('train-status').textContent));
+      await page.waitForTimeout(300); // 二度目の停止が無いことを確かめるため、少し待つ
+      const stops = seen.filter((x) => x.name === 'stop');
+      assert.deepStrictEqual(stops.map((x) => x.body), [{ out_dir: 'models/cut1' }]);
+      assert.strictEqual(await page.locator('#train-start').isDisabled(), false, '終わった後は開始できる');
+      assert.strictEqual(await page.locator('#artifacts li').count(), 0, '途中で切れた学習は一覧に入れない');
+    });
+  } finally { server.close(); }
+});
+
+test('U489: 停止を押した後に接続が切れても、停止は二度送らない', async () => {
+  const seen = [];
+  let cut = null;
+  const { server, port } = await startLearn((req, res, name, body) => {
+    seen.push({ name, body });
+    if (name === 'stop') { sendJson(res, 200, { accepted: true }); return; }
+    res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8' });
+    res.write(JSON.stringify({ event: { name: 'progress', data: { step: 1 } } }) + '\n');
+    cut = () => res.socket.destroy();
+  });
+  try {
+    await withPage(port, async (page) => {
+      await page.fill('#t-dataset', 'data.txt');
+      await page.fill('#t-out', 'models/cut2');
+      await page.click('#train-start');
+      await page.waitForFunction(() => document.querySelectorAll('#train-progress li').length === 1);
+      await page.click('#train-stop');
+      await page.waitForFunction(() => /停止を要求しました/.test(document.getElementById('train-status').textContent));
+      cut();
+      await page.waitForTimeout(300);
+      assert.strictEqual(seen.filter((x) => x.name === 'stop').length, 1, '停止の要求は一回だけ');
+    });
+  } finally { server.close(); }
+});
+
+test('U489: サーバーが返した error の行では止めない（接続の切れではない）', async () => {
+  const seen = [];
+  const { server, port } = await startLearn((req, res, name, body) => {
+    seen.push({ name, body });
+    if (name === 'stop') { sendJson(res, 200, { accepted: true }); return; }
+    res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8' });
+    res.end(JSON.stringify({ error: 'RuntimeError: 失敗' }) + '\n');
+  });
+  try {
+    await withPage(port, async (page) => {
+      await page.fill('#t-dataset', 'data.txt');
+      await page.fill('#t-out', 'models/cut3');
+      await page.click('#train-start');
+      await page.waitForFunction(() => /RuntimeError/.test(document.getElementById('train-status').textContent));
+      await page.waitForTimeout(300);
+      assert.strictEqual(seen.filter((x) => x.name === 'stop').length, 0);
+    });
+  } finally { server.close(); }
+});

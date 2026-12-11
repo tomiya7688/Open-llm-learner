@@ -152,16 +152,31 @@ def _image_size(cfg, patch):
     return size
 
 
-# {"責務":{"capabilities":"この配信が使える機能と、配信に読み込んだ成果物の名前の一覧（models）を返す（kind が capabilities の要求）"},
-#  "処理":["models は、配信に読み込んだ成果物の名前（フォルダ名）を一覧の順に並べる","機能（画像生成・画像説明）と画像の値は、一覧の先頭の成果物から読む","先頭の成果物の package_describe で画像生成・画像説明の役割が揃うかを調べる","画像説明の成果物の config.json から channels（1 か 3）と image_size（あれば）を読む（channels は読めなければ 1）"],
+# {"責務":{"_resource_modes":"GET /resources と同じ内容（RAM・VRAM の空きと候補）を取る。取れない時は None（U490）"},
+#  "処理":["serve_main.resources_doc を呼ぶ（serve_main は本モジュールを読むため、呼び出し時に読む）","読めない・例外の時は None を返す"],
+#  "戻り値":{"doc":"resources_doc の辞書。取れない時は None"},
+#  "補足":["資源が読めなくても capabilities は返す（呼び出し側は resource_modes が無ければ隠す）"]}
+def _resource_modes():
+    try:
+        import serve_main  # 循環 import を避けるため、呼び出し時にだけ読む
+        return serve_main.resources_doc()
+    except Exception:  # 資源が読めない環境でも機能の一覧は返す
+        return None
+
+
+# {"責務":{"capabilities":"この配信が使える機能と、配信に読み込んだ成果物の名前の一覧（models）を返す（kind が capabilities の要求）。取れた時は資源の値（resource_modes）も返す（U490）"},
+#  "処理":["models は、配信に読み込んだ成果物の名前（フォルダ名）を一覧の順に並べる","機能（画像生成・画像説明）と画像の値は、一覧の先頭の成果物から読む","先頭の成果物の package_describe で画像生成・画像説明の役割が揃うかを調べる","画像説明の成果物の config.json から channels（1 か 3）と image_size（あれば）を読む（channels は読めなければ 1）","資源の値（GET /resources と同じ内容）を取れた時だけ resource_modes に入れる"],
 #  "引数":{"package_dirs":"成果物のフォルダ（一つの文字列、またはフォルダの一覧）"},
-#  "戻り値":{"doc":"image_generate・image_describe・image_channels・image_patch・models を持ち、image_size は成果物に値がある時だけ持つ辞書"},
+#  "戻り値":{"doc":"image_generate・image_describe・image_channels・image_patch・models を持ち、image_size は成果物に値がある時だけ持つ。resource_modes は取れた時だけ持つ辞書"},
 #  "副作用":{"ファイル":"package.json と画像説明の config.json を読む"},
-#  "補足":["読めない時は画像の機能を false にして返す（画面は機能を隠す）","機能は先頭の成果物の分だけを返す（model で別の成果物を選んだ時の機能は、その成果物の要求で誤りとして返る）"]}
+#  "補足":["読めない時は画像の機能を false にして返す（画面は機能を隠す）","機能は先頭の成果物の分だけを返す（model で別の成果物を選んだ時の機能は、その成果物の要求で誤りとして返る）","resource_modes が無い時は従来の応答と同じ"]}
 def capabilities(package_dirs):
     packs = _packages(package_dirs)
     doc = _features(next(iter(packs.values())))
     doc["models"] = [{"id": name} for name in packs]
+    res = _resource_modes()
+    if res is not None:  # 取れない時は省く（従来の応答と同じ）
+        doc["resource_modes"] = res
     return doc
 
 

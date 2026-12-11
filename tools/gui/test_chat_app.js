@@ -186,3 +186,72 @@ test('U455: 画像の生成の指示文が履歴に残り、再読込の後の�
   }
   assert.deepStrictEqual(gens, ['太陽の絵', '太陽の絵'], '最初と再読込の後の再生成で、同じ指示文を送る');
 });
+
+// 資源の設定（U488）の既定。resource_modes.DEFAULTS と同じ値（core/cmd/mods/train/test_serve_package.py で突き合わせる）
+const RESOURCE_DEFAULTS_EXPECTED = { serve_mode: 'limited', busy_nice: 0, busy_threads: 0, idle_nice: 10, idle_threads: 1, yield_when_gpu_busy: false, gpu_busy_min_mb: 256 };
+
+test('U490・U488: capabilities に resource_modes が無い従来の配信では、資源の設定欄を出さない', async () => {
+  const { server, port } = await startChat((req, res, body) => {
+    if (body.kind === 'capabilities') { sendJson(res, 200, { image_generate: false, image_describe: false, models: [] }); return; }
+    sendJson(res, 200, { text: '返答です' });
+  });
+  try {
+    await withPage(port, async (page) => {
+      await page.waitForTimeout(500);
+      assert.strictEqual(await page.isVisible('#settings'), false);
+      assert.strictEqual(await page.locator('#settings').getAttribute('hidden') !== null, true);
+    });
+  } finally { server.close(); }
+});
+
+test('U488: resource_modes がある時は既定の値を出し、不正な値は使わず、送信の本文に含めない', async () => {
+  const bodies = []; // /package に届いた本文
+  const { server, port } = await startChat((req, res, body) => {
+    bodies.push(body);
+    if (body.kind === 'capabilities') {
+      sendJson(res, 200, { image_generate: false, image_describe: false, models: [],
+        resource_modes: { ram_free_bytes: 8 * 1073741824, vram_free_bytes: null, cores: 8, alternatives: [] } });
+      return;
+    }
+    sendJson(res, 200, { text: '返答です' });
+  });
+  try {
+    await withPage(port, async (page) => {
+      await page.waitForSelector('#settings:not([hidden])', { timeout: 10000 });
+      await page.click('#settings summary');
+      assert.match(await page.textContent('#settings-ref'), /空き RAM 8\.0 GiB/);
+
+      // 既定の値が、起動時の設定の JSON に出る（既定は resource_modes.DEFAULTS と同じ）
+      assert.deepStrictEqual(JSON.parse(await page.textContent('#settings-json')), RESOURCE_DEFAULTS_EXPECTED);
+
+      // 範囲外・空・小数・0 のスレッド数（idle は 1 から）は使わない
+      for (const [id, bad] of [['#rs-busy-nice', '20'], ['#rs-idle-threads', '0'], ['#rs-gpu-mb', '1.5'], ['#rs-busy-threads', '']]) {
+        await page.fill(id, bad);
+        assert.strictEqual(await page.getAttribute(id, 'aria-invalid'), 'true', `${id}=${bad}`);
+      }
+      assert.deepStrictEqual(JSON.parse(await page.textContent('#settings-json')), RESOURCE_DEFAULTS_EXPECTED, '誤った値は JSON に入らない');
+      assert.match(await page.textContent('#settings-error'), /busy_nice/);
+
+      // 正しい値に直すと、欄の誤りの印が消え、JSON に入る（直す前の既定は残る）
+      await page.fill('#rs-busy-nice', '');
+      await page.fill('#rs-busy-nice', '5');
+      assert.strictEqual(await page.getAttribute('#rs-busy-nice', 'aria-invalid'), null);
+      await page.fill('#rs-idle-threads', '2');
+      await page.fill('#rs-busy-threads', '0');
+      await page.fill('#rs-gpu-mb', '512');
+      await page.selectOption('#rs-serve-mode', 'full');
+      await page.check('#rs-yield');
+      const json = JSON.parse(await page.textContent('#settings-json'));
+      assert.deepStrictEqual(json, Object.assign({}, RESOURCE_DEFAULTS_EXPECTED, { busy_nice: 5, idle_threads: 2, serve_mode: 'full', yield_when_gpu_busy: true, gpu_busy_min_mb: 512 }));
+      assert.strictEqual(await page.textContent('#settings-error'), '');
+
+      // 送信の本文には資源の設定を入れない（配信の許す項目を増やさない。既定の挙動は変えない）
+      await page.fill('#input', 'こんにちは');
+      await page.click('#send');
+      await page.waitForSelector('.msg.bot', { timeout: 10000 });
+    });
+  } finally { server.close(); }
+  const text = bodies.filter((b) => b.kind === 'text');
+  assert.strictEqual(text.length, 1);
+  assert.deepStrictEqual(Object.keys(text[0]).sort(), ['kind', 'text']);
+});

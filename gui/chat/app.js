@@ -200,6 +200,7 @@
         image_channels: caps.image_channels, image_patch: caps.image_patch, image_size: caps.image_size
       });
     }).catch(function () { applyImageCaps(null); });
+    capsPromise.then(applyResourceCaps).catch(function () { applyResourceCaps(null); }); // 資源の設定欄（U488・U490）
   }
 
   // {"責務":"モデルの切り替えを、配信が複数のモデルを持つ時だけ表示する","処理":["POST /package の capabilities を取る","models が 2 件以上の時だけ選択欄を出す","失敗した時は何も出さない"],"副作用":"選択欄の表示を変える"}
@@ -400,6 +401,67 @@
     input.value = "";
     exchange({ kind: "image_generate", text: text }, text, "gen", true, showGenerated);
   });
+
+  // ---- 資源の設定（U488）。値は gui/chat の既定で、resource_modes.DEFAULTS（serve_mode 等）と同じ。チャットの送信には含めない ----
+  var RESOURCE_DEFAULTS = {"serve_mode": "limited", "busy_nice": 0, "busy_threads": 0, "idle_nice": 10, "idle_threads": 1, "yield_when_gpu_busy": false, "gpu_busy_min_mb": 256};
+  var RESOURCE_RANGES = { busy_nice: [0, 19], busy_threads: [0, 1024], idle_nice: [0, 19], idle_threads: [1, 1024], gpu_busy_min_mb: [1, 1048576] };
+  var RESOURCE_FIELDS = { serve_mode: "rs-serve-mode", busy_nice: "rs-busy-nice", busy_threads: "rs-busy-threads", idle_nice: "rs-idle-nice", idle_threads: "rs-idle-threads", yield_when_gpu_busy: "rs-yield", gpu_busy_min_mb: "rs-gpu-mb" };
+  var RESOURCE_LABELS = { serve_mode: "serve_mode", busy_nice: "busy_nice", busy_threads: "busy_threads", idle_nice: "idle_nice", idle_threads: "idle_threads", yield_when_gpu_busy: "yield_when_gpu_busy", gpu_busy_min_mb: "gpu_busy_min_mb" };
+  var settingsBox = document.getElementById("settings");
+  var settingsRef = document.getElementById("settings-ref");
+  var settingsError = document.getElementById("settings-error");
+  var settingsJson = document.getElementById("settings-json");
+  var resState = Object.assign({}, RESOURCE_DEFAULTS); // 検査を通った値だけを持つ（送らない。起動時の設定の表示に使う）
+
+  // {"責務":"資源の設定の一つの値を検査する","処理":["serve_mode は limited か full の語だけ","yield_when_gpu_busy は真偽の値だけ","数の項目は、整数の文字列で範囲内だけ（小数・空・範囲外は拒否）"],
+  //  "引数":{"key":"設定名","raw":"入力欄の値（チェック欄は真偽）"},"戻り値":{"ok":"検査を通ったか","value":"検査した値（ok の時だけ意味がある）"}}
+  function checkResource(key, raw) {
+    if (key === "serve_mode") { return { ok: raw === "limited" || raw === "full", value: raw }; }
+    if (key === "yield_when_gpu_busy") { return { ok: typeof raw === "boolean", value: raw }; }
+    var s = String(raw).trim();
+    if (!/^-?\d+$/.test(s)) { return { ok: false, value: null }; }
+    var n = Number(s);
+    var r = RESOURCE_RANGES[key];
+    return { ok: n >= r[0] && n <= r[1], value: n };
+  }
+
+  // {"責務":"設定欄の全項目を検査し、通った値だけを状態に入れて表示を更新する","処理":["各項目を checkResource で検査する","誤りの項目は aria-invalid を付け、状態には入れない（直前の正しい値を保つ）","起動時の設定の JSON を、状態の値だけで作り直す"],
+  //  "副作用":"設定欄の aria-invalid・状態欄・JSON の表示を変える"}
+  function syncResources() {
+    var msgs = [];
+    Object.keys(RESOURCE_FIELDS).forEach(function (key) {
+      var el = document.getElementById(RESOURCE_FIELDS[key]);
+      var c = checkResource(key, el.type === "checkbox" ? el.checked : el.value);
+      if (c.ok) { resState[key] = c.value; el.removeAttribute("aria-invalid"); }
+      else { el.setAttribute("aria-invalid", "true"); msgs.push(RESOURCE_LABELS[key] + " の値が正しくありません"); }
+    });
+    settingsError.textContent = msgs.length ? msgs.join(" / ") + "（表示は直前の正しい値です）" : "";
+    settingsJson.textContent = JSON.stringify(resState, null, 2);
+  }
+
+  // {"責務":"既定の値を設定欄に入れる（HTML の値に頼らず、既定を一か所にする）","副作用":"設定欄の値を変える"}
+  function fillResourceDefaults() {
+    Object.keys(RESOURCE_FIELDS).forEach(function (key) {
+      var el = document.getElementById(RESOURCE_FIELDS[key]);
+      if (el.type === "checkbox") { el.checked = RESOURCE_DEFAULTS[key]; } else { el.value = String(RESOURCE_DEFAULTS[key]); }
+    });
+  }
+
+  // {"責務":"capabilities に resource_modes があれば資源の設定欄を出す。無い従来の配信では隠す（U490）","処理":["resource_modes が辞書の時だけ欄を出し、目安の文を出す","無い・取れなかった時は欄を隠す（従来の画面と同じ）"],
+  //  "引数":{"caps":"capabilities の辞書（null 可）"},"副作用":"設定欄の表示と目安の文を変える"}
+  function applyResourceCaps(caps) {
+    var rm = caps && caps.resource_modes && typeof caps.resource_modes === "object" ? caps.resource_modes : null;
+    settingsBox.hidden = rm === null;
+    if (rm) { settingsRef.textContent = "この機の目安: 空き RAM " + fmt(rm.ram_free_bytes) + " / 空き VRAM " + fmt(rm.vram_free_bytes); }
+  }
+
+  Object.keys(RESOURCE_FIELDS).forEach(function (key) {
+    var el = document.getElementById(RESOURCE_FIELDS[key]);
+    el.addEventListener("input", syncResources);
+    el.addEventListener("change", syncResources);
+  });
+  fillResourceDefaults();
+  syncResources();
 
   loadCaps();
 

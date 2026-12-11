@@ -38,6 +38,32 @@
     <button id="regen" type="button" class="secondary small" disabled>再生成</button>
     <button id="clear" type="button" class="secondary small">履歴を消す</button>
   </div>
+  <details id="settings" class="settings" hidden>
+    <summary>資源の設定</summary>
+    <p class="status">配信を起動する時の資源の設定です。チャットの送信には含めません。下の JSON の値を、起動時の環境変数 OLL_SERVE_RESOURCE_MODES に入れて使います。正しくない値は使わず、直前の正しい値を表示します。</p>
+    <p id="settings-ref" class="status"></p>
+    <div class="settings-grid">
+      <label for="rs-serve-mode">serve_mode（limited は応答中だけ busy、待機中は idle。full は切り替えない）</label>
+      <select id="rs-serve-mode">
+        <option value="limited">limited</option>
+        <option value="full">full</option>
+      </select>
+      <label for="rs-busy-nice">on_busy: busy_nice（応答中の優先度の増分。0 から 19）</label>
+      <input id="rs-busy-nice" type="number" min="0" max="19" step="1" inputmode="numeric">
+      <label for="rs-busy-threads">on_busy: busy_threads（応答中のスレッド数。0 はコア数。0 から 1024）</label>
+      <input id="rs-busy-threads" type="number" min="0" max="1024" step="1" inputmode="numeric">
+      <label for="rs-idle-nice">on_idle: idle_nice（待機中の優先度の増分。0 から 19）</label>
+      <input id="rs-idle-nice" type="number" min="0" max="19" step="1" inputmode="numeric">
+      <label for="rs-idle-threads">on_idle: idle_threads（待機中のスレッド数。1 から 1024）</label>
+      <input id="rs-idle-threads" type="number" min="1" max="1024" step="1" inputmode="numeric">
+      <label for="rs-yield">poll_gpu: yield_when_gpu_busy（他の作業が GPU を使う間、学習を止める）</label>
+      <input id="rs-yield" type="checkbox">
+      <label for="rs-gpu-mb">poll_gpu: gpu_busy_min_mb（使用中とみなす GPU の使用量（MiB）。1 以上）</label>
+      <input id="rs-gpu-mb" type="number" min="1" max="1048576" step="1" inputmode="numeric">
+    </div>
+    <p id="settings-error" class="status" role="status"></p>
+    <pre id="settings-json" class="settings-json" aria-label="起動時の資源の設定（JSON）"></pre>
+  </details>
   <p id="status" class="status" role="status"></p>
 </main>
 <aside id="resources" class="resources" aria-label="資源の使用量">

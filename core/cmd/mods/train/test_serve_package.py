@@ -4,12 +4,14 @@
 #  "引数":{},"戻り値":"なし（失敗時は unittest の失敗）","副作用":"一時フォルダに書く"}
 import json
 import os
+import re
 import shutil
 import tempfile
 import threading
 import unittest
 import urllib.error
 import urllib.request
+from unittest import mock
 
 import img2txt
 import ngram
@@ -99,6 +101,39 @@ class ServePackageTest(unittest.TestCase):
         self.assertEqual(doc["image_channels"], 1)
         self.assertEqual(doc["image_patch"], img2txt.PATCH)
         self.assertEqual(len(doc["models"]), 1)
+
+    # {"責務":{"test_capabilities_returns_resource_modes":"capabilities は GET /resources と同じ内容を resource_modes に入れて返す（U490）"},"引数":{},"戻り値":"なし"}
+    def test_capabilities_returns_resource_modes(self):
+        fixed = {"ram_free_bytes": 100, "vram_free_bytes": None, "cores": 4, "alternatives": []}
+        with mock.patch("serve_main.resources_doc", return_value=fixed):
+            status, doc = self._post({"kind": "capabilities"})
+        self.assertEqual(status, 200)
+        self.assertEqual(doc["resource_modes"], fixed)
+        self.assertIn("image_generate", doc)  # 従来の項目はそのまま
+
+    # {"責務":{"test_capabilities_omits_resource_modes_when_unavailable":"資源が取れない時は resource_modes を省き、他の項目は従来どおり返す（U490）"},"引数":{},"戻り値":"なし"}
+    def test_capabilities_omits_resource_modes_when_unavailable(self):
+        with mock.patch("serve_main.resources_doc", side_effect=RuntimeError("資源が読めない")):
+            status, doc = self._post({"kind": "capabilities"})
+        self.assertEqual(status, 200)
+        self.assertNotIn("resource_modes", doc)
+        self.assertTrue({"image_generate", "image_describe", "image_channels", "image_patch", "models"} <= set(doc))
+
+    # {"責務":{"test_capabilities_resource_modes_has_get_resources_keys":"実際の資源の値は、GET /resources と同じキーを持つ（値の大きさは機ごとなので見ない）"},"引数":{},"戻り値":"なし"}
+    def test_capabilities_resource_modes_has_get_resources_keys(self):
+        status, doc = self._post({"kind": "capabilities"})
+        self.assertEqual(status, 200)
+        self.assertEqual(set(doc["resource_modes"]), {"ram_free_bytes", "vram_free_bytes", "cores", "alternatives"})
+
+    # {"責務":{"test_chat_defaults_match_resource_modes":"gui/chat/app.js の既定の資源の設定が、resource_modes.DEFAULTS と同じ（U488）"},"引数":{},"戻り値":"なし"}
+    def test_chat_defaults_match_resource_modes(self):
+        import resource_modes
+        root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..")
+        with open(os.path.join(root, "gui", "chat", "app.js"), encoding="utf-8") as f:
+            src = f.read()
+        m = re.search(r"var RESOURCE_DEFAULTS = (\{[^;]*\});", src)
+        self.assertIsNotNone(m, "RESOURCE_DEFAULTS が gui/chat/app.js にありません")
+        self.assertEqual(json.loads(m.group(1)), resource_modes.DEFAULTS)
 
     # {"責務":{"test_capabilities_hides_missing_roles":"画像の役割が無いパッケージは、画像の機能を false で返す"},"引数":{},"戻り値":"なし"}
     def test_capabilities_hides_missing_roles(self):
