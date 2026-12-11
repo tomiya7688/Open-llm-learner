@@ -17,6 +17,10 @@ PRESETS = (
     # モデルの大きさの目安（U342）。size-small は数十万パラメータで速く試す、size-large は docs で測った約 2561 万パラメータ（d_model 512・8 層・文脈 256）
     {"id": "size-small", "purpose": "数十万パラメータの小さな Transformer（速く試す）",
      "settings": {"arch": "transformer", "d_model": 96, "n_layer": 3, "n_head": 4, "context": 64, "steps": 800}},
+    # 中規模（U534）。size-small と size-large の間（d_model 256・6 層・文脈 128）
+    {"id": "size-medium", "purpose": "数百万パラメータの中規模 Transformer（small と large の間）",
+     "settings": {"arch": "transformer", "d_model": 256, "n_layer": 6, "n_head": 8, "context": 128, "steps": 2000,
+                  "batch_size": 16}},
     {"id": "size-large", "purpose": "約 2500 万パラメータの Transformer（測定済みの大きさ）",
      "settings": {"arch": "transformer", "d_model": 512, "n_layer": 8, "n_head": 8, "context": 256, "steps": 3000,
                   "batch_size": 16}},

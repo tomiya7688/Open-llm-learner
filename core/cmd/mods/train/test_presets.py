@@ -69,6 +69,23 @@ class PresetsTest(unittest.TestCase):
 
         self.assertGreater(count("size-large"), count("size-small"))
 
+    # {"責務":{"test_size_medium_combines_with_every_rule":"size-medium が全ての学習規則と組み合わせて検査を通り、パラメータ数が small と large の間になる（U534）"},
+    #  "処理":["全規則で preset_apply と trainer.settings を通す","make_model でパラメータ数を数えて大小を比べる"]}
+    def test_size_medium_combines_with_every_rule(self):
+        for r in presets.RULES:
+            with self.subTest(rule=r["id"]):
+                res = presets.preset_apply({"preset": "size-medium", "rule": r["id"]})
+                cfg = trainer.settings({"recipe": res["recipe"]})
+                self.assertEqual(cfg["recipe_id"], f'size-medium+{r["id"]}')
+                self.assertEqual(cfg["d_model"], 256)
+
+        def count(preset_id):
+            cfg = trainer.settings({"recipe": presets.preset_apply({"preset": preset_id})["recipe"]})
+            return sum(p.numel() for p in trainer.make_model(cfg).parameters())
+
+        self.assertLess(count("size-small"), count("size-medium"))
+        self.assertLess(count("size-medium"), count("size-large"))
+
 
 if __name__ == "__main__":
     unittest.main()

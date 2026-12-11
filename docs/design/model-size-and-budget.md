@@ -173,3 +173,13 @@ Resource表示は:
 | 両方無い時は「未測定」を返し、値を作らない | `test_no_io_given_returns_unmeasured` |
 | 0 秒は測れた値（「未測定」ではない） | `test_zero_io_is_measured_not_unmeasured` |
 | 負の読込・保存は拒否 | `test_negative_io_is_rejected` |
+
+## 10. 予算からの Resolved Plan（U528）
+
+利用者の target（RAM・VRAM・最初の応答の遅延）から、Resolved Plan を作ります（`core/cmd/mods/train/budget_plan.py`）。設定は勝手に変えません。
+
+- `resolve_plan(req)` は `target`（`ram_bytes`・`vram_bytes`・`first_response_ms`・`enforced`）、`settings`、`quant`（fp32・fp16・int8・q4_0、既定 fp32）、実測の `seconds_per_step`（省略可）を受けます。
+- 推論の必要量は `inference_bytes` で、重み（パラメータ数 × 水準のバイト数）と KV Cache（fp16）の合計です。学習が入るかは既存の `hardware.check_fits` で判定します。上限は VRAM の指定があれば VRAM、無ければ RAM を見ます。
+- 収まらない時だけ、代替案を並べます。小さい recipe（`hardware.alternatives`）、量子化の水準を下げる、文脈を短くする、の 3 種で、それぞれ収まるものだけを返します。変更内容だけを示し、品質への影響は評価で確かめる必要があります。
+- 各値には種別を付けます。`estimated` は概算の式、`measured` は測った遅延（`timing.estimate_total` を使い、未測定なら「未測定」と返して値を作りません）、`guaranteed_limit` は利用者が `enforced` を宣言した上限だけです。推定値を保証値として返しません。
+- 試験は `test_budget_plan.py` です。
