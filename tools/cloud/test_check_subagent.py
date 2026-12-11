@@ -113,6 +113,14 @@ class CheckSubagentTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("Backlog-Update の記録が無い", out)
 
+    # {"責務":{"test_backlog_comma_separated_ids_fail":"Backlog-Update の作業IDがカンマ区切りなら NG になることを確かめる"},"処理":["作業表だけのコミットを作る","Backlog-Update に U363,U364 を書く","NG と作業IDの不正の表示を確かめる"]}
+    def test_backlog_comma_separated_ids_fail(self):
+        self.commit(".claude/cloud-rules/UNIT_BACKLOG.tsv", "U363\tdone\n", "作業表\n\nBacklog-Update: U363,U364\n")
+        code, out = self.run_main()
+        self.assertEqual(code, 1)
+        self.assertIn("NG ", out)
+        self.assertIn("Backlog-Update の作業IDが不正: U363,U364", out)
+
     # {"責務":{"test_code_without_implemented_by_fails":"core/ の変更で Implemented-By が無ければ NG になることを確かめる"}}
     def test_code_without_implemented_by_fails(self):
         self.commit("core/d.go", "package d\n", "実装（記録なし）")
@@ -121,6 +129,7 @@ class CheckSubagentTest(unittest.TestCase):
         self.assertIn("Implemented-By の記録が無い", out)
 
     # {"責務":{"test_mixed_code_and_backlog_needs_both":"コードと作業表を同時に変えたコミットは、Implemented-By だけでは NG になることを確かめる"}}
+    # {"責務":{"test_mixed_code_and_backlog_needs_both":"設計書と作業表を同時に変えたコミットは、Implemented-By だけでは NG になることを確かめる"},"処理":["設計書と作業表を同じコミットに入れる","Implemented-By だけを本文に書く","Backlog-Update の記録が無いと表示されることを確かめる"]}
     def test_mixed_code_and_backlog_needs_both(self):
         # 設計書と作業表を同じコミットに入れる
         (self.repo / "docs").mkdir(exist_ok=True)

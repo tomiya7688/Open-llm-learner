@@ -78,6 +78,12 @@
   - `CheckSubagentTest.test_missing_record_fails`: 記録の無い実装コミットを失敗にする。
   - `CheckSubagentTest.test_disallowed_model_fails`: 許可外の `model=gpt` を失敗にする。
   - `CheckSubagentTest.test_non_code_commit_is_skipped`: 対象の外のコミットを検査しない。
+  - `CheckSubagentTest.test_rules_only_commit_is_not_checked`: ルール文書だけのコミットを対象外にする。
+  - `CheckSubagentTest.test_backlog_only_with_record_passes`: 作業表だけで Backlog-Update に作業IDがあれば OK にする。
+  - `CheckSubagentTest.test_backlog_only_without_record_fails`: 作業表だけで Backlog-Update が無ければ NG にする。
+  - `CheckSubagentTest.test_backlog_comma_separated_ids_fail`: Backlog-Update のカンマ区切りの作業IDを NG にする。
+  - `CheckSubagentTest.test_code_without_implemented_by_fails`: コードの変更で Implemented-By が無ければ NG にする。
+  - `CheckSubagentTest.test_mixed_code_and_backlog_needs_both`: コードと作業表を同時に変えたコミットは両方の記録が必要とする。
 
 ## 制限と残件
 
