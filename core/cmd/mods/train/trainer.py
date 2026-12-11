@@ -2151,11 +2151,16 @@ def benchcsv_op(req):
     return benchcsv.write_csv({"result": req["result"], "path": req["path"]})
 
 
-# {"責務":{"benchmark_suite_op":"評価のまとめ実行を行う（op: benchmark_suite）。処理は benchsuite に置く"},
-#  "引数":{"req":"benchsuite.benchmark_suite と同じ入力"},"戻り値":"benchsuite.benchmark_suite の結果","エラー":"入力の誤りは INVALID_INPUT"}
+# {"責務":{"benchmark_suite_op":"評価のまとめ実行を行い、model_dir があれば評価の履歴へ自動で追記する（op: benchmark_suite）。処理は benchhistory_ops.suite_with_history に置く"},
+#  "処理":["benchhistory_ops.suite_with_history を呼ぶ","model_dir が無ければ benchsuite の結果をそのまま返す","model_dir があれば履歴へ追記し、history_path を加えて返す"],
+#  "引数":{"req":"benchsuite.benchmark_suite と同じ入力（model_dir は任意。あれば履歴に残す）"},
+#  "戻り値":"benchsuite.benchmark_suite の結果。model_dir があった時だけ history_path を加えた辞書",
+#  "副作用":"model_dir 指定時は <model_dir>/bench_history.jsonl に1行追記する",
+#  "エラー":"入力の誤りは INVALID_INPUT（trainer.InputError）"}
 def benchmark_suite_op(req):
-    import benchsuite
-    return benchsuite.benchmark_suite(req)
+    # 評価の履歴の自動追記を経由する（履歴の無い従来の戻り値は suite_with_history がそのまま返す）。
+    import benchhistory_ops
+    return benchhistory_ops.suite_with_history(req)
 
 
 # {"責務":{"bench_table_op":"評価の固定表を測る（op: bench_table）。処理は benchtable に置く"},

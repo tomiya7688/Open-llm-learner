@@ -1,5 +1,4 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U331	11	250	評価の履歴の自動追記: benchmark_suite の結果を、model_dir があれば bench_history.jsonl に自動で追記する（既存の結果の形は変えない）	docs/design/first-language-model-training.md
 U340	12	200	道具の登録（agent-runner の制限）: 設定に、既存の op だけを指す宣言式の道具を登録できるようにする（任意のコードは実行しない）。agent.py の固定 TOOLS に加えて、検査済みの登録を読む	docs/design/agent-runner.md
 U341	13	40	フォルダ取込みの試験拡充: .md とコードのフォルダ取込みを試験し、フォルダ指定の事前検査の分岐を追加する	docs/design/first-language-model-training.md
 U346	18	80	外部アプリ向けの配信設定（バインド先・認証）と試験（serve_main.py）	docs/design/model-package.md
