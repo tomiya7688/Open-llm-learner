@@ -160,6 +160,7 @@ Claude-Session: https://claude.ai/code/session_01XBdQULposv2Hr6r71FdjC8
 ## 15. サブエージェントの種類と検査（必須・毎回）
 
 - 実装はサブエージェント（Agent ツール）に任せる。既定は `model: haiku`。
+- 仕様と受け入れ条件が完全に決まっている実装（既存の型に沿った関数・試験の追加、登録、宣言の読み込みなど）は haiku で行う。sonnet は、設計の判断や原因の調査が要る時だけ使う。
 - 高度な作業（設計の判断が要る、複数ファイルにまたがる数値の検証、既存の仕組みの改造、原因の分からない不具合の調査）は `model: sonnet`。特に難しい設計・監査は `model: opus`。
 - 実装コミットには、コミット本文に次の行を必ず入れる（例: `Implemented-By: subagent model=haiku`）。
 - `python3 tools/cloud/check_subagent.py` は、origin/main より後の、コードか設計書を変えたコミットに、この行があるかを確かめる。無い・許可外の model は失敗する（exit 1）。

@@ -5,6 +5,7 @@
 import time
 import json
 import os
+import re
 
 import judgment
 import ngram
@@ -153,6 +154,109 @@ TOOLS = {
     "txt2img_request": tool_build_request,
     "judgment_check": tool_judgment_check,
 }
+
+DECLARED_TYPES = {"string": str, "integer": int, "number": (int, float), "boolean": bool}
+NAME_PATTERN = re.compile(r"^[a-z0-9_]+$")
+
+
+# {"責務":{"load_tool_declarations":"道具の宣言の JSON ファイルを読み、宣言の一覧を返す（検査は merge_declared_tools で行う）"},
+#  "処理":["UTF-8 の JSON を読む","トップレベルが tools の配列を持つ辞書か確かめる","配列を返す"],
+#  "引数":{"path":"宣言ファイルのパス"},"戻り値":{"declarations":"宣言（辞書）のリスト"},
+#  "副作用":"なし（読み取りだけ）","エラー":"読めない・JSON でない・形が違う時は ValueError"}
+def load_tool_declarations(path):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError) as e:
+        raise ValueError(f"道具の宣言を読めません: {e}")
+    if not isinstance(data, dict) or not isinstance(data.get("tools"), list):
+        raise ValueError("宣言は {\"tools\": [...]} の形にしてください")
+    return data["tools"]
+
+
+# {"責務":{"_check_declaration":"宣言 1 件の形を検査し、入力の項目の一覧を返す"},
+#  "引数":{"decl":"宣言の辞書","tools":"対応先の処理を探す辞書"},"戻り値":{"inputs":"検査済みの入力の項目のリスト"},
+#  "エラー":"名前・説明・処理名・入力の型や既定値の誤りは ValueError"}
+def _check_declaration(decl, tools):
+    if not isinstance(decl, dict):
+        raise ValueError("宣言は辞書にしてください")
+    name = decl.get("name")
+    if not isinstance(name, str) or not NAME_PATTERN.match(name):
+        raise ValueError("name は英小文字・数字・アンダースコアだけにしてください")
+    if not isinstance(decl.get("description"), str):
+        raise ValueError(f"{name}: description は文字列にしてください")
+    handler = decl.get("handler")
+    if not isinstance(handler, str) or handler not in tools:
+        raise ValueError(f"{name}: 対応する処理 {handler!r} が TOOLS にありません")
+    inputs = decl.get("inputs", [])
+    if not isinstance(inputs, list):
+        raise ValueError(f"{name}: inputs は配列にしてください")
+    seen = set()
+    for item in inputs:
+        if not isinstance(item, dict) or not isinstance(item.get("name"), str) or not item["name"]:
+            raise ValueError(f"{name}: 入力の項目には name が要ります")
+        if item["name"] in seen:
+            raise ValueError(f"{name}: 入力 {item['name']} が重複しています")
+        seen.add(item["name"])
+        if item.get("type") not in DECLARED_TYPES:
+            raise ValueError(f"{name}: 入力の型は string・integer・number・boolean のいずれかにしてください")
+        if "default" in item and not _type_ok(item["default"], item["type"]):
+            raise ValueError(f"{name}: 入力 {item['name']} の既定値が型と合いません")
+    return inputs
+
+
+# {"責務":{"_type_ok":"値が宣言した型に合うかを返す（bool は integer・number に含めない）"},
+#  "引数":{"value":"値","type_name":"宣言の型名"},"戻り値":{"ok":"合えば True"}}
+def _type_ok(value, type_name):
+    if type_name != "boolean" and isinstance(value, bool):
+        return False
+    return isinstance(value, DECLARED_TYPES[type_name])
+
+
+# {"責務":{"_make_declared_tool":"宣言から、既定値の補完と型の検査をして既存の処理を呼ぶ関数を作る"},
+#  "引数":{"name":"道具名","inputs":"検査済みの入力の項目","fn":"対応する既存の処理"},"戻り値":{"tool":"args を受ける関数"},
+#  "エラー":"必須の項目が無い・型が違う時は ValueError（呼び出し時）"}
+def _make_declared_tool(name, inputs, fn):
+    def tool(args):
+        merged = dict(args)
+        for item in inputs:
+            key = item["name"]
+            if key not in merged:
+                if "default" not in item:
+                    raise ValueError(f"{name}: {key} は必須です")
+                merged[key] = item["default"]
+            elif not _type_ok(merged[key], item["type"]):
+                raise ValueError(f"{name}: {key} は {item['type']} にしてください")
+        return fn(merged)
+
+    return tool
+
+
+# {"責務":{"merge_declared_tools":"宣言を検査し、既存の道具の辞書へ合流させた新しい辞書を返す"},
+#  "処理":["宣言ごとに形を検査する","既存の名前・先に出た宣言と同名なら拒否する","宣言の道具を作って加える"],
+#  "引数":{"tools":"既存の道具の辞書（変更しない）","declarations":"宣言のリスト"},"戻り値":{"merged":"合流後の新しい辞書"},
+#  "副作用":"なし（tools は書き換えない）","エラー":"検査に通らない宣言・同名は ValueError（一件でも誤れば全体を拒否）",
+#  "補足":["handler は合流前の tools の中の名前だけを指せる","TOOLS へ反映するには TOOLS.update(結果) か register_tool_declarations を使う"]}
+def merge_declared_tools(tools, declarations):
+    if not isinstance(declarations, list):
+        raise ValueError("宣言は配列にしてください")
+    merged = dict(tools)
+    for decl in declarations:
+        inputs = _check_declaration(decl, tools)
+        if decl["name"] in merged:
+            raise ValueError(f"道具 {decl['name']} は既にあります")
+        merged[decl["name"]] = _make_declared_tool(decl["name"], inputs, tools[decl["handler"]])
+    return merged
+
+
+# {"責務":{"register_tool_declarations":"宣言ファイルを読み、検査に通れば TOOLS へ合流させる"},
+#  "引数":{"path":"宣言ファイルのパス"},"戻り値":{"names":"追加した道具名のリスト"},
+#  "副作用":{"TOOLS":"全件が通った時だけ追加する"},"エラー":"読み込み・検査の誤りは ValueError（TOOLS は変わらない）"}
+def register_tool_declarations(path):
+    merged = merge_declared_tools(TOOLS, load_tool_declarations(path))
+    added = [k for k in merged if k not in TOOLS]
+    TOOLS.update(merged)
+    return added
 
 
 # {"責務":{"need_text":"目標や引数の文字列を検査して返す"},"引数":{"value":"入力","name":"項目名","limit":"最大字数"},"戻り値":"文字列","エラー":"空・長すぎる時は ValueError"}

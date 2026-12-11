@@ -87,3 +87,10 @@
 
 - 要求の `max_seconds`（0 より大きく 600 以下）を付けると、時間の予算を超えた時点で止まり、状態は `budget` になります。手数の上限（`max_steps`）と合わせて、どちらかを超えたら止まります。
 - 制限: 予算は行動の区切りでだけ確かめます。一回の生成や道具の実行が長い時は、その途中では止まりません。
+
+## 宣言による道具の登録（U345）
+
+- 実装済み: 道具を JSON の宣言で登録できます。`load_tool_declarations(path)` が読み、`merge_declared_tools(tools, declarations)` が検査して既存の道具へ合流させた新しい辞書を返します。`register_tool_declarations(path)` は全件が通った時だけ `TOOLS` に追加します。
+- 書式: `{"tools": [{"name": "echo_text", "description": "文をそのまま返す", "handler": "judgment_check", "inputs": [{"name": "runtime", "type": "string", "default": "ngram"}]}]}`。`inputs` の各項目は `name`・`type`・省略可の `default` です。既定値の無い項目は必須です。
+- 検査: 名前は英小文字・数字・アンダースコアだけ。型は `string`・`integer`・`number`・`boolean`（bool は整数・数に含めない）。`handler` は合流前の `TOOLS` にある名前だけ。同名（既存・宣言どうし）は拒否。一件でも誤れば全体を拒否します。
+- 既存の `txt2img_request` と `judgment_check` の挙動は変えません。試験は `test_agent_tools_declared.py`。
