@@ -91,6 +91,48 @@ class CheckSubagentTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertEqual(out, "")
 
+    # {"責務":{"test_rules_only_commit_is_not_checked":"ルール文書だけのコミットは記録が無くても対象外で、NG にも表示にもならないことを確かめる"}}
+    def test_rules_only_commit_is_not_checked(self):
+        self.commit(".claude/cloud-rules/COMMENT_RULES.md", "# rules\n", "ルール文書")
+        code, out = self.run_main()
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out, "")
+
+    # {"責務":{"test_backlog_only_with_record_passes":"作業表だけの変更で Backlog-Update に作業IDがあれば OK になることを確かめる"}}
+    def test_backlog_only_with_record_passes(self):
+        self.commit(".claude/cloud-rules/UNIT_BACKLOG.tsv", "U363\tdone\n", "作業表\n\nBacklog-Update: U363 U364\n")
+        code, out = self.run_main()
+        self.assertEqual(code, 0, out)
+        self.assertIn("OK ", out)
+        self.assertIn("backlog=U363 U364", out)
+
+    # {"責務":{"test_backlog_only_without_record_fails":"作業表だけの変更で Backlog-Update が無ければ NG になることを確かめる"}}
+    def test_backlog_only_without_record_fails(self):
+        self.commit(".claude/cloud-rules/UNIT_BACKLOG_DONE.tsv", "U363\tdone\n", "作業表（記録なし）")
+        code, out = self.run_main()
+        self.assertEqual(code, 1)
+        self.assertIn("Backlog-Update の記録が無い", out)
+
+    # {"責務":{"test_code_without_implemented_by_fails":"core/ の変更で Implemented-By が無ければ NG になることを確かめる"}}
+    def test_code_without_implemented_by_fails(self):
+        self.commit("core/d.go", "package d\n", "実装（記録なし）")
+        code, out = self.run_main()
+        self.assertEqual(code, 1)
+        self.assertIn("Implemented-By の記録が無い", out)
+
+    # {"責務":{"test_mixed_code_and_backlog_needs_both":"コードと作業表を同時に変えたコミットは、Implemented-By だけでは NG になることを確かめる"}}
+    def test_mixed_code_and_backlog_needs_both(self):
+        # 設計書と作業表を同じコミットに入れる
+        (self.repo / "docs").mkdir(exist_ok=True)
+        (self.repo / "docs/e.md").write_text("# e\n", encoding="utf-8")
+        (self.repo / ".claude/cloud-rules").mkdir(parents=True, exist_ok=True)
+        (self.repo / ".claude/cloud-rules/UNIT_BACKLOG.tsv").write_text("U365\tdone\n", encoding="utf-8")
+        self.git("add", "docs/e.md", ".claude/cloud-rules/UNIT_BACKLOG.tsv")
+        self.git("commit", "-q", "-m", "設計と作業表\n\nImplemented-By: subagent model=sonnet\n")
+        code, out = self.run_main()
+        self.assertEqual(code, 1)
+        self.assertIn("Backlog-Update の記録が無い", out)
+
 
 if __name__ == "__main__":
     unittest.main()

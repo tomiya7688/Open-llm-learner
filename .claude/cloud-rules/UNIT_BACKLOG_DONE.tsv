@@ -216,3 +216,4 @@ U401	83	250	チャットの資源表示: 応答の速さ（トークン毎秒）
 U412	92	250	設計: 類型ごとの既定の組み合わせ（A〜I）を決め、機器の判定から既定を選ぶ規則を書く（docs/design/user-profiles.md）	docs/design/user-profiles.md
 U410	90	300	設計: 退避先（VRAM・RAM が足りない時にストレージへ退避する場所とサイズ）を決める（docs/design/user-profiles.md の残り）	docs/design/user-profiles.md
 U411	91	250	設計: 夜間・アイドル時のみ、余った資源の使用を決める（利用者の操作を検知する方法と、停止の仕方）（docs/design/user-profiles.md の残り）	docs/design/user-profiles.md
+U391	61	300	GUI の自己レビュー: Playwright でスクリーンショットを撮り、axe-core で a11y 違反を検査し、コンソールエラーを集める検査スクリプト（tools/gui/self_review.js）と試験	docs/design/gui-chat.md
