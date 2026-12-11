@@ -4,3 +4,4 @@ U340	12	200	道具の登録（agent-runner の制限）: 設定に、既存の o
 U341	13	40	フォルダ取込みの試験拡充: .md とコードのフォルダ取込みを試験し、フォルダ指定の事前検査の分岐を追加する	docs/design/first-language-model-training.md
 U346	18	80	外部アプリ向けの配信設定（バインド先・認証）と試験（serve_main.py）	docs/design/model-package.md
 U349	21	250	Dataset MOD の作成（mod.json・試験）	docs/design/dataset-contracts.md
+U351	23	60	事前検査の接続: datasets.preflight_folder を preflight.py のフォルダ入口に接続し、空・存在しない・対象の無いフォルダの拒否を試験する（U341 の残り）	docs/design/dataset-pipeline.md
