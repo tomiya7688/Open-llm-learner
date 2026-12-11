@@ -4,13 +4,7 @@ U503	105	250	実装: 退避の順を最適化の状態から適用し、退避�
 U523	120	250	実装: 処理済み dataset の manifest（source 参照・mapping・split seed・digest）の記録と再現	docs/design/dataset-pipeline.md
 U524	121	150	実装: 人の修正ラベルの保持（original・corrected・source・reviewer）と生成元 metadata	docs/design/dataset-contracts.md
 U525	122	400	実装: 枝刈りで空いた構造へ容量を再配分し、重点学習の後 rollback か accept を判定する（Recycling の基本 Cycle）	docs/design/capacity-recycling.md
-U526	123	300	実装: attention head の剪定と、使用量・活性化に基づく重要度の指標（構造化枝刈りの拡張）	docs/design/iterative-prune-retrain.md
-U527	124	250	実装: 剪定→回復を複数ラウンド回す op（ラウンドごとの割合と損失の記録）	docs/design/iterative-prune-retrain.md
-U528	125	350	実装: 利用者の target（RAM・VRAM・遅延）から Resolved Plan を作り、収まらない時は代替案を出す（推定・実測・保証の区別）	docs/design/model-size-and-budget.md
 U529	126	250	実装: 評価機の規則を増やす（画像の生成・Markdown の描画・履歴の削除・トークン入力欄・モデルの切り替え）	docs/design/gui-chat.md
 U530	127	200	実装: 停止の時、クライアントの切断で配信側の生成を中断する（U489 の切断検知を配信へ）	docs/design/gui-chat.md
 U531	128	250	実装: KV cache の量子化（生成部の KV の型を下げる）	docs/design/footprint-reduction-methods.md
-U532	129	300	実装: 使われない語彙を落とした派生の作成（語彙の縮小、Embedding の容量削減）	docs/design/footprint-reduction-methods.md
-U533	130	20	既存部分の改良: 設計書の古い「未実装」の記載（U312・U313・U316 で実装済み）を実装に合わせる	docs/design/first-language-model-training.md
-U534	131	40	既存部分の改良: 規模プリセットに中規模（size-medium）を足す。試験も足す	docs/design/model-size-and-budget.md
 U535	132	80	既存部分の改良: 自己レビューと評価機を CI に組み込む（job の追加と設計書）	docs/design/gui-chat.md

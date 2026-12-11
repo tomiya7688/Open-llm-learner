@@ -289,3 +289,9 @@ U517	116	200	実装: atomic_io の rename の途中の kill で新旧が混ざ�
 U520	117	300	実装: dataset の normalize op（改行・空白の正規化、重複の除去、不正行の除外）。textinput.normalize は BOM と CRLF だけ	docs/design/dataset-pipeline.md
 U521	118	350	実装: split の生成（random・stratified・group-aware、seed つき）。split_check は重なりの検査だけ	docs/design/dataset-pipeline.md
 U522	119	300	実装: 大きなデータの streaming read・chunking・shuffle buffer・sample index	docs/design/dataset-pipeline.md
+U526	123	300	実装: attention head の剪定と、使用量・活性化に基づく重要度の指標（構造化枝刈りの拡張）	docs/design/iterative-prune-retrain.md
+U527	124	250	実装: 剪定→回復を複数ラウンド回す op（ラウンドごとの割合と損失の記録）	docs/design/iterative-prune-retrain.md
+U533	130	20	既存部分の改良: 設計書の古い「未実装」の記載（U312・U313・U316 で実装済み）を実装に合わせる	docs/design/first-language-model-training.md
+U528	125	350	実装: 利用者の target（RAM・VRAM・遅延）から Resolved Plan を作り、収まらない時は代替案を出す（推定・実測・保証の区別）	docs/design/model-size-and-budget.md
+U534	131	40	既存部分の改良: 規模プリセットに中規模（size-medium）を足す。試験も足す	docs/design/model-size-and-budget.md
+U532	129	300	実装: 使われない語彙を落とした派生の作成（語彙の縮小、Embedding の容量削減）	docs/design/footprint-reduction-methods.md
