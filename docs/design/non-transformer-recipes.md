@@ -112,3 +112,9 @@ epochs は 1 と 200 を通し、0 と 201 は拒否します。lr は 0・負�
 
 学習は dim が 4 と 128、epochs が 1 と 50 を通し、範囲外・lr が 0・seed の範囲外を拒否します。生成は max_new_tokens が 1 と 200 を通し、0・201・空の prompt を拒否します。試験は `test_dim_epochs_lr_and_seed_bounds` と `test_generate_bounds_are_enforced` です。
 
+
+## 文章生成の要否（U350）
+
+- 線形分類（`linear_text`）・Text CNN（`text_cnn`）・CRF（`crf`）は、入力の文字列に対してラベルを返す分類・系列ラベルの Recipe です。次の文字を生成する仕様は持たないため、文章の生成は実装しません。
+- 文章を生成するのは、N-gram（`ngram`）と SSM（`ssm`）だけです。
+- 判断の結果を文章にしたい時は、判断モデル（judgment）の出力を、呼び出し側の文として組み立てる方針です。この決定を U350 の結果として記録します。

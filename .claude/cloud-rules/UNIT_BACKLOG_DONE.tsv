@@ -192,3 +192,4 @@ U344	16	150	枝刈り後の微調整による回復、構造化の枝刈り（pr
 U345	17	100	外部の道具の登録口（宣言式の登録、agent.py と agent_config.py）と試験	docs/design/agent-runner.md
 U347	19	60	openai_compat_eval を評価表（evaltable.py）へ接続し試験	docs/design/openai-compatible-runtime.md
 U348	20	200	GGUF の量子化型（F16・Q8_0）の書き出しと試験（trainer.py の write_gguf）	docs/design/gguf-quantization-distribution.md
+U350	22	0	文章生成の要否を決定（分類・系列ラベルの Recipe は生成しない。設計書に記録）	docs/design/non-transformer-recipes.md
