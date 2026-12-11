@@ -81,11 +81,20 @@ def make_handler(model_dir):
                     self.wfile.flush()
                     count += 1
 
-            for b in ngram.generate_iter(table, prompt, order, k, req["max_new"], req["seed"]):
-                write_bytes(stopper.feed(chr(b)))
-                if stopper.done:
-                    break
-            write_bytes(stopper.finish())
+            gen = ngram.generate_iter(table, prompt, order, k, req["max_new"], req["seed"])
+            try:
+                for b in gen:
+                    # クライアントが切れたら生成を止める（U530）
+                    if serve_common.client_gone(self.connection):
+                        gen.close()
+                        return
+                    write_bytes(stopper.feed(chr(b)))
+                    if stopper.done:
+                        break
+                write_bytes(stopper.finish())
+            except OSError:  # 書込みの失敗も切断として止める
+                gen.close()
+                return
             self.wfile.write((json.dumps({"done": True, "tokens": count, "stopped": stopper.done})
                               + "\n").encode("utf-8"))
 

@@ -26,6 +26,15 @@ const STOP_VISIBLE_SELECTOR = '#stop:not([hidden])';
 const REGEN_SELECTOR = '#regen';
 const IMAGE_PICK_SELECTOR = '#image-pick';
 const FILE_SELECTOR = '#image-file';
+const IMAGE_GEN_SELECTOR = '#image-gen';
+const CLEAR_SELECTOR = '#clear';
+const TOKEN_BOX_SELECTOR = '#token-box';
+const MODEL_SWITCH_SELECTOR = '#model-switch';
+const MODEL_SELECT_SELECTOR = '#model-select';
+const MODEL_SETTLE_MS = 500; // capabilities の応答が画面に反映されるのを待つ時間
+const GEN_MESSAGE = '青い四角';
+// Markdown の見本。強調・コードに加え、エスケープされるべき script タグを含む
+const MARKDOWN_SAMPLE = '**太字** と `code` <script>alert(1)</script>';
 const ROUND_TRIP_TIMEOUT_MS = 5000;
 const BOT_WAIT_MS = 3000;
 const STOP_WAIT_MS = 1000; // 送信中の「停止」が出るのを待つ時間。出る前に応答が終われば未確認にする
@@ -170,6 +179,83 @@ function ruleImageSend(obs) {
     return rule(name, 'pass', '画像を送ると、画像の説明が返答欄に出ました');
   }
   return rule(name, 'fail', `画像の説明が返答欄に出ません（HTTP ${obs.response.status}）`);
+}
+
+/**
+ * {"責務":"規則 (i) 画像の生成で、指示文と生成した画像が返答欄に出るかを判定","処理":["「画像を生成」が見えなければ未確認","応答が無い・/package が無い時は未確認","「画像の指示文」と画像（canvas）が返答欄にあれば pass、なければ fail"],
+ *  "引数":{"obs":"{visible:真偽, response:null|{status:数値}, botText:文字列|null, hasCanvas:真偽}（画像の生成の観測値）"},"戻り値":"規則の結果",
+ *  "補足":"画像生成の機能が無い配信では、画面がボタンを隠すため不合格ではなく未確認にする"}
+ */
+function ruleImageGenerate(obs) {
+  const name = 'image_generate';
+  if (!obs.visible) return rule(name, 'unknown', '画像を生成する機能が画面に出ていないため、未確認です');
+  if (!obs.response) return rule(name, 'unknown', '応答なし: 画像の生成の応答が無いため未確認です（サーバーが無い可能性）');
+  if (MISSING_API_STATUS.includes(obs.response.status)) {
+    return rule(name, 'unknown', `サーバーに ${API_PATH} が無いため未確認です（HTTP ${obs.response.status}）`);
+  }
+  if (hasText(obs.botText) && obs.botText.includes('画像の指示文') && obs.hasCanvas) {
+    return rule(name, 'pass', '画像を生成すると、指示文と画像が返答欄に出ました');
+  }
+  return rule(name, 'fail', `生成した画像が返答欄に出ません（HTTP ${obs.response.status}）`);
+}
+
+/**
+ * {"責務":"規則 (j) Markdown の描画（強調・コード）と、HTML のエスケープを判定","処理":["描画関数が無ければ未確認","強調とコードのタグが出ていなければ fail","生の script タグが残っていれば fail","全部満たせば pass"],
+ *  "引数":{"obs":"{available:真偽, html:文字列|null}（見本の文を描画した HTML）"},"戻り値":"規則の結果",
+ *  "補足":"画面の描画関数 window.OllMarkdown.render を、見本の文で直接呼んで確かめる"}
+ */
+function ruleMarkdown(obs) {
+  const name = 'markdown';
+  if (!obs.available || typeof obs.html !== 'string') {
+    return rule(name, 'unknown', 'Markdown の描画関数が画面に無いため未確認です');
+  }
+  if (/<script/i.test(obs.html)) return rule(name, 'fail', '見本の script タグがエスケープされず、そのまま残っています');
+  if (!/<strong>/.test(obs.html) || !/<code>/.test(obs.html)) {
+    return rule(name, 'fail', '太字（strong）かコード（code）に変換されていません');
+  }
+  return rule(name, 'pass', '強調とコードを変換し、HTML はエスケープされました');
+}
+
+/**
+ * {"責務":"規則 (k) 「履歴を消す」で画面と保存の履歴が空になるかを判定","処理":["試せなければ未確認","ボタンが無ければ fail","消す前に発言が無ければ未確認","消した後に画面か再読込に発言が残れば fail、なければ pass"],
+ *  "引数":{"obs":"{tried:真偽, buttonExists:真偽, before:数値, after:数値, afterReload:数値}（発言の数の観測値）"},"戻り値":"規則の結果"}
+ */
+function ruleClearHistory(obs) {
+  const name = 'clear_history';
+  if (!obs.tried) return rule(name, 'unknown', '入力欄か送信ボタンが無いため、履歴を消す操作を試せず未確認です');
+  if (!obs.buttonExists) return rule(name, 'fail', '「履歴を消す」ボタンが画面にありません');
+  if (!(obs.before > 0)) return rule(name, 'unknown', '消す前に発言が無いため未確認です');
+  if (obs.after === 0 && obs.afterReload === 0) return rule(name, 'pass', '「履歴を消す」で、画面と再読込の後の履歴が空になりました');
+  return rule(name, 'fail', `履歴が残っています（消した後 ${obs.after} 件、再読込の後 ${obs.afterReload} 件）`);
+}
+
+/**
+ * {"責務":"規則 (l) 401 の時に、トークンの入力欄が出るかを判定","処理":["試せなければ未確認","入力欄が元から無ければ fail","401 の前から見えていれば fail（隠す規則に反する）","401 の後に見えれば pass"],
+ *  "引数":{"obs":"{tried:真偽, boxExists:真偽, visibleBefore:真偽, visibleAfter:真偽}（401 を返す偽の配信での観測値）"},"戻り値":"規則の結果"}
+ */
+function ruleTokenPrompt(obs) {
+  const name = 'token_prompt';
+  if (!obs.tried) return rule(name, 'unknown', '入力欄か送信ボタンが無いため、401 を試せず未確認です');
+  if (!obs.boxExists) return rule(name, 'fail', 'トークンの入力欄が画面にありません');
+  if (obs.visibleBefore) return rule(name, 'fail', 'トークンの入力欄が 401 の前から見えています');
+  if (obs.visibleAfter) return rule(name, 'pass', '401 の応答で、トークンの入力欄が出ました');
+  return rule(name, 'fail', '401 の応答を受けても、トークンの入力欄が出ません');
+}
+
+/**
+ * {"責務":"規則 (m) モデルの切り替えが、2 件以上の時だけ出て、選んだ model を送るかを判定","処理":["試せなければ未確認","選択欄が元から無ければ fail","1 件の時に出ていれば fail","2 件の時に出ていなければ fail","選んだ model が送られていなければ fail、全部満たせば pass"],
+ *  "引数":{"obs":"{tried:真偽, selectExists:真偽, shownWithOne:真偽, shownWithTwo:真偽, sentModel:文字列|null, chosen:文字列|null}"},"戻り値":"規則の結果"}
+ */
+function ruleModelSwitch(obs) {
+  const name = 'model_switch';
+  if (!obs.tried) return rule(name, 'unknown', '入力欄か送信ボタンが無いため、モデルの切り替えを試せず未確認です');
+  if (!obs.selectExists) return rule(name, 'fail', 'モデルの選択欄が画面にありません');
+  if (obs.shownWithOne) return rule(name, 'fail', 'モデルが 1 件だけなのに、選択欄が出ています');
+  if (!obs.shownWithTwo) return rule(name, 'fail', 'モデルが 2 件あるのに、選択欄が出ません');
+  if (obs.sentModel !== obs.chosen || !obs.chosen) {
+    return rule(name, 'fail', `選んだモデル（${obs.chosen}）が要求に付きません（送った値: ${obs.sentModel}）`);
+  }
+  return rule(name, 'pass', '2 件以上の時だけ選択欄が出て、選んだ model を送りました');
 }
 
 /**
@@ -341,7 +427,132 @@ async function observeImage(page) {
 }
 
 /**
- * {"責務":"画面を開いて八つの規則を評価し、合否を返す","処理":["画面を開く","入力欄と送信ボタンを見る","送信の往復を試す","履歴の再表示・再生成・停止・画像の送信を観測する","axe で色を検査する","横スクロールを測る","規則をまとめる"],
+ * {"責務":"画像を生成する操作を試し、指示文と画像が返答欄に出るかを観測する","処理":["「画像を生成」が見えるかを見る（見えなければ押さない）","入力欄に指示文を入れて押し、応答を待つ","最後の返答の文字と canvas の有無を読む"],
+ *  "引数":{"page":"Playwright の Page"},"戻り値":"{visible,response,botText,hasCanvas}","副作用":"画面に指示文と画像の発言が増える"}
+ */
+async function observeImageGenerate(page) {
+  const visible = await page.$eval(IMAGE_GEN_SELECTOR, (el) => !el.hidden).catch(() => false);
+  if (!visible) return { visible: false, response: null, botText: null, hasCanvas: false };
+  await waitIdle(page);
+  const responded = page.waitForResponse(isPackagePost, { timeout: ROUND_TRIP_TIMEOUT_MS }).catch(() => null);
+  await page.fill(INPUT_SELECTOR, GEN_MESSAGE);
+  await page.click(IMAGE_GEN_SELECTOR);
+  const res = await responded;
+  const botText = res ? await readLastBot(page) : null;
+  const hasCanvas = await page.$$eval(BOT_SELECTOR, (els) => els.length > 0 && !!els[els.length - 1].querySelector('canvas'));
+  return { visible: true, response: res ? { status: res.status() } : null, botText, hasCanvas };
+}
+
+/**
+ * {"責務":"Markdown の描画関数に見本の文を渡し、変換結果の HTML を観測する","処理":["window.OllMarkdown.render があるかを見る","強調・コード・script タグを含む文を描画する"],
+ *  "引数":{"page":"Playwright の Page"},"戻り値":"{available,html}","副作用":"なし（描画の結果を読むだけ）"}
+ */
+async function observeMarkdown(page) {
+  return page.evaluate((sample) => {
+    const md = window.OllMarkdown;
+    if (!md || typeof md.render !== 'function') return { available: false, html: null };
+    return { available: true, html: String(md.render(sample)) };
+  }, MARKDOWN_SAMPLE);
+}
+
+/**
+ * {"責務":"「履歴を消す」を押し、画面と再読込の後で発言が無くなるかを観測する","処理":["ボタンの有無と、消す前の発言の数を読む","押して、画面の発言の数を読む","同じ文脈の別のページを開き、発言の数を読む"],
+ *  "引数":{"context":"BrowserContext","page":"送信に使った Page","url":"評価する URL"},"戻り値":"{tried,buttonExists,before,after,afterReload}","副作用":"保存された履歴を消す（評価用の文脈の中だけ）"}
+ */
+async function observeClear(context, page, url) {
+  const buttonExists = (await page.$(CLEAR_SELECTOR)) !== null;
+  const before = await page.$$eval(MSG_SELECTOR, (els) => els.length);
+  if (!buttonExists) return { tried: true, buttonExists, before, after: before, afterReload: before };
+  await waitIdle(page);
+  await page.click(CLEAR_SELECTOR, { timeout: STOP_WAIT_MS }).catch(() => null);
+  const after = await page.$$eval(MSG_SELECTOR, (els) => els.length);
+  const again = await context.newPage();
+  try {
+    await again.goto(url, { waitUntil: 'load' });
+    const afterReload = await again.$$eval(MSG_SELECTOR, (els) => els.length);
+    return { tried: true, buttonExists, before, after, afterReload };
+  } finally {
+    await again.close();
+  }
+}
+
+/**
+ * {"責務":"/package が 401 を返す偽の配信で、トークンの入力欄が出るかを観測する","処理":["新しいページで、発言の送信だけ /package を 401 にする","入力欄の表示を見てから、発言を送る","401 の後の表示を見る"],
+ *  "引数":{"context":"BrowserContext","url":"評価する URL"},"戻り値":"{tried,boxExists,visibleBefore,visibleAfter}","副作用":"新しいページを一つ開いて閉じる"}
+ */
+async function observeToken(context, url) {
+  const again = await context.newPage();
+  try {
+    // 起動時の capabilities は通し、発言の送信だけを 401 にする（起動時の 401 で欄が出るのを避けるため）
+    await again.route(`**${API_PATH}`, (route) => {
+      let kind = null;
+      try { kind = JSON.parse(route.request().postData() || '{}').kind; } catch (e) { kind = null; }
+      if (kind === 'capabilities') {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+      }
+      return route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'unauthorized' }) });
+    });
+    await again.goto(url, { waitUntil: 'load' });
+    const boxExists = (await again.$(TOKEN_BOX_SELECTOR)) !== null;
+    const visible = () => again.$eval(TOKEN_BOX_SELECTOR, (el) => !el.hidden).catch(() => false);
+    const visibleBefore = await visible();
+    await again.fill(INPUT_SELECTOR, TEST_MESSAGE);
+    await again.click(SEND_SELECTOR);
+    await again.waitForSelector(`${TOKEN_BOX_SELECTOR}:not([hidden])`, { timeout: BOT_WAIT_MS }).catch(() => null);
+    return { tried: true, boxExists, visibleBefore, visibleAfter: await visible() };
+  } finally {
+    await again.close();
+  }
+}
+
+/**
+ * {"責務":"capabilities の models の件数を偽装して、モデルの選択欄の出方と送る model を観測する","処理":["models が 1 件の配信で欄が出るかを見る","models が 2 件の配信で欄が出るかを見る","2 件目を選んで送り、要求の model を読む"],
+ *  "引数":{"context":"BrowserContext","url":"評価する URL"},"戻り値":"{tried,selectExists,shownWithOne,shownWithTwo,sentModel,chosen}","副作用":"新しいページを二つ開いて閉じる"}
+ */
+async function observeModelSwitch(context, url) {
+  const open = async (models, sent) => {
+    const p = await context.newPage();
+    await p.route(`**${API_PATH}`, (route) => {
+      let body = {};
+      try { body = JSON.parse(route.request().postData() || '{}'); } catch (e) { body = {}; }
+      if (body.kind === 'capabilities') {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ models: models.map((id) => ({ id })) }) });
+      }
+      if (sent) sent.model = body.model === undefined ? null : body.model;
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ text: '返答です' }) });
+    });
+    await p.goto(url, { waitUntil: 'load' });
+    // capabilities の取得と表示の反映を少し待つ
+    await p.waitForTimeout(MODEL_SETTLE_MS);
+    return p;
+  };
+  const shown = (p) => p.$eval(MODEL_SWITCH_SELECTOR, (el) => !el.hidden).catch(() => false);
+  const one = await open(['m-a']);
+  let selectExists = false;
+  let shownWithOne = false;
+  try {
+    selectExists = (await one.$(MODEL_SELECT_SELECTOR)) !== null;
+    shownWithOne = await shown(one);
+  } finally { await one.close(); }
+  const sent = { model: null };
+  const two = await open(['m-a', 'm-b'], sent);
+  try {
+    const shownWithTwo = await shown(two);
+    let chosen = null;
+    if (shownWithTwo) {
+      await two.selectOption(MODEL_SELECT_SELECTOR, 'm-b');
+      chosen = 'm-b';
+      const responded = two.waitForResponse(isPackagePost, { timeout: ROUND_TRIP_TIMEOUT_MS }).catch(() => null);
+      await two.fill(INPUT_SELECTOR, TEST_MESSAGE);
+      await two.click(SEND_SELECTOR);
+      await responded;
+    }
+    return { tried: true, selectExists, shownWithOne, shownWithTwo, sentModel: sent.model, chosen };
+  } finally { await two.close(); }
+}
+
+/**
+ * {"責務":"画面を開いて十三の規則を評価し、合否を返す","処理":["画面を開く","入力欄と送信ボタンを見る","送信の往復を試す","履歴の再表示・再生成・停止・画像の送信と生成を観測する","Markdown・401・モデルの切り替えを観測する","axe で色を検査する","横スクロールを測る","履歴を消す操作を最後に試す","規則をまとめる"],
  *  "引数":{"url":"評価する URL"},"戻り値":"{pass,rules}",
  *  "副作用":"ブラウザを起動して画面に発言を一つ足す（保存はしない）",
  *  "エラー":"ブラウザの起動や画面の読込に失敗した時は例外のまま投げる"}
@@ -389,6 +600,19 @@ async function evaluate(url) {
     const image = tried ? await observeImage(page) : { visible: false, response: null, botText: null };
     rules.push(ruleImageSend(image));
 
+    const gen = tried ? await observeImageGenerate(page) : { visible: false, response: null, botText: null, hasCanvas: false };
+    rules.push(ruleImageGenerate(gen));
+
+    rules.push(ruleMarkdown(await observeMarkdown(page)));
+
+    rules.push(ruleTokenPrompt(tried
+      ? await observeToken(context, url)
+      : { tried: false, boxExists: false, visibleBefore: false, visibleAfter: false }));
+
+    rules.push(ruleModelSwitch(tried
+      ? await observeModelSwitch(context, url)
+      : { tried: false, selectExists: false, shownWithOne: false, shownWithTwo: false, sentModel: null, chosen: null }));
+
     // 色と幅は送信後の画面で測る（発言が増えた後の状態も対象にするため）
     await page.evaluate(axeSource);
     const axe = await page.evaluate(() =>
@@ -405,6 +629,11 @@ async function evaluate(url) {
       clientWidth: document.documentElement.clientWidth,
     }));
     rules.push(ruleNoHorizontalScroll({ ...metrics, width: VIEWPORT.width }));
+
+    // 履歴を消す操作は画面を空にするため、色と幅を測った後の最後に試す
+    rules.push(ruleClearHistory(tried
+      ? await observeClear(context, page, url)
+      : { tried: false, buttonExists: false, before: 0, after: 0, afterReload: 0 }));
 
     await context.close();
     return summarize(rules);
@@ -443,5 +672,10 @@ module.exports = {
   ruleStop,
   ruleRegenerate,
   ruleImageSend,
+  ruleImageGenerate,
+  ruleMarkdown,
+  ruleClearHistory,
+  ruleTokenPrompt,
+  ruleModelSwitch,
   summarize,
 };

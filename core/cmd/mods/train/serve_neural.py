@@ -72,6 +72,10 @@ def make_neural_handler(model_dir):
                 return self._error(400, str(exc))
 
             def on_token(ids, prompt_len, merges):
+                # クライアントが切れたら生成を止める（U530）
+                if serve_common.client_gone(self.connection):
+                    state["gone"] = True
+                    raise stopping.StopGeneration()
                 cont = ids[prompt_len:]
                 cur = trainer.decode_bpe(cont, merges)
                 text = dec.decode(cur[len(state["prev"]):])
@@ -87,7 +91,10 @@ def make_neural_handler(model_dir):
             try:
                 trainer._generate_core(req, on_token=on_token)
             except stopping.StopGeneration:
-                pass
+                if state.get("gone"):
+                    return  # 切れた接続には何も書かない
+            except OSError:  # 書込みの失敗も切断として止める
+                return
             except ValueError as exc:
                 if not state["started"]:
                     return self._error(400, str(exc))

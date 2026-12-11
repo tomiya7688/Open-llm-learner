@@ -63,3 +63,25 @@ jobs:
           gofmt -l . | tee /dev/stderr | (! grep .)
           go vet ./...
           go test -race ./...
+
+  gui:
+    # GUI の自己レビュー（self_review.js）と評価機（evaluate.js）を含む tools/gui の試験（U535）
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: tools/gui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: tools/gui/package-lock.json
+      - name: Install dependencies and Chromium
+        run: |
+          npm ci
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Run tools/gui tests (including self review and evaluator)
+        run: node --test test_*.js

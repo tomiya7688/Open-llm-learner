@@ -16,6 +16,11 @@ const {
   ruleStop,
   ruleRegenerate,
   ruleImageSend,
+  ruleImageGenerate,
+  ruleMarkdown,
+  ruleClearHistory,
+  ruleTokenPrompt,
+  ruleModelSwitch,
   summarize,
 } = require('./evaluate');
 
@@ -150,6 +155,54 @@ test('規則 (h): 画像の機能が無ければ unknown、応答が無い・/pa
   assert.strictEqual(ruleImageSend({ visible: true, response: { status: 500 }, botText: null }).status, 'fail');
 });
 
+test('規則 (i): 画像の生成は、機能が無ければ unknown、指示文と画像が出れば pass、出なければ fail', () => {
+  const ok = { visible: true, response: { status: 200 }, botText: '画像の指示文: 青い四角', hasCanvas: true };
+  assert.strictEqual(ruleImageGenerate(ok).status, 'pass');
+  assert.strictEqual(ruleImageGenerate({ ...ok, visible: false }).status, 'unknown');
+  assert.strictEqual(ruleImageGenerate({ ...ok, response: null }).status, 'unknown');
+  assert.strictEqual(ruleImageGenerate({ ...ok, response: { status: 404 } }).status, 'unknown');
+  assert.strictEqual(ruleImageGenerate({ ...ok, hasCanvas: false }).status, 'fail');
+  assert.strictEqual(ruleImageGenerate({ ...ok, botText: '返答' }).status, 'fail');
+  assert.strictEqual(ruleImageGenerate({ ...ok, response: { status: 500 }, botText: null }).status, 'fail');
+});
+
+test('規則 (j): Markdown は、描画関数が無ければ unknown、変換とエスケープが揃えば pass', () => {
+  const html = '<p><strong>太字</strong> と <code>code</code> &lt;script&gt;</p>';
+  assert.strictEqual(ruleMarkdown({ available: true, html }).status, 'pass');
+  assert.strictEqual(ruleMarkdown({ available: false, html: null }).status, 'unknown');
+  assert.strictEqual(ruleMarkdown({ available: true, html: '<p>太字 code</p>' }).status, 'fail');
+  assert.strictEqual(ruleMarkdown({ available: true, html: html + '<script>x</script>' }).status, 'fail');
+});
+
+test('規則 (k): 履歴を消すは、空になれば pass、残れば fail、ボタンが無ければ fail、発言が無ければ unknown', () => {
+  const ok = { tried: true, buttonExists: true, before: 4, after: 0, afterReload: 0 };
+  assert.strictEqual(ruleClearHistory(ok).status, 'pass');
+  assert.strictEqual(ruleClearHistory({ ...ok, afterReload: 2 }).status, 'fail');
+  assert.strictEqual(ruleClearHistory({ ...ok, after: 1 }).status, 'fail');
+  assert.strictEqual(ruleClearHistory({ ...ok, buttonExists: false }).status, 'fail');
+  assert.strictEqual(ruleClearHistory({ ...ok, before: 0 }).status, 'unknown');
+  assert.strictEqual(ruleClearHistory({ ...ok, tried: false }).status, 'unknown');
+});
+
+test('規則 (l): トークンの入力欄は、401 の後に出れば pass、前から見える・出ない・欄が無いなら fail', () => {
+  const ok = { tried: true, boxExists: true, visibleBefore: false, visibleAfter: true };
+  assert.strictEqual(ruleTokenPrompt(ok).status, 'pass');
+  assert.strictEqual(ruleTokenPrompt({ ...ok, visibleAfter: false }).status, 'fail');
+  assert.strictEqual(ruleTokenPrompt({ ...ok, visibleBefore: true }).status, 'fail');
+  assert.strictEqual(ruleTokenPrompt({ ...ok, boxExists: false }).status, 'fail');
+  assert.strictEqual(ruleTokenPrompt({ ...ok, tried: false }).status, 'unknown');
+});
+
+test('規則 (m): モデルの切り替えは、2 件だけ出て選んだ model を送れば pass', () => {
+  const ok = { tried: true, selectExists: true, shownWithOne: false, shownWithTwo: true, sentModel: 'm-b', chosen: 'm-b' };
+  assert.strictEqual(ruleModelSwitch(ok).status, 'pass');
+  assert.strictEqual(ruleModelSwitch({ ...ok, shownWithOne: true }).status, 'fail');
+  assert.strictEqual(ruleModelSwitch({ ...ok, shownWithTwo: false, chosen: null }).status, 'fail');
+  assert.strictEqual(ruleModelSwitch({ ...ok, sentModel: null }).status, 'fail');
+  assert.strictEqual(ruleModelSwitch({ ...ok, selectExists: false }).status, 'fail');
+  assert.strictEqual(ruleModelSwitch({ ...ok, tried: false }).status, 'unknown');
+});
+
 test('summarize: 全規則が pass の時だけ真。fail・unknown・空は真にしない', () => {
   const p = { name: 'a', status: 'pass', reason: '' };
   assert.strictEqual(summarize([p, { ...p, name: 'b' }]).pass, true);
@@ -172,6 +225,12 @@ test('evaluate: サーバーが無い時は往復が未確認になり、終了�
     assert.strictEqual(findRule(json, 'regenerate').status, 'unknown');
     assert.strictEqual(findRule(json, 'stop').status, 'unknown');
     assert.strictEqual(findRule(json, 'image_send').status, 'unknown');
+    assert.strictEqual(findRule(json, 'image_generate').status, 'unknown');
+    assert.strictEqual(findRule(json, 'markdown').status, 'pass');
+    assert.strictEqual(findRule(json, 'token_prompt').status, 'pass');
+    assert.strictEqual(findRule(json, 'clear_history').status, 'pass');
+    assert.strictEqual(findRule(json, 'model_switch').status, 'pass');
+    assert.strictEqual(json.rules.length, 13);
     for (const name of ['controls_exist', 'round_trip', 'history', 'stop', 'regenerate', 'image_send',
       'contrast_aa', 'no_horizontal_scroll']) {
       const r = findRule(json, name);

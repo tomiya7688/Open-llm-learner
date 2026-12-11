@@ -118,6 +118,9 @@ def make_package_handler(package_dirs):
                 return self._error(400, str(exc))
             self._json(200, res)
 
+        # {"責務":{"_stream"():"会話の返答を段階的に NDJSON で返す。クライアントが切れたら生成を止める（U530）"},
+        #  "処理":["生成を始め、誤りは応答の前に 400 で返す","一片ごとに切断を調べ、切れていれば generator を閉じて終える","書込みの失敗（OSError）も切断として同じに扱う"],
+        #  "引数":{"package_dir":"成果物のフォルダ","body":"検査前の要求"},"戻り値":"なし","副作用":"応答を書く。切断で生成の generator を閉じる"}
         def _stream(self, package_dir, body):
             # 会話の返答を、増えた文字列ごとに NDJSON の一行として返す（最後に done の行）
             gen = None
@@ -136,9 +139,17 @@ def make_package_handler(package_dirs):
             # 生成しながら一つずつ書き出す（全部を作ってから返さない）
             if first is not None:
                 for piece in itertools.chain([first], gen):
+                    # クライアントが切れたら、生成を止めて枠を返す（U530。停止の時に配信側の生成を続けない）
+                    if serve_common.client_gone(self.connection):
+                        gen.close()
+                        return
                     count += 1
-                    self.wfile.write((json.dumps({"text": piece}, ensure_ascii=False) + "\n").encode("utf-8"))
-                    self.wfile.flush()
+                    try:
+                        self.wfile.write((json.dumps({"text": piece}, ensure_ascii=False) + "\n").encode("utf-8"))
+                        self.wfile.flush()
+                    except OSError:  # 書込みの失敗も切断として、生成を止める
+                        gen.close()
+                        return
             self.wfile.write((json.dumps({"done": True, "pieces": count}, ensure_ascii=False) + "\n").encode("utf-8"))
 
         def _json(self, status, doc):

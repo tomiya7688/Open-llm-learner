@@ -4,6 +4,8 @@
 #  "引数":{},"戻り値":{"slot":"with で使う枠（取れたら True）"},"副作用":{"状態":"プロセス内の枠（ロック）を取る・返す"},
 #  "エラー":"なし（取れない時は False を返し、呼出し側が 429 にする）"}
 import contextlib
+import select
+import socket
 import threading
 
 MAX_BODY = 64 * 1024  # 要求の本文の上限（バイト）
@@ -30,3 +32,17 @@ def length_ok(value):
     except (TypeError, ValueError):
         return False, 0
     return (0 < n <= MAX_BODY), n
+
+
+# {"責務":{"client_gone":"クライアントが接続を閉じたか（切断）を、読み取りの終端で調べる（U530）"},
+#  "処理":["待たずに（タイムアウト 0）読めるかを調べる","読める時は 1 バイトを消費せずに覗く","覗いて空なら相手が閉じた（切断）","覗いて切断のエラーなら切断。データがあれば（先送りの要求）切断ではない"],
+#  "引数":{"sock":"要求を受けているソケット（ハンドラの connection）"},"戻り値":"切れていれば True、続いていれば False",
+#  "副作用":"なし（データは消費しない）","補足":"要求の本文を読み終えた後に使う。ソケットが使えない・閉じ済みの時は切れたものとして True を返す"}
+def client_gone(sock):
+    try:
+        readable, _, _ = select.select([sock], [], [], 0)
+        if not readable:
+            return False
+        return sock.recv(1, socket.MSG_PEEK) == b""
+    except (OSError, ValueError):
+        return True
