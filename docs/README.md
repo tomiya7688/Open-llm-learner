@@ -67,6 +67,7 @@
 | Dataset | Datasetの契約と処理の流れ | [Dataset Contract](design/dataset-contracts.md) | 設計中 | 2026-12-04 |
 | Datasetの処理 | Datasetの読み込み・変換・検査 | [Dataset Pipeline](design/dataset-pipeline.md) | 設計中 | 2026-12-04 |
 | 内製チャット画面と GUI の検査 | 学習したモデルを使う画面の配信・自己レビュー・評価 | [GUI チャット](design/gui-chat.md) | 設計中 | 2026-12-11 |
+| 利用者の類型と設定項目 | 利用者の洗い出しと、設定の割り当て | [利用者の類型](design/user-profiles.md) | 設計中 | 2026-12-11 |
 | テキスト表現 | Tokenizerと入力表現 | [TokenizerとText Representation](design/tokenizer-and-text-representation.md) | 設計中 | 2026-12-04 |
 | 文脈と構造化入力 | 文脈情報と構造化された入力 | [Contextと構造化Input](design/context-and-structured-input.md) | 設計中 | 2026-12-04 |
 | 学習方式 | 学習の方法の種類と選び方 | [学習方式](design/training-methods.md) | 設計中 | 2026-12-04 |

@@ -6,3 +6,6 @@ U394	70	400	チャットの普通の機能: 会話履歴の保存と再表示、
 U395	71	350	チャットの画像: 画像の送信（入力の画像を img2txt の経路へ）と、画像の生成（会話モデルが指示文を書き、txt2img の経路で作る）	docs/design/gui-chat.md
 U396	72	350	資源の設定: 応答待ちの CPU の優先度（nice）、応答時だけの占有または使い切る、他の作業が GPU を使う時の VRAM と RAM の一時退避を設定で選べる	docs/design/gui-chat.md
 U397	73	400	学習の GUI: 学習・評価・成果物の管理を GUI から行い、CLI と同じ操作・同じ保存形式にする	docs/design/gui-chat.md
+U410	90	300	設計: 退避先（VRAM・RAM が足りない時にストレージへ退避する場所とサイズ）を決める（docs/design/user-profiles.md の残り）	docs/design/user-profiles.md
+U411	91	250	設計: 夜間・アイドル時のみ、余った資源の使用を決める（利用者の操作を検知する方法と、停止の仕方）（docs/design/user-profiles.md の残り）	docs/design/user-profiles.md
+U412	92	250	設計: 類型ごとの既定の組み合わせ（A〜I）を決め、機器の判定から既定を選ぶ規則を書く（docs/design/user-profiles.md）	docs/design/user-profiles.md
