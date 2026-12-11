@@ -1,5 +1,4 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U390	60	400	GUI: 内製のチャット画面をループバックで配信する（serve_main に GET / と静的ファイル。会話モデルを選び、POST /package の text を呼んで返答を表示）。設計書 docs/design/gui-chat.md を新規作成	docs/design/gui-chat.md
 U391	61	300	GUI の自己レビュー: Playwright でスクリーンショットを撮り、axe-core で a11y 違反を検査し、コンソールエラーを集める検査スクリプト（tools/gui/self_review.js）と試験	docs/design/gui-chat.md
 U392	62	300	GUI の評価機: 画面の規則（要素の存在・コントラスト・崩れ・送信の往復）を JSON で合否判定する評価（tools/gui/evaluate.js）と試験	docs/design/gui-chat.md
 U393	63	250	GUI のデザインの改善: 色・余白・文字のトークン化と、評価機の規則を満たすまでの修正	docs/design/gui-chat.md

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open LLM Learner チャット</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="chat">
+  <h1>チャット</h1>
+  <label for="model">モデルの場所（任意）</label>
+  <input id="model" type="text" value="" placeholder="例: ./models/my-package" autocomplete="off">
+  <div id="log" class="log" role="log" aria-live="polite"></div>
+  <form id="form" class="form">
+    <label for="input" class="sr-only">メッセージ</label>
+    <input id="input" type="text" placeholder="メッセージを入力" autocomplete="off">
+    <button id="send" type="submit">送信</button>
+  </form>
+  <p id="status" class="status" role="status"></p>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -8,6 +8,7 @@ import argparse
 import hmac
 import json
 import os
+import mimetypes
 import sys
 from http.server import HTTPServer
 
@@ -20,6 +21,8 @@ TOKEN_ENV = "OLL_SERVE_TOKEN"  # トークンは環境変数（設定の値）�
 HOST_ENV = "OLL_SERVE_HOST"  # 待ち受けるアドレスの設定（既定は 127.0.0.1）
 REMOTE_ENV = "OLL_SERVE_ALLOW_REMOTE"  # "true" の時だけ外部のアドレスを許す
 MIN_TOKEN = 16  # トークンの最短の文字数
+GUI_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "gui", "chat"))  # 配信する画面のフォルダ（リポジトリの gui/chat）
+CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 
 
 # {"責務":{"check_bind":"待ち受け先とトークンの組み合わせを検査する"},
@@ -67,6 +70,53 @@ def with_auth(base, token):
     return AuthHandler
 
 
+# {"責務":{"gui_file":"GET のパスを、gui/chat の中の実在するファイルの実パスに解く"},
+#  "処理":["/ は index.html にする","/static/ の後ろだけを取り、クエリを除く","区切り・.. ・NUL・隠しファイルを含む名前を拒否する","実パスが gui/chat の直下にあるかを確かめる"],
+#  "引数":{"path":"要求のパス","gui_dir":"画面のフォルダ"},"戻り値":{"path":"ファイルの実パス（配信できなければ None）"},
+#  "補足":["配信するのは gui/chat 直下の通常ファイルだけ（サブフォルダ・シンボリックリンクの脱出は不可）"]}
+def gui_file(path, gui_dir=GUI_DIR):
+    path = path.split("?", 1)[0].split("#", 1)[0]
+    if path == "/":
+        name = "index.html"
+    elif path.startswith("/static/"):
+        name = path[len("/static/"):]
+    else:
+        return None
+    if not name or "/" in name or "\\" in name or "\0" in name or name.startswith("."):
+        return None
+    full = os.path.realpath(os.path.join(gui_dir, name))
+    if os.path.dirname(full) != os.path.realpath(gui_dir) or not os.path.isfile(full):
+        return None
+    return full
+
+
+# {"責務":{"with_gui":"既存の要求処理に、画面の配信（GET / と GET /static/<file>）を足した派生クラスを返す"},
+#  "引数":{"base":"既存の要求処理クラス","gui_dir":"画面のフォルダ"},"戻り値":"画面付きの要求処理クラス",
+#  "補足":["認証は要らない（画面は静的なファイルだけ）。POST は元の処理と認証のまま","見つからない・脱出するパスは 404"]}
+def with_gui(base, gui_dir=GUI_DIR):
+    class GuiHandler(base):
+        # {"責務":{"do_GET":"画面のファイルを返す。対象外は 404"},"引数":{},"戻り値":"なし","エラー":"404"}
+        def do_GET(self):
+            full = gui_file(self.path, gui_dir)
+            if full is None:
+                body = json.dumps({"error": "見つかりません"}, ensure_ascii=False).encode("utf-8")
+                ctype, status = "application/json; charset=utf-8", 404
+            else:
+                with open(full, "rb") as f:
+                    body = f.read()
+                ext = os.path.splitext(full)[1]
+                ctype = CONTENT_TYPES.get(ext) or mimetypes.guess_type(full)[0] or "application/octet-stream"
+                status = 200
+            self.send_response(status)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(body)
+
+    return GuiHandler
+
+
 # {"責務":{"build_server":"検査と認証を足した配信サーバーを作る（起動はしない）"},
 #  "処理":["check_bind で組み合わせを検査する","既存の start で成果物を読み込んだ一時サーバーから要求処理を取る","トークンがあれば認証を足し、指定のアドレスで HTTPServer を作る"],
 #  "引数":{"kind":"ngram・neural・package","model_dir":"成果物のフォルダ","host":"待ち受けるアドレス","port":"ポート","allow_remote":"外部を許すか","token":"認証トークン（無ければ None）"},
@@ -76,11 +126,9 @@ def build_server(kind, model_dir, host=HOST, port=0, allow_remote=False, token=N
     if token is not None and (not isinstance(token, str) or len(token) < MIN_TOKEN):
         raise ValueError(f"トークンは {MIN_TOKEN} 文字以上にしてください")
     starter = {"ngram": serve.start, "package": serve_package.start_package, "neural": serve_neural.start_neural}[kind]
-    if host == HOST and token is None:
-        return starter(model_dir, HOST, port)
-    # 成果物の読込みは既存の start（ループバック固定）に任せ、要求処理だけを借りる
+    # 成果物の読込みは既存の start（ループバック固定）に任せ、要求処理だけを借りて画面の配信を足す
     tmp = starter(model_dir, HOST, 0)
-    handler = tmp.RequestHandlerClass
+    handler = with_gui(tmp.RequestHandlerClass)
     tmp.server_close()
     if token is not None:
         handler = with_auth(handler, token)
