@@ -152,4 +152,12 @@ quantization:
 
 `quantize.py` の `quantize_q4_0`・`dequantize_q4_0` が ggml の Q4_0（型番号 2）を作ります。32 要素ごとに、f16 の scale（絶対値が最大の要素を -8 で割った値）と 4 ビット 32 個（下位に前半 16 個、上位に後半 16 個）の 18 バイトです。Q8_0（34 バイト）の約半分、F16 の約 4 分の 1 です。`q = clamp(floor(x / scale + 8.5), 0, 15)`、復元は `(q - 8) × scale` です。要素数が 32 の倍数でない時は拒否します。往復の誤差・並び・大きさは `test_quantize_q4_0.py` で確かめます。
 
-未実装: `trainer.write_gguf` の `GGUF_DTYPES` に `q4_0` を足し、`export_gguf` の型の選択と `tools/cloud/check_llama_cpp.py` に載せる作業は、`trainer.py` の変更が要るため別の単位で行います。
+## Q4_0 の GGUF 書き出し（U471）
+
+`trainer.GGUF_DTYPES` に `q4_0`（型番号 2）を足し、`write_gguf` と `export_gguf`（`dtype` に `q4_0`）から選べます。量子化は `quantize.quantize_q4_0` を使います。
+
+- 1 次元のテンソル（正規化の重み）は量子化せず F32 で書きます。llama.cpp が正規化の重みに F32 を要求するためで、テンソルごとの型番号に F32（0）が混ざります。2 次元以上は Q4_0 です。
+- 要素数が 32 の倍数でない 2 次元以上のテンソルは入力の誤りです（q8_0 と同じ）。
+- 検査: `tools/cloud/check_llama_cpp.py --dtype q4_0` が、書いた GGUF を llama.cpp で読み、トークン化の一致と対数尤度（この MOD 側は量子化→復元した重みで計算）を照らします。llama.cpp（`--llama-bin` か環境変数 `LLAMA_CPP_BIN`）が無い環境では、検査を省略して成功にせず「未確認」と表示して終了コード 2 を返します。
+- 試験: `test_q4_0_export.py`（型番号・読み戻しの誤差が scale 以内・1 次元は F32・q8_0 と f16 より小さい・32 の倍数でない時の拒否・`export_gguf` の選択・llama.cpp が無い時の「未確認」）。
+- 未確認: 実際の llama.cpp での読込みと対数尤度の一致は、この環境に llama.cpp が無いため未確認です。

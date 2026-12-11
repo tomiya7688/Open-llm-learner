@@ -214,6 +214,8 @@ def settings(req):
         if key in req:
             cfg[key] = req[key]
     cfg["recipe_id"] = recipe_id
+    if "n_kv_head" in req:  # 省略可の KV の頭数（U470）。省略時は cfg に入れず、従来の config.json を変えない
+        cfg["n_kv_head"] = req["n_kv_head"]
     if cfg["precision"] not in ("fp32", "bf16"):
         raise InputError("precision は fp32 か bf16 にしてください")
     if cfg["runtime_profile"] not in ("generic", "native"):
@@ -268,6 +270,12 @@ def settings(req):
         fail("steps は 1000000 以下にしてください")
     if cfg["arch"] in ("transformer", "llama") and cfg["d_model"] % cfg["n_head"] != 0:
         fail("d_model は n_head で割り切れる値にしてください")
+    if "n_kv_head" in cfg:
+        kv = cfg["n_kv_head"]
+        if cfg["arch"] != "llama":
+            fail("n_kv_head は arch が llama の時だけ指定できます")
+        if not is_int(kv) or kv < 1 or cfg["n_head"] % kv != 0:
+            fail("n_kv_head は 1 以上で、n_head を割り切る整数にしてください（Q の頭数が K・V の整数倍である必要があります）")
     if not is_number(cfg["lr"]) or not (0.0 < cfg["lr"] < 1.0):
         fail("lr は 0 より大きく 1 未満の数にしてください")
     if not is_number(cfg["valid_fraction"]) or not (0.0 <= cfg["valid_fraction"] < 0.5):
@@ -742,28 +750,40 @@ def apply_rope(x, cos, sin):
 
 # {"責務":{"LlamaBlock":"Llama 系の一層（RMSNorm・RoPE つきの注意・SwiGLU の全結合）。名前は GGUF の名前と対応させる"}}
 class LlamaBlock(nn.Module):
-    # {"責務":{"__init__":"層を作る"},"引数":{"d":"次元","heads":"頭の数"}}
-    def __init__(self, d, heads):
+    # {"責務":{"__init__":"層を作る。K・V の頭数を Q と分けて持てる（GQA。U470）"},
+    #  "引数":{"d":"次元","heads":"Q の頭の数","kv_heads":"K・V の頭の数（None は heads と同じ＝従来の多頭注意）"},
+    #  "エラー":{"InputError":"kv_heads が 1 未満、または heads を割り切らない時"}}
+    def __init__(self, d, heads, kv_heads=None):
         super().__init__()
+        kv_heads = heads if kv_heads is None else kv_heads
+        if not isinstance(kv_heads, int) or isinstance(kv_heads, bool) or kv_heads < 1 or heads % kv_heads != 0:
+            fail("K・V の頭数は 1 以上で、Q の頭数を割り切る整数にしてください")
         self.heads = heads
+        self.kv_heads = kv_heads
         self.attn_norm = RMSNorm(d)
+        kv_dim = kv_heads * (d // heads)  # K・V の出力次元（頭の次元 × KV の頭数）
         self.q = nn.Linear(d, d, bias=False)
-        self.k = nn.Linear(d, d, bias=False)
-        self.v = nn.Linear(d, d, bias=False)
+        self.k = nn.Linear(d, kv_dim, bias=False)
+        self.v = nn.Linear(d, kv_dim, bias=False)
         self.o = nn.Linear(d, d, bias=False)
         self.ffn_norm = RMSNorm(d)
         self.gate = nn.Linear(d, 4 * d, bias=False)
         self.up = nn.Linear(d, 4 * d, bias=False)
         self.down = nn.Linear(4 * d, d, bias=False)
 
-    # {"責務":{"forward":"一層を通す（因果の注意と全結合の残差つき）"},"引数":{"h":"（B, T, d）","cos":"RoPE の cos","sin":"RoPE の sin"},"戻り値":{"h":"（B, T, d）"}}
+    # {"責務":{"forward":"一層を通す（因果の注意と全結合の残差つき。K・V が少ない時は、各 KV 頭を繰り返して Q の頭数に合わせる）"},"引数":{"h":"（B, T, d）","cos":"RoPE の cos","sin":"RoPE の sin"},"戻り値":{"h":"（B, T, d）"}}
     def forward(self, h, cos, sin):
         b, t, d = h.shape
         hd = d // self.heads
         a = self.attn_norm(h)
-        def heads_of(lin):
-            return lin(a).view(b, t, self.heads, hd).transpose(1, 2)
-        q, k, v = apply_rope(heads_of(self.q), cos, sin), apply_rope(heads_of(self.k), cos, sin), heads_of(self.v)
+        def heads_of(lin, n):
+            return lin(a).view(b, t, n, hd).transpose(1, 2)
+        q = apply_rope(heads_of(self.q, self.heads), cos, sin)
+        k = apply_rope(heads_of(self.k, self.kv_heads), cos, sin)
+        v = heads_of(self.v, self.kv_heads)
+        if self.kv_heads != self.heads:  # GQA: 各 KV 頭を group 回ずつ並べる（HF の repeat_kv と同じ並び）
+            group = self.heads // self.kv_heads
+            k, v = k.repeat_interleave(group, dim=1), v.repeat_interleave(group, dim=1)
         att = F.scaled_dot_product_attention(q, k, v, is_causal=True)
         h = h + self.o(att.transpose(1, 2).reshape(b, t, d))
         f = self.ffn_norm(h)
@@ -772,11 +792,11 @@ class LlamaBlock(nn.Module):
 
 # {"責務":{"LlamaLM":"Llama 系の言語モデル（RMSNorm・RoPE・SwiGLU。GGUF の llama の構造と同じ名前と規則で、llama.cpp で読める）"}}
 class LlamaLM(nn.Module):
-    # {"責務":{"__init__":"層を作る"},"引数":{"d":"次元","layers":"層の数","heads":"頭の数","vocab":"語彙の数"}}
-    def __init__(self, d, layers, heads, vocab=VOCAB):
+    # {"責務":{"__init__":"層を作る"},"引数":{"d":"次元","layers":"層の数","heads":"頭の数","vocab":"語彙の数","kv_heads":"K・V の頭の数（None は heads と同じ）"}}
+    def __init__(self, d, layers, heads, vocab=VOCAB, kv_heads=None):
         super().__init__()
         self.tok = nn.Embedding(vocab, d)
-        self.blocks = nn.ModuleList(LlamaBlock(d, heads) for _ in range(layers))
+        self.blocks = nn.ModuleList(LlamaBlock(d, heads, kv_heads) for _ in range(layers))
         self.norm = RMSNorm(d)
         self.head = nn.Linear(d, vocab, bias=False)
 
@@ -835,7 +855,7 @@ def make_model(cfg):
     if cfg["arch"] == "gru":
         return GRULM(cfg["d_model"], cfg["n_layer"], vocab)
     if cfg["arch"] == "llama":
-        return LlamaLM(cfg["d_model"], cfg["n_layer"], cfg["n_head"], vocab)
+        return LlamaLM(cfg["d_model"], cfg["n_layer"], cfg["n_head"], vocab, cfg.get("n_kv_head"))
     model = TransformerLM(cfg["d_model"], cfg["n_layer"], cfg["n_head"], cfg["context"], vocab)
     if cfg.get("tie_weights"):
         model.tie_weights()  # 埋め込みと出力層で同じ重みを使う（パラメータ数が減る）
@@ -945,6 +965,7 @@ def arch_signature(cfg, train_bytes):
             "lora_rank": cfg["lora_rank"], "lora_target": cfg["lora_target"],
             "batch_size": cfg["batch_size"], "grad_accum": cfg["grad_accum"],
             "tie_weights": cfg["tie_weights"], "train_bytes": train_bytes,
+            **({"n_kv_head": cfg["n_kv_head"]} if "n_kv_head" in cfg else {}),  # 従来の署名は変えない（U470）
             # 学習率の規則が減衰を含む時は、全体の反復数で減衰の形が決まるため、再開でも同じ反復数を求める（U302）
             "lr_schedule": cfg["lr_schedule"], "warmup_steps": cfg["warmup_steps"],
             "schedule_steps": cfg["steps"] if cfg["lr_schedule"] != "constant" else None}
@@ -1126,7 +1147,8 @@ def merge_lora(model):
 def load_initial_weights(model, model_dir, cfg, device):
     with open(os.path.join(model_dir, "config.json"), encoding="utf-8") as f:
         old = json.load(f)
-    if any(old.get(k) != cfg[k] for k in ("arch", "d_model", "n_layer", "n_head", "context")):
+    if (any(old.get(k) != cfg[k] for k in ("arch", "d_model", "n_layer", "n_head", "context"))
+            or old.get("n_kv_head", old.get("n_head")) != cfg.get("n_kv_head", cfg["n_head"])):
         fail("既存のモデルと構造（arch・次元・層・頭・文脈）が違うため、微調整の出発点にできません")
     state = remap_legacy_state(torch.load(os.path.join(model_dir, "model.pt"), map_location=device, weights_only=True))
     model.load_state_dict(state)
@@ -1617,7 +1639,7 @@ def gguf_value(v):
 
 
 # GGUF に書ける重みの型名 → (ggml の型番号, torch の型)
-GGUF_DTYPES = {"f32": (0, torch.float32), "f16": (1, torch.float16), "q8_0": (8, torch.float32)}
+GGUF_DTYPES = {"f32": (0, torch.float32), "f16": (1, torch.float16), "q8_0": (8, torch.float32), "q4_0": (2, torch.float32)}
 
 
 # {"責務":{"quantize_q8_0":"テンソルを ggml の Q8_0 のバイト列にする（32 要素ごとに f16 の scale 1 つ + int8 を 32 個、1 ブロック 34 バイト）"},
@@ -1645,13 +1667,13 @@ def quantize_q8_0(tensor, name="tensor"):
 
 # {"責務":{"write_gguf":"重みを GGUF（版 3）の形で一つのファイルに書く。浮動小数（F32）の重みと、項目（メタデータ）を入れる"},
 #  "処理":["ヘッダ（マジック・版・テンソルの数・項目の数）を書く","項目（キーと型と値）を書く","テンソルの名前・次元（ggml の順）・型・位置を書く","データを 32 バイトの境界に合わせて並べる"],
-#  "引数":{"out_path":"書き出すファイル","state":"重みの辞書（名前→テンソル）","meta":"項目の辞書（値は gguf_value の型に従う）","dtype":"重みの型。\"f32\"（既定）・\"f16\"・\"q8_0\" だけ"},
+#  "引数":{"out_path":"書き出すファイル","state":"重みの辞書（名前→テンソル）","meta":"項目の辞書（値は gguf_value の型に従う）","dtype":"重みの型。\"f32\"（既定）・\"f16\"・\"q8_0\"・\"q4_0\" だけ"},
 #  "戻り値":{"size":"書いたバイト数"},
-#  "エラー":{"InputError":"dtype が f32・f16・q8_0 以外の時、または q8_0 でテンソルの要素数が 32 の倍数でない時"},
-#  "補足":["ggml の次元は torch の形を逆にして書く","整列は 32 バイト（GGUF の既定の alignment）","型番号は ggml の F32=0・F16=1。F16 は半精度のバイト列で書く","Q8_0 は型番号 8（quantize_q8_0 のブロック形式）"]}
+#  "エラー":{"InputError":"dtype が f32・f16・q8_0・q4_0 以外の時、または q8_0・q4_0 でテンソルの要素数が 32 の倍数でない時"},
+#  "補足":["ggml の次元は torch の形を逆にして書く","整列は 32 バイト（GGUF の既定の alignment）","型番号は ggml の F32=0・F16=1。F16 は半精度のバイト列で書く","Q8_0 は型番号 8（quantize_q8_0 のブロック形式）","Q4_0 は型番号 2（quantize.quantize_q4_0 のブロック形式。U471）","Q4_0 でも 1 次元のテンソル（正規化の重み）は F32 のまま書く（llama.cpp が F32 を要求するため）"]}
 def write_gguf(out_path, state, meta, dtype="f32"):
     if dtype not in GGUF_DTYPES:
-        fail(f"GGUF の重みの型は f32・f16・q8_0 だけです（指定: {dtype!r}）")
+        fail(f"GGUF の重みの型は f32・f16・q8_0・q4_0 だけです（指定: {dtype!r}）")
     ggml_type, torch_dtype = GGUF_DTYPES[dtype]
     GGUF_ALIGN = 32
     def s_(text):
@@ -1665,8 +1687,14 @@ def write_gguf(out_path, state, meta, dtype="f32"):
     for name in names:
         if dtype == "q8_0":
             raw = quantize_q8_0(state[name], name)
+        elif dtype == "q4_0" and state[name].ndim >= 2:  # 1 次元（正規化の重み）は llama.cpp が F32 を要求するため量子化しない
+            import quantize
+            try:
+                raw = quantize.quantize_q4_0(state[name], name)
+            except ValueError as e:  # quantize.py は ValueError を投げるため、入力の誤りに直す
+                fail(str(e))
         else:
-            raw = state[name].detach().to(torch_dtype).contiguous().numpy().tobytes()
+            raw = state[name].detach().to(torch.float32 if dtype == "q4_0" else torch_dtype).contiguous().numpy().tobytes()
         pad = (-pos) % GGUF_ALIGN
         data_parts.append(b"\x00" * pad)
         pos += pad
@@ -1677,7 +1705,8 @@ def write_gguf(out_path, state, meta, dtype="f32"):
     for name in names:
         dims = list(reversed(state[name].shape))
         infos += s_(name) + struct.pack("<I", len(dims)) + b"".join(struct.pack("<Q", d) for d in dims)
-        infos += struct.pack("<IQ", ggml_type, offsets[name])  # 0 は F32・1 は F16・8 は Q8_0
+        tensor_type = 0 if dtype == "q4_0" and state[name].ndim < 2 else ggml_type  # q4_0 の 1 次元は F32
+        infos += struct.pack("<IQ", tensor_type, offsets[name])  # 0 は F32・1 は F16・2 は Q4_0・8 は Q8_0
     body = header + kvs + infos
     body += b"\x00" * ((-len(body)) % GGUF_ALIGN)
     with open(out_path, "wb") as f:
@@ -2206,12 +2235,12 @@ def llama_tensor_names(layers):
 
 # {"責務":{"export_gguf":"llama の成果物を、llama.cpp が読める GGUF（版 3・llama の構造・GPT-2 形式の BPE の語彙）へ書く"},
 #  "処理":["成果物の config.json・model.pt・tokenizer.json を読む","構造の項目（文脈・次元・層・頭・RoPE・正規化）と語彙（トークン・統合の規則）を入れる","重みを llama の名前で書く"],
-#  "引数":{"req":"model_dir と out_path を持つ辞書。dtype（\"f32\" 既定・\"f16\"）を任意で足せる"},"戻り値":{"result":"書いた先・テンソルの数・パラメータ数・バイト数"},
-#  "エラー":{"InputError":"成果物が無い時・書き出し先が無い時・構造が llama でない時・dtype が f32・f16 以外の時"}}
+#  "引数":{"req":"model_dir と out_path を持つ辞書。dtype（\"f32\" 既定・\"f16\"・\"q8_0\"・\"q4_0\"）を任意で足せる"},"戻り値":{"result":"書いた先・テンソルの数・パラメータ数・バイト数"},
+#  "エラー":{"InputError":"成果物が無い時・書き出し先が無い時・構造が llama でない時・dtype が GGUF_DTYPES に無い時"}}
 def export_gguf(req):
     dtype = req.get("dtype", "f32")
     if dtype not in GGUF_DTYPES:
-        fail(f"GGUF の重みの型は f32 か f16 だけです（指定: {dtype!r}）")
+        fail(f"GGUF の重みの型は {'・'.join(GGUF_DTYPES)} のどれかです（指定: {dtype!r}）")
     model_dir, out_path = need_str(req, "model_dir"), need_str(req, "out_path")
     if not (os.path.isfile(os.path.join(model_dir, "config.json")) and os.path.isfile(os.path.join(model_dir, "model.pt"))):
         fail("成果物のフォルダに config.json と model.pt がありません（train で作った out_dir を指定してください）")
@@ -2238,6 +2267,7 @@ def export_gguf(req):
             fail(f"成果物に重み {mine} がありません")
         weights[theirs] = state[mine]
     d, heads = cfg["d_model"], cfg["n_head"]
+    kv_heads = cfg.get("n_kv_head", heads)  # 無い成果物（従来）は多頭注意（U470）
     meta = {
         "general.architecture": "llama",
         "general.name": "open-llm-learner-llama",
@@ -2246,7 +2276,7 @@ def export_gguf(req):
         "llama.block_count": ("u32", cfg["n_layer"]),
         "llama.feed_forward_length": ("u32", 4 * d),
         "llama.attention.head_count": ("u32", heads),
-        "llama.attention.head_count_kv": ("u32", heads),
+        "llama.attention.head_count_kv": ("u32", kv_heads),
         "llama.attention.layer_norm_rms_epsilon": ("f32", 1e-5),
         "llama.rope.dimension_count": ("u32", d // heads),
         "llama.rope.freq_base": ("f32", 10000.0),
