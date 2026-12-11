@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 
+import atomic_io
 import quantize
 
 RATIO_MAX = 0.9
@@ -69,7 +70,7 @@ def prune(req):
         if os.path.exists(os.path.join(dst, quantize.WEIGHTS)):
             os.remove(os.path.join(dst, quantize.WEIGHTS))
     else:
-        torch.save(pruned, os.path.join(dst, quantize.WEIGHTS))
+        atomic_io.atomic_torch_save(pruned, os.path.join(dst, quantize.WEIGHTS))
         nbytes = os.path.getsize(os.path.join(dst, quantize.WEIGHTS))
     result = {"zero_fraction": zeros / total, "pruned_tensors": count, "ratio": float(ratio),
               "sparse": sparse, "weights_bytes": nbytes}
@@ -82,8 +83,8 @@ def prune(req):
         loss_dst = trainer.evaluate({"model_dir": dst, "dataset": dataset, "device": device})["loss"]
         record.update({"loss_source": loss_src, "loss_pruned": loss_dst, "loss_delta": loss_dst - loss_src})
         result.update({"loss_delta": loss_dst - loss_src})
-    with open(os.path.join(dst, quantize.RECORD), "w", encoding="utf-8") as f:
-        json.dump(record, f, ensure_ascii=False, indent=2, sort_keys=True)
+    atomic_io.atomic_write_json(os.path.join(dst, quantize.RECORD), record, ensure_ascii=False, indent=2,
+                                sort_keys=True)
     return result
 
 
@@ -258,7 +259,7 @@ def structured_prune(req):
         if os.path.exists(os.path.join(dst, quantize.WEIGHTS)):
             os.remove(os.path.join(dst, quantize.WEIGHTS))
     else:
-        torch.save(pruned, os.path.join(dst, quantize.WEIGHTS))
+        atomic_io.atomic_torch_save(pruned, os.path.join(dst, quantize.WEIGHTS))
         nbytes = os.path.getsize(os.path.join(dst, quantize.WEIGHTS))
 
     zero_fraction = zeros / numel if numel else 0.0
@@ -274,6 +275,6 @@ def structured_prune(req):
         loss_dst = trainer.evaluate({"model_dir": dst, "dataset": dataset, "device": device})["loss"]
         record.update({"loss_source": loss_src, "loss_pruned": loss_dst, "loss_delta": loss_dst - loss_src})
         result.update({"loss_delta": loss_dst - loss_src})
-    with open(os.path.join(dst, quantize.RECORD), "w", encoding="utf-8") as f:
-        json.dump(record, f, ensure_ascii=False, indent=2, sort_keys=True)
+    atomic_io.atomic_write_json(os.path.join(dst, quantize.RECORD), record, ensure_ascii=False, indent=2,
+                                sort_keys=True)
     return result

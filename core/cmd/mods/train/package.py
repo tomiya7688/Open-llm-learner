@@ -6,6 +6,7 @@ import codecs
 import json
 import os
 
+import atomic_io
 import img2txt
 import ngram
 import openai_image
@@ -69,8 +70,7 @@ def package_build(req):
     os.makedirs(out_dir, exist_ok=True)
     rel = {name: os.path.relpath(os.path.abspath(folder), os.path.abspath(out_dir)) for name, folder in roles.items()}
     doc = {"format": FORMAT, "format_version": FORMAT_VERSION, "roles": rel}
-    with open(os.path.join(out_dir, FILE), "w", encoding="utf-8") as f:
-        json.dump(doc, f, ensure_ascii=False, indent=2, sort_keys=True)
+    atomic_io.atomic_write_json(os.path.join(out_dir, FILE), doc, ensure_ascii=False, indent=2, sort_keys=True)
     return {"out_dir": out_dir, "roles": sorted(rel)}
 
 

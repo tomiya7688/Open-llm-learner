@@ -4,6 +4,8 @@ import json
 import os
 import shutil
 
+import atomic_io
+
 FORMAT = "open-llm-learner.quant"  # 派生 Artifact の形式名（quant.json の format）
 FORMAT_VERSION = "1"
 LEVELS = {"fp16": "float16", "bf16": "bfloat16"}  # 水準名と、重みを書き直す型
@@ -66,7 +68,7 @@ def quantize(req):
         path = os.path.join(src, name)
         if os.path.isfile(path):
             shutil.copy2(path, os.path.join(dst, name))
-    torch.save(converted, os.path.join(dst, WEIGHTS))
+    atomic_io.atomic_torch_save(converted, os.path.join(dst, WEIGHTS))
 
     before, after = _nbytes(state), _nbytes(converted)
     record = {"format": FORMAT, "format_version": FORMAT_VERSION, "level": level,
@@ -79,6 +81,5 @@ def quantize(req):
         loss_dst = trainer.evaluate({"model_dir": dst, "dataset": dataset, "device": device})["loss"]
         record.update({"loss_source": loss_src, "loss_quant": loss_dst, "loss_delta": loss_dst - loss_src})
         result.update({"loss_source": loss_src, "loss_quant": loss_dst})
-    with open(os.path.join(dst, RECORD), "w", encoding="utf-8") as f:
-        json.dump(record, f, ensure_ascii=False, indent=2, sort_keys=True)
+    atomic_io.atomic_write_json(os.path.join(dst, RECORD), record, ensure_ascii=False, indent=2, sort_keys=True)
     return result

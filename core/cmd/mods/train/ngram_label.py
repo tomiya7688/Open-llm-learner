@@ -6,6 +6,7 @@ import json
 import math
 import os
 
+import atomic_io
 import judgment
 import linear_text
 import ngram
@@ -54,8 +55,7 @@ def ngram_label_train(req):
     os.makedirs(out, exist_ok=True)
     doc = {"format": FORMAT, "format_version": FORMAT_VERSION, "order": order, "k": k, "labels": labels,
            "tables": tables}
-    with open(os.path.join(out, FILE), "w", encoding="utf-8") as f:
-        json.dump(doc, f, ensure_ascii=False, sort_keys=True)
+    atomic_io.atomic_write_json(os.path.join(out, FILE), doc, ensure_ascii=False, sort_keys=True)
     judgment.bind_task(out, RUNTIME)
     return {"out_dir": out, "labels": len(labels), "examples": len(rows), "order": order}
 

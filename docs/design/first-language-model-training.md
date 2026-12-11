@@ -375,3 +375,13 @@ CPU 4 コア・メモリ 15 GB・GPU なしで、約 2561 万パラメータ（d
 - 評価のまとめ実行（benchsuite・U324）: `benchmark_suite` は、固定の文章の困惑度と、固定の文頭の再現率（期待があれば一致率）を一つの報告にまとめ、閾値（`thresholds`）との比較で合否（`pass`）と項目ごとの結果を返す。閾値は未知の項目・型の誤り・範囲外を拒否する。期待の一致率の閾値は、期待の続きが無いと拒否する。試験は `test_benchsuite.py` の 3 件。
 - 生成の再現率と一致率（U316）: `generation_agreement` は、固定の文頭の一覧ごとに温度 0 で二回生成し、同じ続きになった割合（再現率）を返します。期待の続き（`expected`）を渡すと、それとの一致率も返します。試験は `test_bench_table.py` の `GenerationAgreementTest` です。
 - llama.cpp との照合（U320）: ビルドした `llama-tokenize` と `llama-perplexity` で `tools/cloud/check_llama_cpp.py` を実行した。トークン数は一致（この MOD 10945 個 / llama.cpp 10945 個）、損失は一致（51.1990 / 51.1989）。検査の結果は exit 0。今回は小さな llama 構造の成果物で確かめた。
+
+## 成果物の保存を一時ファイルから置き換える（U373）
+
+成果物（model.pt・config.json・ngram_label.json・quant.json・package.json など）を直接書くと、途中で落ちた時に壊れたファイルが残ります。そこで `core/cmd/mods/train/atomic_io.py` に共通関数を置き、同じフォルダの一時ファイルへ書いてから `os.replace` で本来の名前へ置き換えます。失敗時は一時ファイルを消して例外をそのまま返し、既存の成果物には触れません。
+
+- `atomic_write` は bytes または書き込み関数を受け取り、`atomic_write_json` と `atomic_torch_save` はその薄い包みです。
+- ngram_label・image_label・package・quantize・prune の保存箇所を置き換えました。出力の形式・ファイル名・内容（indent・sort_keys・ensure_ascii を含む）は変えていません。
+- 試験は `core/cmd/mods/train/test_atomic_io.py` の `test_bytes_written_without_temp`、`test_failure_keeps_existing`、`test_failure_without_existing`、`test_json_same_as_json_dump`、`test_torch_save_roundtrip` です。
+
+残り: ファイルごとに原子的になっただけで、model.pt と config.json は別々に置き換えるため、2 つの間で落ちると新旧が混ざる可能性があります。2 ファイルの整合（同時の置き換え）は今後の課題です。

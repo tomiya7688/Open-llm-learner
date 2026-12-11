@@ -9,6 +9,7 @@ import os
 import torch
 import torch.nn.functional as F
 
+import atomic_io
 import img2txt
 
 FORMAT = "open-llm-learner.image-label"
@@ -92,13 +93,12 @@ def image_label_train(req):
     res = train(rows, labels, channels, steps, lr, img2txt._int_field(req, "seed", 0), vit_dir)
     out = req["out_dir"]
     os.makedirs(out, exist_ok=True)
-    torch.save({"weight": res["weight"], "bias": res["bias"]}, os.path.join(out, "model.pt"))
-    with open(os.path.join(out, "config.json"), "w", encoding="utf-8") as f:
-        cfg = {"format": FORMAT, "format_version": FORMAT_VERSION, "labels": labels,
-               "channels": channels, "grid": GRID, "arch": "image-label", "encoder": encoder}
-        if vit_dir:
-            cfg["vit_dir"] = vit_dir
-        json.dump(cfg, f, ensure_ascii=False, indent=2, sort_keys=True)
+    atomic_io.atomic_torch_save({"weight": res["weight"], "bias": res["bias"]}, os.path.join(out, "model.pt"))
+    cfg = {"format": FORMAT, "format_version": FORMAT_VERSION, "labels": labels,
+           "channels": channels, "grid": GRID, "arch": "image-label", "encoder": encoder}
+    if vit_dir:
+        cfg["vit_dir"] = vit_dir
+    atomic_io.atomic_write_json(os.path.join(out, "config.json"), cfg, ensure_ascii=False, indent=2, sort_keys=True)
     return {"out_dir": out, "examples": len(rows), "labels": len(labels), "final_loss": res["final_loss"]}
 
 
