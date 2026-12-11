@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import subprocess
+import time
 
 import atomic_io
 import resources
@@ -54,6 +55,76 @@ def read_idle_seconds():
         return int(out) / 1000.0
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
+
+
+# {"責務":{"read_screen_locked":"Linux で画面がロック中かを読む（U506。decide の locked の既定の読取り）"},
+#  "処理":["XDG_SESSION_ID が無ければ None","loginctl で LockedHint を 1 秒で打ち切って読む","yes は True、no は False、それ以外は None"],
+#  "引数":{"env":"環境変数の辞書（省略時は os.environ）","run":"コマンドの標準出力を返す関数（省略時は loginctl の実行。試験で差し替える）"},
+#  "戻り値":{"locked":"True・False・None（取れない時）"},"副作用":{"外部":"loginctl の実行（読むだけ）"},
+#  "補足":"Windows・macOS は未実装。読めない時は None で、decide が安全側（停止）に倒す"}
+def read_screen_locked(env=None, run=None):
+    env = os.environ if env is None else env
+    sid = env.get("XDG_SESSION_ID", "")
+    if not sid or not re.fullmatch(r"[A-Za-z0-9_.-]+", sid):
+        return None
+    if run is None:
+        exe = shutil.which("loginctl")
+        if not exe:
+            return None
+
+        def run(args):
+            return subprocess.run([exe] + args, capture_output=True, text=True, timeout=1, check=True).stdout
+    try:
+        out = run(["show-session", sid, "-p", "LockedHint", "--value"]).strip().lower()
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return {"yes": True, "no": False}.get(out)
+
+
+# {"責務":{"_parse_cpu_line":"/proc/stat の先頭行から、全体の合計と待ち（idle+iowait）を取り出す"},
+#  "引数":{"text":"/proc/stat の中身"},"戻り値":{"pair":"(合計, 待ち)。読めない時 None"}}
+def _parse_cpu_line(text):
+    if not isinstance(text, str):
+        return None
+    line = text.split("\n", 1)[0].split()
+    if len(line) < 5 or line[0] != "cpu":
+        return None
+    try:
+        nums = [int(x) for x in line[1:]]
+    except ValueError:
+        return None
+    return sum(nums[:8]), nums[3] + (nums[4] if len(nums) > 4 else 0)
+
+
+# {"責務":{"read_cpu_percent":"Linux で CPU 全体の使用率（0〜100）を、/proc/stat の 2 回の読みの差から求める（U506。decide の cpu_percent の既定の読取り）"},
+#  "処理":["/proc/stat を読み、interval 秒待ってもう一度読む","合計と待ちの差から使用率を出す","どちらかが読めない・合計が増えない時は None"],
+#  "引数":{"read":"/proc/stat の中身を返す関数（省略時はファイルを読む）","sleep":"待つ関数（省略時は time.sleep）","interval":"間隔の秒（既定 0.2）"},
+#  "戻り値":{"percent":"0〜100 の数、または None"},"副作用":{"ファイル":"/proc/stat を読むだけ"},
+#  "補足":"学習自身の使用分は除いていない（未確定）。Windows・macOS は未実装"}
+def read_cpu_percent(read=None, sleep=None, interval=0.2):
+    def default_read():
+        try:
+            with open("/proc/stat", "r", encoding="utf-8") as f:
+                return f.read()
+        except OSError:
+            return None
+
+    read = read or default_read
+    sleep = sleep or time.sleep
+    try:
+        first = _parse_cpu_line(read())
+        if first is None:
+            return None
+        sleep(interval)
+        second = _parse_cpu_line(read())
+    except Exception:  # 読取りの失敗は取れなかったものとして扱う
+        return None
+    if second is None:
+        return None
+    total, idle = second[0] - first[0], second[1] - first[1]
+    if total <= 0 or idle < 0:
+        return None
+    return max(0.0, min(100.0, 100.0 * (total - idle) / total))
 
 
 # {"責務":{"decide":"時刻と検知値から、走らせてよいかと理由を返す（時刻・検知値は引数。試験で固定できる）"},
@@ -143,7 +214,7 @@ def read_safely(reader, kind):
 
 
 # {"責務":{"idle_window_check":"設定を判定し、pause_file があれば印を操作して結果を返す（op: idle_window_check の本体）"},
-#  "処理":["now（HH:MM）と idle_seconds が無ければ、現在時刻と読取り関数を使う（既定は read_idle_seconds）","locked・cpu_percent は、読取り関数があればそれで読み、無ければ req の値を使う（無ければ読まない）","decide の結果で apply_pause を呼ぶ"],
+#  "処理":["now（HH:MM）と idle_seconds が無ければ、現在時刻と読取り関数を使う（既定は read_idle_seconds）","locked・cpu_percent は、読取り関数があればそれで読み、無ければ req の値を使う（無ければ読まない。req の os_readers が真なら Linux の実読取りを使う）","decide の結果で apply_pause を呼ぶ"],
 #  "引数":{"req":"enabled に加え decide の設定、now（任意）、idle_seconds（任意・null 可）、locked（任意）、cpu_percent（任意）、pause_file（任意）",
 #         "idle_reader":"最終入力の秒数を返す関数（省略時は read_idle_seconds）","lock_reader":"画面ロックを真偽値で返す関数（省略時は読まない）","cpu_reader":"CPU 使用率（0〜100）を返す関数（省略時は読まない）"},
 #  "戻り値":{"result":"run・reason・pause_action・idle_seconds・now・locked・cpu_percent を持つ辞書"},
@@ -159,6 +230,12 @@ def idle_window_check(req, idle_reader=None, lock_reader=None, cpu_reader=None):
         idle = req["idle_seconds"]
     else:
         idle = read_safely(idle_reader or read_idle_seconds, "seconds")
+    # os_readers が真の時だけ、読取り関数と req の値が無い項目に Linux の実読取りを使う（既定は従来どおり読まない）
+    use_os = req.get("os_readers", False) is True
+    if lock_reader is None and use_os and "locked" not in req:
+        lock_reader = read_screen_locked
+    if cpu_reader is None and use_os and "cpu_percent" not in req:
+        cpu_reader = read_cpu_percent
     if lock_reader is not None:
         locked = read_safely(lock_reader, "bool")
     else:

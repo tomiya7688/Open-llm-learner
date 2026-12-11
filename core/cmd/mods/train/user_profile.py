@@ -20,6 +20,11 @@ TABLE = {
 }
 BUSY_TYPES = ("D", "E", "F", "G")  # 他の作業と同居する類型。nice を 0 に下げると警告する
 OVERLAY_TYPES = ("L", "M", "N")  # 利用者が選ぶ重ねる型（U464）。J・K・O は機器から判定する（profile_detect.py）
+DETECT_TYPES = ("J", "K", "O")  # 機器から検知する型（U504）。検知が真の時だけ重ねる
+# 検知した型の値（threads 割合・nice・RAM 割合・pause）。設計書「類型の追加 J〜O」の表と同じ。
+# K の RAM は設計書に値が無いので、C と同じ 0.5 とした（初期値・未確定）。O は C の値
+DETECT_ROWS = {"J": (0.25, 10, 0.3, True), "K": (0.25, 10, 0.5, True), "O": (0.5, 10, 0.5, True)}
+SPILL_FRACTION = 0.5  # 退避の上限として提案する空きの割合（初期値・未確定）
 # 重ねる型の値（スレッド割合・nice・RAM 割合・pause の組）。設計書「類型の追加 J〜O」の表と同じ。
 # L は推論のみ、M は夜（H の値）と昼（F の値）、N は既定の値を変えない（取得の再開は別の作業）
 OVERLAY_ROWS = {"L": [(0.25, 5, 0.3, False)],
@@ -181,11 +186,67 @@ def overlay_types(base, base_type, types, hw):
     return combine_strict(values), name, notes
 
 
+# {"責務":{"read_free_bytes":"storage_path のストレージの空きバイト数を shutil.disk_usage で読む（U505）。読めない時は None"},
+#  "引数":{"path":"空きを読む場所（空文字なら読まない）"},"戻り値":{"free":"空きバイト数、または None"},"副作用":{"ファイル":"読むだけ"}}
+def read_free_bytes(path):
+    if not path or not isinstance(path, str):
+        return None
+    try:
+        return shutil.disk_usage(path).free
+    except (OSError, ValueError):
+        return None
+
+
+# {"責務":{"spill_default":"ストレージの空きから、退避先の既定の提案を決める（U505）。自動では有効にしない"},
+#  "処理":["空きが読めない（None）なら提案しない（安全側）","空きが STORAGE_C_GB 未満なら提案しない","それ以外は、上限の提案を空きの SPILL_FRACTION 倍にする"],
+#  "引数":{"free_bytes":"ストレージの空き（None は読めなかった）"},
+#  "戻り値":{"spill":"suggest（bool）・limit_bytes（提案しない時は 0）・reason"},
+#  "補足":"spill_dir と spill_limit_bytes の既定（無効）は変えない。利用者が有効にする時の目安にする"}
+def spill_default(free_bytes):
+    if isinstance(free_bytes, bool) or not isinstance(free_bytes, int):
+        return {"suggest": False, "limit_bytes": 0, "reason": "ストレージの空きが読めないため、退避は提案しません"}
+    if free_bytes < STORAGE_C_GB * GB:
+        return {"suggest": False, "limit_bytes": 0, "reason": f"空きが {STORAGE_C_GB} GB 未満のため、退避は提案しません"}
+    return {"suggest": True, "limit_bytes": int(free_bytes * SPILL_FRACTION),
+            "reason": f"空きの {int(SPILL_FRACTION * 100)}% を上限の目安にします（有効にするのは利用者です）"}
+
+
+# {"責務":{"detect_conditions":"J・K・O を profile_detect の関数で検知し、型ごとに真・偽・None（取れない）を返す（U504）"},
+#  "処理":["各検知関数を呼ぶ。例外は None にする","O は path が空なら None"],
+#  "引数":{"path":"O の判定に使う場所（storage_path か spill_dir）","fns":"検知関数の辞書（J・K・O。試験用に差し替える。省略時は profile_detect）"},
+#  "戻り値":{"detected":"J・K・O をキーに持つ辞書（値は bool か None）"},"副作用":{"ファイル":"/run/utmp・/sys・/proc/mounts を読むだけ"}}
+def detect_conditions(path="", fns=None):
+    if fns is None:
+        import profile_detect as pd
+        fns = {"J": pd.detect_other_sessions, "K": pd.detect_on_battery,
+               "O": (lambda: pd.detect_removable(path)) if path else (lambda: None)}
+    out = {}
+    for t in DETECT_TYPES:
+        try:
+            v = fns[t]()
+        except Exception:  # 検知の失敗は、取れなかったものとして重ねない
+            v = None
+        out[t] = v if isinstance(v, bool) else None
+    return out
+
+
+# {"責務":{"overlay_detected":"検知で真になった J・K・O を、基の値に厳しい側で重ねる（U504）"},
+#  "処理":["真の型だけを選ぶ（None・偽・不明なキーは無視）","無ければ基の値と型の名前をそのまま返す","基の値と各型の値を combine_strict で合成し、型の名前の後ろに J・K・O の順で足す"],
+#  "引数":{"base":"基の値","type_name":"基の型の名前","detected":"J・K・O の検知結果（None なら重ねない）","hw":"機器情報"},
+#  "戻り値":{"result":"(値の辞書, 型の名前, 注記の一覧)"}}
+def overlay_detected(base, type_name, detected, hw):
+    chosen = [t for t in DETECT_TYPES if isinstance(detected, dict) and detected.get(t) is True]
+    if not chosen:
+        return dict(base), type_name, []
+    values = [base] + [_values_of(DETECT_ROWS[t], hw) for t in chosen]
+    return combine_strict(values), type_name + "".join(chosen), [f"機器の検知で {t} を重ねました" for t in chosen]
+
+
 # {"責務":{"profile_defaults":"類型を選び、重ねる型を重ね、既定と上書きの結果を返す（op: profile_defaults の本体）"},
-#  "引数":{"req":"intent（必須）・oversize・profile_types（L・M・N の配列、省略可）・overrides・storage_path（空きを読む場所）","hw":"機器情報（省略時は detect）","storage_free_bytes":"試験用に空きを直接渡す（省略時は storage_path から）"},
+#  "引数":{"req":"intent（必須）・oversize・profile_types（L・M・N の配列、省略可）・detect_profile（真なら J・K・O を機器から検知して重ねる。省略は偽）・overrides・storage_path（空きを読む場所）","hw":"機器情報（省略時は detect）","storage_free_bytes":"試験用に空きを直接渡す（省略時は storage_path から）","detected":"試験用に J・K・O の検知結果を直接渡す（省略時は detect_profile が真の時だけ検知）"},
 #  "戻り値":{"result":"type（重ねた型を含む）・resource_type・reason・defaults・effective・warnings・hardware"},
 #  "副作用":{"ファイル":"storage_path の空きを読むだけ"},"エラー":{"ProfileError":"入力の誤り（推論のみ L と学習の意図 D〜H は同時に指定できない）"}}
-def profile_defaults(req, hw=None, storage_free_bytes=None):
+def profile_defaults(req, hw=None, storage_free_bytes=None, detected=None):
     intent = req.get("intent")
     if not isinstance(intent, str):
         raise ProfileError("intent を文字列で指定してください（none か D〜H）")
@@ -200,18 +261,22 @@ def profile_defaults(req, hw=None, storage_free_bytes=None):
         import hardware
         hw = hardware.detect()
     if storage_free_bytes is None:
-        path = req.get("storage_path", "")
-        if path:
-            try:
-                storage_free_bytes = shutil.disk_usage(path).free
-            except OSError:
-                storage_free_bytes = None  # 取れない時は C を選ばない
+        storage_free_bytes = read_free_bytes(req.get("storage_path", ""))  # 取れない時は None（C を選ばない）
+    detect_flag = req.get("detect_profile", False)
+    if not isinstance(detect_flag, bool):
+        raise ProfileError("detect_profile は真偽値にしてください")
+    if detected is None and detect_flag:
+        detected = detect_conditions(req.get("storage_path", "") or req.get("spill_dir", ""))
     sel = select_type(hw, storage_free_bytes, intent, oversize)
     base = defaults_for(sel["type"], hw)
     merged, type_name, notes = overlay_types(base, sel["type"], types, hw)
+    det_notes = []
+    if "L" not in types:  # 推論のみ（L）は学習の設定を使わないので、検知の値も重ねない
+        merged, type_name, det_notes = overlay_detected(merged, type_name, detected, hw)
     eff, warnings = apply_overrides(merged, req.get("overrides"), sel["type"], hw)
     if sel["type"] in ("C", "I") and "L" not in types:
         warnings.append("退避は既定で無効です。入らない時は spill_check で有効化を確認してください")
-    warnings.extend(notes)
+    warnings.extend(notes + det_notes)
     reason = sel["reason"] + ("" if type_name == sel["type"] else f"。重ねた型 {type_name}")
-    return dict(sel, type=type_name, reason=reason, defaults=merged, effective=eff, warnings=warnings, hardware=hw)
+    return dict(sel, type=type_name, reason=reason, defaults=merged, effective=eff, warnings=warnings, hardware=hw,
+               spill=spill_default(storage_free_bytes))
