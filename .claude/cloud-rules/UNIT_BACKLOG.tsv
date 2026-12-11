@@ -1,8 +1,5 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U442	122	150	既存部分の改良: 検査ツール check_subagent.py の対象を直す。ルール文書（WORKFLOW.md など）の変更は記録を要さず対象外。作業表（UNIT_BACKLOG*.tsv）だけの変更は、コミットに Backlog-Update: の行（対象の作業 ID）を必須にする。試験を追加する	docs/design/cloud-unit-workflow.md
-U473	82	500	実装: OpenAI 互換クライアントで usage と finish_reason を読み、停止語と SSE の逐次読込みを扱う。偽サーバーで試験する	docs/design/openai-compatible-runtime.md
-U477	86	400	実装: 夜間監視の入力を差し替え可能にし、画面ロック・CPU 負荷の読取り関数を足す。取れない時は安全側（止める）に倒す	docs/design/user-profiles.md
-U480	88	300	実装: Strata 判定の応答時間を測り、成果物の評価表に秒数として記録する。実機は使わず偽サーバーで試験する	docs/design/strata-runtime-adapter.md
 U481	89	300	実装: 容量退避の CapacityHook（U474）を trainer の train() と save_periodic_checkpoint に接続する。警告は checkpoint_warning の EVENT に流す。U474 の残り	docs/design/capacity-recycling.md
 U485	93	350	実装: OpenAI 互換ランタイムの応答を評価表（benchtable）に接続し、同じ評価規則（損失・再現率）で比べられるようにする。偽サーバーで試験する	docs/design/openai-compatible-runtime.md
 U486	94	300	実装: 評価表の比較（benchcompare）で、Strata と OpenAI 互換の計測の値を同じ表に並べる。計測されていない時は未測定と出す	docs/design/strata-runtime-adapter.md
