@@ -385,3 +385,42 @@ CPU 4 コア・メモリ 15 GB・GPU なしで、約 2561 万パラメータ（d
 - 試験は `core/cmd/mods/train/test_atomic_io.py` の `test_bytes_written_without_temp`、`test_failure_keeps_existing`、`test_failure_without_existing`、`test_json_same_as_json_dump`、`test_torch_save_roundtrip` です。
 
 残り: ファイルごとに原子的になっただけで、model.pt と config.json は別々に置き換えるため、2 つの間で落ちると新旧が混ざる可能性があります。2 ファイルの整合（同時の置き換え）は今後の課題です。
+
+## チェックポイントの保持上限（U441）
+
+定期保存（`checkpoint_every`）が積み上がって保存先を埋めないよう、世代ファイルの数・合計容量・空きに上限を設けます。実装は `core/cmd/mods/train/checkpoint_retention.py`、呼び出しは `trainer.py` の `save_periodic_checkpoint` です。
+
+### 保存の形
+
+- 定期保存は `checkpoint-step<8桁の反復数>.pt`（世代ファイル）として書き、同じ実体を `checkpoint.pt`（最新、再開に使う）へハードリンクで置き換えます。リンクできない場所ではコピーです。容量は同じ実体を一度だけ数えます。
+- 一時停止（`pause_file`）の保存は従来どおり `checkpoint.pt` だけに書き、世代ファイルは作りません。`save_checkpoint` と再開の動きは変えていません。
+- 新しく学習する時（`resume` が偽）は、前の学習の `checkpoint.pt` と世代ファイルを消します。
+
+### 設定（`settings()` で検査）
+
+| 名前 | 既定 | 意味 |
+| --- | --- | --- |
+| `checkpoint_keep_last` | 3 | 残す最新の世代の個数。1 以上の整数。0 は無制限ではなく拒否します。 |
+| `checkpoint_max_bytes` | 0 | 保存先の checkpoint の合計容量の上限。0 は上限なし。0 以上の整数。 |
+| `checkpoint_keep_best` | 真 | 損失が最良の世代を消しません。真偽のみ。 |
+| `checkpoint_min_free_bytes` | 0 | 保存の直前に必要な保存先の空き。0 は検査なし。0 以上の整数。 |
+
+### 消す順序
+
+1. 個数が `checkpoint_keep_last` を超える、または合計が `checkpoint_max_bytes` を超える間、反復数の古い順に消します。
+2. 最新の世代と、`checkpoint_keep_best` が真の時の最良（学習の記録 `curve` の最後の損失が最小の世代、同値なら新しい方）は消しません。損失が分からない世代（再開前のもの）は最良の候補にしません。
+3. 消せるものが尽きても超える時は、警告を結果の `checkpoint_warnings` と進捗の `checkpoint_warning` に残し、学習と保存は続けます。同じ警告は繰り返しません。最良を守るため個数が上限を一つ超えることがあります。
+4. 消す対象は名前が `^checkpoint-step\d{8}\.pt$` に完全一致する通常ファイルだけです。見知らぬファイル・似た名前・フォルダ・`checkpoint.pt`・`model.pt` は消しません。
+
+### 空き下限
+
+保存の直前に `shutil.disk_usage` で空きを取り、下限未満なら守るもの以外の古い世代を消して（消した大きさを空きに足して見積もる）から書きます。それでも足りなければ警告を残して保存を続けます。空きを取れない時は検査を省き、その旨の警告を残します。
+
+### 試験
+
+`core/cmd/mods/train/test_checkpoint_retention.py`: 個数上限・容量上限・最良の保持・最新の保持・見知らぬファイルを消さない・消せない時の警告・ハードリンクの容量・空き下限（`disk_usage` をモック）・設定の拒否・小さな学習での保持と継続。
+
+### 未確定
+
+- 最良は検証の損失ではなく、記録した学習の損失で決めます（検証は `patience` を使う時だけ測るため）。
+- 一時停止の保存は世代に数えません。

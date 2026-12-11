@@ -21,6 +21,7 @@ import agent
 import preflight
 import hardware
 import resources
+import checkpoint_retention
 import timing
 import target_json
 import bpe_fast
@@ -95,6 +96,10 @@ DEFAULTS = {
     "eval_every": 50,
     "device": "auto",
     "checkpoint_every": 0,
+    "checkpoint_keep_last": 3,  # 定期保存の世代を残す最新の個数（1 以上。U441）
+    "checkpoint_max_bytes": 0,  # 保存先の checkpoint の合計容量の上限バイト（0 は上限なし。U441）
+    "checkpoint_keep_best": True,  # 損失が最良の世代を消さない（U441）
+    "checkpoint_min_free_bytes": 0,  # 保存の直前に必要な保存先の空きバイト（0 は検査なし。U441）
     "resume": False,
     "lora_rank": 0,
     "lora_target": "head",
@@ -268,6 +273,13 @@ def settings(req):
         fail("eval_every は 1 以上の整数で指定してください")
     if not is_int(cfg["checkpoint_every"]) or cfg["checkpoint_every"] < 0:
         fail("checkpoint_every は 0 以上の整数で指定してください（0 は保存しない）")
+    if not is_int(cfg["checkpoint_keep_last"]) or cfg["checkpoint_keep_last"] < 1:
+        fail("checkpoint_keep_last は 1 以上の整数で指定してください（0 は無制限ではなく拒否します）")
+    for key in ("checkpoint_max_bytes", "checkpoint_min_free_bytes"):
+        if not is_int(cfg[key]) or cfg[key] < 0:
+            fail(f"{key} は 0 以上の整数で指定してください（0 は検査しない）")
+    if not isinstance(cfg["checkpoint_keep_best"], bool):
+        fail("checkpoint_keep_best は真偽で指定してください")
     if not is_int(cfg["lora_rank"]) or not (0 <= cfg["lora_rank"] <= cfg["d_model"]):
         fail("lora_rank は 0（LoRA を使わない）から d_model までの整数で指定してください")
     if cfg["lora_target"] not in ("head", "all"):
@@ -937,6 +949,28 @@ def save_checkpoint(path, model, opt, step, curve, gen, sig, early=None):
     os.replace(tmp, path)
 
 
+# {"責務":{"save_periodic_checkpoint":"定期保存を世代ファイルとして書き、最新の保存を更新し、保持上限を守る（U441）"},
+#  "処理":["保存の直前に空きの下限を確かめ、足りなければ古い世代を消す","世代ファイルを書き、checkpoint.pt を同じ実体にして置き換える","個数と合計容量の上限を超えた古い世代を消す","警告は warnings に足し、学習は止めない"],
+#  "引数":{"out_dir":"保存先","ckpt_path":"最新の保存のパス","cfg":"設定","losses":"反復数から損失への辞書（更新する）","warnings":"警告の一覧（更新する）","model":"モデル","opt":"最適化器","step":"反復","curve":"損失の曲線","gen":"乱数","sig":"構造の署名","early":"早期終了の状態"},
+#  "戻り値":{"none":"なし"},"副作用":{"ファイル":"世代ファイルと checkpoint.pt を書き、古い世代を消す","出力":"警告があれば checkpoint_warning を出す"}}
+def save_periodic_checkpoint(out_dir, ckpt_path, cfg, losses, warnings, model, opt, step, curve, gen, sig, early):
+    keep_best = cfg["checkpoint_keep_best"]
+    pre = checkpoint_retention.ensure_free_space(out_dir, cfg["checkpoint_min_free_bytes"], keep_best, losses)
+    new = list(pre["warnings"])
+    gen_path = os.path.join(out_dir, checkpoint_retention.generation_name(step))
+    save_checkpoint(gen_path, model, opt, step, curve, gen, sig, early=early)
+    checkpoint_retention.link_or_copy(gen_path, ckpt_path)
+    if curve and isinstance(curve[-1].get("loss"), (int, float)):
+        losses[step] = curve[-1]["loss"]
+    post = checkpoint_retention.enforce_retention(out_dir, cfg["checkpoint_keep_last"], cfg["checkpoint_max_bytes"],
+                                                  keep_best, losses)
+    new += post["warnings"]
+    for w in new:
+        if w not in warnings:  # 同じ警告は繰り返さない
+            warnings.append(w)
+            emit("checkpoint_warning", {"step": step, "message": w})
+
+
 # {"責務":{"write_model_card":"成果物のフォルダに、人が読める説明書（model_card.md）を書く"},
 #  "処理":["設定・データの大きさ・学習の結果（検証の損失・複雑さ）・使い方を、日本語で書く","一時ファイル経由で置き換える"],
 #  "引数":{"out_dir":"成果物のフォルダ","meta":"設定の記録","log":"学習の記録"}}
@@ -1107,6 +1141,9 @@ def train(req):
     if not cfg["resume"] and os.path.exists(ckpt_path):
         # 新しく学習する時は、前の学習の途中の状態を残さない（後で再開した時に混ざらないように）
         os.remove(ckpt_path)
+    if not cfg["resume"]:
+        checkpoint_retention.remove_generations(out_dir)  # 前の学習の世代ファイルも残さない（自分の名前のものだけ）
+    ckpt_losses, ckpt_warnings = {}, []  # 世代ごとの損失（最良の判定用）と、保持上限の警告（U441）
     if cfg["resume"] and not os.path.exists(ckpt_path):
         emit("resume", {"from_step": 0, "steps": cfg["steps"], "note": "チェックポイントが無いため、最初から学習します"})
     if cfg["resume"] and os.path.exists(ckpt_path):
@@ -1164,9 +1201,8 @@ def train(req):
                     stopped_step = step
                     break
         if cfg["checkpoint_every"] and step % cfg["checkpoint_every"] == 0 and step < cfg["steps"]:
-            save_checkpoint(ckpt_path, model, opt, step, curve, gen, sig,
-                            early={"best_loss": best_loss, "best_step": best_step, "bad": bad,
-                                   "best_state": best_state})
+            save_periodic_checkpoint(out_dir, ckpt_path, cfg, ckpt_losses, ckpt_warnings, model, opt, step, curve, gen, sig,
+                                     {"best_loss": best_loss, "best_step": best_step, "bad": bad, "best_state": best_state})
         if step < cfg["steps"] and resources.pause_requested(cfg["pause_file"]):
             # 一時停止の印がある。既存のチェックポイントに保存して戻る（印が消えたら resume で続きから再開する）
             save_checkpoint(ckpt_path, model, opt, step, curve, gen, sig,
@@ -1210,7 +1246,7 @@ def train(req):
             "device": str(device), "final_train_loss": curve[-1]["loss"] if curve else None,
             "valid_loss": valid_loss, "valid_perplexity": valid_ppl, "torch": torch.__version__,
             "stopped_early": stopped_step is not None, "best_step": best_step, "stopped_step": stopped_step,
-            "paused": False, "limits": limits}
+            "paused": False, "limits": limits, "checkpoint_warnings": ckpt_warnings}
 
 
 # {"責務":{"load_model":"成果物のフォルダから、設定と重みを読んで言語モデルを作る"},
