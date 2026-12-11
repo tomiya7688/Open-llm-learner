@@ -8,8 +8,9 @@ import os
 import agent
 
 CONFIG_KEYS = ("goal", "model_dir", "max_steps", "max_new_tokens", "seed", "tools", "datasets", "model_dirs",
-               "package_dir", "image_out_dir", "tools_declaration")
+               "package_dir", "image_out_dir", "tools_declaration", "register_declarations")
 MAX_TOOLS = 16
+_REGISTERED = {}  # 永続登録した宣言ファイルの絶対パス -> 追加した道具名（同じ宣言の再読込を通すための記録）
 
 
 def load_config(path):
@@ -36,7 +37,27 @@ def load_config(path):
             raise ValueError("tools_declaration は空でない文字列（宣言ファイルのパス）にしてください")
         # 相対パスは設定ファイルの置き場所を基にする（絶対パスならそのまま）
         req["tools_declaration"] = os.path.join(os.path.dirname(os.path.abspath(path)), decl)
+    if "register_declarations" in cfg:
+        flag = cfg["register_declarations"]
+        if not isinstance(flag, bool):
+            raise ValueError("register_declarations は真偽値にしてください")
+        if flag and "tools_declaration" not in cfg:
+            raise ValueError("register_declarations には tools_declaration が必要です")
+        del req["register_declarations"]
+        if flag:
+            _register_once(req.pop("tools_declaration"))  # 登録後は TOOLS に入るので、実行時の合流（同名拒否になる）は使わない
     return req
+
+
+# {"責務":{"_register_once":"宣言ファイルを agent.TOOLS へ永続登録する。同じファイルの 2 回目以降は何もしない（U516）"},
+#  "処理":["同じ絶対パスを登録済みなら何もしない","未登録なら agent.register_tool_declarations を呼び、追加した名前を記録する"],
+#  "引数":{"path":"宣言ファイルのパス"},"戻り値":{"型":"なし"},
+#  "副作用":{"agent.TOOLS":"全件が通った時だけ道具が増える（以後この処理の間は残る）"},"エラー":"宣言の誤り・同名は ValueError（TOOLS は変わらない）"}
+def _register_once(path):
+    key = os.path.abspath(path)
+    if key in _REGISTERED and all(n in agent.TOOLS for n in _REGISTERED[key]):
+        return
+    _REGISTERED[key] = agent.register_tool_declarations(path)
 
 
 def write_log(result, path):

@@ -410,7 +410,7 @@ U511 で llama（GQA を含む）と hybrid にも広げました。`LlamaLM.ste
 - 適用先は `trainer.py` の最終保存と `image_label.py` です。他の保存（ngram_label・package・quantize・prune など）は単一ファイルの `atomic_write` のままです。
 - 試験は `test_atomic_pair.py` です（正常・置き換えの直前の停止・model.pt の後の停止・書き込み中の停止・初回保存の停止）。
 
-未確定: プロセスの強制終了（kill）が数回の rename の間に重なると、新旧が混ざる窓がごく短く残ります（例外では必ず戻ります）。完全に無くすにはフォルダごとの入れ替えか世代つきの読み込みが要り、読み込み側の変更を伴うため見送りました。
+世代つきの保存と読込み（U517）: `atomic_save_model_pair(..., generation=True)` は `model-<世代>.pt` を先に書き、`config.json` に `generation` を入れて組を置き換え、古い世代の重みを消します。読込み側は `atomic_io.resolve_model_pair` で `config.json` が指す世代の重みだけを読むため、rename の途中で kill されても新旧は混ざりません。世代の無い既存の成果物は従来どおり `model.pt` を読みます。既定の保存（`generation` 偽）は変えておらず、読込みの適用先は `image_label.py` と `img2txt.py` です。`trainer.py` の保存は未適用で、世代つきへの切り替えは未確定です。試験は `test_atomic_generation.py`。
 
 ## チェックポイントの保持上限（U441）
 

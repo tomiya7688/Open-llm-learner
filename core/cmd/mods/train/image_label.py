@@ -108,9 +108,8 @@ def image_label_train(req):
 #  "エラー":"形式・版が違う時は ValueError"}
 def _load(model_dir):
     try:
-        with open(os.path.join(model_dir, "config.json"), encoding="utf-8") as f:
-            cfg = json.load(f)
-        state = torch.load(os.path.join(model_dir, "model.pt"), map_location="cpu", weights_only=True)
+        cfg, weights_path = atomic_io.resolve_model_pair(model_dir)  # 同じ世代の組を読む（世代の無い成果物は従来どおり。U517）
+        state = torch.load(weights_path, map_location="cpu", weights_only=True)
     except (OSError, json.JSONDecodeError) as exc:
         raise ValueError(f"image-label の成果物を読めません: {exc}") from exc
     if cfg.get("format") != FORMAT or cfg.get("format_version") != FORMAT_VERSION:

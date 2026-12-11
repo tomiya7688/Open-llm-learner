@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import tempfile
+import time
 
 
 # {"責務":{"atomic_write":"内容を一時ファイルへ書き、完了後に path へ原子的に置き換える"},
@@ -135,12 +136,47 @@ def atomic_write_group(items):
 
 
 # {"責務":{"atomic_save_model_pair":"model.pt と config.json を一組として原子的に保存する（読み込み側の形式・ファイル名は変えない）"},
-#  "引数":{"out_dir":"成果物のフォルダ","weights":"model.pt へ書く state_dict など（torch.save の対象）","config":"config.json へ書く辞書","extra":"同じ組に入れる (ファイル名, bytes) の並び（省略可。tokenizer.json など）","json_kwargs":"config の json.dumps の引数"},
-#  "戻り値":{"型":"なし"},"副作用":{"ファイル":"extra、model.pt、config.json の順に置き換える。config.json が最後なので、読み込み側が config を見つけた時は重みも新しい"}}
-def atomic_save_model_pair(out_dir, weights, config, extra=(), json_kwargs=None):
+#  "処理":["generation が偽（既定）なら従来どおり extra・model.pt・config.json の順に atomic_write_group で置き換える","generation が真なら、世代つきの重み model-<世代>.pt を先に書き、config.json に generation を入れて、組を置き換え、古い世代の重みを消す（U517）"],
+#  "引数":{"out_dir":"成果物のフォルダ","weights":"model.pt へ書く state_dict など（torch.save の対象）","config":"config.json へ書く辞書（generation が真の時は新しい辞書にして generation を足す。元は変えない）","extra":"同じ組に入れる (ファイル名, bytes) の並び（省略可。tokenizer.json など）","json_kwargs":"config の json.dumps の引数","generation":"真なら世代つきで保存する（既定は偽）"},
+#  "戻り値":{"型":"なし"},"副作用":{"ファイル":"extra、model.pt、config.json の順に置き換える。config.json が最後なので、読み込み側が config を見つけた時は重みも新しい。世代つきでは model-<世代>.pt も作る"},
+#  "補足":"世代つきの読込みは resolve_model_pair を使うと、rename の途中で kill されても config.json と同じ世代の重みだけを読める"}
+def atomic_save_model_pair(out_dir, weights, config, extra=(), json_kwargs=None, generation=False):
     import torch
     kw = {"ensure_ascii": False, "indent": 2} if json_kwargs is None else json_kwargs
     items = [(os.path.join(out_dir, name), data) for name, data in extra]
-    items.append((os.path.join(out_dir, "model.pt"), lambda f: torch.save(weights, f)))
-    items.append((os.path.join(out_dir, "config.json"), json.dumps(config, **kw).encode("utf-8")))
+    if not generation:
+        items.append((os.path.join(out_dir, "model.pt"), lambda f: torch.save(weights, f)))
+        items.append((os.path.join(out_dir, "config.json"), json.dumps(config, **kw).encode("utf-8")))
+        atomic_write_group(items)
+        return
+    gen = f"{time.time_ns():x}-{os.getpid()}"
+    gen_path = os.path.join(out_dir, f"model-{gen}.pt")
+    atomic_write(gen_path, lambda f: torch.save(weights, f))  # 新しい名前なので、読み込み中の旧世代には触れない
+
+    def copy_weights(f):
+        # 世代つきの重みを、従来の名前（model.pt）の内容としても書く
+        with open(gen_path, "rb") as src:
+            shutil.copyfileobj(src, f)
+
+    items.append((os.path.join(out_dir, "model.pt"), copy_weights))
+    items.append((os.path.join(out_dir, "config.json"), json.dumps(dict(config, generation=gen), **kw).encode("utf-8")))
     atomic_write_group(items)
+    for name in os.listdir(out_dir):  # 組の置き換えが済んだので、古い世代の重みを消す
+        if name.startswith("model-") and name.endswith(".pt") and name != f"model-{gen}.pt":
+            _remove(os.path.join(out_dir, name))
+
+
+# {"責務":{"resolve_model_pair":"成果物のフォルダから、同じ世代の config.json の中身と重みのパスを返す（U517）"},
+#  "処理":["config.json を読む","generation があり、その世代の model-<世代>.pt が有ればそれを返す","世代が無い（従来の成果物）か世代の重みが無ければ model.pt を返す"],
+#  "引数":{"model_dir":"成果物のフォルダ"},"戻り値":{"cfg_weights":"(config の辞書, 重みのパス)"},
+#  "副作用":"なし（読むだけ）","エラー":"config.json が読めない・JSON でない時は OSError・json.JSONDecodeError をそのまま送出する",
+#  "補足":"config.json が新旧どちらでも、その config が指す世代の重みを返すため、新旧が混ざらない"}
+def resolve_model_pair(model_dir):
+    with open(os.path.join(model_dir, "config.json"), encoding="utf-8") as f:
+        cfg = json.load(f)
+    gen = cfg.get("generation") if isinstance(cfg, dict) else None
+    if isinstance(gen, str) and gen:
+        path = os.path.join(model_dir, f"model-{gen}.pt")
+        if os.path.exists(path):
+            return cfg, path
+    return cfg, os.path.join(model_dir, "model.pt")

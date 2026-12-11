@@ -101,4 +101,4 @@
 - 周辺スクリプト `tools/cloud/agent_run.py` は設定を `run_config` へ渡すので、設定ファイルに鍵を足すだけで使えます。
 - 拒否: 未知の handler（TOOLS にも OPS にも無い名前）、組み込みと同名の道具、読めない・JSON でない・形の違う宣言は、実行の前に `ValueError` で拒否します。空や文字列以外の `tools_declaration` も拒否します。
 - 試験は `test_agent_config_declared.py`。
-- 未確定: 宣言の道具から TOOLS へ永続的に登録する経路（`register_tool_declarations`）は、この設定の経路では使いません。
+- 永続登録（U516）: 設定に `register_declarations: true`（`tools_declaration` が必須）を足すと、`load_config` が `register_tool_declarations` で `TOOLS` へ登録し、実行時の合流は行いません。既定（鍵なし・偽）は従来どおり実行ごとの合流です。同じ宣言ファイルの再読込は何もしません。誤りは `TOOLS` を変えずに `ValueError` です。試験は `test_agent_config_declarations.py`。

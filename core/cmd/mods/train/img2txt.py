@@ -7,6 +7,7 @@ import json
 import math
 import os
 
+import atomic_io
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -182,8 +183,7 @@ def _encoder_option(req):
 #  "引数":{"model_dir":"成果物のフォルダ"},"戻り値":{"model":"ImageTextModel（評価モード）","channels":"画素のチャネル数","vit_dir":"ViT のフォルダ（線形なら None）"},
 #  "エラー":"形式・版が違う時は ValueError"}
 def _load(model_dir):
-    with open(os.path.join(model_dir, "config.json"), encoding="utf-8") as f:
-        cfg = json.load(f)
+    cfg, weights_path = atomic_io.resolve_model_pair(model_dir)  # 同じ世代の組を読む（世代の無い成果物は従来どおり。U517）
     if cfg.get("format") != FORMAT or cfg.get("format_version") != FORMAT_VERSION:
         raise ValueError("img2txt の成果物の形式・版が違います")
     channels = int(cfg.get("channels", 1))
@@ -196,7 +196,7 @@ def _load(model_dir):
     elif encoder != "linear":
         raise ValueError("img2txt の成果物の encoder が不正です")
     model = ImageTextModel(int(cfg["d_model"]), channels=channels, in_dim=vit_dim)
-    model.load_state_dict(torch.load(os.path.join(model_dir, "model.pt"), map_location="cpu", weights_only=True))
+    model.load_state_dict(torch.load(weights_path, map_location="cpu", weights_only=True))
     model.eval()
     return model, channels, vit_dir
 

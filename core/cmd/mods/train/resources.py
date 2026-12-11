@@ -46,3 +46,47 @@ def check_ram_limit(cfg, hw):
     limited = dict(hw, ram_bytes=limit * 2**20, vram_bytes=0)
     ok, reason = hardware.check_fits(dict(cfg, device="cpu"), limited)
     return ok, (None if ok else "RAM の上限（ram_limit_mb）を超える見込みです: " + reason)
+
+
+# {"責務":{"compute_spare":"他のプロセスの CPU・RAM の空きから、threads と ram_limit_mb の上限を決め直す純関数（U514）"},
+#  "処理":["空きコア数 = コア数 - 他のプロセスのコア数相当（負は 0）","threads = max(1, floor(空きコア数 × 割合))","ram_limit_mb = floor(空き RAM × 割合 / 2^20)","空きコアが 0、または ram_limit_mb が min_ram_mb 未満なら waiting を真にして理由を付ける"],
+#  "引数":{"cores":"コア数（0 以下は取れない扱い）","busy_cores":"他のプロセスが使っているコア数相当","free_ram_bytes":"他のプロセスが使っていない RAM のバイト数（0 以下は取れない扱い）","cpu_ratio":"CPU の余裕の割合（0 より大きく 1 以下）","ram_ratio":"RAM の余裕の割合（0 より大きく 1 以下）","min_ram_mb":"これ未満なら待機にする RAM の下限（MiB）"},
+#  "戻り値":{"spare":"threads・ram_limit_mb・waiting・reason を持つ辞書。取れない値は 0（変えない）"},
+#  "副作用":"なし（純関数）","エラー":"割合が範囲外・数でない時は ValueError",
+#  "補足":"値が取れない（0）時は threads・ram_limit_mb とも 0 を返し、apply_limits と check_ram_limit は何も変えない"}
+def compute_spare(cores, busy_cores, free_ram_bytes, cpu_ratio=0.8, ram_ratio=0.8, min_ram_mb=0):
+    for name, ratio in (("cpu_ratio", cpu_ratio), ("ram_ratio", ram_ratio)):
+        if isinstance(ratio, bool) or not isinstance(ratio, (int, float)) or not 0 < ratio <= 1:
+            raise ValueError(f"{name} は 0 より大きく 1 以下の数にしてください")
+    spare = {"threads": 0, "ram_limit_mb": 0, "waiting": False, "reason": None}
+    reasons = []
+    if cores and cores > 0:
+        free_cores = max(0.0, cores - max(0.0, busy_cores or 0))
+        if free_cores <= 0:
+            reasons.append("空きコアがありません")
+        spare["threads"] = max(1, int(free_cores * cpu_ratio))
+    if free_ram_bytes and free_ram_bytes > 0:
+        spare["ram_limit_mb"] = int(free_ram_bytes * ram_ratio) // 2**20
+        if spare["ram_limit_mb"] < min_ram_mb:
+            reasons.append("空き RAM が下限（min_ram_mb）に届きません")
+    if reasons:
+        spare["waiting"] = True
+        spare["reason"] = "、".join(reasons)
+    return spare
+
+
+# {"責務":{"apply_spare_to_cfg":"余った資源の計算結果を学習設定へ重ねる（apply_limits・check_ram_limit に渡せる形にする。U514）"},
+#  "処理":["待機の時は設定をそのまま返す","threads と ram_limit_mb は、設定に 0 でない値がある時は小さい方（利用者の上限を超えない）","計算が 0（取れない）の項目は設定を変えない"],
+#  "引数":{"cfg":"学習設定（変更しない）","spare":"compute_spare の結果"},"戻り値":{"new_cfg":"threads・ram_limit_mb を決め直した新しい設定の辞書"},
+#  "副作用":"なし（cfg は書き換えない）"}
+def apply_spare_to_cfg(cfg, spare):
+    new_cfg = dict(cfg)
+    if spare.get("waiting"):
+        return new_cfg
+    for key in ("threads", "ram_limit_mb"):
+        value = spare.get(key, 0)
+        if not value:
+            continue
+        old = cfg.get(key, 0)
+        new_cfg[key] = min(old, value) if old else value
+    return new_cfg

@@ -186,7 +186,7 @@
 
 ## 夜間・アイドル時と余った資源（U411）
 
-要約: 利用者が PC を使っていない時間だけ、学習を走らせる設計です。使っている兆しを検知したら、既存の一時停止（U400 の `pause_file`）で止め、チェックポイントから再開します。夜間の時間帯は設定で決め、既定は無効です。走らせる量は、他のプロセスの CPU・RAM の空きから上限を決め、U400 の `threads` と `ram_limit_mb` に渡します。実装は、時間帯の判定と最終入力の読取りに加え、画面ロックと CPU 負荷の読取りを引数で差し替えられる最小版です（U477）。既定の読取りは従来どおり（最終入力は xprintidle）で、読取りが取れない時は安全側（止める）に倒します。要求の `os_readers` が真の時は、画面ロックと CPU に Linux の実読取り（U506）を使います。走らせる量の計算は未実装です。最終入力の OS 別の読取り（U512）、曜日ごとの時間帯と再開待ち（U513）、常駐の監視（U515・既定は停止）は実装済みです。実測が要るものは「未確定」と書きます。対象の類型は G（余りでレビュー）と H（長時間の学習）です。
+要約: 利用者が PC を使っていない時間だけ、学習を走らせる設計です。使っている兆しを検知したら、既存の一時停止（U400 の `pause_file`）で止め、チェックポイントから再開します。夜間の時間帯は設定で決め、既定は無効です。走らせる量は、他のプロセスの CPU・RAM の空きから上限を決め、U400 の `threads` と `ram_limit_mb` に渡します。実装は、時間帯の判定と最終入力の読取りに加え、画面ロックと CPU 負荷の読取りを引数で差し替えられる最小版です（U477）。既定の読取りは従来どおり（最終入力は xprintidle）で、読取りが取れない時は安全側（止める）に倒します。要求の `os_readers` が真の時は、画面ロックと CPU に Linux の実読取り（U506）を使います。走らせる量の計算（`resources.compute_spare`・`apply_spare_to_cfg`、U514）は純関数として実装済みで、呼んだ時だけ効きます（既定は変えません）。最終入力の OS 別の読取り（U512）、曜日ごとの時間帯と再開待ち（U513）、常駐の監視（U515・既定は停止）は実装済みです。実測が要るものは「未確定」と書きます。対象の類型は G（余りでレビュー）と H（長時間の学習）です。
 
 ### 1. 操作の検知
 
@@ -255,7 +255,7 @@
 - 実装済み（U512）: OS ごとの最終入力 `read_idle_seconds_os`（`platform.system()` で振り分け）。Windows は `GetLastInputInfo`、macOS は `ioreg` の `HIDIdleTime`（ナノ秒）、Linux の Wayland（`WAYLAND_DISPLAY` があり `DISPLAY` が無い）は GNOME の IdleMonitor（`gdbus`）、それ以外の Linux は `xprintidle` です。読めない・例外・負や数でない値は None で、判定が安全側（止める）に倒します。要求の `os_readers` が真で `idle_reader` が無い時だけ使い、既定は従来の `xprintidle` です。実際の Windows・macOS では未確認で、試験は読取りの呼出しの差し替えで行います（`test_idle_os_readers.py`）。Wayland は GNOME 以外の共通の取得口が無く、None になります（未確定）。
 - 実装済み（U513）: 曜日ごとの時間帯 `idle_schedule`（`[{days: [0〜6, 0=月曜], start, end}]`。既定は無く、無ければ制限なし）。終了が開始より前の枠は、始まった日の枠として翌朝の終了まで続きます。`idle_window_start`・`idle_window_end` も指定した時は両方を満たす時だけ走らせます。再開までの待ち時間 `idle_resume_wait_seconds`（既定 0）は、停止中（`pause_file` の印がある、または要求の `resuming` が真）からの再開の時だけ、入力の閾値に足します。足りない間の理由は `resume_wait` です。画面ロック中は待たずに走らせます。曜日は要求の `weekday` で固定でき、省略時は現在の曜日です。試験は `test_idle_schedule.py` です。
 - 実装済み（U515）: 監視の常駐 `idle_daemon.IdleMonitor`（`start`・`stop`・`tick`・`status`）。周期（既定 30 秒・下限 1 秒。初期値で実測の根拠は無い）で `idle_window_check` を呼びます。既定の常駐は止まっていて、明示の `start` だけが動かします（再開も `start`）。判定が失敗した時は誤りを数え、`enabled` かつ `pause_file` があれば印を立てて止めます。`GET /resources` に `idle_monitor`（`running`・`interval_seconds`・`ticks`・`errors`・`last_at`・`last_error`・`last` の `run`・`reason`・`now`）を足しました（既存のキーは変えず、`pause_file` のパスは出しません）。GUI（`gui/chat/app.js`）は資源の行に「アイドル監視: 停止中／動作中」を足します。キーが無い従来の応答では何も足しません。試験は `test_idle_daemon.py` と `tools/gui/test_chat_app.js` です。
-- 未実装: Windows・macOS の画面ロックと CPU の読取り関数、余った資源の計算（`threads`・`ram_limit_mb` の決め直し）、常駐を起動する経路（op や CLI からの `start`。現在はコードからだけ）は未確定です。
+- 未実装: Windows・macOS の画面ロックと CPU の読取り関数、常駐を起動する経路（op や CLI からの `start`。現在はコードからだけ）は未確定です。
 
 ## 資源の設定（U396）
 
