@@ -5,9 +5,6 @@ U394	70	400	チャットの普通の機能: 会話履歴の保存と再表示、
 U395	71	350	チャットの画像: 画像の送信（入力の画像を img2txt の経路へ）と、画像の生成（会話モデルが指示文を書き、txt2img の経路で作る）	docs/design/gui-chat.md
 U396	72	350	資源の設定: 応答待ちの CPU の優先度（nice）、応答時だけの占有または使い切る、他の作業が GPU を使う時の VRAM と RAM の一時退避を設定で選べる	docs/design/gui-chat.md
 U397	73	400	学習の GUI: 学習・評価・成果物の管理を GUI から行い、CLI と同じ操作・同じ保存形式にする	docs/design/gui-chat.md
-U420	100	350	実装: 退避先（U410）の最小版。退避先フォルダと上限の設定、機器判定での無効既定、退避の一時ファイル経由の書き込みと読み戻し、学習の終了で専用フォルダを消す	docs/design/user-profiles.md
-U421	101	300	実装: 夜間・アイドル時の走行（U411）。時間帯の設定と操作の検知（入力の最終時刻）で pause_file を立てる・外す。取れない時は自動で走らせない	docs/design/user-profiles.md
-U422	102	300	実装: 類型の既定の選択（U412）。機器の判定から類型 A〜I を選び、既定の設定（threads・nice・ram_limit_mb・pause）を返す op。利用者の上書きは警告付き	docs/design/user-profiles.md
 U430	110	300	既存部分の改良: model.pt と config.json の保存を一組の原子的な保存にする（今は別々に置き換えるため、途中の停止で新旧が混ざる）。試験で、途中で止めても読める組だけが残ることを確かめる	docs/design/first-language-model-training.md
 U431	111	250	既存部分の改良: 学習の時間見積もり（timing.py）に、データの読み込みと保存の時間を別の項として足す。実測の値を無い時は未測定と返す	docs/design/model-size-and-budget.md
 U432	112	250	既存部分の改良: 機器の判定の RAM 判定で、学習の対象機器（CPU か GPU）を引数で受け、対象ごとに空きを見る。試験で機器の種類の違いを確かめる	docs/design/model-size-and-budget.md

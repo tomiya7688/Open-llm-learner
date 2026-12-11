@@ -1,0 +1,123 @@
+# 夜間・アイドル時の走行の判定（U421）。時間帯と操作の検知から、学習を走らせてよいかを決め、一時停止の印を立てる・外す。
+# {"責務":{"module":"時間帯の判定、操作の検知値の読み取り、走行可否の判定、pause_file の操作"},
+#  "処理":["in_window: 時刻が時間帯の中かを返す","read_idle_seconds: 最終入力からの経過秒を読む（取れない時は None）","decide: 走行可否と理由を返す","apply_pause: 印を立てる・外す","idle_window_check: op の本体"],
+#  "副作用":{"ファイル":"apply_pause だけが pause_file を作る・消す","外部":"xprintidle があれば 1 回だけ呼ぶ（入力の内容は読まない）"}}
+import datetime
+import os
+import re
+import shutil
+import subprocess
+
+import atomic_io
+import resources
+
+IDLE_DEFAULT_SECONDS = 300  # 入力の無音の既定（秒）。初期値で実測の根拠は無い（未確定）
+HHMM = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
+
+
+# {"責務":{"IdleWindowError":"時間帯・検知値・設定の誤りを表す例外"}}
+class IdleWindowError(ValueError):
+    pass
+
+
+# {"責務":{"parse_hhmm":"HH:MM を 0 時からの分に直す"},"引数":{"text":"例 23:00"},"戻り値":{"minutes":"0〜1439"},
+#  "エラー":{"IdleWindowError":"形式が違う時"}}
+def parse_hhmm(text):
+    m = HHMM.match(text) if isinstance(text, str) else None
+    if not m:
+        raise IdleWindowError(f"時刻は HH:MM（24 時間）で指定してください: {text!r}")
+    return int(m.group(1)) * 60 + int(m.group(2))
+
+
+# {"責務":{"in_window":"時刻が時間帯の中かを返す。終了が開始より前なら日をまたぐ"},
+#  "引数":{"now_minutes":"0 時からの分","start":"開始 HH:MM","end":"終了 HH:MM（開始以上は含まず、終了の分は外）"},
+#  "戻り値":{"inside":"中なら True"},"エラー":{"IdleWindowError":"開始と終了が同じ、または形式の誤り"}}
+def in_window(now_minutes, start, end):
+    s, e = parse_hhmm(start), parse_hhmm(end)
+    if s == e:
+        raise IdleWindowError("開始と終了が同じ時刻です。時間帯を指定してください")
+    return s <= now_minutes < e if s < e else (now_minutes >= s or now_minutes < e)
+
+
+# {"責務":{"read_idle_seconds":"最終入力からの経過秒を読む。取れない環境では None"},
+#  "処理":["xprintidle があれば 1 秒で打ち切って呼ぶ","出力が数でなければ None"],"戻り値":{"seconds":"経過秒または None"},
+#  "副作用":{"外部":"xprintidle の実行（読むのは最終時刻だけ）"},"補足":"Windows・macOS・Wayland の取得は未実装（未確定）"}
+def read_idle_seconds():
+    exe = shutil.which("xprintidle")
+    if not exe:
+        return None
+    try:
+        out = subprocess.run([exe], capture_output=True, text=True, timeout=1, check=True).stdout.strip()
+        return int(out) / 1000.0
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+# {"責務":{"decide":"時刻と検知値から、走らせてよいかと理由を返す（時刻・検知値は引数。試験で固定できる）"},
+#  "処理":["無効なら制約なし","時間帯の外なら停止","検知が取れない時は、明示の許可と時間帯がある時だけ走らせる。それ以外は安全側で停止","無音が閾値未満なら停止"],
+#  "引数":{"cfg":"idle_enabled・idle_window_start・idle_window_end・idle_threshold_seconds・idle_allow_without_detection","now_minutes":"0 時からの分","idle_seconds":"最終入力からの経過秒（取れない時 None）"},
+#  "戻り値":{"result":"run（bool）と reason（disabled・outside_window・no_detection・window_only・user_active・idle）"},
+#  "エラー":{"IdleWindowError":"設定の型や時刻の誤り"}}
+def decide(cfg, now_minutes, idle_seconds):
+    enabled = cfg.get("idle_enabled", False)
+    if not isinstance(enabled, bool):
+        raise IdleWindowError("idle_enabled は真偽値にしてください")
+    if not enabled:
+        return {"run": True, "reason": "disabled"}
+    start, end = cfg.get("idle_window_start", ""), cfg.get("idle_window_end", "")
+    has_window = bool(start or end)
+    if has_window and not (start and end):
+        raise IdleWindowError("idle_window_start と idle_window_end は両方指定してください")
+    if has_window and not in_window(now_minutes, start, end):
+        return {"run": False, "reason": "outside_window"}
+    threshold = cfg.get("idle_threshold_seconds", IDLE_DEFAULT_SECONDS)
+    if isinstance(threshold, bool) or not isinstance(threshold, (int, float)) or threshold < 0:
+        raise IdleWindowError("idle_threshold_seconds は 0 以上の数にしてください")
+    if idle_seconds is None:
+        if cfg.get("idle_allow_without_detection", False) is True and has_window:
+            return {"run": True, "reason": "window_only"}
+        return {"run": False, "reason": "no_detection"}
+    if isinstance(idle_seconds, bool) or not isinstance(idle_seconds, (int, float)) or idle_seconds < 0:
+        raise IdleWindowError("idle_seconds は 0 以上の数か null にしてください")
+    return {"run": True, "reason": "idle"} if idle_seconds >= threshold else {"run": False, "reason": "user_active"}
+
+
+# {"責務":{"apply_pause":"走らせない時は pause_file を立て、走らせる時は外す"},
+#  "引数":{"pause_file":"印のパス（空文字は使わない）","run":"走らせてよいか"},
+#  "戻り値":{"action":"created・removed・unchanged"},"副作用":{"ファイル":"印を atomic_write で作る、または消す"},
+#  "エラー":{"IdleWindowError":"パスが空、または書けない時"}}
+def apply_pause(pause_file, run):
+    if not isinstance(pause_file, str) or not pause_file:
+        raise IdleWindowError("pause_file を指定してください")
+    present = resources.pause_requested(pause_file)
+    try:
+        if run and present:
+            os.remove(pause_file)
+            return "removed"
+        if not run and not present:
+            atomic_io.atomic_write(pause_file, b"pause\n")
+            return "created"
+    except OSError as e:
+        raise IdleWindowError(f"pause_file を操作できません: {e}")
+    return "unchanged"
+
+
+# {"責務":{"idle_window_check":"設定を判定し、pause_file があれば印を操作して結果を返す（op: idle_window_check の本体）"},
+#  "処理":["now（HH:MM）と idle_seconds が無ければ、現在時刻と read_idle_seconds を使う","decide の結果で apply_pause を呼ぶ"],
+#  "引数":{"req":"enabled に加え decide の設定、now（任意）、idle_seconds（任意・null 可）、pause_file（任意）"},
+#  "戻り値":{"result":"run・reason・pause_action・idle_seconds・now を持つ辞書"},
+#  "副作用":{"ファイル":"pause_file を指定した時だけ印を作る・消す"},"エラー":{"IdleWindowError":"設定・時刻・検知値の誤り"}}
+def idle_window_check(req):
+    cfg = dict(req, idle_enabled=req.get("enabled"))
+    if "now" in req:
+        now_min = parse_hhmm(req["now"])
+    else:
+        t = datetime.datetime.now()
+        now_min = t.hour * 60 + t.minute
+    idle = req["idle_seconds"] if "idle_seconds" in req else read_idle_seconds()
+    out = decide(cfg, now_min, idle)
+    pause_file = req.get("pause_file", "")
+    # 無効の時は印に触れない（利用者が手で立てた印を消さないため）
+    out["pause_action"] = apply_pause(pause_file, out["run"]) if pause_file and out["reason"] != "disabled" else "none"
+    out["idle_seconds"], out["now"] = idle, "%02d:%02d" % divmod(now_min, 60)
+    return out

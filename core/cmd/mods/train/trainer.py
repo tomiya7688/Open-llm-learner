@@ -2304,9 +2304,49 @@ def time_estimate_op(req):
             "hardware": hardware.detect(), "measured_steps": measured}
 
 
+# {"責務":{"_checked":"U420〜U422 の部品の関数を呼び、部品の入力エラーを InputError に直す"},
+#  "引数":{"fn":"呼ぶ関数","err":"部品の例外クラス","req":"要求"},"戻り値":{"result":"fn の戻り値"},"エラー":{"InputError":"err が出た時"}}
+def _checked(fn, err, req):
+    try:
+        return fn(req)
+    except err as e:
+        fail(str(e))
+
+
+# {"責務":{"spill_check_op":"退避先の設定を検査し、必要量が上限に収まるかを見積もる（op: spill_check）"},
+#  "引数":{"req":"spill_dir（必須）・spill_limit_bytes と学習設定"},"戻り値":{"result":"spill.spill_check の結果"},
+#  "副作用":{"ファイル":"確認のための専用サブフォルダを作って直ちに消す"},"エラー":{"InputError":"spill_dir が無い・上限超過など"}}
+def spill_check_op(req):
+    import spill
+    need_str(req, "spill_dir")
+    return _checked(lambda r: spill.spill_check(settings(r) | {k: r[k] for k in ("spill_dir", "spill_limit_bytes") if k in r}),
+                    spill.SpillError, req)
+
+
+# {"責務":{"idle_window_check_op":"時間帯と操作の検知から走らせてよいかを判定し、pause_file を操作する（op: idle_window_check）"},
+#  "引数":{"req":"enabled（必須・真偽値）と idle_window.idle_window_check の項目"},"戻り値":{"result":"run・reason・pause_action など"},
+#  "副作用":{"ファイル":"pause_file を指定した時だけ印を作る・消す"},"エラー":{"InputError":"enabled が無い・時刻の誤りなど"}}
+def idle_window_check_op(req):
+    import idle_window
+    if not isinstance(req.get("enabled"), bool):
+        fail("enabled は真偽値で指定してください")
+    return _checked(idle_window.idle_window_check, idle_window.IdleWindowError, req)
+
+
+# {"責務":{"profile_defaults_op":"機器の判定から類型の既定の値を返し、上書きを検査する（op: profile_defaults）"},
+#  "引数":{"req":"intent（必須）・oversize・overrides・storage_path"},"戻り値":{"result":"user_profile.profile_defaults の結果"},
+#  "副作用":{"ファイル":"なし"},"エラー":{"InputError":"intent や上書きの誤り"}}
+def profile_defaults_op(req):
+    import user_profile
+    return _checked(user_profile.profile_defaults, user_profile.ProfileError, req)
+
+
 OPS = {
     "train": train,
     "hardware_check": hardware_check_op,
+    "spill_check": spill_check_op,
+    "idle_window_check": idle_window_check_op,
+    "profile_defaults": profile_defaults_op,
     "time_estimate": time_estimate_op,
     "inference_speed": inference_speed_op,
     "compile_check": compile_check_op,

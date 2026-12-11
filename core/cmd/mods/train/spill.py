@@ -1,0 +1,162 @@
+# 退避先の最小版（U420）。学習の中間データを、利用者が指定したフォルダの専用サブフォルダへ一時的に退避する。
+# {"責務":{"module":"退避先の設定の検査、専用サブフォルダへの原子的な書き込みと読み戻し、上限の強制、終了時の掃除"},
+#  "処理":["open_spill: 設定から退避先を開く。無効や使えない時は None と警告を返す","SpillArea: put・get・cleanup","spill_check: 学習を始めずに退避の可否を見積もる（op）"],
+#  "副作用":{"ファイル":"指定フォルダの下の専用サブフォルダだけを作り、書き、消す。指定フォルダのほかのファイルは読みも消しもしない"}}
+import os
+import re
+import shutil
+import uuid
+
+import atomic_io
+import hardware
+
+MARKER = ".spill-marker"  # 専用サブフォルダの目印。これがあるフォルダだけを掃除の対象にする
+NAME_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*$")  # 退避ファイル名。区切り文字と先頭のドットを許さない
+
+
+# {"責務":{"SpillError":"退避の設定の誤り・上限超過・読み戻しの失敗を表す例外（黙って捨てずに失敗させる）"}}
+class SpillError(ValueError):
+    pass
+
+
+# {"責務":{"SpillArea":"専用サブフォルダ 1 つへの退避を扱う。書き込みは原子的で、合計は上限を超えない"},
+#  "フィールド":{"root":"専用サブフォルダの絶対パス","limit":"退避の合計の上限（バイト）","sizes":"退避したファイル名ごとのバイト数"}}
+class SpillArea:
+    # {"責務":{"__init__":"指定フォルダの下へ専用サブフォルダと目印を作る"},
+    #  "引数":{"base_dir":"利用者が指定した既存のフォルダ","limit_bytes":"上限（1 以上）","run_id":"学習ごとの名前（省略時は乱数）"},
+    #  "副作用":{"ファイル":"base_dir の下に spill-<run_id> と目印を作る"},"エラー":{"SpillError":"サブフォルダが既にある時"}}
+    def __init__(self, base_dir, limit_bytes, run_id=None):
+        self.limit = limit_bytes
+        self.sizes = {}
+        self.root = os.path.join(os.path.abspath(base_dir), "spill-" + (run_id or uuid.uuid4().hex[:12]))
+        try:
+            os.mkdir(self.root)  # 既存なら失敗させ、他の学習の退避と混ざらないようにする
+        except FileExistsError:
+            raise SpillError(f"退避用のサブフォルダが既にあります: {self.root}")
+        atomic_io.atomic_write(os.path.join(self.root, MARKER), b"spill\n")
+
+    # {"責務":{"used":"退避済みの合計バイト数を返す"},"戻り値":{"bytes":"合計バイト数"}}
+    def used(self):
+        return sum(self.sizes.values())
+
+    # {"責務":{"_path":"退避ファイル名を検査して専用サブフォルダ内のパスにする"},
+    #  "引数":{"name":"退避ファイル名"},"戻り値":{"path":"パス"},"エラー":{"SpillError":"名前が安全でない時"}}
+    def _path(self, name):
+        if not isinstance(name, str) or not NAME_RE.match(name) or name == MARKER:
+            raise SpillError(f"退避ファイル名が使えません: {name!r}")
+        return os.path.join(self.root, name)
+
+    # {"責務":{"put":"データを原子的に退避する。同じ名前は置き換える"},
+    #  "処理":["名前を検査する","置き換え後の合計が上限を超えるなら書かずに失敗する","atomic_write で書く"],
+    #  "引数":{"name":"退避ファイル名","data":"bytes"},"副作用":{"ファイル":"専用サブフォルダへ書く"},
+    #  "エラー":{"SpillError":"上限超過・名前の誤り・bytes でない・書き込みの失敗"}}
+    def put(self, name, data):
+        path = self._path(name)
+        if not isinstance(data, (bytes, bytearray)):
+            raise SpillError("退避するデータは bytes にしてください")
+        after = self.used() - self.sizes.get(name, 0) + len(data)
+        if after > self.limit:
+            raise SpillError(f"退避の上限を超えます: {after} バイト > 上限 {self.limit} バイト（退避を捨てずに停止します）")
+        try:
+            atomic_io.atomic_write(path, bytes(data))
+        except OSError as e:
+            raise SpillError(f"退避の書き込みに失敗しました: {e}")
+        self.sizes[name] = len(data)
+
+    # {"責務":{"get":"退避したデータを読み戻す"},"引数":{"name":"退避ファイル名"},"戻り値":{"data":"bytes"},
+    #  "エラー":{"SpillError":"退避していない名前、または読めない時"}}
+    def get(self, name):
+        path = self._path(name)
+        if name not in self.sizes:
+            raise SpillError(f"退避していない名前です: {name}")
+        try:
+            with open(path, "rb") as f:
+                return f.read()
+        except OSError as e:
+            raise SpillError(f"退避の読み戻しに失敗しました: {e}")
+
+    # {"責務":{"cleanup":"自分が書いたファイルと専用サブフォルダだけを消す"},
+    #  "処理":["目印が無ければ何も消さない","記録したファイルと目印を消す","空になったサブフォルダを消す。見知らぬファイルが残れば消さない"],
+    #  "戻り値":{"removed":"サブフォルダを消せたら True"},"副作用":{"ファイル":"専用サブフォルダの中身を消す"}}
+    def cleanup(self):
+        if not os.path.isfile(os.path.join(self.root, MARKER)):
+            return False
+        for name in list(self.sizes) + [MARKER]:
+            try:
+                os.remove(os.path.join(self.root, name))
+            except FileNotFoundError:
+                pass
+        self.sizes.clear()
+        try:
+            os.rmdir(self.root)  # 中身が残っていれば失敗する。再帰削除はしない
+            return True
+        except OSError:
+            return False
+
+    # {"責務":{"__enter__":"with 文の入口"},"戻り値":{"self":"自身"}}
+    def __enter__(self):
+        return self
+
+    # {"責務":{"__exit__":"with 文の出口で掃除する（例外が出ても消す）"},"戻り値":{"flag":"False（例外は握りつぶさない）"}}
+    def __exit__(self, *exc):
+        self.cleanup()
+        return False
+
+
+# {"責務":{"open_spill":"設定から退避先を開く。既定は無効で、使えない退避先は無効にして警告を返す"},
+#  "処理":["spill_dir が空なら無効","型を検査する（誤りは失敗）","フォルダが無い・フォルダでない・書けない時は無効にして警告","上限が 0 以下なら無効にして警告"],
+#  "引数":{"cfg":"spill_dir（文字列・既定 空）と spill_limit_bytes（整数・既定 0）を読む辞書"},
+#  "戻り値":{"area_warnings":"(SpillArea か None, 警告の一覧)"},"副作用":{"ファイル":"有効な時だけ専用サブフォルダを作る"},
+#  "エラー":{"SpillError":"型の誤り・上限が空き容量を超える時"}}
+def open_spill(cfg):
+    base = cfg.get("spill_dir", "")
+    limit = cfg.get("spill_limit_bytes", 0)
+    if not isinstance(base, str):
+        raise SpillError("spill_dir は文字列にしてください")
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 0:
+        raise SpillError("spill_limit_bytes は 0 以上の整数にしてください")
+    if base == "":
+        return None, []
+    if not os.path.isdir(base):
+        return None, [f"退避先がフォルダとして存在しないため、退避を無効にしました: {base}"]
+    if not os.access(base, os.W_OK | os.X_OK):
+        return None, [f"退避先に書けないため、退避を無効にしました: {base}"]
+    if limit == 0:
+        return None, ["spill_limit_bytes が 0 のため、退避を無効にしました"]
+    free = shutil.disk_usage(base).free
+    if free < limit:
+        raise SpillError(f"退避先の空き {free} バイトが上限 {limit} バイトを下回ります。学習を始めません")
+    return SpillArea(base, limit), []
+
+
+# {"責務":{"overflow_bytes":"設定の必要量のうち、利用可能な量の margin 倍に入らない分を概算する"},
+#  "引数":{"cfg":"学習設定","hw":"detect の結果の形","margin":"使ってよい割合"},
+#  "戻り値":{"bytes":"退避が要る概算バイト数（入る時と資源が読めない時は 0）"}}
+def overflow_bytes(cfg, hw, margin=0.8):
+    vram = hw.get("vram_bytes") or 0
+    avail = vram if (vram > 0 and cfg.get("device") != "cpu") else hw.get("ram_bytes")
+    if not avail:
+        return 0
+    return max(0, hardware.estimate_train_bytes(cfg) - int(avail * margin))
+
+
+# {"責務":{"spill_check":"学習を始めずに、退避の設定が使えるか・必要量が上限に収まるかを見積もる（op: spill_check の本体）"},
+#  "処理":["open_spill で検査し、作ったサブフォルダはすぐ掃除する","退避が有効なら overflow_bytes を上限と比べる"],
+#  "引数":{"req":"学習設定と spill_dir・spill_limit_bytes","hw":"機器情報（省略時は detect）"},
+#  "戻り値":{"result":"enabled・dir・limit_bytes・need_bytes・warnings・slow_note を持つ辞書"},
+#  "副作用":{"ファイル":"確認のためサブフォルダを作って直ちに消す"},
+#  "エラー":{"SpillError":"必要量が上限を超える時、または設定の誤り"}}
+def spill_check(req, hw=None):
+    area, warnings = open_spill(req)
+    hw = hw if hw is not None else hardware.detect()
+    need = overflow_bytes(req, hw)
+    enabled = area is not None
+    if enabled:
+        area.cleanup()
+        if need > req["spill_limit_bytes"]:
+            raise SpillError(f"退避が約 {need} バイト要る見込みですが、上限 {req['spill_limit_bytes']} バイトを超えます（概算）")
+    elif need > 0:
+        warnings.append("機器に入らない見込みですが、退避は無効です（hardware_check の代替案を確認してください）")
+    return {"enabled": enabled, "dir": req.get("spill_dir", ""), "limit_bytes": req.get("spill_limit_bytes", 0),
+            "need_bytes": need, "warnings": warnings,
+            "slow_note": "退避を使うと大幅に遅くなります（倍率は未測定）" if enabled else ""}

@@ -217,3 +217,6 @@ U412	92	250	設計: 類型ごとの既定の組み合わせ（A〜I）を決め�
 U410	90	300	設計: 退避先（VRAM・RAM が足りない時にストレージへ退避する場所とサイズ）を決める（docs/design/user-profiles.md の残り）	docs/design/user-profiles.md
 U411	91	250	設計: 夜間・アイドル時のみ、余った資源の使用を決める（利用者の操作を検知する方法と、停止の仕方）（docs/design/user-profiles.md の残り）	docs/design/user-profiles.md
 U391	61	300	GUI の自己レビュー: Playwright でスクリーンショットを撮り、axe-core で a11y 違反を検査し、コンソールエラーを集める検査スクリプト（tools/gui/self_review.js）と試験	docs/design/gui-chat.md
+U420	100	350	実装: 退避先（U410）の最小版。退避先フォルダと上限の設定、機器判定での無効既定、退避の一時ファイル経由の書き込みと読み戻し、学習の終了で専用フォルダを消す	docs/design/user-profiles.md
+U421	101	300	実装: 夜間・アイドル時の走行（U411）。時間帯の設定と操作の検知（入力の最終時刻）で pause_file を立てる・外す。取れない時は自動で走らせない	docs/design/user-profiles.md
+U422	102	300	実装: 類型の既定の選択（U412）。機器の判定から類型 A〜I を選び、既定の設定（threads・nice・ram_limit_mb・pause）を返す op。利用者の上書きは警告付き	docs/design/user-profiles.md
