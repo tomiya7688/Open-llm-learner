@@ -6,3 +6,10 @@ U480	88	300	実装: Strata 判定の応答時間を測り、成果物の評価�
 U481	89	300	実装: 容量退避の CapacityHook（U474）を trainer の train() と save_periodic_checkpoint に接続する。警告は checkpoint_warning の EVENT に流す。U474 の残り	docs/design/capacity-recycling.md
 U485	93	350	実装: OpenAI 互換ランタイムの応答を評価表（benchtable）に接続し、同じ評価規則（損失・再現率）で比べられるようにする。偽サーバーで試験する	docs/design/openai-compatible-runtime.md
 U486	94	300	実装: 評価表の比較（benchcompare）で、Strata と OpenAI 互換の計測の値を同じ表に並べる。計測されていない時は未測定と出す	docs/design/strata-runtime-adapter.md
+U488	96	350	実装: 内製チャットの設定欄に、資源の設定（serve_mode・on_busy・on_idle・poll_gpu）を出す。値は GET /resources の既定と一致させ、不正な値は送らない（U396 の残り）	docs/design/user-profiles.md
+U489	97	200	実装: 学習の途中で接続が切れた時、その学習を停止要求で止めて直近のチェックポイントを残す（U482 の残り）	docs/design/gui-chat.md
+U490	98	200	実装: 配信の capabilities に資源の設定（resource_modes）を返し、内製チャットで読めるようにする	docs/design/gui-chat.md
+U491	99	150	試験の拡充: 学習画面の入力検査（dataset・out_dir の空・相対パス・長さ）を node --test で増やし、誤った値が送られないことを確かめる	docs/design/gui-chat.md
+U494	100	150	実装: Text CNN の成果物に語彙の内容の確認（ハッシュ）を入れ、語彙の大きさが同じでも番号の入れ替えを拒否する（U493 の検査で見つかった残り）	docs/design/non-transformer-recipes.md
+U495	101	150	試験の拡充: /ops/stop の並行の呼出し（同じ out_dir の二重起動の拒否・停止の印が次の学習へ持ち越されないこと）を、実際のスレッドで確かめる	docs/design/gui-chat.md
+U496	102	100	試験の拡充: package_describe の size_bytes の境界（空の成果物・入れ子の大きなフォルダ・読めない項目を除く合計）を試験で確かめる	docs/design/model-package.md

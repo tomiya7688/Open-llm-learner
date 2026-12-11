@@ -258,3 +258,5 @@ U478	87	500	実装: 学習の進捗を配信の /ops/train で逐次返す（EVE
 U482	90	400	実装: 学習の中断。GUI の停止ボタンで学習を止め、チェックポイントから再開できる状態で終える（U397 の残り）。学習ループは停止要求の有無を毎ステップ確かめる	docs/design/gui-chat.md
 U483	91	250	実装: 学習画面の成果物一覧に、package_describe の結果（種類・成果物の大きさ）を表示する（U397 の残り）	docs/design/gui-chat.md
 U484	92	200	実装: 学習画面を tools/gui/self_review.js で検査し、見つかった欠陥（ラベル・コントラスト・横スクロール）を直す	docs/design/gui-chat.md
+U492	95	250	試験の拡充: 線形分類（linear_text）の学習→保存→読込→判定が一致することを、保存形式の各項目（config・重み）まで確かめる往復試験	docs/design/non-transformer-recipes.md
+U493	96	150	試験の拡充: Text CNN と CRF の保存→読込→判定の往復試験を一本ずつ足し、読込み時に設定が違えば拒否されることを確かめる	docs/design/non-transformer-recipes.md
