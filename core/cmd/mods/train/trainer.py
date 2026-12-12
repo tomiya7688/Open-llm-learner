@@ -62,6 +62,7 @@ import vit_encoder
 import txt2img
 import contract
 import ssm
+import seq2seq  # 系列→系列の Transformer Encoder-Decoder（U650）
 import text_cnn
 import ngram
 import struct
@@ -3091,6 +3092,8 @@ OPS = {
     "ssm_generate": ssm.ssm_generate,
     "ssm_evaluate": ssm.ssm_evaluate,
     "ssm_report": ssm.ssm_report,
+    "seq2seq_train": seq2seq.seq2seq_train,  # 系列→系列の学習（U650）
+    "seq2seq_generate": seq2seq.seq2seq_generate,  # 系列→系列の生成（U650）
     "hybrid_train": hybrid.hybrid_train,
     "hybrid_predict": hybrid.hybrid_predict,
     "hybrid_evaluate": hybrid.hybrid_evaluate,

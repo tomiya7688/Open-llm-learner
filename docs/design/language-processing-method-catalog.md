@@ -79,6 +79,8 @@ Transformerとは異なるMemory/Latency特性を持ちます。
 
 用途: rewrite、translation、code/text transform、structured generation。
 
+実装状況: U650 で最小実装（`core/cmd/mods/train/seq2seq.py`）を入れました。入力と出力の対（JSONL の `input`・`output`）から文字単位の小さな Encoder-Decoder を学習し、`model.pt` と `config.json`（語彙・PAD/BOS/EOS）で保存し、貪欲法で上限長つきに生成します（op: `seq2seq_train`・`seq2seq_generate`）。ビーム探索・評価指標・トークナイザ連携・Go 側の入口・GUI 連携は未実装で、U651 以降で扱います。
+
 ## 11. Decoder-only Transformer
 
 用途: open-ended generation、chat、code generation、LLM。
