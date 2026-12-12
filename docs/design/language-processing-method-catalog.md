@@ -123,6 +123,8 @@ cheap retrieval
 
 ゲームHelp、検索、Agent tool selection等に使えます。
 
+Agent tool selection の最小実装（U665）は `core/cmd/mods/train/tool_select.py` の `select_tool` です。道具の説明文と質問文を文字 n-gram の埋め込み（embed_search の `embed_text`）にし、コサイン類似度が最も高い道具の名前と score を返します。道具が空、または score が下限（既定 0.05）未満なら選びません（None）。agent_run は `tool_catalog` が渡され道具が選ばれた時だけ、結果に `selected_tool` を添えます（無い時は従来どおり）。未実装の範囲は、学習した選択器（ranker による再順位付け）、選んだ道具の自動実行、引数の自動生成、日本語の形態素を考慮した類似度です。
+
 ## 16. Judgment / Scoring
 
 自由文を生成せずchoice、boolean、score、probabilityを返します。

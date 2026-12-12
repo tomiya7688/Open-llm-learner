@@ -11,6 +11,7 @@ import re
 import judgment
 import ngram
 import package
+import tool_select
 import txt2img
 
 BudgetExceeded = ngram.GenerateTimeout  # 生成の途中で予算を超えた時の例外（U640）
@@ -387,8 +388,18 @@ def run_flow(goal, generate, max_steps=DEFAULT_MAX_STEPS, tools=None, max_second
     return {"status": "max_steps", "answer": None, "steps": steps}
 
 
+# {"責務":{"plan_tool_hint":"計画の入口。道具の一覧があり、質問に合う道具が選ばれた時だけ、その道具名を返す（U665）"},
+#  "引数":{"goal":"目標（質問文）","catalog":"{name, description} の一覧。None なら選ばない"},"戻り値":"道具名。一覧が無い・空・下限未満なら None",
+#  "エラー":"一覧の形が不正なら ValueError（tool_select.select_tool と同じ）","副作用":"なし"}
+def plan_tool_hint(goal, catalog):
+    if catalog is None:
+        return None
+    picked = tool_select.select_tool(goal, catalog)
+    return None if picked is None else picked["name"]
+
+
 # {"責務":{"agent_run":"N-gram の成果物を Model にして、目標を Flow で実行する（op: agent_run）"},
-#  "引数":{"req":"goal・model_dir・max_steps・max_new_tokens・seed・tools_declaration（道具の宣言ファイルのパス、省略可。U466）"},"戻り値":{"result":"run_flow の結果"},
+#  "引数":{"req":"goal・model_dir・max_steps・max_new_tokens・seed・tools_declaration（道具の宣言ファイルのパス、省略可。U466）・tool_catalog（{name, description} の一覧、省略可。U665）"},"戻り値":{"result":"run_flow の結果"},
 #  "エラー":"不正な入力は ValueError（INVALID_INPUT）。宣言の誤り（未知の handler・同名など）も ValueError","副作用":{"ファイル":"tools_declaration の宣言ファイルを読むだけ"}}
 def agent_run(req):
     goal = req.get("goal")
@@ -443,5 +454,10 @@ def agent_run(req):
     if max_seconds is not None and (isinstance(max_seconds, bool) or not isinstance(max_seconds, (int, float))
                                     or not 0 < max_seconds <= 600):
         raise ValueError("max_seconds は 0 より大きく 600 以下の数にしてください")
-    return run_flow(goal, generate, max_steps, tools=allowed, max_seconds=max_seconds)
+    result = run_flow(goal, generate, max_steps, tools=allowed, max_seconds=max_seconds)
+    # 道具の一覧（tool_catalog）があり、質問に合う道具が選ばれた時だけ、計画の情報として道具名を添える（U665）
+    hint = plan_tool_hint(goal, req.get("tool_catalog"))
+    if hint is not None:
+        result["selected_tool"] = hint
+    return result
 
