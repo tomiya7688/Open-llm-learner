@@ -48,6 +48,7 @@
 - 変更量: `tools/cloud/test_unit_size.py` が、追加と削除の合計・生成物の除外・バイナリの扱いを確かめる。
 - 候補表: `tools/cloud/test_pick_units.py` が候補の選び方を確かめる。`tools/cloud/test_check_backlog.py` が候補表の検査（列の数・id の重複・見積もり・設計書の実在・完了表との id の重複）の誤りを見つけることを確かめる。`check_backlog.py` は CI でも候補表の形を確かめる。
 - 量のゲート: `tools/cloud/test_unit_gate.py` が、測定だけを偽物にして `unit_gate.sh` の exit 0・2・3 と証跡の追記を確かめる。
+- 候補の合計の一致: `tools/cloud/test_unit_gate_sum.py` が、`unit_gate.sh` の表示する「候補の見積もり合計」と、作業表の 3 列目（見積もり行数）の合計が一致することを一時リポジトリで確かめる（小さな表と実際の表の二件）。
 - 学習MODの op: `tools/cloud/test_check_ops.py` が、`check_ops.py` の読み取り・検出・終了コードを一時フォルダの偽の入力で確かめる（`CheckOpsTest`）。
 - 実装の委任: `tools/cloud/test_check_subagent.py` が、`check_subagent.py` の記録の有無と model の許可を一時 git リポジトリで確かめる（`CheckSubagentTest`）。
 
