@@ -369,3 +369,5 @@ U671	617	250	工夫（検査の自動化）: 作業表（UNIT_BACKLOG.tsv）の�
 U672	618	100	工夫（既存部分の堅牢化）: check_backlog.py の検査に、同じ ID の行が DONE と BACKLOG の両方に残っていないことの確認を足す	docs/design/cloud-unit-workflow.md
 U655	601	250	実装: 合成処理の成果物の保存と読込み（model_dir に pipeline.json と部品の参照を置く）と、不正な pipeline（存在しない部品、循環、空の段）の拒否試験	docs/design/language-processing-method-catalog.md
 U658	604	400	実装: 蒸留の生徒の種類を増やす（カタログ 17 番: RNN・SSM・compact decoder）。既存の distill の生徒選択に種類を足し、各生徒の学習と評価の試験を入れる	docs/design/language-processing-method-catalog.md
+U656	602	150	既存部分の改良: ranker と bm25 の試験に、空の候補・未学習での呼出し・不正な top_k の拒否試験を足す（現状の試験にない入力）	docs/design/language-processing-method-catalog.md
+U657	603	150	既存部分の改良: distill の試験に、教師の出力が空・ラベルの不一致のときの拒否試験を足す	docs/design/language-processing-method-catalog.md
