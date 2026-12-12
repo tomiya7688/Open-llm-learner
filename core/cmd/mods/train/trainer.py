@@ -116,7 +116,7 @@ DEFAULTS = {
     "gamma": 0.5,  # step 規則で、間隔ごとに学習率へ掛ける倍率（0 より大きく 1 以下）
     "threads": 0,  # CPU のスレッド数（0 は既定のまま）
     "nice": 0,  # プロセス優先度を下げる量（os.nice で増やす。0 は変えない。U400）
-    "pause_file": "",  # このファイルが現れたらチェックポイントを保存して一時停止する（空は使わない。U400）
+    "pause_file": resources.default_pause_file(),  # このファイルが現れたらチェックポイントを保存して一時停止する（既定は利用者ごとの置き場所。空を明示すると使わない。U400・U557・U583）
     "ram_limit_mb": 0,  # RAM の上限の目安（MiB）。見積もりが超える時は開始前に拒否（0 は検査しない。U400）
     "grad_accum": 1,  # 勾配を積む回数（実効のバッチは batch_size × grad_accum）
     "tie_weights": False,  # 埋め込みと出力層の重みを共有する（transformer のみ、LoRA と併用不可）
@@ -1428,6 +1428,41 @@ def train(req):
                 ACTIVE_RUNS.pop(key, None)
 
 
+# {"責務":{"make_thick_hook":"学習の要求に thick_validation が明示された時だけ、save_periodic_checkpoint へ渡す分厚い検証の関数を作る（U582）"},
+#  "処理":["要求に thick_validation が無い（None）なら None を返し、従来と同じ動きにする","thick_validation.check_config で設定を学習の前に検査する（不正は INVALID_INPUT）","検証の損失と、曲線の最後の学習の損失から thick_validate を呼ぶ関数を返す","生成は評価の状態で固定の種により _sample_ids（温度 0 ではなく 0.8）で行い、終わったら学習の状態へ戻す"],
+#  "引数":{"req":"学習の要求（thick_validation を読む）","model":"学習中のモデル","merges":"統合の規則","cfg":"検査済みの学習設定（context・pre_tokenizer）","device":"計算の装置","curve":"学習の損失の曲線（最後の損失を学習の損失に使う）"},
+#  "戻り値":"thick(step, valid_loss) -> 報告の辞書（損失が足りない時は None）、または None",
+#  "副作用":"生成の間だけモデルを評価の状態にする",
+#  "エラー":"設定の誤りは InputError",
+#  "補足":["最良の判定・早期停止への組み込みは設計書の範囲外で、ここでは報告と警告だけ"]}
+def make_thick_hook(req, model, merges, cfg, device, curve):
+    raw = req.get("thick_validation")
+    if raw is None:
+        return None
+    import thick_validation
+    tcfg = thick_validation.check_config(raw)  # 学習を始める前に誤りを知らせる
+
+    # {"責務":{"generate":"固定の種でプロンプトの続きを文字列にする"},"引数":{"prompt":"文頭","seed":"種","n":"長さ"},"戻り値":"続きの文字列"}
+    def generate(prompt, seed, n):
+        ids = encode_bpe(torch.tensor(list(prompt.encode("utf-8")), dtype=torch.long), merges, cfg.get("pre_tokenizer", "none")).tolist()
+        if not ids:
+            return ""
+        gen = torch.Generator().manual_seed(seed)
+        new = list(_sample_ids(model, ids, cfg["context"], n, 0.8, gen, device))
+        return decode_bpe(new, merges).decode("utf-8", errors="replace")
+
+    # {"責務":{"thick"},"引数":{"step":"反復","valid_loss":"検証の損失"},"戻り値":"報告の辞書。学習の損失が無い時は None"}
+    def thick(step, valid_loss):
+        if not curve or not isinstance(curve[-1].get("loss"), (int, float)) or valid_loss is None:
+            return None
+        set_eval_mode(model)
+        try:
+            return thick_validation.thick_validate(tcfg, curve[-1]["loss"], valid_loss, generate)
+        finally:
+            model.train()  # evaluate_loss と同じく、学習の状態へ戻す
+    return thick
+
+
 # {"責務":{"_train_body":"学習の本体。毎反復の終わりに停止の印を確かめ、あれば直近のチェックポイントを保存して stopped: true で正常終了する"},
 #  "引数":{"req":"入力（dataset・out_dir と設定）","stop_event":"停止の印（threading.Event）"},"戻り値":{"result":"学習の結果"}}
 def _train_body(req, stop_event):
@@ -1493,6 +1528,7 @@ def _train_body(req, stop_event):
         os.remove(ckpt_path)
     if not cfg["resume"]:
         checkpoint_retention.remove_generations(out_dir)  # 前の学習の世代ファイルも残さない（自分の名前のものだけ）
+    thick_hook = make_thick_hook(req, model, merges, cfg, device, curve)  # 分厚い検証（U582）。明示した時だけ。既定は None
     ckpt_losses, ckpt_warnings = {}, []  # 世代ごとの損失（最良の判定用）と、保持上限の警告（U441）
     if cfg["resume"] and not os.path.exists(ckpt_path):
         emit("resume", {"from_step": 0, "steps": cfg["steps"], "note": "チェックポイントが無いため、最初から学習します"})
@@ -1564,7 +1600,7 @@ def _train_body(req, stop_event):
                 model, valid_tokens, cfg["context"], cfg["batch_size"], device)
             save_periodic_checkpoint(out_dir, ckpt_path, cfg, ckpt_losses, ckpt_warnings, model, opt, step, curve, gen, sig,
                                      {"best_loss": best_loss, "best_step": best_step, "bad": bad, "best_state": best_state},
-                                     hook=capacity_hook, valid_loss=ckpt_valid)
+                                     hook=capacity_hook, valid_loss=ckpt_valid, thick=thick_hook)
         if modes is not None and step % GPU_POLL_EVERY == 0 and step < cfg["steps"]:
             modes.poll_gpu()  # 他の作業が GPU を使う間は pause_file を立てる。直後の判定が既存の一時停止へ流す
         if step < cfg["steps"] and stop_event.is_set():
@@ -1996,7 +2032,10 @@ def gguf_value(v):
 
 
 # GGUF に書ける重みの型名 → (ggml の型番号, torch の型)
-GGUF_DTYPES = {"f32": (0, torch.float32), "f16": (1, torch.float16), "q8_0": (8, torch.float32), "q4_0": (2, torch.float32)}
+# q4_0・q5_0・q4_1・q5_1 は quantize.GGUF_BLOCK_QUANTS が量子化の関数を持つブロック量子化の型（型番号は同じ。U585）
+GGUF_DTYPES = {"f32": (0, torch.float32), "f16": (1, torch.float16), "q8_0": (8, torch.float32), "q4_0": (2, torch.float32),
+               "q5_0": (6, torch.float32), "q4_1": (3, torch.float32), "q5_1": (7, torch.float32)}
+BLOCK_QUANT_DTYPES = ("q4_0", "q5_0", "q4_1", "q5_1")  # quantize.GGUF_BLOCK_QUANTS を引いて書く型（1 次元は F32 のまま。U585）
 
 
 # {"責務":{"quantize_q8_0":"テンソルを ggml の Q8_0 のバイト列にする（32 要素ごとに f16 の scale 1 つ + int8 を 32 個、1 ブロック 34 バイト）"},
@@ -2024,13 +2063,13 @@ def quantize_q8_0(tensor, name="tensor"):
 
 # {"責務":{"write_gguf":"重みを GGUF（版 3）の形で一つのファイルに書く。浮動小数（F32）の重みと、項目（メタデータ）を入れる"},
 #  "処理":["ヘッダ（マジック・版・テンソルの数・項目の数）を書く","項目（キーと型と値）を書く","テンソルの名前・次元（ggml の順）・型・位置を書く","データを 32 バイトの境界に合わせて並べる"],
-#  "引数":{"out_path":"書き出すファイル","state":"重みの辞書（名前→テンソル）","meta":"項目の辞書（値は gguf_value の型に従う）","dtype":"重みの型。\"f32\"（既定）・\"f16\"・\"q8_0\"・\"q4_0\" だけ"},
+#  "引数":{"out_path":"書き出すファイル","state":"重みの辞書（名前→テンソル）","meta":"項目の辞書（値は gguf_value の型に従う）","dtype":"重みの型。\"f32\"（既定）・\"f16\"・\"q8_0\"・\"q4_0\"・\"q5_0\"・\"q4_1\"・\"q5_1\" だけ"},
 #  "戻り値":{"size":"書いたバイト数"},
-#  "エラー":{"InputError":"dtype が f32・f16・q8_0・q4_0 以外の時、または q8_0・q4_0 でテンソルの要素数が 32 の倍数でない時"},
-#  "補足":["ggml の次元は torch の形を逆にして書く","整列は 32 バイト（GGUF の既定の alignment）","型番号は ggml の F32=0・F16=1。F16 は半精度のバイト列で書く","Q8_0 は型番号 8（quantize_q8_0 のブロック形式）","Q4_0 は型番号 2（quantize.quantize_q4_0 のブロック形式。U471）","Q4_0 でも 1 次元のテンソル（正規化の重み）は F32 のまま書く（llama.cpp が F32 を要求するため）"]}
+#  "エラー":{"InputError":"dtype が GGUF_DTYPES に無い時、または q8_0 とブロック量子化の型（q4_0・q5_0・q4_1・q5_1）でテンソルの要素数が 32 の倍数でない時"},
+#  "補足":["ggml の次元は torch の形を逆にして書く","整列は 32 バイト（GGUF の既定の alignment）","型番号は ggml の F32=0・F16=1。F16 は半精度のバイト列で書く","Q8_0 は型番号 8（quantize_q8_0 のブロック形式）","Q4_0 は型番号 2（quantize.quantize_q4_0 のブロック形式。U471）","Q4_0 でも 1 次元のテンソル（正規化の重み）は F32 のまま書く（llama.cpp が F32 を要求するため）","Q5_0（6）・Q4_1（3）・Q5_1（7）は quantize.GGUF_BLOCK_QUANTS から（型番号, 量子化関数）を引いて書く。1 次元は同じく F32（U585）"]}
 def write_gguf(out_path, state, meta, dtype="f32"):
     if dtype not in GGUF_DTYPES:
-        fail(f"GGUF の重みの型は f32・f16・q8_0・q4_0 だけです（指定: {dtype!r}）")
+        fail(f"GGUF の重みの型は {'・'.join(GGUF_DTYPES)} のどれかです（指定: {dtype!r}）")
     ggml_type, torch_dtype = GGUF_DTYPES[dtype]
     GGUF_ALIGN = 32
     def s_(text):
@@ -2044,14 +2083,14 @@ def write_gguf(out_path, state, meta, dtype="f32"):
     for name in names:
         if dtype == "q8_0":
             raw = quantize_q8_0(state[name], name)
-        elif dtype == "q4_0" and state[name].ndim >= 2:  # 1 次元（正規化の重み）は llama.cpp が F32 を要求するため量子化しない
+        elif dtype in BLOCK_QUANT_DTYPES and state[name].ndim >= 2:  # 1 次元（正規化の重み）は llama.cpp が F32 を要求するため量子化しない
             import quantize
             try:
-                raw = quantize.quantize_q4_0(state[name], name)
+                raw = quantize.GGUF_BLOCK_QUANTS[dtype][1](state[name], name)
             except ValueError as e:  # quantize.py は ValueError を投げるため、入力の誤りに直す
                 fail(str(e))
         else:
-            raw = state[name].detach().to(torch.float32 if dtype == "q4_0" else torch_dtype).contiguous().numpy().tobytes()
+            raw = state[name].detach().to(torch.float32 if dtype in BLOCK_QUANT_DTYPES else torch_dtype).contiguous().numpy().tobytes()
         pad = (-pos) % GGUF_ALIGN
         data_parts.append(b"\x00" * pad)
         pos += pad
@@ -2062,7 +2101,7 @@ def write_gguf(out_path, state, meta, dtype="f32"):
     for name in names:
         dims = list(reversed(state[name].shape))
         infos += s_(name) + struct.pack("<I", len(dims)) + b"".join(struct.pack("<Q", d) for d in dims)
-        tensor_type = 0 if dtype == "q4_0" and state[name].ndim < 2 else ggml_type  # q4_0 の 1 次元は F32
+        tensor_type = 0 if dtype in BLOCK_QUANT_DTYPES and state[name].ndim < 2 else ggml_type  # ブロック量子化の 1 次元は F32
         infos += struct.pack("<IQ", tensor_type, offsets[name])  # 0 は F32・1 は F16・2 は Q4_0・8 は Q8_0
     body = header + kvs + infos
     body += b"\x00" * ((-len(body)) % GGUF_ALIGN)
@@ -2592,7 +2631,7 @@ def llama_tensor_names(layers):
 
 # {"責務":{"export_gguf":"llama の成果物を、llama.cpp が読める GGUF（版 3・llama の構造・GPT-2 形式の BPE の語彙）へ書く"},
 #  "処理":["成果物の config.json・model.pt・tokenizer.json を読む","構造の項目（文脈・次元・層・頭・RoPE・正規化）と語彙（トークン・統合の規則）を入れる","重みを llama の名前で書く"],
-#  "引数":{"req":"model_dir と out_path を持つ辞書。dtype（\"f32\" 既定・\"f16\"・\"q8_0\"・\"q4_0\"）を任意で足せる"},"戻り値":{"result":"書いた先・テンソルの数・パラメータ数・バイト数"},
+#  "引数":{"req":"model_dir と out_path を持つ辞書。dtype（\"f32\" 既定・\"f16\"・\"q8_0\"・\"q4_0\"・\"q5_0\"・\"q4_1\"・\"q5_1\"）を任意で足せる"},"戻り値":{"result":"書いた先・テンソルの数・パラメータ数・バイト数"},
 #  "エラー":{"InputError":"成果物が無い時・書き出し先が無い時・構造が llama でない時・dtype が GGUF_DTYPES に無い時"}}
 def export_gguf(req):
     dtype = req.get("dtype", "f32")

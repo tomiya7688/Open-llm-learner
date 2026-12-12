@@ -110,6 +110,35 @@ class ThickValidationTest(unittest.TestCase):
                 self.assertEqual(any("分厚い検証" in w for w in warnings), use)
         self.assertEqual(calls, [2])
 
+    # {"責務":{"test_default_pause_file_matches_resources":"DEFAULTS の pause_file の既定が resources.default_pause_file() と同じで空でない。空文字の明示は印を使わない（U583）"},"引数":[],"戻り値":[]}
+    def test_default_pause_file_matches_resources(self):
+        import resources
+        self.assertEqual(trainer.DEFAULTS["pause_file"], resources.default_pause_file())
+        self.assertTrue(trainer.DEFAULTS["pause_file"])
+        self.assertEqual(trainer.settings({"pause_file": ""})["pause_file"], "")
+
+    # {"責務":{"test_train_passes_thick":"学習ループが thick_validation を明示した時だけ分厚い検証を渡し、省略時は渡さない（U582）"},"引数":[],"戻り値":[]}
+    def test_train_passes_thick(self):
+        text = "".join("alpha beta gamma delta.\n" for _ in range(80))
+        for use in (False, True):
+            with tempfile.TemporaryDirectory() as d:
+                (Path(d) / "c.txt").write_text(text, encoding="utf-8")
+                events = []
+                req = {"dataset": str(Path(d) / "c.txt"), "out_dir": str(Path(d) / "o"), "arch": "llama", "d_model": 16,
+                       "n_head": 2, "n_layer": 1, "context": 16, "batch_size": 2, "steps": 4, "device": "cpu",
+                       "checkpoint_every": 2, "log_every": 1, "pause_file": ""}
+                if use:
+                    req["thick_validation"] = {"prompts": ["alpha"], "max_new_tokens": 4, "rules": {"min_length": 1}}
+                with mock.patch.object(trainer, "emit", lambda k, p=None: events.append(k)):
+                    trainer.train(req)
+                self.assertEqual("thick_validation" in events, use)
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "c.txt").write_text(text, encoding="utf-8")
+            with self.assertRaises(trainer.InputError):  # 不正な設定は学習の前に拒否する
+                trainer.train({"dataset": str(Path(d) / "c.txt"), "out_dir": str(Path(d) / "o"), "arch": "llama", "d_model": 16,
+                               "n_head": 2, "n_layer": 1, "context": 16, "batch_size": 2, "steps": 2, "device": "cpu",
+                               "pause_file": "", "thick_validation": {"prompts": []}})
+
 
 if __name__ == "__main__":
     unittest.main()

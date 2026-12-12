@@ -179,3 +179,8 @@ GGUF の量子化の型を q5_0（型番号 6）・q4_1（3）・q5_1（7）に�
 - 拒否: 要素数が 32 の倍数でない・空・NaN と無限大・テンソルでない入力、長さや形の合わないバイト列は ValueError です。未対応の型名は `GGUF_BLOCK_QUANTS` に無く拒否されます。
 - 試験: `test_quantize_q5.py` の 7 件（往復の誤差が scale 以内、5 ビットが 4 ビットより正確、ブロックの境界、全 0・定数のブロック、Q5_0 の並び、拒否、対応表）。
 - 未接続: `trainer.GGUF_DTYPES` と `write_gguf` への接続は、`trainer.py` を変えない制約のため、この単位では入れていません。接続は `GGUF_DTYPES` に 3 型を足し、`write_gguf` の q4_0 の分岐を `GGUF_BLOCK_QUANTS` を引く形に一般化する小さな変更で済みます（1 次元は F32 のままにします）。
+
+### 実装状況（U583・U582・U585 のうち U585）
+
+- 接続済み（U585）: `trainer.GGUF_DTYPES` に q5_0（6）・q4_1（3）・q5_1（7）を足し、`write_gguf` のブロック量子化の分岐を `quantize.GGUF_BLOCK_QUANTS[dtype]` を引く形にしました（`BLOCK_QUANT_DTYPES`）。2 次元以上の重みだけを量子化し、1 次元（正規化の重み）は F32 のままです。要素数が 32 の倍数でない時は InputError、未対応の型名も InputError です。`export_gguf` の dtype でも選べます。
+- 試験: `test_quantize_q5.py` の `test_write_gguf_q5_0_readback`（q5_0 の書き出しを読み戻し、型番号・バイト列・F32 の 1 次元・誤差を確かめ、q4_1・q5_1 も書けることを見る）。上の「未接続」は、この接続で解消しました。

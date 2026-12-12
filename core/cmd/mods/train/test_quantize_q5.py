@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 # q5_0・q4_1・q5_1 の量子化・逆量子化の試験（U563）。
 # {"責務":{"QuantizeQ5Test":"三つの型の往復誤差・ブロックの境界・大きさ・拒否・対応表を確かめる"},"処理":["乱数の重みを量子化して戻し、誤差が scale 以内か見る","要素数が 32 の倍数でない・空・非有限・不正なバイト列を拒否するか見る"],"引数":[],"戻り値":[]}
+import struct
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -10,6 +12,7 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import quantize  # noqa: E402
+import trainer  # noqa: E402
 
 # 型名 → (量子化, 逆量子化, 1 ブロックのバイト数, 1 ステップの幅を scale の何倍で許すか)
 CASES = {
@@ -98,6 +101,42 @@ class QuantizeQ5Test(unittest.TestCase):
         self.assertEqual({k: v[0] for k, v in quantize.GGUF_BLOCK_QUANTS.items()}, {"q4_0": 2, "q5_0": 6, "q4_1": 3, "q5_1": 7})
         for name in ("q8_0", "q2_k", "q5", ""):
             self.assertNotIn(name, quantize.GGUF_BLOCK_QUANTS)
+
+    # {"責務":{"test_write_gguf_q5_0_readback":"write_gguf の q5_0 の書き出しを読み戻し、型番号・バイト列・1 次元が F32 のままであることを確かめる（U585）"},"引数":[],"戻り値":[]}
+    def test_write_gguf_q5_0_readback(self):
+        w = torch.randn(4, 32, generator=torch.Generator().manual_seed(7))
+        norm = torch.randn(32, generator=torch.Generator().manual_seed(8))
+        with tempfile.TemporaryDirectory() as d:
+            path = str(Path(d) / "m.gguf")
+            size = trainer.write_gguf(path, {"w": w, "norm": norm}, {}, dtype="q5_0")
+            data = Path(path).read_bytes()
+            self.assertEqual(len(data), size)
+            self.assertEqual(data[:4], b"GGUF")
+            n_tensors = struct.unpack_from("<Q", data, 8)[0]
+            pos = 24  # マジック 4 + 版 4 + テンソル数 8 + 項目数 8（項目は空）
+            infos = {}
+            for _ in range(n_tensors):
+                ln = struct.unpack_from("<Q", data, pos)[0]
+                name = data[pos + 8:pos + 8 + ln].decode()
+                pos += 8 + ln
+                nd = struct.unpack_from("<I", data, pos)[0]
+                pos += 4 + 8 * nd
+                ttype, off = struct.unpack_from("<IQ", data, pos)
+                pos += 12
+                infos[name] = (ttype, off)
+            base = pos + (-pos) % 32
+            self.assertEqual(infos["w"][0], 6)  # Q5_0
+            self.assertEqual(infos["norm"][0], 0)  # 1 次元は F32 のまま
+            raw = data[base + infos["w"][1]:base + infos["w"][1] + 4 * 22]
+            self.assertEqual(raw, quantize.quantize_q5_0(w))
+            back = quantize.dequantize_q5_0(raw, (4, 32))
+            self.assertLess(float((back - w).abs().max()), float(w.abs().max()) / 15 + 1e-3)
+            nraw = data[base + infos["norm"][1]:base + infos["norm"][1] + 128]
+            self.assertTrue(torch.equal(torch.frombuffer(bytearray(nraw), dtype=torch.float32), norm))
+            for dt in ("q4_1", "q5_1"):  # 他の二つも書ける
+                trainer.write_gguf(str(Path(d) / f"{dt}.gguf"), {"w": w}, {}, dtype=dt)
+            with self.assertRaises(trainer.InputError):
+                trainer.write_gguf(str(Path(d) / "x.gguf"), {"w": w}, {}, dtype="q6_0")
 
 
 if __name__ == "__main__":

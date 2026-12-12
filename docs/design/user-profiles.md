@@ -195,6 +195,7 @@
 - VRAM 12 GB・RAM 8 GB と 4 GB・ストレージ 50 GB の区切りは、実機での確認が未確定です。
 - スレッド数と RAM の割合、nice の値が、他の作業の体感を実際に守るかは未確定です。
 - 実装済み（U557）: 停止の印（`pause_file`）の既定の置き場所は `resources.default_pause_file()` です。`XDG_STATE_HOME`（無ければ `~/.local/state`）の下の `open-llm-learner/pause.flag` を返すだけで、印は作りません。`profile_defaults` は pause が有効な類型だけ、その既定を結果の `pause_file` に割り当てます（無効な類型は空文字）。`trainer.py` の `DEFAULTS` の `pause_file`（空文字）は変えていません。学習の既定を変えるには、`trainer.py` の 1 行の変更が別途要ります（未確定）。試験は `test_storage_free.py` の `test_default_pause_file_not_empty` と `test_profile_assigns_pause_file` です。
+- 実装状況（U583・U582・U585 のうち U583）: `trainer.DEFAULTS` の `pause_file` の既定を `resources.default_pause_file()` に揃えました。要求に `pause_file` が無い学習は、この場所の印を毎反復で確かめます（印は作らないので、印が無ければ従来と同じ動きです）。空文字を明示すれば従来どおり印を使いません。試験は `test_thick_validation.py` の `test_default_pause_file_matches_resources`。なお `config.json` の `pause_file` には、この既定のパスが入ります。
 - 夜間・アイドル時のみと、余った資源の使用（G）は、「夜間・アイドル時と余った資源（U411）」の節で設計しました。
 
 ## 退避先（U410）
