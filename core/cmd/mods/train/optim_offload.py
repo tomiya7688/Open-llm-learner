@@ -77,10 +77,12 @@ class OptimOffloader:
 
     # {"責務":{"offload":"状態のある層を退避し、メモリから外す。1 層でも書けなければ元の状態をそのまま残す"},
     #  "処理":["全層を bytes にする（この間メモリの状態は変えない）","順に area.put で書く","全部書けた後で、退避した層の状態を optimizer.state から外す"],
+    #  "引数":{"names":"退避する層名の一覧（省略時は全層。U602 で層ごとの呼び出しに使う）"},
     #  "戻り値":{"names":"今回退避した層名の一覧（状態が空なら空）"},"副作用":{"ファイル":"退避ファイルを書く","状態":"成功時だけ optimizer.state を減らす"},
     #  "エラー":{"OptimOffloadError":"書き込みの失敗・上限超過（退避前の状態は残る）"}}
-    def offload(self):
-        packed = {n: self._pack(ps) for n, ps in self.layers.items() if n not in self.offloaded}
+    def offload(self, names=None):
+        packed = {n: self._pack(ps) for n, ps in self.layers.items()
+                  if n not in self.offloaded and (names is None or n in names)}
         packed = {n: d for n, d in packed.items() if d is not None}
         try:
             for n, data in packed.items():
@@ -117,3 +119,25 @@ class OptimOffloader:
                     self.optimizer.state[p] = s
         names, self.offloaded = list(self.offloaded), []
         return names
+
+
+# {"責務":{"offload_by_order":"apply_order が返した退避の順に最適化の状態があれば、層ごとに 1 回ずつ offload を呼ぶ（U602）"},
+#  "処理":["順に optimizer が無ければ何もしない","層名の順に offload(names=[層名]) を呼び、退避できた層名を集める"],
+#  "引数":{"offloader":"OptimOffloader","order":"spill.apply_order の戻り値"},"戻り値":{"names":"退避した層名の一覧"},
+#  "副作用":{"ファイル":"層ごとに退避ファイルを書く","状態":"退避した層の optimizer.state を外す"},"エラー":{"OptimOffloadError":"offload の失敗（その層の状態は残る）"}}
+def offload_by_order(offloader, order):
+    if "optimizer" not in order:
+        return []
+    done = []
+    for name in list(offloader.layers):
+        done += offloader.offload(names=[name])
+    return done
+
+
+# {"責務":{"make_offloader":"opt-in の印と適用済みの順から、学習中に使う OptimOffloader を作る。要らなければ None"},
+#  "引数":{"enabled":"optim_offload の設定値（既定 False）","hook":"spill.CapacityHook か None","applied":"apply_order の戻り値","model":"torch.nn.Module","opt":"torch.optim.Optimizer"},
+#  "戻り値":{"offloader":"OptimOffloader か None（印が無い・退避先が無い・順に optimizer が無い時）"}}
+def make_offloader(enabled, hook, applied, model, opt):
+    if not enabled or hook is None or hook.area is None or "optimizer" not in (applied or []):
+        return None
+    return OptimOffloader(opt, hook.area, layers_from_model(model))

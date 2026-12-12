@@ -1511,6 +1511,7 @@ def _train_body(req, stop_event):
     os.makedirs(out_dir, exist_ok=True)
     ckpt_path = os.path.join(out_dir, "checkpoint.pt")
     capacity_hook = None  # 退避の接続（U481）。spill_dir を指定した時だけ有効
+    applied = []
     if req.get("spill_dir"):
         import spill
         capacity_hook = spill.CapacityHook({k: req[k] for k in ("spill_dir", "spill_limit_bytes") if k in req}, out_dir)
@@ -1521,6 +1522,8 @@ def _train_body(req, stop_event):
             fail(str(e))
         if applied:
             emit("spill_plan", {"order": applied, "spill_bytes": capacity_hook.plan["spill_bytes"]})
+    import optim_offload  # 最適化の状態の層ごとの退避（U602）。optim_offload: true の時だけ使う（既定は退避しない）
+    offloader = optim_offload.make_offloader(bool(req.get("optim_offload", False)), capacity_hook, applied, model, opt)
     sig = arch_signature(cfg, len(train_tokens))
     early_saved = None
     if not cfg["resume"] and os.path.exists(ckpt_path):
@@ -1573,6 +1576,8 @@ def _train_body(req, stop_event):
         clip = float(cfg.get("grad_clip", 1.0))
         if clip > 0:  # 0 は切り詰めない
             torch.nn.utils.clip_grad_norm_(model.parameters(), clip)
+        if offloader is not None:
+            offloader.restore()  # 更新の前に、退避した状態を戻す（U602）
         opt.step()
         if step % cfg["log_every"] == 0 or step == cfg["steps"]:
             curve.append({"step": step, "loss": round(loss.item(), 6)})
@@ -1619,6 +1624,11 @@ def _train_body(req, stop_event):
             emit("paused", {"step": step, "steps": cfg["steps"]})
             return {"out_dir": out_dir, "arch": cfg["arch"], "steps": cfg["steps"], "paused": True,
                     "paused_step": step, "checkpoint": ckpt_path, "limits": limits}
+        if offloader is not None and step < cfg["steps"]:  # 保存が済んだ反復の最後に、apply_order の順で層ごとに退避する（U602）
+            try:
+                optim_offload.offload_by_order(offloader, applied)
+            except optim_offload.OptimOffloadError as e:
+                fail(str(e))
     if cfg["patience"] and best_state is not None:
         model.load_state_dict(best_state)  # 早期終了の時も、途中で最良だった重みを成果物にする
     valid_loss = evaluate_loss(model, valid_tokens, cfg["context"], cfg["batch_size"], device)
