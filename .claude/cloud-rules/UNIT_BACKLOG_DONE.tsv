@@ -367,3 +367,4 @@ U670	616	150	工夫（試験の拡充）: embed_search の決定性（別の実�
 U667	613	200	工夫（検査の自動化）: trainer.OPS の登録と、どの試験にもその op 名が出てこないものを探す検査（tools/cloud/check_op_tests.py）を作り、試験の無い op があれば非ゼロで終わる。今は 0 件（state のキーを除く）であることを確かめる	docs/design/cloud-unit-workflow.md
 U671	617	250	工夫（検査の自動化）: 作業表（UNIT_BACKLOG.tsv）の候補の合計と、unit_gate.sh の表示が一致することを試験にする（候補の数字がずれていたら検出する）	docs/design/cloud-unit-workflow.md
 U672	618	100	工夫（既存部分の堅牢化）: check_backlog.py の検査に、同じ ID の行が DONE と BACKLOG の両方に残っていないことの確認を足す	docs/design/cloud-unit-workflow.md
+U655	601	250	実装: 合成処理の成果物の保存と読込み（model_dir に pipeline.json と部品の参照を置く）と、不正な pipeline（存在しない部品、循環、空の段）の拒否試験	docs/design/language-processing-method-catalog.md
