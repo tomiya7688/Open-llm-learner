@@ -377,3 +377,4 @@ U691	631	100	既存部分の堅牢化: ranker の候補数の上限と top_k の
 U692	632	100	試験の拡充: check_docs の冒頭要約の警告（agent-runner.md・openai-compatible-runtime.md）を、既知の警告として一覧に固定し、新しい警告だけを失敗にする検査を足す	docs/design/cloud-unit-workflow.md
 U693	633	100	試験の拡充: check_backlog の重複 id と、DONE 側だけに残った id の検出を試験に足す	docs/design/cloud-unit-workflow.md
 U694	634	100	試験の拡充: unit_start が基点を現在の HEAD に設定することと、基点が無い時の unit_gate の動作を試験に足す	docs/design/cloud-unit-workflow.md
+U659	605	600	実装: 再成長（Regrowth）の段（設計書 iterative-prune-retrain-evaluation-and-retention.md の 30 番）。枝刈り後の親から再分岐し、小さな adapter の容量を足す最小の段を、学習の成果物として追加する	docs/design/iterative-prune-retrain-evaluation-and-retention.md

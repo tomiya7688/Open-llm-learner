@@ -1,5 +1,4 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U659	605	600	実装: 再成長（Regrowth）の段（設計書 iterative-prune-retrain-evaluation-and-retention.md の 30 番）。枝刈り後の親から再分岐し、小さな adapter の容量を足す最小の段を、学習の成果物として追加する	docs/design/iterative-prune-retrain-evaluation-and-retention.md
 U662	607	300	実装: 実行中の探索（時間枠の途中打ち切り）。探索の op に、時間枠の終わりで途中の結果を返して止める上限を足す（user-profiles.md の「未対応」の項）	docs/design/user-profiles.md
 U673	619	100	工夫（既存部分の堅牢化）: embed_search と bm25 の成果物（JSON）の読込みに、ファイルの大きさの上限を設け、超えたら ValueError で拒否する。上限の値は設定として書き、試験で境界を確かめる	docs/design/language-processing-method-catalog.md
 U674	620	100	工夫（試験の拡充）: retrieval_stage の拒否入力（未知の kind・空の query・範囲外の k・無い index_dir）を、U668 の表とは別に、結果の形（results の各要素が id と score を持つこと）まで確かめる試験を足す	docs/design/language-processing-method-catalog.md
