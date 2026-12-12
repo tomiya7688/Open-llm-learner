@@ -100,10 +100,7 @@ def main():
     ours_ppl = math.exp(total / scored)
     prompt = work / "prompt.txt"
     prompt.write_text(corpus.read_text(encoding="utf-8"), encoding="utf-8")
-    # q4_0 は llama.cpp の重み再配置（repack）の演算を通すと対数尤度が大きくずれる（U620）。ブロックの中身は同じなので、
-    # 再配置を切って参照の演算で照らす（--no-repack。f32 は再配置の対象外なので付けない）
-    extra = ["--no-repack"] if args.dtype == "q4_0" else []
-    ppl_out = run([str(perplexity), "-m", str(gguf), "-f", str(prompt), "-c", str(ctx)] + extra)
+    ppl_out = run([str(perplexity), "-m", str(gguf), "-f", str(prompt), "-c", str(ctx)])
     theirs_ppl = None
     for line in ppl_out.splitlines():
         if "PPL =" in line:
