@@ -389,3 +389,5 @@ U679	625	150	工夫（試験の拡充）: tools/cloud/check_op_tests.py の負�
 U680	626	150	工夫（検査の自動化）: 作業表の候補の合計が目安（5000）を超えた時に、test_unit_gate_sum.py の前提（目安を 1000000 にして全候補を含める）が崩れることを検出する試験を足す	tools/cloud/test_unit_gate_sum.py
 U681	627	150	既存部分の堅牢化: ssm.py の SSM.forward で、状態 h を入力と同じ装置（device・dtype）に作る。GPU でも同じ結果になることを、装置の一致を確かめる試験（CPU の範囲）で固定する（U658 の報告の未対応項）	docs/design/language-processing-method-catalog.md
 U682	628	200	実装: 蒸留で作った SSM の生徒（config.json の arch が ssm）を、trainer.load_model で読み直せるようにする。読込みの経路と、読み直した結果が保存前と同じになる試験（U658 の報告の未対応項）	docs/design/language-processing-method-catalog.md
+U700	700	300	実装: 配信の利用者ごとのトークン（複数持てる）。現状はトークンが 1 つだけなので、利用者ごとに発行・失効できる形にし、401 の判定と試験を足す（user-profiles.md の「企業 利用者ごとの認証」）	docs/design/user-profiles.md
+U701	701	350	実装: 追記のみの監査記録（誰がいつ何を学習・配信したか）。学習・配信の op の実行を、記録ファイルに 1 行ずつ追記する仕組みを足し、読み戻しと改ざん検知（前行のハッシュ）の試験を付ける（user-profiles.md の「企業 監査の記録」）	docs/design/user-profiles.md
