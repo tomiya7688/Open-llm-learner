@@ -118,7 +118,9 @@
 
 ## 残っていること
 
-- 評価機（U392）・デザインの改善（U393）・チャットの機能（U394）・画像（U395）は実装済み。自己レビューと評価機の試験は、CI の `gui` ジョブ（`.github/workflows/ci.yml`。Node 20・axe-core・Playwright の Chromium を入れ、`tools/gui` の `node --test test_*.js` を実行）で走ります（U535）。サーバー経由の配信（`/static/` の取得）での検査は未実装です。
+- 評価機（U392）・デザインの改善（U393）・チャットの機能（U394）・画像（U395）は実装済み。自己レビューと評価機の試験は、CI の `gui` ジョブ（`.github/workflows/ci.yml`。Node 20・axe-core・Playwright の Chromium を入れ、`tools/gui` の `node --test test_*.js` を実行）で走ります（U535）。サーバー経由の配信（`/static/` の取得）での検査は U733 で足しました。
+
+実装状況（U733）: `core/cmd/mods/train/test_serve_static.py`（9 件）が、ループバックの一時サーバーで `/static/` の応答を確かめます。拡張子ごとの `Content-Type`（css・js・html）、本文がファイルと一致し `Content-Length` が合うこと、クエリ・フラグメントの無視、存在しないパスの 404（JSON）、`..`・符号化した `..`・区切り・バックスラッシュ・隠しファイル・NUL・他の画面（`/learn`・`/agent`）経由の脱出の 404、画面の外を指すシンボリックリンクの拒否です。ヘッダは `X-Content-Type-Options: nosniff` を常に付け、Cookie・認証要求・長期のキャッシュ指示（`max-age`・`immutable`）を出さないことを確かめます。`Cache-Control` は付けていません。配信の実装（`gui_file`・`with_gui`）は変えていません。
 
 ## デザインの改善（U393）
 
