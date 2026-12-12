@@ -1,3 +1,2 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U723	723	150	試験: 重み・勾配の退避（U722）とチェックポイントからの再開の組み合わせを、再開後の結果が通しの学習と一致することで確かめる。capacity-recycling.md の「専用の試験はありません」を解消する	docs/design/capacity-recycling.md
-U724	724	150	試験: make_weights_offloader の拒否理由（退避先が無い・有効なのに無い・上限超過）が WeightsOffloadError の文言で返ることを、旧 spill の拒否と区別して確かめる	docs/design/capacity-recycling.md
+U725	725	150	試験の補強: 既存の再開試験（test_resume_schedule.py の warmup_cosine と constant）は、完走で checkpoint.pt が消え、実際には再開していない。checkpoint_every を小さくして途中保存を残し、その保存から再開して通しの結果と一致することを確かめる（U723 と同じ作り方）	docs/design/first-language-model-training.md

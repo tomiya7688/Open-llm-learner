@@ -409,3 +409,5 @@ U734	734	500	実装: txt2img の高解像度生成（既定 512 より大きい�
 U730	730	200	実装: エージェント画面（gui/agent）を配信に接続し /agent で開けるようにする。道具の入力欄に datasets・model_dirs を要する道具（dataset_check・eval_table・検索系）を足す（agent-runner.md の実装状況の未接続の項）	docs/design/agent-runner.md
 U733	733	200	実装: 配信経由の GUI 検査（/static/ の応答・キャッシュ・パスの除外）を試験に足す（gui-chat.md の未接続の項）	docs/design/gui-chat.md
 U722	722	400	実装: 空き容量の退避（重み・勾配）を trainer に接続し、異常終了後の掃除を足す（capacity-recycling.md の退避の項）	docs/design/capacity-recycling.md
+U723	723	150	試験: 重み・勾配の退避（U722）とチェックポイントからの再開の組み合わせを、再開後の結果が通しの学習と一致することで確かめる。capacity-recycling.md の「専用の試験はありません」を解消する	docs/design/capacity-recycling.md
+U724	724	150	試験: make_weights_offloader の拒否理由（退避先が無い・有効なのに無い・上限超過）が WeightsOffloadError の文言で返ることを、旧 spill の拒否と区別して確かめる	docs/design/capacity-recycling.md
