@@ -1,1 +1,5 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
+U650	500	400	実装: 系列→系列（Transformer Encoder-Decoder）の学習と生成の最小実装。翻訳・校正・書き換えの用途。入力と出力の対の JSONL を読み、成果物として保存する（カタログの 10 番）	docs/design/language-processing-method-catalog.md
+U651	501	250	実装: 系列→系列の成果物の生成（入力から出力を作る op）と、読込み・保存の往復の試験（U650 の続き）	docs/design/language-processing-method-catalog.md
+U652	502	200	実装: 用途プリセットに、翻訳・校正・補足説明を追加する（U650 の成果物を使う設定）	docs/design/language-processing-method-catalog.md
+U653	503	300	実装: 埋め込み検索（カタログの 14 番）。埋め込みの成果物と、近い文書を返す op と試験	docs/design/language-processing-method-catalog.md
