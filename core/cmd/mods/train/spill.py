@@ -2,6 +2,7 @@
 # {"責務":{"module":"退避先の設定の検査、専用サブフォルダへの原子的な書き込みと読み戻し、上限の強制、終了時の掃除"},
 #  "処理":["open_spill: 設定から退避先を開く。無効や使えない時は None と警告を返す","SpillArea: put・get・cleanup","spill_check: 学習を始めずに退避の可否を見積もる（op）"],
 #  "副作用":{"ファイル":"指定フォルダの下の専用サブフォルダだけを作り、書き、消す。指定フォルダのほかのファイルは読みも消しもしない"}}
+import hashlib
 import os
 import re
 import shutil
@@ -300,10 +301,10 @@ def plan_for_cfg(cfg, hw=None, data_bytes=0):
 
 # {"責務":{"apply_order":"退避の順を CapacityHook に適用する。退避が要るのに行えない時は、黙らず SpillError で止める"},
 #  "処理":["順が空なら何もしない","退避先が無い、順の合計が上限を超える、全部退避しても入らない、重み・勾配の退避が要る（未実装）時は SpillError","通れば hook.plan に順を記録し、最適化の状態の分を reserved に見込む"],
-#  "引数":{"hook":"CapacityHook","plan":"plan_spill_order の結果","parts":"spill_parts の形の辞書（見込みの計算に使う）"},
+#  "引数":{"hook":"CapacityHook","plan":"plan_spill_order の結果","parts":"spill_parts の形の辞書（見込みの計算に使う）","weights_ok":"真なら重み・勾配の退避を許す（U722。既定 False は従来どおり拒否）"},
 #  "戻り値":{"order":"適用した退避の順（空なら退避なし）"},"副作用":{"状態":"hook.plan と hook.reserved を更新する"},
 #  "エラー":{"SpillError":"退避先が無い・上限超過・入らない・重み・勾配の退避が要る時"}}
-def apply_order(hook, plan, parts):
+def apply_order(hook, plan, parts, weights_ok=False):
     order = plan["order"]
     hook.plan = plan
     if not order:
@@ -312,10 +313,45 @@ def apply_order(hook, plan, parts):
         raise SpillError("機器に入らない見込みで退避が要りますが、退避先が使えません（spill_dir と spill_limit_bytes を確かめてください）")
     if plan["spill_bytes"] > hook.area.limit:
         raise SpillError(f"退避が約 {plan['spill_bytes']} バイト要る見込みですが、上限 {hook.area.limit} バイトを超えます")
-    if "weights_grads" in order:
-        raise SpillError("最適化の状態とデータの退避でも入りません。重み・勾配の退避は未実装のため、学習を始めません")
+    if "weights_grads" in order and not weights_ok:
+        raise SpillError("最適化の状態とデータの退避でも入りません。重み・勾配の退避は weights_offload: true の時だけ使えるため、学習を始めません")
     if not plan["fits"]:
         raise SpillError("退避を尽くしても入りません。モデルかバッチを小さくするか、勾配チェックポイントを使ってください")
     if "optimizer" in order:
         hook.reserved["optimizer"] = parts["optimizer"]  # 最適化の状態の分を、退避の上限へ見込む
     return list(order)
+
+
+# {"責務":{"owner_of":"学習の保存先から、同じ学習を見分ける印（owner）を決める純粋関数（U722）"},
+#  "引数":{"out_dir":"学習の保存先"},"戻り値":{"owner":"12 桁の 16 進文字列"}}
+def owner_of(out_dir):
+    return hashlib.sha256(os.path.abspath(out_dir).encode("utf-8")).hexdigest()[:12]
+
+
+# {"責務":{"cleanup_stale":"異常終了で残った、同じ学習（owner が一致）の古い退避サブフォルダだけを消す（U722）"},
+#  "処理":["base_dir 直下の spill-<owner>-<run> という名前で、目印があるフォルダだけを見る","run が今回の run_id と同じもの、owner が違うもの、名前の形が違うものは消さない","中の通常ファイルと目印だけを消し、サブフォルダは再帰削除せず、空になれば rmdir する"],
+#  "引数":{"base_dir":"退避先のフォルダ","owner":"owner_of の結果","keep_run_id":"今回の run_id（owner を除いた部分）。このフォルダは消さない"},
+#  "戻り値":{"removed":"消したサブフォルダ名の一覧"},"副作用":{"ファイル":"古い退避サブフォルダの中身を消す"}}
+def cleanup_stale(base_dir, owner, keep_run_id=None):
+    removed = []
+    try:
+        names = sorted(os.listdir(base_dir))
+    except OSError:
+        return removed
+    prefix = f"spill-{owner}-"
+    for name in names:
+        if not name.startswith(prefix) or name == prefix + (keep_run_id or "\0"):
+            continue
+        root = os.path.join(base_dir, name)
+        if os.path.islink(root) or not os.path.isfile(os.path.join(root, MARKER)):
+            continue
+        for f in os.listdir(root):
+            p = os.path.join(root, f)
+            if os.path.isfile(p) and not os.path.islink(p):
+                os.remove(p)
+        try:
+            os.rmdir(root)
+            removed.append(name)
+        except OSError:
+            pass
+    return removed

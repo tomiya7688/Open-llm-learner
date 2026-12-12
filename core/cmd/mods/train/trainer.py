@@ -11,6 +11,7 @@ import math
 import os
 import random
 import re
+import uuid  # 退避の run id（U722）
 import threading  # 停止要求の登録簿の排他（U482）
 
 import crf
@@ -1572,16 +1573,25 @@ def _train_body(req, stop_event):
     applied = []
     if req.get("spill_dir"):
         import spill
-        capacity_hook = spill.CapacityHook({k: req[k] for k in ("spill_dir", "spill_limit_bytes") if k in req}, out_dir)
+        w_owner = spill.owner_of(out_dir)  # 同じ学習の印。異常終了で残った古い退避だけを掃除する（U722）
+        w_run = uuid.uuid4().hex[:8]
+        spill.cleanup_stale(req["spill_dir"], w_owner, w_run)
+        capacity_hook = spill.CapacityHook({k: req[k] for k in ("spill_dir", "spill_limit_bytes") if k in req}, out_dir,
+                                           run_id=f"{w_owner}-{w_run}")
         try:  # 退避の順を適用する（U503）。要るのに行えない時は SpillError で学習を始めない
             parts = spill.spill_parts(cfg)
-            applied = spill.apply_order(capacity_hook, spill.plan_for_cfg(cfg), parts)
+            applied = spill.apply_order(capacity_hook, spill.plan_for_cfg(cfg), parts, weights_ok=bool(req.get("weights_offload", False)))
         except spill.SpillError as e:
             fail(str(e))
         if applied:
             emit("spill_plan", {"order": applied, "spill_bytes": capacity_hook.plan["spill_bytes"]})
     import optim_offload  # 最適化の状態の層ごとの退避（U602）。optim_offload: true の時だけ使う（既定は退避しない）
     offloader = optim_offload.make_offloader(bool(req.get("optim_offload", False)), capacity_hook, applied, model, opt)
+    import weights_offload  # 重み・勾配の退避（U722）。weights_offload: true の時だけ使う（既定は退避しない）
+    try:
+        w_offloader = weights_offload.make_weights_offloader(bool(req.get("weights_offload", False)), capacity_hook, model)
+    except weights_offload.WeightsOffloadError as e:
+        fail(str(e))
     sig = arch_signature(cfg, len(train_tokens))
     early_saved = None
     if not cfg["resume"] and os.path.exists(ckpt_path):
@@ -1614,6 +1624,11 @@ def _train_body(req, stop_event):
         best_state = early_saved["best_state"]
     modes = make_resource_modes(req, cfg)  # 資源の設定（U450）。req に resource_modes が無ければ None（今と同じ動き）
     for step in range(start, cfg["steps"] + 1):
+        if w_offloader is not None:
+            try:
+                w_offloader.restore()  # 反復の最初に、退避した重み・勾配を戻す（U722）
+            except weights_offload.WeightsOffloadError as e:
+                fail(str(e))
         for group in opt.param_groups:
             group["lr"] = lr_at(cfg, step)
         opt.zero_grad(set_to_none=True)
@@ -1697,6 +1712,11 @@ def _train_body(req, stop_event):
             try:
                 optim_offload.offload_by_order(offloader, applied)
             except optim_offload.OptimOffloadError as e:
+                fail(str(e))
+        if w_offloader is not None and step < cfg["steps"]:  # 保存が済んだ反復の最後に、重み・勾配を退避する（U722）
+            try:
+                w_offloader.offload()
+            except weights_offload.WeightsOffloadError as e:
                 fail(str(e))
     if cfg["patience"] and best_state is not None:
         model.load_state_dict(best_state)  # 早期終了の時も、途中で最良だった重みを成果物にする

@@ -176,7 +176,17 @@ Next Cycle
 - 状態が空なら何も書かず、不正な入力（型・層名・管理外や重複の引数）は `OptimOffloadError`（`SpillError` の派生）で拒否します。
 - 試験は `test_optim_offload.py` です（一致・更新結果の一致・書き込み失敗・上限超過・読み戻し失敗・空・不正入力）。
 - 接続済み（U602）: 学習の実行中に `apply_order` の順で層ごとに退避する接続を `trainer.py` に足しました。設定 `optim_offload: true`（既定は無効）の時だけ、`optim_offload.make_offloader` が作った退避器を使い、反復の最後に `offload_by_order` が層ごとに `offload` を 1 回ずつ呼び、次の更新の前に `restore` します。保存（チェックポイント・停止・一時停止）は反復の途中で行うため、状態は常にメモリにあります。試験は `test_apply_order_wiring.py` です。
-- 未接続: データ・重み・勾配の退避は別の単位とします。
+- 未接続: データの退避は別の単位とします。重み・勾配の退避は下の「重み・勾配の退避の接続（U722）」です。
+
+### 重み・勾配の退避の接続（U722）
+
+要約: 要求に `weights_offload: true`（既定は無効）と `spill_dir`・`spill_limit_bytes` を指定した時だけ、反復の最後にモデルの重みと勾配を既存の `spill.SpillArea` へ書いてメモリから外し、次の反復の最初に読み戻します。実機の VRAM・RAM での効果は未確認で、試験は CPU 上の小さなモデルだけです。
+
+- 部品は `core/cmd/mods/train/weights_offload.py` の `WeightsOffloader` です。全部書けてから外し、全部読めてから戻すため、失敗時はメモリの値が残ります。最後の反復の後は退避しません。
+- 退避先が使えない・上限に収まらない時は、理由付きの `WeightsOffloadError`（`SpillError` の派生）で学習を始めません。指定が無い従来の呼び出しは変わりません。
+- `spill.apply_order` は引数 `weights_ok`（既定 False）を持ち、`weights_offload` を指定した時だけ重み・勾配の退避を順に含めることを許します。
+- 掃除: 退避のサブフォルダ名は `spill-<owner>-<run>` で、owner は保存先から決まる学習の印（`spill.owner_of`）です。学習の開始時に `spill.cleanup_stale` が、同じ owner で run が違う古いサブフォルダだけを消します。他の owner の退避・今回の run・目印の無いフォルダは消しません。
+- 試験は `test_recycle_weights.py` です（既定の動作・有効時と無効時の検証損失の一致・退避先なしと容量不足の拒否・往復の一致・掃除の範囲）。
 
 | 仕様 | 試験（`test_spill_order.py`） |
 | --- | --- |
