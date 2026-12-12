@@ -403,3 +403,6 @@ U718	718	250	実装: thick_validation の報告を最良の保存と早期停止
 U720	720	300	実装: Strata 連携の他モデルでの試験と速度の計測を、既存の試験の形で追加する（strata-runtime-adapter.md）	docs/design/strata-runtime-adapter.md
 U719	719	400	実装: エージェントの画面（gui/agent）を新規に作り、目標入力・道具の許可一覧・ステップ表示・上限を出す（agent-runner.md）	docs/design/agent-runner.md
 U721	721	300	実装: GGUF の書き出しを llama 以外の arch に広げる（first-language-model-training.md の GGUF の節）	docs/design/first-language-model-training.md
+U731	731	500	実装: 翻訳・校正・補足の seq2seq 生成にビーム探索（既定は貪欲法のまま、beam 指定時のみ）を足し、試験で長さ上限と結果の決定性を確かめる（language-processing-method-catalog.md の系列→系列の節）	docs/design/language-processing-method-catalog.md
+U732	732	400	実装: データの分割に project・repository 単位を足す（dataset_split.py。random・stratified・group-aware に加える）。試験で同じ group が別々の側に入らないことを確かめる（dataset-pipeline.md の分割の節）	docs/design/dataset-pipeline.md
+U734	734	500	実装: txt2img の高解像度生成（既定 512 より大きい指定を、分割生成で扱う）と試験を足す（model-package.md の画像の大きさの節）	docs/design/model-package.md
