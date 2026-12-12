@@ -103,11 +103,38 @@ class SpillArea:
         return False
 
 
+DESIGN_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "docs", "design"))  # 設計書のフォルダ（リポジトリ内）
+
+
+# {"責務":{"_inside":"path が base と同じか、base の下にあるかを、シンボリックリンクを解かずに絶対パスで比べる"},
+#  "引数":{"path":"調べるフォルダ","base":"外側のフォルダ"},"戻り値":{"inside":"同じか下にあれば真。比べられない時は偽"}}
+def _inside(path, base):
+    a = os.path.normcase(os.path.abspath(path))
+    b = os.path.normcase(os.path.abspath(base))
+    try:
+        return a == b or os.path.commonpath([a, b]) == b
+    except ValueError:  # 別のドライブなど、共通の親が無い時は内側ではない
+        return False
+
+
+# {"責務":{"_refuse_protected":"退避先が成果物のフォルダ（cfg の out_dir）か docs/design の中（同じフォルダを含む）なら拒否する"},
+#  "処理":["out_dir が文字列で空でなければ、保護するフォルダに足す","退避先がどれかの保護フォルダの内側なら SpillError"],
+#  "引数":{"base":"退避先のフォルダ","cfg":"out_dir を読む辞書"},"エラー":{"SpillError":"退避先が保護フォルダの内側の時"}}
+def _refuse_protected(base, cfg):
+    protected = [DESIGN_DIR]
+    out = cfg.get("out_dir")
+    if isinstance(out, str) and out:
+        protected.append(out)
+    for folder in protected:
+        if _inside(base, folder):
+            raise SpillError(f"退避先を成果物・設計書のフォルダの内側には置けません: {base}")
+
+
 # {"責務":{"open_spill":"設定から退避先を開く。既定は無効で、使えない退避先は無効にして警告を返す"},
-#  "処理":["spill_dir が空なら無効","型を検査する（誤りは失敗）","フォルダが無い・フォルダでない・書けない時は無効にして警告","上限が 0 以下なら無効にして警告"],
+#  "処理":["spill_dir が空なら無効","型を検査する（誤りは失敗）","退避先が成果物のフォルダ（out_dir）か docs/design の内側なら拒否する","フォルダが無い・フォルダでない・書けない時は無効にして警告","上限が 0 以下なら無効にして警告"],
 #  "引数":{"cfg":"spill_dir（文字列・既定 空）と spill_limit_bytes（整数・既定 0）を読む辞書"},
 #  "戻り値":{"area_warnings":"(SpillArea か None, 警告の一覧)"},"副作用":{"ファイル":"有効な時だけ専用サブフォルダを作る"},
-#  "エラー":{"SpillError":"型の誤り・上限が空き容量を超える時"}}
+#  "エラー":{"SpillError":"型の誤り・上限が空き容量を超える時・退避先が成果物のフォルダか docs/design の内側の時"}}
 def open_spill(cfg):
     base = cfg.get("spill_dir", "")
     limit = cfg.get("spill_limit_bytes", 0)
@@ -117,6 +144,7 @@ def open_spill(cfg):
         raise SpillError("spill_limit_bytes は 0 以上の整数にしてください")
     if base == "":
         return None, []
+    _refuse_protected(base, cfg)
     if not os.path.isdir(base):
         return None, [f"退避先がフォルダとして存在しないため、退避を無効にしました: {base}"]
     if not os.access(base, os.W_OK | os.X_OK):
