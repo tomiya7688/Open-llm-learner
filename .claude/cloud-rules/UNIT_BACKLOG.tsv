@@ -1,2 +1,1 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U603	213	200	実装: 常駐監視の開始と停止を op（idle_start・idle_stop）から呼べるようにし、CLI からも操作できるようにする。設計の未実装の項	docs/design/user-profiles.md
