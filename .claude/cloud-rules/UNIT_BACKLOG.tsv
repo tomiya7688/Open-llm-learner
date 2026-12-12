@@ -1,5 +1,4 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U652	502	200	実装: 用途プリセットに、翻訳・校正・補足説明を追加する（U650 の成果物を使う設定）	docs/design/language-processing-method-catalog.md
 U653	503	300	実装: 埋め込み検索（カタログの 14 番）。埋め込みの成果物と、近い文書を返す op と試験	docs/design/language-processing-method-catalog.md
 U654	600	400	実装: 合成処理（カタログ 18 番）の成果物と実行 op。規則→分類→BM25→ranker→テンプレートを、一つの pipeline.json に書いて順に実行する。既存の rule_run・bm25_search・ranker_rank を部品として使う	docs/design/language-processing-method-catalog.md
 U655	601	250	実装: 合成処理の成果物の保存と読込み（model_dir に pipeline.json と部品の参照を置く）と、不正な pipeline（存在しない部品、循環、空の段）の拒否試験	docs/design/language-processing-method-catalog.md
@@ -9,3 +8,4 @@ U658	604	400	実装: 蒸留の生徒の種類を増やす（カタログ 17 番:
 U659	605	600	実装: 再成長（Regrowth）の段（設計書 iterative-prune-retrain-evaluation-and-retention.md の 30 番）。枝刈り後の親から再分岐し、小さな adapter の容量を足す最小の段を、学習の成果物として追加する	docs/design/iterative-prune-retrain-evaluation-and-retention.md
 U661	606	400	実装: 余力判定（headroom）と時間枠を走行中の学習に反映する。trainer.py で、判定の結果（threads の下げ・停止）を学習の設定と stop_key による停止に接続する（user-profiles.md の「未接続」の項）	docs/design/user-profiles.md
 U662	607	300	実装: 実行中の探索（時間枠の途中打ち切り）。探索の op に、時間枠の終わりで途中の結果を返して止める上限を足す（user-profiles.md の「未対応」の項）	docs/design/user-profiles.md
+U664	610	250	実装: 用途プリセット（translate・proofread・annotate）を seq2seq_train に接続する。プリセット名を指定すると、seq2seq の対応する設定（d_model・n_head・n_layer・batch_size、既定の step 数）で学習できるようにする。trainer の transformer 経路とは分けて扱う（U652 の報告の注意点）	docs/design/language-processing-method-catalog.md
