@@ -346,3 +346,5 @@ U600	210	250	実装: serve の応答の開始と終了で on_busy・on_idle を�
 U602	212	300	実装: 退避の順（apply_order）を train に接続し、最適化の状態の退避を実行中に使う。設計の未実装の項	docs/design/capacity-recycling.md
 U601	211	200	実装: poll_gpu を常駐監視の周期で呼ぶ（待機の判定に GPU 使用を入れる）。設計の未実装の項	docs/design/user-profiles.md
 U603	213	200	実装: 常駐監視の開始と停止を op（idle_start・idle_stop）から呼べるようにし、CLI からも操作できるようにする。設計の未実装の項	docs/design/user-profiles.md
+U610	220	250	実装: macOS の画面ロック（ioreg の CGSSessionScreenIsLocked）と CPU 使用率（top -l 1 -n 0 の CPU usage 行）の読取り関数を、出力を受け取る純粋な解析として作り、Linux でも試験する。実機の確認は別とする	docs/design/user-profiles.md
+U611	221	250	実装: Windows の画面ロック（LogonUI.exe の実行有無）と CPU 使用率（PowerShell の Get-Counter の出力）の読取り関数を、出力を受け取る純粋な解析として作り、Linux でも試験する。実機の確認は別とする	docs/design/user-profiles.md
