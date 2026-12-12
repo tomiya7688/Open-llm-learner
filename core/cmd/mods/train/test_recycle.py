@@ -44,6 +44,32 @@ class ReinitTest(unittest.TestCase):
                          out["blocks.0.linear1.weight"].tolist())
 
 
+class MixAndAllocationTest(unittest.TestCase):
+    # {"責務":{"test_mix_plan":"配分は決定的で、旧データの割合に従い、不正な入力を拒否する"}}
+    def test_mix_plan(self):
+        p = recycle.mix_plan(10, 0.5)["plan"]
+        self.assertEqual(p, recycle.mix_plan(10, 0.5)["plan"])
+        self.assertEqual(p.count("old"), 5)
+        self.assertEqual(recycle.mix_plan(4, 0.0)["plan"], ["new"] * 4)
+        self.assertEqual(recycle.mix_plan(4, 1.0)["plan"], ["old"] * 4)
+        self.assertEqual(recycle.mix_plan(0, 0.5)["plan"], [])
+        for steps, ratio in ((-1, 0.5), (True, 0.5), (1.5, 0.5), (recycle.FOCUS_MAX_STEPS + 1, 0.5),
+                             (4, -0.1), (4, 1.1), (4, True), (4, "x")):
+            with self.assertRaises(ValueError):
+                recycle.mix_plan(steps, ratio)
+
+    # {"責務":{"test_reinit_respects_allocation":"割り当てを渡すと、空きの数と割り当て数の小さい方までしか入れない"}}
+    def test_reinit_respects_allocation(self):
+        w1, w2 = torch.ones(4, 3), torch.ones(3, 4)
+        w1[[0, 1]] = 0
+        w2[:, [0, 1]] = 0
+        state = {"blocks.0.linear1.weight": w1, "blocks.0.linear2.weight": w2}
+        self.assertEqual(recycle.reinit_freed(state, 1, allocation={0: 1})["reinit_channels"], 1)
+        self.assertEqual(recycle.reinit_freed(state, 1, allocation={0: 9})["reinit_channels"], 2)
+        self.assertEqual(recycle.reinit_freed(state, 1, allocation={})["reinit_channels"], 0)
+        self.assertEqual(recycle.reinit_freed(state, 1)["reinit_channels"], 2)
+
+
 class CycleTest(unittest.TestCase):
     # {"責務":{"setUp":"一時フォルダに旧データと新データ、正本を作る"}}
     def setUp(self):
@@ -84,6 +110,19 @@ class CycleTest(unittest.TestCase):
                 recycle.run_cycle(self._req("x", focus_steps=bad))
         with self.assertRaises(ValueError):
             recycle.run_cycle({"model_dir": str(self.src), "out_dir": str(self.root / "y")})
+
+    # {"責務":{"test_consolidate_returns_finite_losses":"統合学習が有限の損失を返し、同じ種なら同じ結果になる"}}
+    def test_consolidate_returns_finite_losses(self):
+        model, cfg, merges = trainer.load_model(str(self.src), "cpu")
+        req = {"dataset": str(self.old)}
+        old_tr, old_va = recycle._tokens(trainer, req, str(self.old), merges, cfg)
+        new_tr, new_va = recycle._tokens(trainer, req, str(self.new), merges, cfg)
+        res = recycle.consolidate(trainer, model, old_tr, new_tr, old_va, new_va, 4, cfg["context"], cfg["batch_size"], seed=3)
+        self.assertEqual(res["steps"], 4)
+        self.assertTrue(all(v == v and abs(v) != float("inf") for v in (res["old_loss"], res["new_loss"])))
+        model2, _, _ = trainer.load_model(str(self.src), "cpu")
+        res2 = recycle.consolidate(trainer, model2, old_tr, new_tr, old_va, new_va, 4, cfg["context"], cfg["batch_size"], seed=3)
+        self.assertEqual(res, res2)
 
 
 if __name__ == "__main__":
