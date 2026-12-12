@@ -30,6 +30,7 @@ import target_json
 import bpe_fast
 import contract_columns
 import dataset_map
+import dataset_manifest  # 学習前の manifest 検証（U558）
 import openai_compat
 import openai_image
 import strata_image
@@ -1349,10 +1350,45 @@ def request_stop(out_dir):
         return True
 
 
+# {"責務":{"check_dataset_manifest":"学習の前に、指定された dataset の manifest と入力ファイルの一致を検査する（U558）"},
+#  "処理":["dataset_manifest が無ければ何もしない（従来どおり）","manifest の JSON を読む","dataset_files（無ければ dataset）の各ファイルを verify_manifest に通す","不一致なら日本語で止める"],
+#  "引数":{"req":"入力（dataset_manifest: manifest のパス、dataset_files: 検査するファイルの列、dataset: 既定の検査対象）"},"戻り値":{"なし":"一致した時・指定が無い時は何も返さない"},
+#  "エラー":{"InputError":"manifest が読めない・形が不正・入力が一致しない・検査対象のファイルが無い時"},
+#  "補足":"pipeline_run の train 手順も OPS 経由でこの検査を通る。学習ロジックは変えない"}
+def check_dataset_manifest(req):
+    path = req.get("dataset_manifest") if isinstance(req, dict) else None
+    if path is None:
+        return
+    if not isinstance(path, str) or path == "":
+        fail("dataset_manifest は空でない文字列（manifest のパス）で指定してください")
+    if not os.path.isfile(path):
+        fail(f"dataset の manifest が見つかりません: {path}")
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            manifest = json.load(f)
+    except (OSError, ValueError) as e:
+        fail(f"dataset の manifest を読めません: {e}")
+    files = req.get("dataset_files")
+    if files is None:
+        files = [need_str(req, "dataset")]
+    try:
+        result = dataset_manifest.verify_manifest(manifest, files)
+    except ValueError as e:
+        fail(f"dataset の manifest を検査できません: {e}")
+    if not result["ok"]:
+        kinds = {"missing": "足りないファイル", "unexpected": "manifest に無いファイル", "digest": "全体の digest の不一致"}
+        detail = ", ".join(
+            "%s(%s)" % (kinds.get(m["kind"], m["kind"]), m.get("name") or "-") for m in result["mismatches"]
+        )
+        fail("dataset が manifest と一致しないため、学習を始めません: " + detail)
+
+
 # {"責務":{"train":"テキストから言語モデルを学習し、成果物のフォルダ（設定・重み・学習の記録）を作る。停止要求（U482）を受けられるよう、実行中の登録を前後に行う"},
 #  "処理":["out_dir を実行中として登録する（同じ out_dir が実行中なら入力の誤り）","本体 _train_body を呼ぶ","終わったら（失敗でも）登録を外す"],
-#  "引数":{"req":"入力（dataset・out_dir と設定）"},"戻り値":{"result":"学習の結果（検証の損失と複雑さを含む）。停止した時は stopped: true"}}
+#  "引数":{"req":"入力（dataset・out_dir と設定）"},"戻り値":{"result":"学習の結果（検証の損失と複雑さを含む）。停止した時は stopped: true"},
+#  "エラー":{"InputError":"dataset_manifest が指定され、入力が一致しない時（U558）"}}
 def train(req):
+    check_dataset_manifest(req)  # 学習の前に manifest を検証する（U558）。不一致なら登録も学習もしない
     key = stop_key(req.get("out_dir")) if isinstance(req, dict) else None
     ev = threading.Event()
     if key is not None:

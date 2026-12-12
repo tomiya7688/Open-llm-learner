@@ -146,6 +146,8 @@ Projectは:
 
 実装(U523): `core/cmd/mods/train/dataset_manifest.py`。`build_manifest` が入力ファイルごとの sha256・source 参照（ファイル名とサイズ）・mapping・split seed を一つの manifest にし、整列した digest から入力順に依らない全体 digest を作ります。`write_manifest` は原子的に保存し、`verify_manifest` は `{"ok", "mismatches"}` で再現を検査します。不正な入力は `ValueError` です。試験は `test_dataset_manifest.py` の `DatasetManifestTest`（`test_same_input_same_digest`、`test_order_independent`、`test_changed_content_detected`、`test_invalid_inputs`、`test_write_roundtrip` ほか）です。
 
+実装(U558): 学習の前の検証です。`trainer.py` の `check_dataset_manifest` が、要求に `dataset_manifest`（manifest のパス）があれば `verify_manifest` を通し、不一致・manifest が見つからない・読めない時は日本語の `InputError` で、学習を始めずに止めます。検査するファイルは `dataset_files`（無ければ `dataset`）です。`dataset_manifest` が無い時の挙動は従来どおりで、止めません。`pipeline_run` の train 手順も同じ入口を通ります。試験は `test_dataset_manifest_gate.py` の `DatasetManifestGateTest`（`test_match_passes`、`test_mismatch_rejected_in_japanese`、`test_train_stops_before_learning_on_mismatch`、`test_pipeline_run_stops_on_mismatch`、`test_missing_manifest_file_rejected`、`test_not_specified_is_noop`、`test_broken_manifest_rejected`）です。
+
 ## 10. Streaming Dataset
 
 巨大Datasetでは全件をMemoryへ読み込まない。
