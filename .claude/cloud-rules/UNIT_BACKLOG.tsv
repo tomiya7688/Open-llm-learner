@@ -1,6 +1,4 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U713	713	500	実装: GUI の学習画面で各種 Task（img2txt・判断・規則・翻訳・校正・補足）を選べるようにし、入力欄・送信・結果表示を足す（model-builder-flow.md）	docs/design/model-builder-flow.md
-U714	714	400	実装: 用途プリセットを追加する（翻訳・校正・補足・検索・判断など、各 3 件以上）と、preset 試験を拡張する（presets-and-templates.md）	docs/design/presets-and-templates.md
 U715	715	400	実装: OpenAI 互換の配信口 /v1/models と /v1/chat/completions を serve_main.py に足し、既存のトークン認証を適用する（openai-compatible-runtime.md）	docs/design/openai-compatible-runtime.md
 U716	716	350	実装: 外部アプリ向けの書き出し（Ollama の Modelfile、LM Studio の配置）を runtime export の op として足す（runtime-export-v1-draft.md）	docs/runtime-export-v1-draft.md
 U717	717	300	実装: CLI（main.go の op 表）に regrowth・embed_build・embed_search・composite_run・seq2seq_train・seq2seq_generate を登録し、op_entry 試験を更新する（language-processing-method-catalog.md）	docs/design/language-processing-method-catalog.md
