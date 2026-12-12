@@ -168,3 +168,10 @@ Claude-Session: https://claude.ai/code/session_01XBdQULposv2Hr6r71FdjC8
 
 Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01XBdQULposv2Hr6r71FdjC8
+
+## 16. trainer.py などの変更（確認を求めない）
+
+- trainer.py・serve_main.py を含め、作業表の単位に含まれる変更は、利用者に許可を求めずに行う。
+- subagent への指示に「変えない」と書いて、単位の作業を止めない。変更が要る時は、Edit などのファイル編集の道具で行い、シェルのリダイレクトや sed での一括書換えを使わない（権限判定に止まりやすい）。
+- 実行時の権限判定が止めた場合は、その旨を作業表の候補の注記に残し、別の候補で作業を進める。権限の設定そのものは変えない。
+- 試験と検査（Go subset・Python 試験・文書検査）が通ったら、いつものとおり作業ブランチと origin/main へ反映する。
