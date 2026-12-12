@@ -60,6 +60,7 @@ import image_label
 import ngram_label
 import text_cnn_label
 import pipeline
+import regrowth  # Regrowth 段（U659）
 import img2txt
 import vit_encoder
 import txt2img
@@ -3070,6 +3071,7 @@ OPS = {
     "lr_search": lr_search_op,
     "prune": prune_op,
     "prune_rounds": prune_rounds_op,
+    "regrowth": regrowth.regrow,
     "postprocess": postprocess.postprocess,
     "rules_build": rules_build_op,
     "rules_evaluate": rules_evaluate_op,

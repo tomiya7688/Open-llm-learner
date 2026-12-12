@@ -170,3 +170,5 @@ rare.config.edit             0.87     0.72  <- reject
 重要なのは、**現在の小さいModelを永久に唯一の系譜としないこと**です。
 
 Model Family / Parent lineageを保持しておけば、Compact化と再拡張の両方を選べます。
+
+**実装状況（U659）**: 「pruned parentから再分岐」と「adapter capacityを追加」の最小の段を、op `regrowth`（`core/cmd/mods/train/regrowth.py`）として実装しました。枝刈り・再学習の成果物を親とし、親の重みは変えずに LoRA の adapter（rank 指定）だけを学習します。出力は `adapter.pt` と `regrowth.json` で、記録には親の場所・重みの sha256・config の要約（arch・次元）と rank を書きます。親が読めない・arch が合わない時は ValueError で拒否します。新規Block/Expert の追加、teacher distillation、adapter を含む推論用の成果物へのまとめ（merge）は未接続です。
