@@ -315,3 +315,4 @@ U546	90	150	実装: prune_rounds を trainer の op 表に登録し、入口の�
 U547	91	250	実装: 世代つき保存（generation=True）を trainer の学習保存へ適用する（image_label・img2txt と同じ規則）	docs/design/first-language-model-training.md
 U548	92	200	実装: 検証の損失で最良を決める（patience を使わない時も検証を測る）	docs/design/first-language-model-training.md
 U562	103	300	実装: 学習結果の試し打ち（学習画面の小さな入力欄から generate を呼び、数トークン返す。長さ・文脈の拒否は日本語）。LEARN_OPS に generate を足す場合は拒否の試験も	docs/design/gui-chat.md
+U558	104	300	実装: 学習の前に dataset の manifest を検証する（train と pipeline_run が verify_manifest を通し、不一致は日本語で拒否。一致・不一致・manifest 無しの試験）	docs/design/dataset-pipeline.md
