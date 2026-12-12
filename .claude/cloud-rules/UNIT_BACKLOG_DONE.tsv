@@ -359,3 +359,4 @@ U652	502	200	実装: 用途プリセットに、翻訳・校正・補足説明�
 U653	503	300	実装: 埋め込み検索（カタログの 14 番）。埋め込みの成果物と、近い文書を返す op と試験	docs/design/language-processing-method-catalog.md
 U664	610	250	実装: 用途プリセット（translate・proofread・annotate）を seq2seq_train に接続する。プリセット名を指定すると、seq2seq の対応する設定（d_model・n_head・n_layer・batch_size、既定の step 数）で学習できるようにする。trainer の transformer 経路とは分けて扱う（U652 の報告の注意点）	docs/design/language-processing-method-catalog.md
 U665	611	250	実装: エージェントの道具選択（カタログ 15 番「Agent tool selection」）。質問文から、宣言された道具のうち最も合う道具を ranker（または埋め込み）で選び、agent.py の計画に渡す。道具が無い時は選ばない	docs/design/language-processing-method-catalog.md
+U666	612	150	実装: 合成処理（カタログ 18 番）の検索段に、BM25 だけでなく埋め込み検索（U653 の embed_search）を選べるようにする。14 番と 18 番の両方に載る部品を、差し替え可能にする	docs/design/language-processing-method-catalog.md
