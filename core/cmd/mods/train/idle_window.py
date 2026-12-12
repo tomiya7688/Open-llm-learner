@@ -145,12 +145,115 @@ def read_idle_seconds_os(system=None, env=None, run=None, win_reader=None, linux
     return float(value)
 
 
+# {"責務":{"parse_macos_locked":"macOS の ioreg 出力から画面ロックの有無を取り出す純関数（U610）"},
+#  "処理":["CGSSessionScreenIsLocked の行を探す","値が Yes・1・true なら True、No・0・false なら False"],
+#  "引数":{"text":"`ioreg -r -d1 -c IOUserClient` 形式の出力"},"戻り値":{"locked":"True・False。項目が無い・読めない時は None"},
+#  "補足":"項目が無い時は未ロックの可能性もあるが、安全側のため None（decide が停止）"}
+def parse_macos_locked(text):
+    if not isinstance(text, str):
+        return None
+    m = re.search(r'"?CGSSessionScreenIsLocked"?\s*=\s*(\w+)', text)
+    if not m:
+        return None
+    return {"yes": True, "1": True, "true": True, "no": False, "0": False, "false": False}.get(m.group(1).lower())
+
+
+# {"責務":{"parse_macos_cpu":"macOS の top 出力から CPU 使用率（100 - idle）を取り出す純関数（U610）"},
+#  "引数":{"text":"`top -l 1 -n 0` の出力"},"戻り値":{"percent":"0〜100 の数。CPU usage 行が無い・不正なら None"}}
+def parse_macos_cpu(text):
+    if not isinstance(text, str):
+        return None
+    m = re.search(r"CPU usage:.*?([0-9]+(?:\.[0-9]+)?)%\s*idle", text)
+    if not m:
+        return None
+    return max(0.0, min(100.0, 100.0 - float(m.group(1))))
+
+
+# {"責務":{"parse_windows_locked":"Windows の tasklist 出力から画面ロックの有無を取り出す純関数（U611）"},
+#  "処理":["出力に LogonUI.exe の行があればロック中（True）","tasklist の出力として読めるのに無ければ False"],
+#  "引数":{"text":"`tasklist` の出力"},"戻り値":{"locked":"True・False。空文字・文字列でない時は None"}}
+def parse_windows_locked(text):
+    if not isinstance(text, str) or not text.strip():
+        return None
+    return bool(re.search(r"(?im)^\s*\"?logonui\.exe\b", text))
+
+
+# {"責務":{"parse_windows_cpu":"PowerShell Get-Counter の値の出力から CPU 使用率を取り出す純関数（U611）"},
+#  "処理":["`\\Processor(_Total)\\% Processor Time` の値（-Raw や Select -Expand の数値行、または CounterSamples の CookedValue 行）を探す","0〜100 に収める"],
+#  "引数":{"text":"Get-Counter の出力"},"戻り値":{"percent":"0〜100 の数。数が無い・不正なら None"}}
+def parse_windows_cpu(text):
+    if not isinstance(text, str):
+        return None
+    m = re.search(r"CookedValue\s*:\s*(-?[0-9]+(?:[.,][0-9]+)?)", text)
+    if not m:
+        m = re.search(r"^\s*(-?[0-9]+(?:[.,][0-9]+)?)\s*$", text, re.M)
+    if not m:
+        return None
+    value = float(m.group(1).replace(",", "."))
+    if value < 0 or value > 100.5:
+        return None
+    return min(100.0, value)
+
+
+# {"責務":{"_run_os_command":"OS 別の読取りコマンドを実行して標準出力を返す（run 省略時。timeout 付き）"},
+#  "引数":{"args":"コマンドと引数の配列","timeout":"打ち切りの秒"},"戻り値":{"out":"標準出力。コマンドが無い・失敗は例外"},"副作用":{"外部":"コマンドの実行（読むだけ）"}}
+def _run_os_command(args, timeout):
+    exe = shutil.which(args[0])
+    if not exe:
+        raise OSError(f"{args[0]} がありません")
+    return subprocess.run([exe] + args[1:], capture_output=True, text=True, timeout=timeout, check=True).stdout
+
+
+# {"責務":{"_read_os_text":"コマンドを実行して出力を parse に渡す。失敗は None（U610・U611）"},
+#  "引数":{"args":"コマンドの配列","parse":"出力の解析関数","run":"出力を返す関数（省略時は timeout 付きで実行。試験で差し替える）","timeout":"秒"},
+#  "戻り値":{"value":"parse の結果、または None"}}
+def _read_os_text(args, parse, run=None, timeout=3):
+    try:
+        out = run(args) if run else _run_os_command(args, timeout)
+        return parse(out)
+    except Exception:  # 読取りの失敗は取れなかったものとして None（安全側）
+        return None
+
+
+# {"責務":{"read_screen_locked_macos":"macOS で画面ロックを ioreg で読む（U610）"},
+#  "引数":{"run":"出力を返す関数（省略時は実行）"},"戻り値":{"locked":"True・False・None"},"副作用":{"外部":"ioreg の実行（読むだけ）"},"補足":"実機は未確認"}
+def read_screen_locked_macos(run=None):
+    return _read_os_text(["ioreg", "-r", "-d1", "-c", "IOUserClient"], parse_macos_locked, run)
+
+
+# {"責務":{"read_cpu_percent_macos":"macOS で CPU 使用率を top で読む（U610）"},
+#  "引数":{"run":"出力を返す関数（省略時は実行）"},"戻り値":{"percent":"0〜100 または None"},"副作用":{"外部":"top の実行（読むだけ）"},"補足":"実機は未確認。top は 1 回の標本で数秒かかるため timeout は 5 秒"}
+def read_cpu_percent_macos(run=None):
+    return _read_os_text(["top", "-l", "1", "-n", "0"], parse_macos_cpu, run, timeout=5)
+
+
+# {"責務":{"read_screen_locked_windows":"Windows で画面ロックを tasklist で読む（U611）"},
+#  "引数":{"run":"出力を返す関数（省略時は実行）"},"戻り値":{"locked":"True・False・None"},"副作用":{"外部":"tasklist の実行（読むだけ）"},"補足":"実機は未確認"}
+def read_screen_locked_windows(run=None):
+    return _read_os_text(["tasklist"], parse_windows_locked, run)
+
+
+# {"責務":{"read_cpu_percent_windows":"Windows で CPU 使用率を PowerShell の Get-Counter で読む（U611）"},
+#  "引数":{"run":"出力を返す関数（省略時は実行）"},"戻り値":{"percent":"0〜100 または None"},"副作用":{"外部":"powershell の実行（読むだけ）"},"補足":"実機は未確認。起動が遅いため timeout は 8 秒"}
+def read_cpu_percent_windows(run=None):
+    cmd = ["powershell", "-NoProfile", "-Command",
+           "(Get-Counter '\\Processor(_Total)\\% Processor Time').CounterSamples[0].CookedValue"]
+    return _read_os_text(cmd, parse_windows_cpu, run, timeout=8)
+
+
 # {"責務":{"read_screen_locked":"Linux で画面がロック中かを読む（U506。decide の locked の既定の読取り）"},
 #  "処理":["XDG_SESSION_ID が無ければ None","loginctl で LockedHint を 1 秒で打ち切って読む","yes は True、no は False、それ以外は None"],
 #  "引数":{"env":"環境変数の辞書（省略時は os.environ）","run":"コマンドの標準出力を返す関数（省略時は loginctl の実行。試験で差し替える）"},
 #  "戻り値":{"locked":"True・False・None（取れない時）"},"副作用":{"外部":"loginctl の実行（読むだけ）"},
-#  "補足":"Windows・macOS は未実装。読めない時は None で、decide が安全側（停止）に倒す"}
-def read_screen_locked(env=None, run=None):
+#  "補足":"Windows・macOS は system で振り分け（U610・U611。実機は未確認）。読めない時は None で、decide が安全側（停止）に倒す"}
+def read_screen_locked(env=None, run=None, system=None):
+    import platform
+
+    system = platform.system() if system is None else system
+    if system == "Darwin":
+        return read_screen_locked_macos(run=run)
+    if system == "Windows":
+        return read_screen_locked_windows(run=run)
     env = os.environ if env is None else env
     sid = env.get("XDG_SESSION_ID", "")
     if not sid or not re.fullmatch(r"[A-Za-z0-9_.-]+", sid):
@@ -188,8 +291,16 @@ def _parse_cpu_line(text):
 #  "処理":["/proc/stat を読み、interval 秒待ってもう一度読む","合計と待ちの差から使用率を出す","どちらかが読めない・合計が増えない時は None"],
 #  "引数":{"read":"/proc/stat の中身を返す関数（省略時はファイルを読む）","sleep":"待つ関数（省略時は time.sleep）","interval":"間隔の秒（既定 0.2）"},
 #  "戻り値":{"percent":"0〜100 の数、または None"},"副作用":{"ファイル":"/proc/stat を読むだけ"},
-#  "補足":"学習自身の使用分は除いていない（未確定）。Windows・macOS は未実装"}
-def read_cpu_percent(read=None, sleep=None, interval=0.2):
+#  "補足":"学習自身の使用分は除いていない（未確定）。Windows・macOS は system で振り分け（U610・U611。read 指定時は Linux の経路）"}
+def read_cpu_percent(read=None, sleep=None, interval=0.2, system=None):
+    import platform
+
+    system = platform.system() if system is None else system
+    if read is None and system == "Darwin":
+        return read_cpu_percent_macos()
+    if read is None and system == "Windows":
+        return read_cpu_percent_windows()
+
     def default_read():
         try:
             with open("/proc/stat", "r", encoding="utf-8") as f:

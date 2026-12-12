@@ -343,7 +343,7 @@
 - 実装済み（U515）: 監視の常駐 `idle_daemon.IdleMonitor`（`start`・`stop`・`tick`・`status`）。周期（既定 30 秒・下限 1 秒。初期値で実測の根拠は無い）で `idle_window_check` を呼びます。既定の常駐は止まっていて、明示の `start` だけが動かします（再開も `start`）。判定が失敗した時は誤りを数え、`enabled` かつ `pause_file` があれば印を立てて止めます。`GET /resources` に `idle_monitor`（`running`・`interval_seconds`・`ticks`・`errors`・`last_at`・`last_error`・`last` の `run`・`reason`・`now`）を足しました（既存のキーは変えず、`pause_file` のパスは出しません）。GUI（`gui/chat/app.js`）は資源の行に「アイドル監視: 停止中／動作中」を足します。キーが無い従来の応答では何も足しません。試験は `test_idle_daemon.py` と `tools/gui/test_chat_app.js` です。
 - 常駐の監視での `poll_gpu` の呼び出し: 接続済み（U601）。`IdleMonitor(modes=...)` に資源の制御（`ResourceModes`）を渡すと、`tick` ごとに `poll_gpu` を 1 回呼び、GPU 使用中（`yielded`）は判定の結果を `run` が偽・`reason` が `gpu_busy` に変えて窓を閉じます。`modes` が無い時は従来と同じです。試験は `test_idle_gpu_poll.py` です。
 - 常駐を起動する経路: serve の op（U541）に加え、CLI の `idle_start`・`idle_stop`・`idle_status` も接続済み（U603）です。どちらも `idle_daemon.start_from_request`・`stop_default` を呼びます。
-- 未実装: Windows・macOS の画面ロックと CPU の読取り関数は未確定です。
+- 接続済み（U610・U611）: Windows・macOS の画面ロックと CPU の読取りです。`read_screen_locked`・`read_cpu_percent` が `platform.system()` で振り分けます（Linux の動作は変えません）。macOS は `ioreg -r -d1 -c IOUserClient` の `CGSSessionScreenIsLocked` と `top -l 1 -n 0` の `CPU usage` 行（100 − idle）、Windows は `tasklist` に `LogonUI.exe` があればロック中、CPU は PowerShell の `Get-Counter '\Processor(_Total)\% Processor Time'` の値です。解析は出力文字列を受ける純関数（`parse_macos_locked` ほか）で、読取りはタイムアウト付きで、失敗は None（`decide` が安全側で停止）です。**実機での動作は、この環境に macOS・Windows が無いため確認していません。確認したのは固定のサンプル出力による試験（`test_os_readers_parse.py`）だけです。**
 
 ## 資源の設定（U396）
 
