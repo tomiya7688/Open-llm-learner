@@ -3,8 +3,6 @@ U503	10	250	実装: 退避の順を最適化の状態から適用し、退避か
 U540	20	400	実装: 学習画面で、環境の確認・用途プリセットの選択・学習の開始を一画面で通す（一般の人の一画面の導入と学習）。根拠は gui-chat の「学習画面（U397）」と user-profiles の「優先順位」	docs/design/gui-chat.md
 U541	30	200	実装: 待機中だけ学習する常駐監視（idle_daemon）を、学習画面の既定（B・C・F の値）から始め、状態を表示する。根拠は user-profiles の「夜間・アイドル時と余った資源（U411）」	docs/design/user-profiles.md
 U542	40	250	実装: 失敗の符号ごとの日本語の対処文（メモリ不足→小さい用途・退避の提案、容量不足→退避先）を学習画面に出す。根拠は user-profiles の「退避先（U410）」と「優先順位」	docs/design/user-profiles.md
-U543	60	300	実装: 配信のトークンを利用者ごとに分け、名前付きで複数持てるようにする（詳細設定の後付け。一般の人の既定は変えない）。根拠は user-profiles の「優先順位」（企業）	docs/design/user-profiles.md
-U544	70	350	実装: 誰がいつ何を学習・配信したかの追記のみの監査記録（トークンの名前・操作・時刻。秘密は書かない）。根拠は user-profiles の「優先順位」（企業）	docs/design/user-profiles.md
 U545	80	450	実装: MoE の層（experts・top-k・router）を trainer に足す。目標の総パラメータと有効パラメータを別に指定する。根拠は llm-training の「9. MoE」	docs/design/llm-training.md
 U546	90	150	実装: prune_rounds を trainer の op 表に登録し、入口の試験を足す（Go の入口も確かめる）	docs/design/iterative-prune-retrain.md
 U547	91	250	実装: 世代つき保存（generation=True）を trainer の学習保存へ適用する（image_label・img2txt と同じ規則）	docs/design/first-language-model-training.md
