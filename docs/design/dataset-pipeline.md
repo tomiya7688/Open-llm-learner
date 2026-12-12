@@ -86,7 +86,9 @@ Split方法:
 - project/repository-aware;
 - user-provided.
 
-実装(U521): `core/cmd/mods/train/dataset_split.py`。random・stratified・group-awareをseed付きで生成し、`write_splits` の出力は既存の `split_check` にそのまま渡せます。time-aware等は未実装です。
+実装(U521): `core/cmd/mods/train/dataset_split.py`。random・stratified・group-awareをseed付きで生成し、`write_splits` の出力は既存の `split_check` にそのまま渡せます。time-aware は U549 で追加しました（下記）。project/repository-aware 等は未実装です。
+
+実装(U549): `split_indices`・`make_split` の `method="time"` と `times`（行ごとの時刻。数値か ISO 8601 の文字列。タイムゾーン無しは UTC）。時刻の昇順で、前を train・中を validation・後ろを test にします。同じ時刻の行は同じ側に入ります。時刻が無い・壊れている・NaN・行数と合わない時は `ValueError` で止め、黙って捨てません。割合の指定は他の方式と同じです。JSON Lines からは `times_from_jsonl(lines, column="timestamp")` で列名を指定して取り出せます。試験は `test_dataset_split_time.py`（`test_order_by_time`・`test_same_time_same_side`・`test_iso_and_numeric_strings`・`test_broken_times_raise`・`test_missing_or_length_mismatch`・`test_jsonl_errors` ほか）です。
 
 Code Taskでは同一Repository由来Sampleがtrain/testへ跨がないようにするなど、Leakage対策をRecipeが推奨できます。
 

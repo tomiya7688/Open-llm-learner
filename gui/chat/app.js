@@ -254,7 +254,14 @@
     add("bot", doc.text !== undefined ? String(doc.text) : JSON.stringify(doc));
     var tps = doc.tokens_per_second;
     var speed = typeof tps === "number" ? "速さ: " + tps.toFixed(1) + " トークン/秒" : "速さ: 不明";
-    status.textContent = (model.value ? "モデル: " + model.value + " / " : "") + speed;
+    status.textContent = (model.value ? "モデル: " + model.value + " / " : "") + speed + tokenNote(doc);
+  }
+
+  // {"責務":"返答のトークン数の表示文を作る（U555）","処理":"token_source が tokenizer の時だけ実測、それ以外（無い・fallback）は「概算」と付ける","引数":{"doc":"応答の辞書"},"戻り値":"表示文字列（tokens が数でなければ空）"}
+  function tokenNote(doc) {
+    if (typeof doc.tokens !== "number") { return ""; }
+    var real = doc.token_source === "tokenizer";
+    return " / トークン数: " + doc.tokens + (real ? "" : "（概算・トークナイザー未使用）");
   }
 
   // {"責務":"種類に合わせて返答を表示する関数を返す","引数":{"kind":"image・gen・null"},"戻り値":"関数"}

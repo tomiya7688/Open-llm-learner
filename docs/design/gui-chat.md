@@ -180,7 +180,9 @@
 | text の応答に tokens_per_second がある | `test_package_text_has_tokens_per_second` |
 | POST は従来の認証のまま | `test_post_still_needs_token`（`test_serve_resources.py`） |
 
-残り: トークン数はバイト数の概算で、実トークナイザーの数ではありません。
+実装(U555): 成果物の `tokenizer.json` で数える関数 `chat_tokens.count_tokens`（`core/cmd/mods/train/chat_tokens.py`）を足しました。数えられた時は `token_source` が `tokenizer`、読めない・符号化できない時は UTF-8 のバイト数の概算にして `fallback` を返します。画面（`gui/chat/app.js`）は応答の `tokens` を状態欄に出し、`token_source` が `tokenizer` でない時（従来の応答を含む）は「（概算・トークナイザー未使用）」と付けます。試験は `test_chat_tokens.py`（`test_real_count_with_merges`・`test_fallback_without_file`・`test_fallback_on_broken_json_and_unknown_char`）と `tools/gui/test_chat_tokens.js` です。
+
+残り: `serve_main.py` がまだ `chat_tokens.count_tokens` を呼ばないため、配信の応答は従来どおりバイト数の概算（画面には「概算」と出ます）。呼び出しの接続は別の単位です。
 
 ## 要件（追加）
 
