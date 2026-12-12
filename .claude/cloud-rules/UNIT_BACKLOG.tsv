@@ -7,3 +7,15 @@ U524	50	150	実装: 人の修正ラベルの保持（original・corrected・sour
 U543	60	300	実装: 配信のトークンを利用者ごとに分け、名前付きで複数持てるようにする（詳細設定の後付け。一般の人の既定は変えない）。根拠は user-profiles の「優先順位」（企業）	docs/design/user-profiles.md
 U544	70	350	実装: 誰がいつ何を学習・配信したかの追記のみの監査記録（トークンの名前・操作・時刻。秘密は書かない）。根拠は user-profiles の「優先順位」（企業）	docs/design/user-profiles.md
 U545	80	450	実装: MoE の層（experts・top-k・router）を trainer に足す。目標の総パラメータと有効パラメータを別に指定する。根拠は llm-training の「9. MoE」	docs/design/llm-training.md
+U546	90	150	実装: prune_rounds を trainer の op 表に登録し、入口の試験を足す（Go の入口も確かめる）	docs/design/iterative-prune-retrain.md
+U547	91	250	実装: 世代つき保存（generation=True）を trainer の学習保存へ適用する（image_label・img2txt と同じ規則）	docs/design/first-language-model-training.md
+U548	92	200	実装: 検証の損失で最良を決める（patience を使わない時も検証を測る）	docs/design/first-language-model-training.md
+U549	93	200	実装: データ分割の time-aware（時刻順の分割）を dataset_split に足す	docs/design/dataset-pipeline.md
+U550	94	450	実装: 容量再利用の統合学習と、再配分の場所を選ぶ重要度の分析	docs/design/capacity-recycling.md
+U551	95	400	実装: 疎な形のまま量子化して保存する（密な fp16 とは別の単位）	docs/design/gguf-quantization-distribution.md
+U552	96	150	実装: ids の成果物の stream（逐次返し）を通す。拒否されるかを確かめてから直す	docs/design/first-language-model-training.md
+U553	97	350	実装: 学習画面に成果物フォルダの探索・削除を足す（確認つき。サーバー側の op も含む）	docs/design/gui-chat.md
+U554	98	300	実装: 学習画面に LoRA・チェックポイントの詳細設定を足す	docs/design/gui-chat.md
+U555	99	150	実装: チャットのトークン数を実トークナイザで数える（バイト概算からの置換）	docs/design/gui-chat.md
+U556	100	150	実装: detect() に空きストレージを追加する（U505 の read_free_bytes を使う）	docs/design/user-profiles.md
+U557	101	150	実装: 停止の印のファイルの既定の置き場所を決めて割り当てる（既定が空文字なら直す）	docs/design/user-profiles.md
