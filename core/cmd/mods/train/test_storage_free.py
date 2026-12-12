@@ -40,6 +40,45 @@ class StorageFree(unittest.TestCase):
             r = up.profile_defaults({"intent": "none", "storage_path": d}, hw=HW)
             self.assertIn("suggest", r["spill"])
 
+    # {"責務":{"test_detect_storage_free":"detect は場所を指定した時だけ空きを返し、取れない・未指定の時は None（未測定）"}}
+    def test_detect_storage_free(self):
+        import hardware
+        self.assertIsNone(hardware.detect()["storage_free_bytes"])
+        self.assertIsNone(hardware.detect("")["storage_free_bytes"])
+        self.assertIsNone(hardware.detect("/no/such/dir/xyz")["storage_free_bytes"])
+        with tempfile.TemporaryDirectory() as d:
+            v = hardware.detect(d)["storage_free_bytes"]
+            self.assertIsInstance(v, int)
+            self.assertGreaterEqual(v, 0)
+
+    # {"責務":{"test_default_pause_file_not_empty":"停止の印の既定の置き場所が空文字でなく、XDG_STATE_HOME があればその下に置く"}}
+    def test_default_pause_file_not_empty(self):
+        import os
+        import resources
+        self.assertTrue(resources.default_pause_file())
+        old = os.environ.get("XDG_STATE_HOME")
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                os.environ["XDG_STATE_HOME"] = d
+                p = resources.default_pause_file()
+                self.assertTrue(p.startswith(d))
+                self.assertFalse(os.path.exists(p))  # パスを返すだけで印は作らない
+        finally:
+            if old is None:
+                os.environ.pop("XDG_STATE_HOME", None)
+            else:
+                os.environ["XDG_STATE_HOME"] = old
+
+    # {"責務":{"test_profile_assigns_pause_file":"pause が有効な類型には既定の印を割り当て、無効な類型は空文字にする"}}
+    def test_profile_assigns_pause_file(self):
+        import resources
+        r = up.profile_defaults({"intent": "D"}, hw=HW, storage_free_bytes=200 * up.GB)
+        self.assertTrue(r["effective"]["pause"])
+        self.assertEqual(r["pause_file"], resources.default_pause_file())
+        self.assertNotEqual(r["pause_file"], "")
+        r = up.profile_defaults({"intent": "none"}, hw=HW, storage_free_bytes=200 * up.GB)
+        self.assertEqual(r["pause_file"] == "", not r["effective"]["pause"])
+
 
 if __name__ == "__main__":
     unittest.main()

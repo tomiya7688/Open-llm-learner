@@ -12,10 +12,11 @@ MIB = 2**20
 
 
 class HardwareTest(unittest.TestCase):
-    # {"責務":{"test_detect_returns_dict_shape":"detect が 3 つのキーの辞書を返す"}}
+    # {"責務":{"test_detect_returns_dict_shape":"detect が 4 つのキー（空きストレージを含む）の辞書を返す"}}
     def test_detect_returns_dict_shape(self):
         hw = hardware.detect()
-        self.assertEqual(set(hw), {"ram_bytes", "cores", "vram_bytes"})
+        self.assertEqual(set(hw), {"ram_bytes", "cores", "vram_bytes", "storage_free_bytes"})
+        self.assertIsNone(hw["storage_free_bytes"])  # 場所を指定しなければ未測定
         self.assertGreaterEqual(hw["vram_bytes"], 0)
         self.assertTrue(hw["ram_bytes"] is None or hw["ram_bytes"] > 0)
 

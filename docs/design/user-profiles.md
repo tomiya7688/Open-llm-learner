@@ -182,7 +182,7 @@
 - 退避の設定名は `spill_dir`・`spill_limit_bytes` に決まりました（U420）。有効にした時の遅さの実測は未確定です。
 - VRAM 12 GB・RAM 8 GB と 4 GB・ストレージ 50 GB の区切りは、実機での確認が未確定です。
 - スレッド数と RAM の割合、nice の値が、他の作業の体感を実際に守るかは未確定です。
-- 停止の印のファイルの置き場所の既定は未確定です。現状は空文字（使わない）で、有効にするには印のパスを割り当てる仕組みが要ります。
+- 実装済み（U557）: 停止の印（`pause_file`）の既定の置き場所は `resources.default_pause_file()` です。`XDG_STATE_HOME`（無ければ `~/.local/state`）の下の `open-llm-learner/pause.flag` を返すだけで、印は作りません。`profile_defaults` は pause が有効な類型だけ、その既定を結果の `pause_file` に割り当てます（無効な類型は空文字）。`trainer.py` の `DEFAULTS` の `pause_file`（空文字）は変えていません。学習の既定を変えるには、`trainer.py` の 1 行の変更が別途要ります（未確定）。試験は `test_storage_free.py` の `test_default_pause_file_not_empty` と `test_profile_assigns_pause_file` です。
 - 夜間・アイドル時のみと、余った資源の使用（G）は、「夜間・アイドル時と余った資源（U411）」の節で設計しました。
 
 ## 退避先（U410）
@@ -209,7 +209,7 @@
 - 容量の上限: 退避に使う最大バイト数を利用者が指定します。既定は無効（0）です。
 - 止める条件: 退避を始める前に、必要量の見積もりが上限を超える時、または退避先の空きが上限を下回る時は、学習を始めずに拒否します。実行中に空きが上限を下回った時は、チェックポイントを保存して止めます。
 - 設定名は未確定です。`user-profiles.md` の「設定項目」表の「退避先」（場所とサイズ）に対応する 2 つ（場所・上限）を置く予定です。
-- ストレージの空きは、`detect()` ではなく `profile_defaults` の `storage_path` から読みます（U505、上の「5. 未確定のこと」を参照）。`spill.py` の `spill_check` は、従来どおり退避先の空きを `open_spill` で確かめます。
+- ストレージの空きは、`profile_defaults` の `storage_path` から読みます（U505）。`detect(storage_path)` にも空き（`storage_free_bytes`）を足しました（U556）。場所が無い・読めない時は None で、未測定として扱います。試験は `test_storage_free.py` の `test_detect_storage_free` です。`spill.py` の `spill_check` は、従来どおり退避先の空きを `open_spill` で確かめます。
 
 ### 3. 退避の方式
 

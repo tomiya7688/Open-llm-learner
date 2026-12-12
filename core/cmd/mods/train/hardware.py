@@ -23,10 +23,11 @@ def _read_ram():
         return None
 
 
-# {"責務":{"detect":"RAM・コア数・VRAM を読む"},
-#  "戻り値":{"ram_bytes":"利用可能な RAM（取れない時 None）","cores":"コア数（取れない時 None）","vram_bytes":"GPU の空き記憶（使えない時 0）"},
-#  "副作用":{"ファイル":"/proc/meminfo を読む"}}
-def detect():
+# {"責務":{"detect":"RAM・コア数・VRAM に加え、storage_path のストレージの空き（U556）を読む"},
+#  "引数":{"storage_path":"空きを読む場所（空文字なら読まず、storage_free_bytes は None）"},
+#  "戻り値":{"ram_bytes":"利用可能な RAM（取れない時 None）","cores":"コア数（取れない時 None）","vram_bytes":"GPU の空き記憶（使えない時 0）","storage_free_bytes":"ストレージの空きバイト数（取れない・未指定の時 None。不明は未測定として扱う）"},
+#  "副作用":{"ファイル":"/proc/meminfo と storage_path の空き（disk_usage）を読むだけ"}}
+def detect(storage_path=""):
     vram = 0
     try:
         import torch
@@ -34,7 +35,11 @@ def detect():
             vram = int(torch.cuda.mem_get_info()[0])
     except Exception:  # GPU の状態が読めない時は、無いものとして扱う
         vram = 0
-    return {"ram_bytes": _read_ram(), "cores": os.cpu_count(), "vram_bytes": vram}
+    # 空きの読取りは user_profile の read_free_bytes を使う（U505）。取れない時は None
+    import user_profile
+    free = user_profile.read_free_bytes(storage_path)
+    return {"ram_bytes": _read_ram(), "cores": os.cpu_count(), "vram_bytes": vram,
+            "storage_free_bytes": free}
 
 
 # {"責務":{"_param_count":"設定からパラメータ数を概算する（概算）"},

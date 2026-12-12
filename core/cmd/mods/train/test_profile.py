@@ -110,7 +110,7 @@ class ProfileTest(unittest.TestCase):
                 trainer.OPS["profile_defaults"](bad)
         r = trainer.OPS["profile_defaults"]({"intent": "none", "storage_path": "."})
         self.assertIn(r["type"], set("ABCI"))
-        self.assertEqual(set(r["hardware"]), {"ram_bytes", "cores", "vram_bytes"})
+        self.assertEqual(set(r["hardware"]), {"ram_bytes", "cores", "vram_bytes", "storage_free_bytes"})
 
 
 if __name__ == "__main__":

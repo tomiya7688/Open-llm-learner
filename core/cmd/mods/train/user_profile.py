@@ -5,6 +5,8 @@
 import math
 import shutil
 
+import resources
+
 GB = 2**30
 VRAM_A_GB = 12  # 類型 A の VRAM の下限。設計上の初期値で実機の確認は未確定
 RAM_LOW_GB = 8  # 「RAM が少ない」の境界。初期値（未確定）
@@ -244,7 +246,7 @@ def overlay_detected(base, type_name, detected, hw):
 
 # {"責務":{"profile_defaults":"類型を選び、重ねる型を重ね、既定と上書きの結果を返す（op: profile_defaults の本体）"},
 #  "引数":{"req":"intent（必須）・oversize・profile_types（L・M・N の配列、省略可）・detect_profile（真なら J・K・O を機器から検知して重ねる。省略は偽）・overrides・storage_path（空きを読む場所）","hw":"機器情報（省略時は detect）","storage_free_bytes":"試験用に空きを直接渡す（省略時は storage_path から）","detected":"試験用に J・K・O の検知結果を直接渡す（省略時は detect_profile が真の時だけ検知）"},
-#  "戻り値":{"result":"type（重ねた型を含む）・resource_type・reason・defaults・effective・warnings・hardware"},
+#  "戻り値":{"result":"type（重ねた型を含む）・resource_type・reason・defaults・effective・warnings・hardware・spill・pause_file（pause が有効な時だけ既定の印のパス、無効は空文字）"},
 #  "副作用":{"ファイル":"storage_path の空きを読むだけ"},"エラー":{"ProfileError":"入力の誤り（推論のみ L と学習の意図 D〜H は同時に指定できない）"}}
 def profile_defaults(req, hw=None, storage_free_bytes=None, detected=None):
     intent = req.get("intent")
@@ -278,5 +280,7 @@ def profile_defaults(req, hw=None, storage_free_bytes=None, detected=None):
         warnings.append("退避は既定で無効です。入らない時は spill_check で有効化を確認してください")
     warnings.extend(notes + det_notes)
     reason = sel["reason"] + ("" if type_name == sel["type"] else f"。重ねた型 {type_name}")
+    # 一時停止が有効な時だけ、停止の印の既定の置き場所を割り当てる（U557）。無効なら空文字
+    pause_file = resources.default_pause_file() if eff.get("pause") else ""
     return dict(sel, type=type_name, reason=reason, defaults=merged, effective=eff, warnings=warnings, hardware=hw,
-               spill=spill_default(storage_free_bytes))
+               spill=spill_default(storage_free_bytes), pause_file=pause_file)

@@ -28,6 +28,21 @@ def apply_limits(cfg):
     return result
 
 
+# {"責務":{"default_pause_file":"停止の印（pause_file）の既定の置き場所を返す（U557）。利用者ごとのフォルダの中の固定名"},
+#  "処理":["XDG_STATE_HOME があればその下、無ければ ~/.local/state の下に open-llm-learner/pause.flag を作る","ホームが取れない時は一時フォルダの下に置く"],
+#  "戻り値":{"path":"既定の印のパス（空文字にはしない）"},
+#  "補足":"パスを返すだけで、フォルダや印は作らない。印は学習の一時停止と idle_window が作る・消す"}
+def default_pause_file():
+    base = os.environ.get("XDG_STATE_HOME", "")
+    if not base:
+        try:
+            base = os.path.join(os.path.expanduser("~"), ".local", "state")
+        except (RuntimeError, KeyError):  # ホームが無い環境では一時フォルダを使う
+            import tempfile
+            base = tempfile.gettempdir()
+    return os.path.join(base, "open-llm-learner", "pause.flag")
+
+
 # {"責務":{"pause_requested":"一時停止の印のファイルがあるかを返す"},
 #  "引数":{"path":"印のファイルのパス（空文字は印を使わない）"},"戻り値":{"requested":"印があれば True"}}
 def pause_requested(path):
