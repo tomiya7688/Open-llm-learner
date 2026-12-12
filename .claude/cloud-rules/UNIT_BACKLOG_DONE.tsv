@@ -357,3 +357,4 @@ U651	501	250	実装: 系列→系列の成果物の生成（入力から出力�
 U663	608	150	既存の失敗の修正: test_doc_consistency.test_image_judgment_reason_is_stated が、3d7a12d 以前から失敗している（model-tasks.md に「画像入力の判断は未対応です。理由は」の文言が無い）。原因を確かめ、文書の記述か試験の期待のどちらが正しいかを決めて直す	docs/design/model-tasks.md
 U652	502	200	実装: 用途プリセットに、翻訳・校正・補足説明を追加する（U650 の成果物を使う設定）	docs/design/language-processing-method-catalog.md
 U653	503	300	実装: 埋め込み検索（カタログの 14 番）。埋め込みの成果物と、近い文書を返す op と試験	docs/design/language-processing-method-catalog.md
+U664	610	250	実装: 用途プリセット（translate・proofread・annotate）を seq2seq_train に接続する。プリセット名を指定すると、seq2seq の対応する設定（d_model・n_head・n_layer・batch_size、既定の step 数）で学習できるようにする。trainer の transformer 経路とは分けて扱う（U652 の報告の注意点）	docs/design/language-processing-method-catalog.md
