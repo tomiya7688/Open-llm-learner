@@ -13,3 +13,6 @@ U669	615	250	工夫（既存部分の堅牢化）: seq2seq の生成に、入力
 U670	616	150	工夫（試験の拡充）: embed_search の決定性（別の実行でも同じベクトル）と、文書数が多い時（数千件）の上位 k 件の一致を、数秒で終わる範囲で試験する	docs/design/language-processing-method-catalog.md
 U671	617	250	工夫（検査の自動化）: 作業表（UNIT_BACKLOG.tsv）の候補の合計と、unit_gate.sh の表示が一致することを試験にする（候補の数字がずれていたら検出する）	docs/design/cloud-unit-workflow.md
 U672	618	100	工夫（既存部分の堅牢化）: check_backlog.py の検査に、同じ ID の行が DONE と BACKLOG の両方に残っていないことの確認を足す	docs/design/cloud-unit-workflow.md
+U673	619	100	工夫（既存部分の堅牢化）: embed_search と bm25 の成果物（JSON）の読込みに、ファイルの大きさの上限を設け、超えたら ValueError で拒否する。上限の値は設定として書き、試験で境界を確かめる	docs/design/language-processing-method-catalog.md
+U674	620	100	工夫（試験の拡充）: retrieval_stage の拒否入力（未知の kind・空の query・範囲外の k・無い index_dir）を、U668 の表とは別に、結果の形（results の各要素が id と score を持つこと）まで確かめる試験を足す	docs/design/language-processing-method-catalog.md
+U675	621	100	工夫（試験の拡充）: seq2seq_train の preset_ignored（無視した設定名）が、プリセットごとに期待どおりの一覧になることを試験で確かめる（translate・proofread・annotate の三件）	docs/design/language-processing-method-catalog.md
