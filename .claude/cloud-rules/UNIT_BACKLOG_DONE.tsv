@@ -353,3 +353,4 @@ U620	300	250	調査と修正: q4_0 の GGUF を llama.cpp で読むと対数尤�
 U622	302	250	修正: q8_0 の GGUF は 1 次元の重み（正規化）も q8_0 で書くため、llama.cpp が binary_op: unsupported types f32,q8_0 で異常終了する。1 次元の重みは F32 で書く（q4_0 と同じ規則に揃える）	docs/design/gguf-quantization-distribution.md
 U640	400	250	実装: エージェントの予算を、一回の生成の途中（トークンごと）でも確かめる。設計の制限「予算は行動の区切りでだけ確かめる」を解消する。max_seconds を超えたら生成を止め、状態を budget にする	docs/design/agent-runner.md
 U650	500	400	実装: 系列→系列（Transformer Encoder-Decoder）の学習と生成の最小実装。翻訳・校正・書き換えの用途。入力と出力の対の JSONL を読み、成果物として保存する（カタログの 10 番）	docs/design/language-processing-method-catalog.md
+U651	501	250	実装: 系列→系列の成果物の生成（入力から出力を作る op）と、読込み・保存の往復の試験（U650 の続き）	docs/design/language-processing-method-catalog.md
