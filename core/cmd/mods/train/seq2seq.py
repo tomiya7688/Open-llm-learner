@@ -213,7 +213,7 @@ def load_seq2seq(model_dir):
 # {"責務":{"seq2seq_generate":"入力文から、貪欲法で上限長つきに出力文を作る（op: seq2seq_generate）"},
 #  "処理":["成果物を読み入力を Encoder に通す","BOS から、確率の最も高い文字を EOS か上限長まで一つずつ足す"],
 #  "引数":{"req":"model_dir・text（空でない文字列。語彙にある文字だけ）・max_new_tokens（1〜256、既定 64）"},
-#  "戻り値":{"text":"生成した出力文"},"エラー":"不正な入力・語彙に無い文字は ValueError"}
+#  "戻り値":{"text":"生成した出力文"},"エラー":"不正な入力・語彙に無い文字・入力が上限（設定の max_len と MAX_LEN の小さい方）を超える時は ValueError"}
 def seq2seq_generate(req):
     model, cfg = load_seq2seq(req.get("model_dir"))
     text, n = req.get("text"), req.get("max_new_tokens", 64)
@@ -221,8 +221,9 @@ def seq2seq_generate(req):
         raise ValueError("text は空でない文字列で指定してください")
     if not _int_in(n, 1, MAX_LEN):
         raise ValueError(f"max_new_tokens は 1 から {MAX_LEN} の整数で指定してください")
-    if len(text) > cfg["max_len"]:
-        raise ValueError(f"text が長すぎます（上限 {cfg['max_len']} 文字）")
+    limit = min(cfg["max_len"], MAX_LEN)  # 設定が MAX_LEN を超えていても、出力・入力とも MAX_LEN までに抑える
+    if len(text) > limit:
+        raise ValueError(f"text が長すぎます（上限 {limit} 文字）")
     chars = cfg["chars"]
     index = {ch: i + len(cfg["specials"]) for i, ch in enumerate(chars)}
     if any(ch not in index for ch in text):
@@ -231,7 +232,7 @@ def seq2seq_generate(req):
     ids = [cfg["bos_id"]]
     with torch.no_grad():
         memory = model.encode(src)
-        for _ in range(min(n, cfg["max_len"] - 1)):
+        for _ in range(min(n, limit - 1)):
             nxt = int(model.decode(memory, src, torch.tensor([ids], dtype=torch.long))[0, -1].argmax())
             if nxt == cfg["eos_id"]:
                 break
