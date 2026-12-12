@@ -371,3 +371,9 @@ U655	601	250	実装: 合成処理の成果物の保存と読込み（model_dir �
 U658	604	400	実装: 蒸留の生徒の種類を増やす（カタログ 17 番: RNN・SSM・compact decoder）。既存の distill の生徒選択に種類を足し、各生徒の学習と評価の試験を入れる	docs/design/language-processing-method-catalog.md
 U656	602	150	既存部分の改良: ranker と bm25 の試験に、空の候補・未学習での呼出し・不正な top_k の拒否試験を足す（現状の試験にない入力）	docs/design/language-processing-method-catalog.md
 U657	603	150	既存部分の改良: distill の試験に、教師の出力が空・ラベルの不一致のときの拒否試験を足す	docs/design/language-processing-method-catalog.md
+U661	606	400	実装: 余力判定（headroom）と時間枠を走行中の学習に反映する。trainer.py で、判定の結果（threads の下げ・停止）を学習の設定と stop_key による停止に接続する（user-profiles.md の「未接続」の項）	docs/design/user-profiles.md
+U690	630	100	既存部分の堅牢化: bm25 の top_k で bool（True/False）を拒否し、試験に固定する。検索の引数の仕様は既存どおり（1 以上の整数）	docs/design/language-processing-method-catalog.md
+U691	631	100	既存部分の堅牢化: ranker の候補数の上限と top_k の扱いを試験で固定する。top_k が無い仕様であることを設計書の記述と一致させる	docs/design/language-processing-method-catalog.md
+U692	632	100	試験の拡充: check_docs の冒頭要約の警告（agent-runner.md・openai-compatible-runtime.md）を、既知の警告として一覧に固定し、新しい警告だけを失敗にする検査を足す	docs/design/cloud-unit-workflow.md
+U693	633	100	試験の拡充: check_backlog の重複 id と、DONE 側だけに残った id の検出を試験に足す	docs/design/cloud-unit-workflow.md
+U694	634	100	試験の拡充: unit_start が基点を現在の HEAD に設定することと、基点が無い時の unit_gate の動作を試験に足す	docs/design/cloud-unit-workflow.md
