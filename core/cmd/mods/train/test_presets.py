@@ -69,6 +69,25 @@ class PresetsTest(unittest.TestCase):
 
         self.assertGreater(count("size-large"), count("size-small"))
 
+    # {"責務":{"test_seq2seq_presets_exist_with_required_fields":"翻訳・校正・補足説明の三件（U652）がある。id・purpose・settings を持ち、設定が seq2seq の範囲（d_model・n_head・n_layer）と trainer の名前に合う"},
+    #  "処理":["三件の id の存在を確かめる","必須の項目と、設定の値の範囲と倍数の関係を確かめる"]}
+    def test_seq2seq_presets_exist_with_required_fields(self):
+        by_id = {p["id"]: p for p in presets.PRESETS}
+        for name in ("translate", "proofread", "annotate"):
+            with self.subTest(preset=name):
+                self.assertIn(name, by_id)
+                p = by_id[name]
+                self.assertTrue(p["id"])
+                self.assertTrue(p["purpose"])
+                s = p["settings"]
+                self.assertEqual(set(s) - set(trainer.DEFAULTS), set())
+                # seq2seq の範囲: d_model は 8〜256、n_head は 1〜8、n_layer は 1〜4、n_head で割り切れる
+                self.assertTrue(8 <= s["d_model"] <= 256)
+                self.assertTrue(1 <= s["n_head"] <= 8)
+                self.assertTrue(1 <= s["n_layer"] <= 4)
+                self.assertEqual(s["d_model"] % s["n_head"], 0)
+                self.assertNotIn("max_len", s)
+
     # {"責務":{"test_size_medium_combines_with_every_rule":"size-medium が全ての学習規則と組み合わせて検査を通り、パラメータ数が small と large の間になる（U534）"},
     #  "処理":["全規則で preset_apply と trainer.settings を通す","make_model でパラメータ数を数えて大小を比べる"]}
     def test_size_medium_combines_with_every_rule(self):

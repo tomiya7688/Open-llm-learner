@@ -33,6 +33,17 @@ PRESETS = (
     {"id": "lora-base", "purpose": "LoRA の補正が効きやすい小さな汎用の土台（LoRA は全層の全結合に当てる。土台の学習では lora_rank を 0 に上書きする）",
      "settings": {"arch": "transformer", "d_model": 64, "n_layer": 2, "n_head": 4, "context": 64, "steps": 600,
                   "lora_rank": 4, "lora_target": "all"}},
+    # 系列→系列（U652）。translate は翻訳、proofread は文章校正、annotate は補足説明の既定。seq2seq の d_model・n_head・n_layer・batch_size の範囲に合わせる。
+    # 文脈の長さは trainer の名前 context で書く（seq2seq の max_len は定数 MAX_LEN のため、プリセットの設定名にはしない）
+    {"id": "translate", "purpose": "翻訳（入力文→出力文の系列→系列）の既定の設定",
+     "settings": {"arch": "transformer", "d_model": 128, "n_layer": 2, "n_head": 4, "context": 128, "steps": 2000,
+                  "batch_size": 16}},
+    {"id": "proofread", "purpose": "文章校正（誤りを直した文を出す系列→系列）の既定の設定",
+     "settings": {"arch": "transformer", "d_model": 96, "n_layer": 2, "n_head": 4, "context": 128, "steps": 1500,
+                  "batch_size": 16}},
+    {"id": "annotate", "purpose": "補足説明（文に説明を足す系列→系列）の既定の設定",
+     "settings": {"arch": "transformer", "d_model": 128, "n_layer": 3, "n_head": 4, "context": 128, "steps": 2000,
+                  "batch_size": 16}},
 )
 
 # {"責務":{"RULES":"学習規則（最適化の手法・学習率・反復数）の名前付きの組。プリセットと組み合わせて使う"},
