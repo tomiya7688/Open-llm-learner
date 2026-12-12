@@ -15,6 +15,8 @@ import threading
 from http.server import ThreadingHTTPServer
 
 import hardware
+import idle_daemon
+import learn_hints
 import resource_modes
 import serve
 import serve_neural
@@ -32,7 +34,7 @@ MIN_TOKEN = 16  # トークンの最短の文字数
 GUI_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "gui", "chat"))  # 配信する画面のフォルダ（リポジトリの gui/chat）
 LEARN_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "gui", "learn"))  # 学習画面のフォルダ（リポジトリの gui/learn。U397）
 SERIAL_LOCK = threading.Lock()  # /ops/ 以外の POST（生成など）を一件ずつにする錠。学習中に停止要求を受けるため並行で受けるが、従来の直列の動きは保つ（U482）
-LEARN_OPS = ("train", "evaluate", "package_describe")  # 学習画面から POST /ops/<名前> で呼べる既存の op（trainer.OPS の中の許可リスト。U397）
+LEARN_OPS = ("train", "evaluate", "package_describe", "profile_defaults", "preset_list")  # 学習画面から POST /ops/<名前> で呼べる既存の op（trainer.OPS の中の許可リスト。U397）
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 
 
@@ -69,7 +71,7 @@ def audit_op_name(path):
     clean = path.split("?", 1)[0]
     if clean.startswith("/ops/"):
         name = clean[len("/ops/"):]
-        return "/ops/" + name if name == "stop" or name in LEARN_OPS else "/ops/?"
+        return "/ops/" + name if name in ("stop", "idle_start", "idle_stop") or name in LEARN_OPS else "/ops/?"
     head = "/" + clean.lstrip("/").split("/", 1)[0]
     return head[:64] if head.replace("/", "").replace("_", "").replace("-", "").isalnum() else "/?"
 
@@ -308,6 +310,39 @@ def with_ops(base):
             import trainer
             self._ops_json(200, {"accepted": trainer.request_stop(req["out_dir"])})
 
+        # {"責務":{"_ops_idle":"POST /ops/idle_start・/ops/idle_stop（U541）。待機中だけ学習する常駐監視を始める・止める"},
+        #  "処理":["本文（省略可）の interval_seconds・idle_threshold_seconds・idle_cpu_threshold_percent・os_readers だけを検査して使う","idle_start は enabled と os_readers を真にした要求で常駐を作り直して始める（pause_file は使わない）","idle_stop は常駐を止める","応答は idle_daemon.status() の状態"],
+        #  "引数":{"name":"idle_start か idle_stop"},"戻り値":"なし（状態の JSON を返す）","エラー":"本文や値の誤りは 400",
+        #  "副作用":{"スレッド":"idle_start で常駐の daemon スレッドを 1 本作る。idle_stop で止める"},
+        #  "補足":["既定は停止のまま。画面の開始操作だけが動かす。値は保存しない"]}
+        def _ops_idle(self, name):
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 0 <= length <= 1 << 20:
+                    raise ValueError("長さ")
+                raw = self.rfile.read(length).decode("utf-8")
+                req = json.loads(raw) if raw.strip() else {}
+                if not isinstance(req, dict):
+                    raise ValueError("辞書")
+            except (ValueError, UnicodeDecodeError):
+                return self._ops_json(400, {"error": "本文は JSON の辞書にしてください"})
+            if name == "idle_stop":
+                idle_daemon.get_monitor().stop()
+                return self._ops_json(200, idle_daemon.status())
+            cfg = {"enabled": True, "os_readers": req.get("os_readers", True) is True}
+            for key, lo in (("idle_threshold_seconds", 0), ("idle_cpu_threshold_percent", 0)):
+                if key in req:
+                    v = req[key]
+                    if isinstance(v, bool) or not isinstance(v, (int, float)) or v < lo:
+                        return self._ops_json(400, {"error": f"{key} は {lo} 以上の数にしてください"})
+                    cfg[key] = v
+            try:
+                monitor = idle_daemon.IdleMonitor(cfg, req.get("interval_seconds", idle_daemon.DEFAULT_INTERVAL))
+            except ValueError as exc:
+                return self._ops_json(400, {"error": str(exc)})
+            idle_daemon.set_monitor(monitor).start()
+            self._ops_json(200, idle_daemon.status())
+
         # {"責務":{"do_POST":"/ops/<名前> を処理し、他の POST は元の do_POST へ渡す"},"引数":{},"戻り値":"なし","エラー":"400・404・500 の JSON"}
         def do_POST(self):
             if not self.path.startswith("/ops/"):
@@ -316,6 +351,8 @@ def with_ops(base):
             name = self.path[len("/ops/"):]
             if name == "stop":
                 return self._ops_stop()
+            if name in ("idle_start", "idle_stop"):
+                return self._ops_idle(name)
             if name not in LEARN_OPS:
                 return self._ops_json(404, {"error": "許可されていない op です"})
             try:
@@ -340,9 +377,10 @@ def with_ops(base):
                 with contextlib.redirect_stdout(buf):
                     result = trainer.OPS[name](req)
             except trainer.InputError as exc:
-                return self._ops_json(400, {"error": str(exc)})
+                return self._ops_json(400, dict({"error": str(exc)}, **learn_hints.error_fields(str(exc), True)))
             except Exception as exc:  # 学習の失敗は理由を返す（サーバーは落とさない）
-                return self._ops_json(500, {"error": f"{type(exc).__name__}: {exc}"})
+                msg = f"{type(exc).__name__}: {exc}"
+                return self._ops_json(500, dict({"error": msg}, **learn_hints.error_fields(msg)))
             if name == "package_describe" and isinstance(result, dict):
                 result = dict(result, size_bytes=dir_size_bytes(req.get("package_dir")))  # 成果物の大きさ（U483）
             events = []
@@ -389,15 +427,17 @@ def with_ops(base):
                 sink.flush()
             except trainer.InputError as exc:
                 sink.flush()
+                fields = learn_hints.error_fields(str(exc), True)
                 if not started[0]:
-                    return self._ops_json(400, {"error": str(exc)})
-                write({"error": str(exc)})
+                    return self._ops_json(400, dict({"error": str(exc)}, **fields))
+                write(dict({"error": str(exc)}, **fields))
             except Exception as exc:  # 学習の失敗は理由を返す（サーバーは落とさない）
                 sink.flush()
                 msg = f"{type(exc).__name__}: {exc}"
+                fields = learn_hints.error_fields(msg)
                 if not started[0]:
-                    return self._ops_json(500, {"error": msg})
-                write({"error": msg})
+                    return self._ops_json(500, dict({"error": msg}, **fields))
+                write(dict({"error": msg}, **fields))
             else:
                 write({"done": True, "result": result})
             self.close_connection = True

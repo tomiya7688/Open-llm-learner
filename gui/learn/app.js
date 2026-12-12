@@ -109,10 +109,18 @@
       }
       return r.json().catch(function () { return {}; }).then(function (doc) {
         if (r.status === 401) { document.getElementById("token-box").hidden = false; throw new Error("認証が必要です。トークンを入力してください"); }
-        if (!r.ok) { throw new Error(doc.error || ("失敗しました（" + r.status + "）")); }
+        if (!r.ok) { throw failError(doc, "失敗しました（" + r.status + "）"); }
         return doc;
       });
     }, function () { throw disconnectError("接続が切れました"); }); // 送信の段階での通信の失敗（U489）
+  }
+
+  // {"責務":"サーバーの失敗の応答から例外を作る。符号（code）と対処文（hint）があれば持たせる（U542）","引数":{"doc":"応答の辞書（error・code・hint）","fallback":"error が無い時の文字列"},"戻り値":"Error。code と hint は文字列の時だけ付く"}
+  function failError(doc, fallback) {
+    var e = new Error((doc && doc.error) || fallback);
+    if (doc && typeof doc.code === "string") { e.code = doc.code; }
+    if (doc && typeof doc.hint === "string") { e.hint = doc.hint; }
+    return e;
   }
 
   // {"責務":"接続が切れたことを示す例外を作る（U489）","引数":{"msg":"表示する文字列"},"戻り値":"disconnected の印を付けた Error"}
@@ -133,7 +141,7 @@
       var doc;
       try { doc = JSON.parse(line); } catch (e) { return; }
       if (doc.event !== undefined) { events.push(doc.event); onEvent(doc.event); }
-      else if (doc.error) { throw new Error(doc.error); }
+      else if (doc.error) { throw failError(doc, doc.error); }
       else if (doc.done) { final = { result: doc.result, events: events }; }
     }
     function pump() {
@@ -278,7 +286,9 @@
   // {"責務":"検査を通った入力だけを op に送り、結果を状態に出す","引数":{"op":"op の名前","validate":"検査の関数","map":"入力欄の対応","statusId":"状態の要素の id","done":"(res, req)=>文字列。成功時の表示と後処理","onEvent":"進捗を一件ずつ受ける関数（省略可。U478）"},"副作用":"通信・表示"}
   function run(op, validate, map, statusId, done, onEvent) {
     var statusEl = document.getElementById(statusId);
+    var hintEl = document.getElementById(statusId.replace("-status", "-hint")); // 失敗の対処文の欄（U542。無い画面もある）
     if (busy) { return; }
+    showHint(hintEl, null);
     var chk = validate(readForm(map));
     showErrors(map, chk.errors, statusEl);
     if (!chk.ok) { return; } // 不正な値は送らない
@@ -293,8 +303,16 @@
     }).catch(function (e) {
       statusEl.textContent = String(e.message || e);
       statusEl.className = "status error";
+      showHint(hintEl, e && e.hint);
       if (e && e.disconnected && out !== null) { stopAfterDisconnect(out, statusEl); } // 学習の途中で切れた時だけ止める（U489）
     }).then(function () { runningOut = null; setBusy(false); });
+  }
+
+  // {"責務":"失敗の対処文を欄に出す・隠す（U542）","引数":{"el":"欄の要素（無ければ何もしない）","text":"対処文。空なら隠す"},"副作用":"表示を更新する（textContent で入れる）"}
+  function showHint(el, text) {
+    if (!el) { return; }
+    el.textContent = typeof text === "string" ? text : "";
+    el.hidden = !el.textContent;
   }
 
   // {"責務":"数値を表示用に丸める","引数":{"x":"数"},"戻り値":"文字列"}
@@ -330,6 +348,133 @@
     document.getElementById("token-box").hidden = true;
   });
 
-  window.LearnApp = { validateTrain: validateTrain, validateEval: validateEval, eventLine: eventLine, formatBytes: formatBytes, describeSummary: describeSummary };
+
+  // ---- 一画面の導入（U540）: 環境の確認 → 用途の選択 → 開始 ----
+  var ENV_OPS_HEADERS = function () { var h = { "Content-Type": "application/json" }; if (token) { h.Authorization = "Bearer " + token; } return h; };
+  var SUPPORTED_ARCH = ["transformer", "lstm"]; // この画面の学習が受ける構造（validateTrain と同じ）
+  var PRESET_FIELDS = { arch: "t-arch", steps: "t-steps", batch_size: "t-batch", d_model: "t-dmodel", n_layer: "t-layer", n_head: "t-head", context: "t-context" }; // 用途の設定 → 入力欄
+  var DEFAULT_PRESET = "size-small"; // 機器の候補が取れない時の既定（いちばん小さい用途）
+  var envState = { presets: [], recommended: [] };
+
+  // {"責務":"バイト数を GB の文字列にする（環境の表示用）","引数":{"n":"バイト数。数でなければ null"},"戻り値":"例: 7.5 GB。取れなければ「不明」"}
+  function gbText(n) { return typeof n === "number" && n > 0 ? (n / 1073741824).toFixed(1) + " GB" : "不明"; }
+
+  // {"責務":"機器の判定と類型を、一般の人向けの一文にする（U540）","引数":{"res":"GET /resources の本文（無ければ null）","prof":"profile_defaults の result（無ければ null）"},"戻り値":"文字列。両方取れない時は取得できない旨"}
+  function envSummary(res, prof) {
+    if (!res && !prof) { return "機器の情報を取得できませんでした。そのまま進めても構いません（既定の小さい値を使います）。"; }
+    var parts = [];
+    if (prof && typeof prof.type === "string") {
+      parts.push("あなたの機器は類型 " + prof.type + (prof.reason ? "（" + prof.reason + "）" : "") + " です");
+    }
+    if (res) {
+      parts.push("メモリの空き " + gbText(res.ram_free_bytes) + " / GPU の空き " + (res.vram_free_bytes ? gbText(res.vram_free_bytes) : "なし") + (typeof res.cores === "number" ? " / コア " + res.cores : ""));
+    }
+    var d = prof && prof.defaults;
+    if (d && typeof d.threads === "number") {
+      parts.push("既定の使い方: スレッド " + d.threads + "・優先度 " + d.nice + "・メモリ上限 " + d.ram_limit_mb + " MB");
+    }
+    return parts.join("。 ");
+  }
+
+  // {"責務":"用途を選び、入力欄へ設定を入れる（U540）。この画面が受けない構造（gru など）の用途は呼ばれない","引数":{"p":"{id, settings}"},"副作用":"入力欄の値を書き換える"}
+  function applyPreset(p) {
+    var st = (p && p.settings) || {};
+    Object.keys(PRESET_FIELDS).forEach(function (k) {
+      if (st[k] !== undefined) { document.getElementById(PRESET_FIELDS[k]).value = String(st[k]); }
+    });
+  }
+
+  // {"責務":"用途の一覧を、ラジオ選択で描く。おすすめ（機器の候補）を先頭にして既定で選ぶ（U540）","引数":{"presets":"preset_list の presets","recommended":"機器の候補の id の配列"},"副作用":"一覧の表示を入れ替え、既定の用途を入力欄へ反映する"}
+  function renderPresets(presets, recommended) {
+    var box = document.getElementById("preset-list");
+    var list = (Array.isArray(presets) ? presets : []).filter(function (p) { return p && p.settings && SUPPORTED_ARCH.indexOf(p.settings.arch) >= 0; });
+    list.sort(function (a, b) { return (recommended.indexOf(b.id) >= 0) - (recommended.indexOf(a.id) >= 0); }); // 安定な並べ替え（おすすめが先）
+    box.querySelectorAll("label").forEach(function (n) { n.remove(); });
+    document.getElementById("preset-empty").hidden = list.length > 0;
+    var pick = list.filter(function (p) { return recommended.indexOf(p.id) >= 0; })[0] || list.filter(function (p) { return p.id === DEFAULT_PRESET; })[0] || list[0];
+    list.forEach(function (p) {
+      var label = document.createElement("label");
+      var radio = document.createElement("input");
+      radio.type = "radio"; radio.name = "preset"; radio.value = p.id; radio.id = "preset-" + p.id;
+      radio.addEventListener("change", function () { applyPreset(p); });
+      var text = document.createElement("span");
+      text.textContent = p.id + "：" + (p.purpose || "") + (recommended.indexOf(p.id) >= 0 ? "（この機器のおすすめ）" : "");
+      label.appendChild(radio); label.appendChild(text);
+      box.appendChild(label);
+      if (p === pick) { radio.checked = true; applyPreset(p); }
+    });
+  }
+
+  // {"責務":"認証なしの GET /resources を読む（loopback の表示用）","戻り値":"Promise<辞書または null>。失敗は null"}
+  function fetchResources() {
+    return fetch("/resources").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+  }
+
+  // {"責務":"環境の確認: 資源・類型・用途の一覧を取り、一画面の表示へ反映する（U540）","処理":["三つを並行して取る（どれが失敗しても他は使う）","要約を出し、用途の一覧を描く"],"副作用":"通信・表示"}
+  function checkEnv() {
+    var summary = document.getElementById("env-summary");
+    summary.textContent = "確認しています…";
+    function op(name, req) {
+      return fetch("/ops/" + name, { method: "POST", headers: ENV_OPS_HEADERS(), body: JSON.stringify(req) })
+        .then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { return d && d.result ? d.result : null; }).catch(function () { return null; });
+    }
+    return Promise.all([fetchResources(), op("profile_defaults", { intent: "none" }), op("preset_list", {})]).then(function (all) {
+      var res = all[0], prof = all[1], presets = all[2];
+      summary.textContent = envSummary(res, prof);
+      envState.recommended = res && Array.isArray(res.alternatives) ? res.alternatives.map(function (a) { return a && a.id; }) : [];
+      envState.presets = presets && presets.presets ? presets.presets : [];
+      renderPresets(envState.presets, envState.recommended);
+      renderIdle(res && res.idle_monitor);
+    });
+  }
+
+  // ---- 待機中だけ学習する常駐監視（U541） ----
+  var IDLE_REASONS = { user_active: "パソコンを使っているため一時停止", cpu_busy: "他の処理が忙しいため一時停止", outside_window: "決めた時間帯の外のため一時停止", no_detection: "使用状況を読めないため安全側で一時停止", resume_wait: "再開を待っています", locked: "画面がロック中のため動作", idle: "使われていないため動作", window_only: "時間帯の中のため動作", disabled: "制約なし" };
+  var IDLE_START_REQ = { os_readers: true, idle_threshold_seconds: 300, idle_cpu_threshold_percent: 20, interval_seconds: 30 }; // 一般の人（類型 B・C・F）の既定。入力が 300 秒ない・CPU 20% 以下
+
+  // {"責務":"常駐監視の状態を、停止中・待機中・動作中・一時停止の表示にする（U541）","引数":{"m":"idle_monitor の辞書（無ければ null）"},"戻り値":"{state, detail}。state は上の 4 つのどれか"}
+  function idleLabel(m) {
+    if (!m || m.running !== true) { return { state: "停止中", detail: "" }; }
+    var err = m.last_error ? "（判定の失敗: " + m.last_error + "）" : "";
+    if (!m.last || typeof m.last.run !== "boolean") { return { state: "待機中", detail: "最初の判定を待っています" + err }; }
+    var why = IDLE_REASONS[m.last.reason] || m.last.reason || "";
+    return { state: m.last.run ? "動作中" : "一時停止", detail: why + err };
+  }
+
+  // {"責務":"常駐監視の状態を画面に出し、ボタンの可否を合わせる（U541）","引数":{"m":"idle_monitor の辞書"},"副作用":"表示を更新する"}
+  function renderIdle(m) {
+    var lab = idleLabel(m);
+    var on = !!(m && m.running === true);
+    document.getElementById("idle-state").textContent = lab.state;
+    document.getElementById("idle-detail").textContent = lab.detail;
+    document.getElementById("idle-start").disabled = on;
+    document.getElementById("idle-stop").disabled = !on;
+  }
+
+  // {"責務":"常駐監視を開始・停止し、返った状態を表示する（U541）","引数":{"name":"idle_start か idle_stop"},"副作用":"通信・表示。値は保存しない"}
+  function toggleIdle(name) {
+    var detail = document.getElementById("idle-detail");
+    fetch("/ops/" + name, { method: "POST", headers: ENV_OPS_HEADERS(), body: JSON.stringify(name === "idle_start" ? IDLE_START_REQ : {}) }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (doc) {
+        if (r.status === 401) { document.getElementById("token-box").hidden = false; throw new Error("認証が必要です。トークンを入力してください"); }
+        if (!r.ok) { throw failError(doc, "失敗しました（" + r.status + "）"); }
+        renderIdle(doc);
+      });
+    }).catch(function (e) { detail.textContent = String(e.message || e); });
+  }
+
+  // {"責務":"常駐監視の状態だけを定期的に読み直す（U541）","副作用":"通信・表示。動いている間だけ読む"}
+  function pollIdle() {
+    if (document.getElementById("idle-stop").disabled) { return; }
+    fetchResources().then(function (res) { if (res) { renderIdle(res.idle_monitor); } });
+  }
+
+  document.getElementById("env-refresh").addEventListener("click", checkEnv);
+  document.getElementById("idle-start").addEventListener("click", function () { toggleIdle("idle_start"); });
+  document.getElementById("idle-stop").addEventListener("click", function () { toggleIdle("idle_stop"); });
+  setInterval(pollIdle, 5000);
+  checkEnv();
+
+  window.LearnApp = { envSummary: envSummary, idleLabel: idleLabel, validateTrain: validateTrain, validateEval: validateEval, eventLine: eventLine, formatBytes: formatBytes, describeSummary: describeSummary };
   renderArtifacts();
 })();

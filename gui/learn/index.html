@@ -5,6 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Open LLM Learner 学習</title>
 <link rel="stylesheet" href="/learn/static/style.css">
+<style>
+/* 一画面の導入（U540〜U542）で足した見た目。共通の style.css は変えず、この画面だけに置く */
+h3 { margin: 12px 0 8px; font-size: 16px; }
+.presets { border: 0; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.presets label { display: flex; gap: 8px; align-items: baseline; color: var(--color-text); font-size: var(--font-size); }
+.hint { margin: 8px 0; padding: 8px 12px; border-left: 4px solid var(--color-focus); background: #fff7ed; color: var(--color-text); font-size: var(--font-size-sm); }
+.badge { padding: 4px 12px; border: 1px solid var(--color-line); border-radius: 6px; font-size: var(--font-size-sm); color: var(--color-text); }
+details { margin-bottom: 12px; }
+summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-muted); margin-bottom: 8px; }
+</style>
 </head>
 <body>
 <main class="learn">
@@ -19,44 +29,77 @@
 
   <section aria-labelledby="train-h">
     <h2 id="train-h">学習</h2>
-    <form id="train-form" class="grid" novalidate>
-      <label for="t-dataset">学習データ（ファイルまたはフォルダ）</label>
-      <input id="t-dataset" type="text" placeholder="例: ./data/train.txt" autocomplete="off">
-      <label for="t-out">成果物の保存先</label>
-      <input id="t-out" type="text" placeholder="例: ./models/my-model" autocomplete="off">
-      <label for="t-arch">構造（arch）</label>
-      <select id="t-arch"><option>transformer</option><option>lstm</option></select>
-      <label for="t-steps">steps</label>
-      <input id="t-steps" type="text" inputmode="numeric" value="200">
-      <label for="t-batch">batch_size</label>
-      <input id="t-batch" type="text" inputmode="numeric" value="16">
-      <label for="t-lr">lr</label>
-      <input id="t-lr" type="text" inputmode="decimal" value="0.003">
-      <label for="t-seed">seed</label>
-      <input id="t-seed" type="text" inputmode="numeric" value="0">
-      <label for="t-valid">valid_fraction</label>
-      <input id="t-valid" type="text" inputmode="decimal" value="0.1">
-      <label for="t-dmodel">d_model</label>
-      <input id="t-dmodel" type="text" inputmode="numeric" value="64">
-      <label for="t-layer">n_layer</label>
-      <input id="t-layer" type="text" inputmode="numeric" value="2">
-      <label for="t-head">n_head</label>
-      <input id="t-head" type="text" inputmode="numeric" value="4">
-      <label for="t-context">context</label>
-      <input id="t-context" type="text" inputmode="numeric" value="64">
-      <label for="t-device">device</label>
-      <select id="t-device"><option>auto</option><option>cpu</option><option>cuda</option></select>
-      <label for="t-precision">precision</label>
-      <select id="t-precision"><option>fp32</option><option>bf16</option></select>
-      <label for="t-resume">チェックポイントから再開</label>
-      <input id="t-resume" type="checkbox" style="width:auto;justify-self:start">
+    <p class="status">上から順に進めるだけで学習できます。迷う設定は、既定のままで大丈夫です。</p>
+
+    <h3 id="env-h">1. 環境の確認</h3>
+    <div class="toolbar">
+      <p id="env-summary" class="status" role="status" aria-live="polite">確認しています…</p>
+      <button id="env-refresh" type="button" class="secondary small">もう一度確認</button>
+    </div>
+
+    <h3 id="preset-h">2. 用途を選ぶ</h3>
+    <fieldset id="preset-list" class="presets" aria-labelledby="preset-h">
+      <p id="preset-empty" class="status">用途の一覧を取得できませんでした。下の詳細設定で直接指定できます。</p>
+    </fieldset>
+
+    <h3 id="go-h">3. 学習データを指定して開始</h3>
+    <form id="train-form" novalidate>
+      <div class="grid">
+        <label for="t-dataset">学習データ（ファイルまたはフォルダ）</label>
+        <input id="t-dataset" type="text" placeholder="例: ./data/train.txt" autocomplete="off">
+        <label for="t-out">成果物の保存先</label>
+        <input id="t-out" type="text" placeholder="例: ./models/my-model" autocomplete="off">
+      </div>
+      <details id="advanced">
+        <summary>詳細設定（ふだんは触らなくて大丈夫です）</summary>
+        <div class="grid">
+          <label for="t-arch">構造（arch）</label>
+          <select id="t-arch"><option>transformer</option><option>lstm</option></select>
+          <label for="t-steps">steps</label>
+          <input id="t-steps" type="text" inputmode="numeric" value="200">
+          <label for="t-batch">batch_size</label>
+          <input id="t-batch" type="text" inputmode="numeric" value="16">
+          <label for="t-lr">lr</label>
+          <input id="t-lr" type="text" inputmode="decimal" value="0.003">
+          <label for="t-seed">seed</label>
+          <input id="t-seed" type="text" inputmode="numeric" value="0">
+          <label for="t-valid">valid_fraction</label>
+          <input id="t-valid" type="text" inputmode="decimal" value="0.1">
+          <label for="t-dmodel">d_model</label>
+          <input id="t-dmodel" type="text" inputmode="numeric" value="64">
+          <label for="t-layer">n_layer</label>
+          <input id="t-layer" type="text" inputmode="numeric" value="2">
+          <label for="t-head">n_head</label>
+          <input id="t-head" type="text" inputmode="numeric" value="4">
+          <label for="t-context">context</label>
+          <input id="t-context" type="text" inputmode="numeric" value="64">
+          <label for="t-device">device</label>
+          <select id="t-device"><option>auto</option><option>cpu</option><option>cuda</option></select>
+          <label for="t-precision">precision</label>
+          <select id="t-precision"><option>fp32</option><option>bf16</option></select>
+          <label for="t-resume">チェックポイントから再開</label>
+          <input id="t-resume" type="checkbox" style="width:auto;justify-self:start">
+        </div>
+      </details>
     </form>
     <div class="toolbar">
       <button id="train-start" type="submit" form="train-form">学習を開始</button>
       <button id="train-stop" type="button" class="secondary" disabled>学習を停止</button>
     </div>
     <p id="train-status" class="status" role="status" aria-live="polite"></p>
+    <p id="train-hint" class="hint" role="status" aria-live="polite" hidden></p>
     <ul id="train-progress" class="progress" style="max-height:12em;overflow:auto;font-size:0.85em;padding-left:1.2em" aria-label="学習の進捗" aria-live="off"></ul>
+  </section>
+
+  <section aria-labelledby="idle-h">
+    <h2 id="idle-h">待機中だけ学習する常駐監視</h2>
+    <p class="status">パソコンを使っていない間だけ学習してよいかを見張ります。既定は停止で、開始した時だけ動きます。入力が 300 秒ない・他の処理の CPU 使用率が 20% 以下の時に「動作中」になります。</p>
+    <div class="toolbar">
+      <button id="idle-start" type="button">監視を開始</button>
+      <button id="idle-stop" type="button" class="secondary" disabled>監視を停止</button>
+      <span id="idle-state" class="badge" role="status" aria-live="polite">停止中</span>
+    </div>
+    <p id="idle-detail" class="status"></p>
   </section>
 
   <section aria-labelledby="eval-h">

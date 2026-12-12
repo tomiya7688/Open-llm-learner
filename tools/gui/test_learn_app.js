@@ -19,7 +19,11 @@ function startLearn(api) {
     if (req.method === 'POST' && req.url.startsWith('/ops/')) {
       let raw = '';
       req.on('data', (c) => { raw += c; });
-      req.on('end', () => api(req, res, req.url.slice(5), raw ? JSON.parse(raw) : {}));
+      req.on('end', () => {
+        const name = req.url.slice(5);
+        if (name === 'profile_defaults' || name === 'preset_list') return sendJson(res, 200, {}); // 画面の読込み時の環境の確認（U540）は、各試験の対象外
+        api(req, res, name, raw ? JSON.parse(raw) : {});
+      });
       return;
     }
     let name = null;
@@ -49,6 +53,7 @@ async function withPage(port, fn) {
   try {
     const page = await browser.newPage();
     await page.goto(`http://127.0.0.1:${port}/learn/`);
+    await page.evaluate(() => { document.getElementById('advanced').open = true; }); // 詳細設定は既定で閉じている（U540）
     await fn(page);
   } finally {
     await browser.close();
