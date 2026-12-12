@@ -5,6 +5,8 @@
 
   var LIST_KEY = "oll-learn-artifacts"; // 成果物の保存先の一覧（秘密は入れない）
   var MAX_SEED = 4294967295; // trainer.MAX_SEED と同じ上限（32bit）
+  var TRIAL_MAX_TOKENS = 64; // 試し打ちの続きの長さの上限（serve_main.TRIAL_MAX_TOKENS と同じ）
+  var TRIAL_MAX_CHARS = 500; // 試し打ちの入力文字数の上限（serve_main.TRIAL_MAX_CHARS と同じ）
   var token = null; // メモリだけ。保存しない
   var busy = false;
   var runningOut = null; // 実行中の学習の保存先（停止ボタンが宛先に使う。U482）
@@ -198,6 +200,61 @@
     return "種類: " + (ok.length ? ok.join(", ") : "なし") + " / 大きさ: " + formatBytes(r ? r.size_bytes : undefined);
   }
 
+  // {"責務":"試し打ちの入力を確かめ、package_run へ送る要求を作る（U562）","引数":{"v":"{model, text, max} の文字列"},"戻り値":"{ok, req, errors}。errors は {項目名: 日本語の理由}。長さ・文脈の上限超えも拒否する"}
+  function validateTrial(v) {
+    var errors = {};
+    var model = String(v.model || "").trim();
+    var text = String(v.text || "");
+    if (!model) { errors.model = "試す成果物を選んでください"; }
+    if (!text.trim()) { errors.text = "入力する文を書いてください"; }
+    else if (text.length > TRIAL_MAX_CHARS) { errors.text = "入力する文が長すぎます（" + text.length + " 文字。" + TRIAL_MAX_CHARS + " 文字までです）"; }
+    var max = toInt(v.max);
+    if (max === null || max < 1) { errors.max = "続きの長さは 1 以上の整数にしてください"; }
+    else if (max > TRIAL_MAX_TOKENS) { errors.max = "続きの長さが上限を超えています（" + TRIAL_MAX_TOKENS + " トークンまでです）"; }
+    if (Object.keys(errors).length) { return { ok: false, req: {}, errors: errors }; }
+    return { ok: true, req: { package_dir: model, kind: "text", text: text, max_new_tokens: max }, errors: {} };
+  }
+
+  // {"責務":"試し打ちの成果物の選択欄と案内を、保存済みの一覧から描き直す（U562）","副作用":"選択欄の選択肢と、案内・ボタンの表示を入れ替える"}
+  function renderTrial() {
+    var list = loadList();
+    var sel = document.getElementById("trial-model");
+    var prev = sel.value;
+    sel.textContent = "";
+    list.forEach(function (p) {
+      var o = document.createElement("option");
+      o.value = p; o.textContent = p;
+      sel.appendChild(o);
+    });
+    if (list.indexOf(prev) >= 0) { sel.value = prev; }
+    document.getElementById("trial-empty").hidden = list.length > 0;
+    document.getElementById("trial-form").hidden = list.length === 0;
+    document.getElementById("trial-start").hidden = list.length === 0;
+  }
+
+  // {"責務":"試し打ちを実行し、続きを画面に出す。失敗は日本語で出す（U562）","副作用":"POST /ops/package_run を呼び、結果と状態の欄を書き換える"}
+  function runTrial(ev) {
+    ev.preventDefault();
+    var statusEl = document.getElementById("trial-status");
+    var out = document.getElementById("trial-out");
+    var chk = validateTrial({ model: document.getElementById("trial-model").value, text: document.getElementById("trial-text").value, max: document.getElementById("trial-max").value });
+    out.textContent = "";
+    if (!chk.ok) {
+      statusEl.textContent = Object.keys(chk.errors).map(function (k) { return chk.errors[k]; }).join(" / ");
+      statusEl.className = "status error";
+      return;
+    }
+    statusEl.textContent = "生成しています…"; statusEl.className = "status";
+    document.getElementById("trial-start").disabled = true;
+    callOp("package_run", chk.req).then(function (res) {
+      var r = res && res.result;
+      out.textContent = r && typeof r.text === "string" ? r.text : "";
+      statusEl.textContent = "完了しました"; statusEl.className = "status";
+    }).catch(function (e) {
+      statusEl.textContent = "試し打ちに失敗しました: " + String(e.message || e); statusEl.className = "status error";
+    }).then(function () { document.getElementById("trial-start").disabled = false; });
+  }
+
   // {"責務":"成果物の一覧を画面に描く（保存先は textContent で入れる）","副作用":"一覧の表示を入れ替える"}
   function renderArtifacts() {
     var ul = document.getElementById("artifacts");
@@ -228,6 +285,7 @@
       li.appendChild(span); li.appendChild(use); li.appendChild(desc); li.appendChild(del); li.appendChild(info);
       ul.appendChild(li);
     });
+    renderTrial();
   }
 
   // {"責務":"操作中の表示とボタンの可否を切り替える","引数":{"on":"操作中なら true"}}
@@ -469,12 +527,13 @@
     fetchResources().then(function (res) { if (res) { renderIdle(res.idle_monitor); } });
   }
 
+  document.getElementById("trial-form").addEventListener("submit", runTrial);
   document.getElementById("env-refresh").addEventListener("click", checkEnv);
   document.getElementById("idle-start").addEventListener("click", function () { toggleIdle("idle_start"); });
   document.getElementById("idle-stop").addEventListener("click", function () { toggleIdle("idle_stop"); });
   setInterval(pollIdle, 5000);
   checkEnv();
 
-  window.LearnApp = { envSummary: envSummary, idleLabel: idleLabel, validateTrain: validateTrain, validateEval: validateEval, eventLine: eventLine, formatBytes: formatBytes, describeSummary: describeSummary };
+  window.LearnApp = { envSummary: envSummary, idleLabel: idleLabel, validateTrain: validateTrain, validateEval: validateEval, eventLine: eventLine, formatBytes: formatBytes, describeSummary: describeSummary, validateTrial: validateTrial };
   renderArtifacts();
 })();

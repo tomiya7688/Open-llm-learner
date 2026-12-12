@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // GUI の評価機（U392・U453）。gui/chat の画面を Playwright で開き、規則ごとの合否を JSON で出す。
 // 規則: (a) 入力欄と送信ボタン、(b) 送信の往復、(c) 色のコントラスト（WCAG AA）、(d) 幅 390px の横スクロール、
-//       (e) 履歴の保存と再表示、(f) 停止、(g) 再生成、(h) 画像の送信。
+//       (e) 履歴の保存と再表示、(f) 停止、(g) 再生成、(h) 画像の送信、(n) 学習画面の試し打ち（静的）。
 // 判定できない規則は unknown にする（例: サーバーが無い、画像の機能が出ていない、停止を押す前に応答が終わった）。
 // pass になるのは全規則が pass の時だけ。fail も unknown（未確認）も合格にしない。
 // 使い方: node evaluate.js [URL またはポート番号]（既定は http://127.0.0.1:8080/）
@@ -256,6 +256,30 @@ function ruleModelSwitch(obs) {
     return rule(name, 'fail', `選んだモデル（${obs.chosen}）が要求に付きません（送った値: ${obs.sentModel}）`);
   }
   return rule(name, 'pass', '2 件以上の時だけ選択欄が出て、選んだ model を送りました');
+}
+
+/**
+ * {"責務":"規則 (n) 学習画面（gui/learn）に試し打ちの欄があり、長さ・文脈の上限と案内を持つかを静的に判定する（U562）","処理":["画面の HTML が読めなければ未確認","成果物の選択欄・入力欄・長さの欄・結果の欄・案内が揃っているか見る","画面の JS が package_run を呼び、上限の文言を持つか見る"],
+ *  "引数":{"obs":"{html:文字列|null, js:文字列|null}（gui/learn/index.html と app.js の本文）"},"戻り値":"規則の結果","補足":"ブラウザは使わず、ファイルの内容だけを見る"}
+ */
+function ruleLearnTrial(obs) {
+  const name = 'learn_trial';
+  if (typeof obs.html !== 'string' || typeof obs.js !== 'string') return rule(name, 'unknown', '学習画面のファイルが読めず未確認です');
+  const missing = ['trial-model', 'trial-text', 'trial-max', 'trial-out', 'trial-empty']
+    .filter((id) => !obs.html.includes(`id="${id}"`));
+  if (missing.length) return rule(name, 'fail', `学習画面に試し打ちの部品がありません: ${missing.join(', ')}`);
+  if (!obs.js.includes('package_run')) return rule(name, 'fail', '学習画面が package_run を呼んでいません');
+  if (!obs.js.includes('上限を超えています') || !obs.js.includes('長すぎます')) return rule(name, 'fail', '長さ・文脈の上限を日本語で拒否する文言がありません');
+  return rule(name, 'pass', '学習画面に試し打ちの欄と、長さ・文脈の拒否の文言があります');
+}
+
+/**
+ * {"責務":"学習画面（gui/learn）の HTML と JS を読む（U562）","引数":{},"戻り値":"{html, js}。読めないものは null"}
+ */
+function readLearnFiles() {
+  const dir = path.join(__dirname, '..', '..', 'gui', 'learn');
+  const read = (n) => { try { return fs.readFileSync(path.join(dir, n), 'utf8'); } catch (e) { return null; } };
+  return { html: read('index.html'), js: read('app.js') };
 }
 
 /**
@@ -636,6 +660,7 @@ async function evaluate(url) {
       : { tried: false, buttonExists: false, before: 0, after: 0, afterReload: 0 }));
 
     await context.close();
+    rules.push(ruleLearnTrial(readLearnFiles()));
     return summarize(rules);
   } finally {
     await browser.close();
@@ -677,5 +702,6 @@ module.exports = {
   ruleClearHistory,
   ruleTokenPrompt,
   ruleModelSwitch,
+  ruleLearnTrial,
   summarize,
 };

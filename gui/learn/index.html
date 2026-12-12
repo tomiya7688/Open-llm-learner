@@ -118,6 +118,25 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     <p id="eval-status" class="status" role="status" aria-live="polite"></p>
   </section>
 
+  <section aria-labelledby="trial-h">
+    <h2 id="trial-h">試し打ち</h2>
+    <p class="status">学習した成果物に短い文を入れて、続きを数トークン作ります（文字は最大 500 文字、続きは最大 64 トークン）。</p>
+    <p id="trial-empty" class="status">試せる成果物がまだありません。学習が終わると、ここで選べます。</p>
+    <form id="trial-form" class="grid" novalidate>
+      <label for="trial-model">成果物</label>
+      <select id="trial-model"></select>
+      <label for="trial-text">入力する文</label>
+      <input id="trial-text" type="text" autocomplete="off">
+      <label for="trial-max">続きの長さ（max_new_tokens）</label>
+      <input id="trial-max" type="text" inputmode="numeric" value="16">
+    </form>
+    <div class="toolbar">
+      <button id="trial-start" type="submit" form="trial-form">試し打ち</button>
+    </div>
+    <p id="trial-status" class="status" role="status" aria-live="polite"></p>
+    <pre id="trial-out" aria-label="試し打ちの結果" style="white-space:pre-wrap"></pre>
+  </section>
+
   <section aria-labelledby="art-h">
     <h2 id="art-h">成果物の一覧</h2>
     <p class="status">このブラウザで学習した保存先の一覧です（保存先の文字列だけを覚えます）。</p>

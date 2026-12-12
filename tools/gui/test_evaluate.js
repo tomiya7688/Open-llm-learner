@@ -230,7 +230,7 @@ test('evaluate: サーバーが無い時は往復が未確認になり、終了�
     assert.strictEqual(findRule(json, 'token_prompt').status, 'pass');
     assert.strictEqual(findRule(json, 'clear_history').status, 'pass');
     assert.strictEqual(findRule(json, 'model_switch').status, 'pass');
-    assert.strictEqual(json.rules.length, 13);
+    assert.strictEqual(json.rules.length, 14);
     for (const name of ['controls_exist', 'round_trip', 'history', 'stop', 'regenerate', 'image_send',
       'contrast_aa', 'no_horizontal_scroll']) {
       const r = findRule(json, name);

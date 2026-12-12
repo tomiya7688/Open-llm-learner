@@ -34,7 +34,9 @@ MIN_TOKEN = 16  # トークンの最短の文字数
 GUI_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "gui", "chat"))  # 配信する画面のフォルダ（リポジトリの gui/chat）
 LEARN_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "gui", "learn"))  # 学習画面のフォルダ（リポジトリの gui/learn。U397）
 SERIAL_LOCK = threading.Lock()  # /ops/ 以外の POST（生成など）を一件ずつにする錠。学習中に停止要求を受けるため並行で受けるが、従来の直列の動きは保つ（U482）
-LEARN_OPS = ("train", "evaluate", "package_describe", "profile_defaults", "preset_list")  # 学習画面から POST /ops/<名前> で呼べる既存の op（trainer.OPS の中の許可リスト。U397）
+TRIAL_MAX_TOKENS = 64  # 学習画面の試し打ち（package_run）の続きの長さの上限（U562。gui/learn/app.js と同じ）
+TRIAL_MAX_CHARS = 500  # 試し打ちの入力文字数の上限（U562）
+LEARN_OPS = ("train", "evaluate", "package_describe", "profile_defaults", "preset_list", "package_run")  # 学習画面から POST /ops/<名前> で呼べる既存の op（trainer.OPS の中の許可リスト。U397）
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 
 
@@ -62,6 +64,25 @@ def token_ok(header, token):
     if not isinstance(header, str) or not header.startswith("Bearer "):
         return False
     return hmac.compare_digest(header[7:].encode("utf-8"), token.encode("utf-8"))
+
+
+# {"責務":{"trial_limit_error":"学習画面の試し打ち（/ops/package_run）の要求が、長さ・文脈・種類の上限に収まるかを調べる（U562）"},
+#  "処理":["kind は text だけ許す（画像の種類はファイルを書くため、この入口では使わせない）","text が空・非文字列・TRIAL_MAX_CHARS 超なら理由を返す","max_new_tokens が整数でない・1 未満・TRIAL_MAX_TOKENS 超なら理由を返す"],
+#  "引数":{"req":"要求の辞書"},"戻り値":"日本語の理由の文字列。収まっていれば None","副作用":{},"エラー":{}}
+def trial_limit_error(req):
+    if req.get("kind", "text") != "text":
+        return "試し打ちでは文章（text）だけ使えます"
+    text = req.get("text")
+    if not isinstance(text, str) or not text.strip():
+        return "入力する文を書いてください"
+    if len(text) > TRIAL_MAX_CHARS:
+        return f"入力する文が長すぎます（{len(text)} 文字。{TRIAL_MAX_CHARS} 文字までです）"
+    max_new = req.get("max_new_tokens", 16)
+    if isinstance(max_new, bool) or not isinstance(max_new, int) or max_new < 1:
+        return "続きの長さ（max_new_tokens）は 1 以上の整数にしてください"
+    if max_new > TRIAL_MAX_TOKENS:
+        return f"続きの長さが上限を超えています（{TRIAL_MAX_TOKENS} トークンまでです）"
+    return None
 
 
 # {"責務":{"audit_op_name":"POST の経路から、監査記録に書く操作名を作る（U544）"},
@@ -364,6 +385,10 @@ def with_ops(base):
                     raise ValueError("辞書")
             except (ValueError, UnicodeDecodeError):
                 return self._ops_json(400, {"error": "本文は JSON の辞書にしてください"})
+            if name == "package_run":  # 試し打ちの上限（U562）。op へ渡す前に日本語で拒否する
+                limit_msg = trial_limit_error(req)
+                if limit_msg is not None:
+                    return self._ops_json(400, {"error": limit_msg})
             stream = req.pop("stream", False)  # 進捗の段階応答を求める印（op には渡さない）
             if not isinstance(stream, bool):
                 return self._ops_json(400, {"error": "stream は true か false にしてください"})

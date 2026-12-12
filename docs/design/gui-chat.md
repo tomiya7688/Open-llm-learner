@@ -374,3 +374,22 @@
 | NDJSON の error の行でも対処文を出す・符号が無ければ出さない | `test_learn_flow.js`（U542 の二件目） |
 | 符号の分類・全符号の対処文・応答の code と hint | `core/cmd/mods/train/test_learn_hints.py` |
 | 常駐監視の開始・停止の入口（既定は停止・値の誤りは 400） | `test_learn_hints.py`（`LearnEndpointTest`） |
+
+## 学習結果の試し打ち（U562）
+
+要約: 学習の後に、学習画面の「試し打ち」の欄で、成果物に短い文を入れて続きを数トークン作れます。新しい生成の仕組みは作らず、既存の `package_run`（`POST /ops/package_run`）を学習画面の許可リスト `LEARN_OPS` に足して使います。根拠は「学習画面（U397）」と、利用者の類型の一般の人の「学習結果の確認」です。
+
+- 成果物の選択: 「成果物の一覧」（このブラウザで学習した保存先）から選びます。無い時は「試せる成果物がまだありません」の案内だけを出し、入力欄は隠します。
+- 送る要求: `{package_dir, kind: "text", text, max_new_tokens}`。画像の種類はファイルを書くため、この入口では拒否します（`kind` は text だけ）。
+- 上限: 続きの長さ（`max_new_tokens`）は 1〜64、入力は 500 文字までです。画面（`validateTrial`）とサーバー（`serve_main.trial_limit_error`）の両方で同じ値を検査し、超えた時は「続きの長さが上限を超えています」「入力する文が長すぎます」のように日本語で拒否します。モデル自身の文脈の長さの超過は、`package_run` の拒否の理由をそのまま表示します。
+- 保存しない: 入力した文・結果・トークンは保存しません（保存するのは従来どおり成果物の保存先の文字列だけです）。
+- 評価機: `tools/gui/evaluate.js` に規則 `learn_trial`（学習画面の試し打ちの部品と、上限の文言があるかを静的に確かめる）を足し、規則は 14 件になりました。
+
+| 確かめること | 試験 |
+| --- | --- |
+| 成果物が無い時は案内を出し入力欄を隠す | `tools/gui/test_learn_trial.js`（一件目） |
+| 一覧から選び、`package_run` へ text 指定で送り、続きを出す・何も保存しない | `test_learn_trial.js`（二件目） |
+| 長さ・文脈の上限超え・空の入力を送らず日本語で拒否する | `test_learn_trial.js`（三件目） |
+| サーバーの拒否の理由を日本語のまま出す | `test_learn_trial.js`（四件目） |
+| 評価機の規則 `learn_trial` の合否 | `test_learn_trial.js`（五件目）・`test_evaluate.js`（規則の数 14） |
+| `package_run` の許可・上限・日本語の拒否・画像の種類の拒否 | `core/cmd/mods/train/test_learn_trial.py` |
