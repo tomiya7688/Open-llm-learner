@@ -16,13 +16,14 @@ DEFAULT_INTERVAL = 30.0  # 周期の既定（秒）。初期値で実測の根�
 #  "補足":"周期の待ちは Event.wait で行い、stop はすぐ効く"}
 class IdleMonitor:
     # {"責務":{"__init__":"要求と周期を受け取り、止まった状態で作る"},"引数":{"req":"idle_window_check の要求","interval":"周期の秒（下限あり）","check":"判定関数（省略時は idle_window.idle_window_check）"},
-    #  "エラー":{"ValueError":"周期が数でない・下限未満"}}
-    def __init__(self, req=None, interval=DEFAULT_INTERVAL, check=None):
+    #  "エラー":{"ValueError":"周期が数でない・下限未満"},"補足":"modes（U601）は resource_modes.ResourceModes 相当。あれば tick ごとに poll_gpu を呼び、GPU 使用中は窓を閉じる。省略時は従来どおり"}
+    def __init__(self, req=None, interval=DEFAULT_INTERVAL, check=None, modes=None):
         if isinstance(interval, bool) or not isinstance(interval, (int, float)) or interval < MIN_INTERVAL:
             raise ValueError(f"interval は {MIN_INTERVAL} 秒以上の数にしてください")
         self.req = dict(req or {})
         self.interval = float(interval)
         self.check = check or idle_window.idle_window_check
+        self.modes = modes
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._thread = None
@@ -33,12 +34,16 @@ class IdleMonitor:
         self._last_at = None
 
     # {"責務":{"tick":"判定を 1 回行い、状態を更新する"},
-    #  "処理":["check を呼び、結果を保存する","例外の時は誤りを数え、pause_file があれば安全側で印を立てる"],"戻り値":{"result":"判定の辞書。失敗時は None"},
-    #  "副作用":{"ファイル":"失敗時に pause_file を作ることがある"}}
+    #  "処理":["modes があれば poll_gpu を 1 回呼ぶ（U601）","check を呼び、結果を保存する","GPU 使用中なら窓を閉じる（run を False、reason を gpu_busy）","例外の時は誤りを数え、pause_file があれば安全側で印を立てる"],"戻り値":{"result":"判定の辞書。失敗時は None"},
+    #  "副作用":{"ファイル":"失敗時に pause_file を作ることがある。poll_gpu が pause_file を操作することがある"}}
     def tick(self):
         result, error = None, None
         try:
+            if self.modes is not None:
+                self.modes.poll_gpu()  # 周期ごとに GPU の使用を見て、印の立て外しをさせる
             result = self.check(dict(self.req))
+            if self.modes is not None and getattr(self.modes, "yielded", False) and isinstance(result, dict):
+                result = dict(result, run=False, reason="gpu_busy")  # 他の作業が GPU を使っている間は窓を閉じる
         except Exception as e:  # 判定の失敗でも常駐は止めず、停止側に倒す
             error = f"{type(e).__name__}: {e}"
             pause_file = self.req.get("pause_file")
