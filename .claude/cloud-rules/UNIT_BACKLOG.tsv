@@ -12,3 +12,5 @@ U677	623	100	工夫（試験の拡充）: select_tool の k の上限と questio
 U678	624	100	工夫（試験の拡充）: search_stage の結果が score の降順で並ぶこと、同点の時は id の順で安定することを、bm25 と embed の両方で試験する	docs/design/language-processing-method-catalog.md
 U679	625	150	工夫（試験の拡充）: tools/cloud/check_op_tests.py の負例（試験の無い op を、存在しない名前で検出する）を、試験ファイル（tools/cloud/test_check_op_tests.py）として固定する	tools/cloud/check_op_tests.py
 U680	626	150	工夫（検査の自動化）: 作業表の候補の合計が目安（5000）を超えた時に、test_unit_gate_sum.py の前提（目安を 1000000 にして全候補を含める）が崩れることを検出する試験を足す	tools/cloud/test_unit_gate_sum.py
+U681	627	150	既存部分の堅牢化: ssm.py の SSM.forward で、状態 h を入力と同じ装置（device・dtype）に作る。GPU でも同じ結果になることを、装置の一致を確かめる試験（CPU の範囲）で固定する（U658 の報告の未対応項）	docs/design/language-processing-method-catalog.md
+U682	628	200	実装: 蒸留で作った SSM の生徒（config.json の arch が ssm）を、trainer.load_model で読み直せるようにする。読込みの経路と、読み直した結果が保存前と同じになる試験（U658 の報告の未対応項）	docs/design/language-processing-method-catalog.md
