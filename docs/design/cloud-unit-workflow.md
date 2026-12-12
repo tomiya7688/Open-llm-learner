@@ -29,6 +29,7 @@
 | `.claude/cloud-rules/UNIT_BACKLOG.tsv` | 候補（id・順番・見積もり・作業・設計書） | 候補表 |
 | `tools/cloud/check_backlog.py` | 候補表の形（列・id の重複・見積もり・設計書の実在）と、完了表（`UNIT_BACKLOG_DONE.tsv`）と同じ id が候補表に残っていないかを検査する | 問題の一覧・終了コード |
 | `tools/cloud/check_ops.py` | trainer.OPS の各 op が Go の入口（handler）と試験に載っているかを確かめる | 問題の一覧・終了コード |
+| `tools/cloud/check_op_tests.py` | trainer.OPS の登録（`"名前": 関数` の行）が、学習MODの試験（`test_*.py`・`*_test.go`）のどこかに名前として現れるかを確かめる。試験の無い op の名前を表示する | 問題の一覧・終了コード |
 | `tools/cloud/check_subagent.py` | 実装コミットに Implemented-By の記録があり、model が許可内かを確かめる | OK・NG の一覧・終了コード |
 | `tools/cloud/pick_units.py` | 候補を順番に選び、目安に近い合計を出す | 選んだ候補と合計 |
 | `tools/cloud/unit_start.sh` | 「次」の開始時に、基点（HEAD）・ループ数・有効の印を `.git/unit` に記録する | 状態ファイル |
