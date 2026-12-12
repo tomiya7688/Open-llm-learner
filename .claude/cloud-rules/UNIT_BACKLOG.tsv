@@ -1,2 +1,1 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U725	725	150	試験の補強: 既存の再開試験（test_resume_schedule.py の warmup_cosine と constant）は、完走で checkpoint.pt が消え、実際には再開していない。checkpoint_every を小さくして途中保存を残し、その保存から再開して通しの結果と一致することを確かめる（U723 と同じ作り方）	docs/design/first-language-model-training.md
