@@ -1,2 +1,3 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U722	722	400	実装: 空き容量の退避（重み・勾配）を trainer に接続し、異常終了後の掃除を足す（capacity-recycling.md の退避の項）	docs/design/capacity-recycling.md
+U723	723	150	試験: 重み・勾配の退避（U722）とチェックポイントからの再開の組み合わせを、再開後の結果が通しの学習と一致することで確かめる。capacity-recycling.md の「専用の試験はありません」を解消する	docs/design/capacity-recycling.md
+U724	724	150	試験: make_weights_offloader の拒否理由（退避先が無い・有効なのに無い・上限超過）が WeightsOffloadError の文言で返ることを、旧 spill の拒否と区別して確かめる	docs/design/capacity-recycling.md
