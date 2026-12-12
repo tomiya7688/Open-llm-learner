@@ -1,6 +1,4 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U553	97	350	実装: 学習画面に成果物フォルダの探索・削除を足す（確認つき。サーバー側の op も含む）	docs/design/gui-chat.md
-U554	98	300	実装: 学習画面に LoRA・チェックポイントの詳細設定を足す	docs/design/gui-chat.md
 U561	102	400	実装: 環境導入を画面から行う（/ops/env_setup で setup_train_env.sh の計画表示と、確認つきの実行。進捗は NDJSON）。偽スクリプトで試験する	docs/design/user-profiles.md
 U567	108	200	実装: CLI から監査の確認・トークンの検査（serve_main に --audit-query・--check-tokens。引数の拒否と出力の試験）。U559・U560 の後	docs/design/user-profiles.md
 U563	109	450	実装: GGUF の量子化の種類を q5_0・q4_1・q5_1 に広げる（GGUF_DTYPES・quantize.py・write_gguf に接続し、読み戻し誤差を試験）	docs/design/gguf-quantization-distribution.md
