@@ -232,7 +232,15 @@ def txt2img_generate(req):
     temperature = float(req.get("temperature", 1.0))
     if not (temperature >= 0 and math.isfinite(temperature)):
         raise ValueError("temperature は 0 以上の有限な数にしてください")
-    gen = torch.Generator().manual_seed(int(req.get("seed", 0)))
+    return _sample(model, cfg, prompt, temperature, int(req.get("seed", 0)))
+
+
+# {"責務":{"_sample":"読み込み済みのモデルで、成果物の大きさ（縦 × 横）の画像を一枚作る"},
+#  "処理":["文と区切りを文脈にする","画素の位置ごとに次の段階を選ぶ（temperature 0 なら最大）","段階を濃淡に戻して配列にする"],
+#  "引数":{"model":"モデル","cfg":"成果物の設定","prompt":"文","temperature":"0 以上の有限な数","seed":"乱数の種"},
+#  "戻り値":{"pixels":"縦 × 横の配列","height":"縦","width":"横","channels":"1 か 3"}}
+def _sample(model, cfg, prompt, temperature, seed):
+    gen = torch.Generator().manual_seed(seed)
     ids = list(prompt.encode("utf-8")) + [SEP]
     ctx = cfg["context"]
     h, w = cfg["height"], cfg["width"]
@@ -335,3 +343,38 @@ def txt2img_save(req):
     except OSError as exc:
         raise ValueError(f"画像を書けません: {exc}") from exc
     return {"out_path": out_path, "height": res["height"], "width": res["width"], "format": fmt}
+
+
+# {"責務":{"txt2img_generate_large":"成果物の大きさより大きい画像を、成果物の大きさのタイルに分けて生成して並べる（op: txt2img_generate_large）"},
+#  "処理":["width・height を検査する（SIZE_MIN〜SIZE_MAX の 8 の倍数）","成果物の縦 × 横を 1 タイルとし、必要な数のタイルを左上から行順に作る","各タイルの seed は seed + タイル番号にして再現できるようにする","並べて width × height に切り出す"],
+#  "引数":{"req":"model_dir・prompt・temperature・seed（txt2img_generate と同じ）・width・height（64〜1024 の 8 の倍数、既定 512）"},
+#  "戻り値":{"pixels":"height × width の配列","height":"縦","width":"横","channels":"1 か 3","tiles":"生成したタイルの数","tile_size":"[縦, 横]"},
+#  "副作用":{"ファイル":"成果物を読む"},"エラー":"大きさが範囲外・8 の倍数でない・整数でない時、ほか txt2img_generate と同じ入力の誤りは ValueError",
+#  "補足":"タイルの継ぎ目は滑らかにしない（各タイルは独立）。実機での速度は未確認"}
+def txt2img_generate_large(req):
+    width, height = req.get("width", 512), req.get("height", 512)
+    for name, v in (("width", width), ("height", height)):
+        if not isinstance(v, int) or isinstance(v, bool) or not (SIZE_MIN <= v <= SIZE_MAX) or v % 8:
+            raise ValueError(f"{name} は {SIZE_MIN}〜{SIZE_MAX} の 8 の倍数の整数にしてください")
+    model, cfg = _load(req.get("model_dir"))
+    prompt = req.get("prompt")
+    if not isinstance(prompt, str) or not prompt or len(prompt.encode("utf-8")) > MAX_TEXT:
+        raise ValueError(f"prompt は 1〜{MAX_TEXT} バイトの文字列にしてください")
+    temperature = float(req.get("temperature", 1.0))
+    if not (temperature >= 0 and math.isfinite(temperature)):
+        raise ValueError("temperature は 0 以上の有限な数にしてください")
+    seed = req.get("seed", 0)
+    if not isinstance(seed, int) or isinstance(seed, bool):
+        raise ValueError("seed は整数にしてください")
+    th, tw, channels = cfg["height"], cfg["width"], cfg.get("channels", 1)
+    rows_n, cols_n = -(-height // th), -(-width // tw)
+    blank = [0] * channels if channels == 3 else 0
+    canvas = [[blank] * (cols_n * tw) for _ in range(rows_n * th)]
+    for t in range(rows_n * cols_n):
+        tile = _sample(model, cfg, prompt, temperature, seed + t)["pixels"]
+        r0, c0 = (t // cols_n) * th, (t % cols_n) * tw
+        for dr, row in enumerate(tile):
+            canvas[r0 + dr][c0:c0 + tw] = row
+    pixels = [row[:width] for row in canvas[:height]]
+    return {"pixels": pixels, "height": height, "width": width, "channels": channels,
+            "tiles": rows_n * cols_n, "tile_size": [th, tw]}
