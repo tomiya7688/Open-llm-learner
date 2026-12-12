@@ -91,3 +91,7 @@ Presetが前提にする基底モデルは、`base_model` に次を書きます�
 `base_model` はスキーマ（`schemas/model-preset.schema.json`）で定めます。
 
 実装: `tools/strata_adapter/preset_install.py` は、プリセットを検査し、取得先とライセンスを表示します。`--download` を付けた時だけ取得します。既存のファイルは上書きしません。`sha256` があれば、取得しながら一致を確かめます。試験は `tools/strata_adapter/test_preset_install.py` にあり、外部通信をしません。
+
+## 実装状況（用途プリセットの追加）
+
+`core/cmd/mods/train/presets.py` の用途プリセットに、翻訳（translate・translate-fast・translate-careful）、校正（proofread・proofread-fast・proofread-careful）、補足（annotate・annotate-fast・annotate-careful）、検索（search-fast・search-standard・search-careful）、判断（judgment-fast・judgment-standard・judgment-careful）の各3件を追加しました。いずれも既存の学習規則（rule-quick・rule-standard・rule-careful）と組み合わせて `trainer.settings` の検査を通り、各用途の steps は 試す < 標準 < 慎重 の順です。試験は `core/cmd/mods/train/test_presets.py` です。

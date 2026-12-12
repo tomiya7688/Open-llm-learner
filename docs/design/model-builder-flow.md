@@ -124,3 +124,7 @@ ollm export ...
 ```
 
 Command名はCLI実装時に確定します。
+
+## 実装状況（GUI の Task 選択）
+
+学習画面（`gui/learn/`）に「Task を選んで学習」の欄を追加しました。文章の判断（judgment_train）、規則・検索（bm25_build・ranker_train）、翻訳・校正・補足（seq2seq_train）、画像説明（img2txt_train）、画像生成（txt2img_train。入力の形が違うことを画面に表示）を選べ、Task ごとの入力欄に切り替わります。結果は成果物の場所と指標を表示し、失敗は既存の対処文（hint）の欄に出します。実装は `gui/learn/tasks.js`、試験は `tools/gui/test_learn_tasks.js` です。Task 定義（Custom Task を含む）や Dataset Mapping、Recipe 推薦との接続は未実装で、この欄は既存の op を直接呼びます。

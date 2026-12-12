@@ -145,6 +145,8 @@
     }, function () { throw disconnectError("接続が切れました"); }); // 送信の段階での通信の失敗（U489）
   }
 
+  window.OllLearnCallOp = function (name, req) { return callOp(name, req); }; // Task 選択の欄（tasks.js。U713）が、トークンの扱いを共有して op を呼ぶための入口
+
   // {"責務":"サーバーの失敗の応答から例外を作る。符号（code）と対処文（hint）があれば持たせる（U542）","引数":{"doc":"応答の辞書（error・code・hint）","fallback":"error が無い時の文字列"},"戻り値":"Error。code と hint は文字列の時だけ付く"}
   function failError(doc, fallback) {
     var e = new Error((doc && doc.error) || fallback);

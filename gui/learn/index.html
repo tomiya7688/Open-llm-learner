@@ -119,6 +119,25 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     <ul id="train-progress" class="progress" style="max-height:12em;overflow:auto;font-size:0.85em;padding-left:1.2em" aria-label="学習の進捗" aria-live="off"></ul>
   </section>
 
+  <section aria-labelledby="task-h">
+    <h2 id="task-h">Task を選んで学習</h2>
+    <p class="status">学習の種類（Task）を選ぶと、その Task に必要な入力欄だけが出ます。上の学習とは別の成果物ができます。</p>
+    <form id="task-form" novalidate>
+      <div class="grid">
+        <label for="task-select">Task（学習の種類）</label>
+        <select id="task-select"></select>
+      </div>
+      <p id="task-note" class="status"></p>
+      <div id="task-fields" class="grid"></div>
+    </form>
+    <div class="toolbar">
+      <button id="task-start" type="submit" form="task-form">この Task で学習</button>
+    </div>
+    <p id="task-status" class="status" role="status" aria-live="polite"></p>
+    <p id="task-hint" class="hint" role="status" aria-live="polite" hidden></p>
+    <ul id="task-result" class="status" aria-label="Task の結果"></ul>
+  </section>
+
   <section aria-labelledby="idle-h">
     <h2 id="idle-h">待機中だけ学習する常駐監視</h2>
     <p class="status">パソコンを使っていない間だけ学習してよいかを見張ります。既定は停止で、開始した時だけ動きます。入力が 300 秒ない・他の処理の CPU 使用率が 20% 以下の時に「動作中」になります。</p>
@@ -203,5 +222,6 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
   </section>
 </main>
 <script src="/learn/static/app.js"></script>
+<script src="/learn/static/tasks.js"></script>
 </body>
 </html>

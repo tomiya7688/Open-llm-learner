@@ -106,5 +106,62 @@ class PresetsTest(unittest.TestCase):
         self.assertLess(count("size-medium"), count("size-large"))
 
 
+    # 用途の三段（試す・標準・慎重）。翻訳・校正・補足は既存の名前が標準、検索・判断は -standard が標準（U714）
+    FAMILIES = {
+        "translate": ("translate-fast", "translate", "translate-careful"),
+        "proofread": ("proofread-fast", "proofread", "proofread-careful"),
+        "annotate": ("annotate-fast", "annotate", "annotate-careful"),
+        "search": ("search-fast", "search-standard", "search-careful"),
+        "judgment": ("judgment-fast", "judgment-standard", "judgment-careful"),
+    }
+
+    # {"責務":{"test_ids_are_unique_and_required_fields_present":"名前が重複せず、全プリセットに id・purpose・settings がある（U714）"}}
+    def test_ids_are_unique_and_required_fields_present(self):
+        ids = [p["id"] for p in presets.PRESETS]
+        self.assertEqual(len(ids), len(set(ids)))
+        for p in presets.PRESETS:
+            with self.subTest(preset=p["id"]):
+                self.assertTrue(p["id"] and p["purpose"] and p["settings"])
+                self.assertEqual(set(p), {"id", "purpose", "settings"})
+
+    # {"責務":{"test_each_purpose_has_at_least_three_presets":"翻訳・校正・補足・検索・判断が各 3 件以上あり、各件数の下限を割らない（U714）"}}
+    def test_each_purpose_has_at_least_three_presets(self):
+        ids = {p["id"] for p in presets.PRESETS}
+        for purpose, members in self.FAMILIES.items():
+            with self.subTest(purpose=purpose):
+                self.assertGreaterEqual(len(members), 3)
+                self.assertTrue(set(members) <= ids)
+
+    # {"責務":{"test_families_are_consistent_with_rules":"各用途で steps が 試す < 標準 < 慎重 の順になり、規則（quick・standard・careful）の順と同じ向きに並ぶ。seq2seq 系は seq2seq の範囲に収まる（U714）"}}
+    def test_families_are_consistent_with_rules(self):
+        by_id = {p["id"]: p["settings"] for p in presets.PRESETS}
+        rules = {r["id"]: r["settings"] for r in presets.RULES}
+        self.assertLess(rules["rule-quick"]["steps"], rules["rule-standard"]["steps"])
+        self.assertLess(rules["rule-standard"]["steps"], rules["rule-careful"]["steps"])
+        self.assertGreater(rules["rule-quick"]["lr"], rules["rule-standard"]["lr"])
+        self.assertGreater(rules["rule-standard"]["lr"], rules["rule-careful"]["lr"])
+        for purpose, (fast, std, careful) in self.FAMILIES.items():
+            with self.subTest(purpose=purpose):
+                self.assertLess(by_id[fast]["steps"], by_id[std]["steps"])
+                self.assertLess(by_id[std]["steps"], by_id[careful]["steps"])
+                self.assertLessEqual(by_id[fast]["d_model"], by_id[std]["d_model"])
+                self.assertLessEqual(by_id[std]["d_model"], by_id[careful]["d_model"])
+                if purpose in ("translate", "proofread", "annotate"):
+                    for name in (fast, std, careful):
+                        s = by_id[name]
+                        self.assertTrue(8 <= s["d_model"] <= 256 and 1 <= s["n_layer"] <= 4 and 1 <= s["n_head"] <= 8)
+                        self.assertEqual(s["d_model"] % s["n_head"], 0)
+                        self.assertNotIn("max_len", s)
+
+    # {"責務":{"test_new_presets_apply_with_every_rule":"追加した全プリセットが全規則と組み合わせて trainer の検査を通る（U714）"}}
+    def test_new_presets_apply_with_every_rule(self):
+        for members in self.FAMILIES.values():
+            for name in members:
+                for r in presets.RULES:
+                    with self.subTest(preset=name, rule=r["id"]):
+                        res = presets.preset_apply({"preset": name, "rule": r["id"]})
+                        trainer.settings({"recipe": res["recipe"]})
+
+
 if __name__ == "__main__":
     unittest.main()
