@@ -10,7 +10,6 @@ U569	107	150	実装: 配信のトークン表を SIGHUP で読み直す（失敗
 U567	108	200	実装: CLI から監査の確認・トークンの検査（serve_main に --audit-query・--check-tokens。引数の拒否と出力の試験）。U559・U560 の後	docs/design/user-profiles.md
 U563	109	450	実装: GGUF の量子化の種類を q5_0・q4_1・q5_1 に広げる（GGUF_DTYPES・quantize.py・write_gguf に接続し、読み戻し誤差を試験）	docs/design/gguf-quantization-distribution.md
 U573	113	250	実装: 時間枠ごとの分割実行（枠ごとにチェックポイントを保存して止め、次の枠で resume する。枠の外ではメモリに載せず退避する）。既存の checkpoint・resume・spill を使う	docs/design/user-profiles.md
-U581	116	200	実装: MoE の負荷偏りの損失（moe.py の aux_loss）を trainer の学習ループに足す。aux_coef が 0 の時は従来と同じ。試験で損失が加わることを確かめる	docs/design/llm-training.md
 U580	117	150	実装: 配信の応答の token 数を chat_tokens.count_tokens に接続し、画面の「概算」表示を、正確な値の時は出さない（serve_main の応答の count）	docs/design/gui-chat.md
 U582	118	150	実装: U571 の分厚い検証を学習ループから渡す（trainer の保存の呼び出し側で thick を渡し、最良の判定と早期停止に組み込む）。既定は従来どおり	docs/design/first-language-model-training.md
 U583	119	40	実装: trainer.py の DEFAULTS の pause_file の既定（空文字）を、U557 の既定の置き場所に揃える。試験を足す	docs/design/user-profiles.md

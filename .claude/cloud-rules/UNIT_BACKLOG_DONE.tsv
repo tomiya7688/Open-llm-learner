@@ -323,3 +323,4 @@ U545	80	450	実装: MoE の層（experts・top-k・router）を trainer に足�
 U556	100	150	実装: detect() に空きストレージを追加する（U505 の read_free_bytes を使う）	docs/design/user-profiles.md
 U557	101	150	実装: 停止の印のファイルの既定の置き場所を決めて割り当てる（既定が空文字なら直す）	docs/design/user-profiles.md
 U571	111	450	実装: 分厚い検証（学習と検証の差・固定プロンプトの生成サンプル・用途の規則チェックを、チェックポイントごとに測る）。最良の判定と停止に使い、損失だけに頼らない。既存の benchsuite と U548 を使う	docs/design/first-language-model-training.md
+U581	116	200	実装: MoE の負荷偏りの損失（moe.py の aux_loss）を trainer の学習ループに足す。aux_coef が 0 の時は従来と同じ。試験で損失が加わることを確かめる	docs/design/llm-training.md
