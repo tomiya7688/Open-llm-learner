@@ -1,5 +1,4 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U503	10	250	実装: 退避の順を最適化の状態から適用し、退避からの再開を通す（train への接続の残り）。順は capacity-recycling の記載どおり	docs/design/user-profiles.md
 U540	20	400	実装: 学習画面で、環境の確認・用途プリセットの選択・学習の開始を一画面で通す（一般の人の一画面の導入と学習）。根拠は gui-chat の「学習画面（U397）」と user-profiles の「優先順位」	docs/design/gui-chat.md
 U541	30	200	実装: 待機中だけ学習する常駐監視（idle_daemon）を、学習画面の既定（B・C・F の値）から始め、状態を表示する。根拠は user-profiles の「夜間・アイドル時と余った資源（U411）」	docs/design/user-profiles.md
 U542	40	250	実装: 失敗の符号ごとの日本語の対処文（メモリ不足→小さい用途・退避の提案、容量不足→退避先）を学習画面に出す。根拠は user-profiles の「退避先（U410）」と「優先順位」	docs/design/user-profiles.md
