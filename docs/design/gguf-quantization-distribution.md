@@ -161,3 +161,12 @@ quantization:
 - 検査: `tools/cloud/check_llama_cpp.py --dtype q4_0` が、書いた GGUF を llama.cpp で読み、トークン化の一致と対数尤度（この MOD 側は量子化→復元した重みで計算）を照らします。llama.cpp（`--llama-bin` か環境変数 `LLAMA_CPP_BIN`）が無い環境では、検査を省略して成功にせず「未確認」と表示して終了コード 2 を返します。
 - 試験: `test_q4_0_export.py`（型番号・読み戻しの誤差が scale 以内・1 次元は F32・q8_0 と f16 より小さい・32 の倍数でない時の拒否・`export_gguf` の選択・llama.cpp が無い時の「未確認」）。
 - 未確認: 実際の llama.cpp での読込みと対数尤度の一致は、この環境に llama.cpp が無いため未確認です。
+
+## 疎な量子化（U551）
+
+- 実装: `core/cmd/mods/train/sparse_quant.py`。0 でない要素の位置（indices）と、32 要素ごとのブロックの int8 の量子化値（q）と f16 の scale を分けて保存します。読み戻すと、0 を含む密な fp32 のテンソルに戻ります。
+- 処理: `encode(tensor, threshold)` は、絶対値が threshold 未満の要素を 0 として位置から除きます。`decode` は位置に値を入れ、残りを 0 にします。`apply_threshold` は同じ形のテンソルで小さい要素をゼロにします。`zero_ratio` はゼロの割合を返します。
+- 保存: `save_sparse` と `load_sparse` で、一時ファイル経由の `sparse_quant.pt` に書き、読み戻します。
+- 拒否: 空・NaN・無限大・整数型・テンソルでない入力、負・NaN・無限大・真偽値のしきい値、形の合わない decode、壊れた保存形式は `InputError`（ValueError の子）で拒否します。
+- 制限: 密な量子化（quantize.py の q8_0・q4_0）とは別の単位です。既存の quantize の op には接続していません。量子化の誤差は、ブロックの scale の半分以内です。
+- 試験: `test_sparse_quant.py` の 15 件（往復の誤差、ゼロの割合、しきい値、空・全ゼロ、拒否入力、保存と読み戻し、疎な保存の大きさ）。
