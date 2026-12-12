@@ -1,7 +1,6 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U656	602	150	既存部分の改良: ranker と bm25 の試験に、空の候補・未学習での呼出し・不正な top_k の拒否試験を足す（現状の試験にない入力）	docs/design/language-processing-method-catalog.md
 U657	603	150	既存部分の改良: distill の試験に、教師の出力が空・ラベルの不一致のときの拒否試験を足す	docs/design/language-processing-method-catalog.md
-U658	604	400	実装: 蒸留の生徒の種類を増やす（カタログ 17 番: RNN・SSM・compact decoder）。既存の distill の生徒選択に種類を足し、各生徒の学習と評価の試験を入れる	docs/design/language-processing-method-catalog.md
 U659	605	600	実装: 再成長（Regrowth）の段（設計書 iterative-prune-retrain-evaluation-and-retention.md の 30 番）。枝刈り後の親から再分岐し、小さな adapter の容量を足す最小の段を、学習の成果物として追加する	docs/design/iterative-prune-retrain-evaluation-and-retention.md
 U661	606	400	実装: 余力判定（headroom）と時間枠を走行中の学習に反映する。trainer.py で、判定の結果（threads の下げ・停止）を学習の設定と stop_key による停止に接続する（user-profiles.md の「未接続」の項）	docs/design/user-profiles.md
 U662	607	300	実装: 実行中の探索（時間枠の途中打ち切り）。探索の op に、時間枠の終わりで途中の結果を返して止める上限を足す（user-profiles.md の「未対応」の項）	docs/design/user-profiles.md
