@@ -291,6 +291,17 @@
 - 未接続: 学習への反映（trainer.py の stop_key・request_stop による停止、走行中のスレッド変更）は、この単位に含めず次の単位で行います。現状は判定と設定への重ねまでです。
 - 試験（`core/cmd/mods/train/test_headroom.py`）: `test_outside_window_stops`・`test_inside_window_wraps_midnight`・`test_disabled_ignores_window`・`test_low_headroom_reduces_threads_min_one`・`test_never_exceeds_busy_threads`・`test_parallel_limited_by_free_cores`・`test_no_cpu_headroom_pauses`・`test_no_ram_headroom_pauses`・`test_unknown_values_do_not_stop`・`test_schedule_needs_weekday`・`test_bad_arguments`・`test_pure_does_not_mutate_cfg`・`test_throttle_sets_threads_within_user_limit`・`test_stop_keeps_threads_and_marks`。
 
+### 4c. 時間枠ごとの分割実行（U573）
+
+実装状況（U573）:
+
+- `core/cmd/mods/train/time_split.py` に純粋関数 `remaining_seconds`（今の枠の残り秒。`headroom.window_state` を 1 分ずつ進めて数え、曜日も日をまたぐごとに進める）、`steps_for_slice`（残り秒から保存の余裕を引いたステップ数）、`decide_slice`（次の動作）を足しました。`idle_window.py`・`headroom.py` は変えていません。
+- `decide_slice` の動作: `done`（完了）、`wait`（枠の外。メモリに載せず退避する `evict` 真）、`save_and_stop`（枠の終わりの手前でチェックポイントを保存して止め、退避する）、`start`（最初の枠）、`resume`（チェックポイントがあり進捗が 1 以上の次の枠）、`run`（走行中の続行）。
+- 拒否: `slice_seconds`・`seconds_per_step` が 0・負・真偽値・無限大、`total_steps` が 1 未満、`margin_seconds` が負の時は `ValueError`。開始と終了が同じ窓（長さ 0）は既存の `IdleWindowError`。
+- 保存の余裕 `DEFAULT_MARGIN_SECONDS`（60 秒）は初期値で実測の根拠は無い（未確定）。
+- 未接続（別の単位）: `trainer.py` の `save_checkpoint`・resume・`spill.py` の退避への接続と、枠の境界での停止要求（`stop_key`）は含めません。この判定を呼ぶ側の設計は次の単位で行います。
+- 試験: `test_time_split.py` の 9 件（枠の内外・無効時の無制限・曜日の繰り上がり・終わりでの停止・次の枠での再開・完了・`slice_seconds` の上限・0 や負の拒否・余裕の誤り）。
+
 ### 5. 利用者への見せ方
 
 - 状態は、次の 3 つを持ちます: 走行中、一時停止中（理由つき）、待機中（時間帯の外・使われている・資源が足りない）。
