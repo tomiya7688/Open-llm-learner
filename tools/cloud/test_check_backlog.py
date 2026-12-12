@@ -60,6 +60,24 @@ class CheckBacklogTest(unittest.TestCase):
         problems = self.check("A\t1\t300\t作業A\tdocs/design/no-such-doc.md\n")
         self.assertTrue(any("設計書が見つかりません" in p for p in problems), problems)
 
+    def test_id_in_both_backlog_and_done_is_found(self):
+        # {"責務":{"test_id_in_both_backlog_and_done_is_found":"同じ id が候補表と完了表の両方に残っていると見つかることを確かめる"}}
+        backlog = self.dir / "UNIT_BACKLOG.tsv"
+        done = self.dir / "UNIT_BACKLOG_DONE.tsv"
+        backlog.write_text(HEADER + f"A\t1\t300\t作業A\t{DOC}\nB\t2\t300\t作業B\t{DOC}\n", encoding="utf-8")
+        done.write_text("# 完了\nA\t1\t300\t作業A\t" + DOC + "\n", encoding="utf-8")
+        problems = check_backlog.check_done_overlap(backlog, done)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("A", problems[0])
+
+    def test_no_overlap_has_no_problem(self):
+        # {"責務":{"test_no_overlap_has_no_problem":"候補表と完了表の id が重ならなければ問題が無いことを確かめる"}}
+        backlog = self.dir / "UNIT_BACKLOG.tsv"
+        done = self.dir / "UNIT_BACKLOG_DONE.tsv"
+        backlog.write_text(HEADER + f"B\t2\t300\t作業B\t{DOC}\n", encoding="utf-8")
+        done.write_text(f"A\t1\t300\t作業A\t{DOC}\n", encoding="utf-8")
+        self.assertEqual(check_backlog.check_done_overlap(backlog, done), [])
+
 
 if __name__ == "__main__":
     unittest.main()

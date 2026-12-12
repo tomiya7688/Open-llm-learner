@@ -27,7 +27,7 @@
 | 部品 | 役割 | 入出力 |
 | --- | --- | --- |
 | `.claude/cloud-rules/UNIT_BACKLOG.tsv` | 候補（id・順番・見積もり・作業・設計書） | 候補表 |
-| `tools/cloud/check_backlog.py` | 候補表の形（列・id の重複・見積もり・設計書の実在）を検査する | 問題の一覧・終了コード |
+| `tools/cloud/check_backlog.py` | 候補表の形（列・id の重複・見積もり・設計書の実在）と、完了表（`UNIT_BACKLOG_DONE.tsv`）と同じ id が候補表に残っていないかを検査する | 問題の一覧・終了コード |
 | `tools/cloud/check_ops.py` | trainer.OPS の各 op が Go の入口（handler）と試験に載っているかを確かめる | 問題の一覧・終了コード |
 | `tools/cloud/check_subagent.py` | 実装コミットに Implemented-By の記録があり、model が許可内かを確かめる | OK・NG の一覧・終了コード |
 | `tools/cloud/pick_units.py` | 候補を順番に選び、目安に近い合計を出す | 選んだ候補と合計 |
@@ -45,7 +45,7 @@
 - 停止フック: `tools/cloud/test_unit_stop.py` が、未開始・ゲート通過・ゲート未通過（ループ数を増やす）・ループ上限の四つの判定を一時リポジトリで確かめる。
 - 開始と合図: `tools/cloud/test_unit_start.py` が、開始時の基点・ループ数・有効の印を確かめる。`tools/cloud/test_prompt_hook.py` が、「次」の時だけ単位を始めることを確かめる。
 - 変更量: `tools/cloud/test_unit_size.py` が、追加と削除の合計・生成物の除外・バイナリの扱いを確かめる。
-- 候補表: `tools/cloud/test_pick_units.py` が候補の選び方を確かめる。`tools/cloud/test_check_backlog.py` が候補表の検査（列の数・id の重複・見積もり・設計書の実在）の誤りを見つけることを確かめる。`check_backlog.py` は CI でも候補表の形を確かめる。
+- 候補表: `tools/cloud/test_pick_units.py` が候補の選び方を確かめる。`tools/cloud/test_check_backlog.py` が候補表の検査（列の数・id の重複・見積もり・設計書の実在・完了表との id の重複）の誤りを見つけることを確かめる。`check_backlog.py` は CI でも候補表の形を確かめる。
 - 量のゲート: `tools/cloud/test_unit_gate.py` が、測定だけを偽物にして `unit_gate.sh` の exit 0・2・3 と証跡の追記を確かめる。
 - 学習MODの op: `tools/cloud/test_check_ops.py` が、`check_ops.py` の読み取り・検出・終了コードを一時フォルダの偽の入力で確かめる（`CheckOpsTest`）。
 - 実装の委任: `tools/cloud/test_check_subagent.py` が、`check_subagent.py` の記録の有無と model の許可を一時 git リポジトリで確かめる（`CheckSubagentTest`）。
