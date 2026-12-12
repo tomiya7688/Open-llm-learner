@@ -508,3 +508,7 @@ U511 で llama（GQA を含む）と hybrid にも広げました。`LlamaLM.ste
 - 未対応: GGUF の書き出しは llama だけです。
 - 試験: `test_hybrid_arch.py`（層の交互・因果性・GQA・設定の拒否・学習と生成と保存・再開が中断なしと一致・署名）。
 - 容量の確認（U474）: `spill.py` の `CapacityHook(cfg, default_dir)` は、保存（チェックポイント・成果物）の直前に `before_save(kind, need_bytes)` で書く先を決めます。退避先の専用サブフォルダに収まれば退避先、上限か空きを超える時・退避先が無い時・書けない時・設定が誤りの時は、止めずに既存の保存先を返し、その旨を警告に入れます（同じ警告は繰り返さない）。試験は `test_capacity_hook.py` です。`train()` の保存処理への組み込みは、まだ行っていません。
+
+### 分厚い検証の最良判定への接続（U718・実装済み）
+
+学習の要求に `thick_best: true` を明示し、かつ `thick_validation` がある時だけ、`save_periodic_checkpoint` が不合格の報告を受けた反復の損失を無限大にし、最良の候補から外します（次回以降の世代の保持判定に効きます）。既定（無効）・報告が無い時は従来どおりです。早期停止の判定への接続は未実装です。試験は `test_thick_best.py`。
