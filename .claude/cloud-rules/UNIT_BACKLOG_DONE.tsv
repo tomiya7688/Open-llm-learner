@@ -320,3 +320,6 @@ U572	112	300	実装: 余力を残す実行（CPU・RAM の余力率と時間帯�
 U570	110	350	実装: 自動調整（学習率・規模・反復数を機器と時間枠から決め、lr_search を一画面の「自動」から呼ぶ。試行の上限は時間見積もりから決める）。既存の tune.lr_search を使う	docs/design/user-profiles.md
 U551	95	400	実装: 疎な形のまま量子化して保存する（密な fp16 とは別の単位）	docs/design/gguf-quantization-distribution.md
 U545	80	450	実装: MoE の層（experts・top-k・router）を trainer に足す。目標の総パラメータと有効パラメータを別に指定する。根拠は llm-training の「9. MoE」	docs/design/llm-training.md
+U556	100	150	実装: detect() に空きストレージを追加する（U505 の read_free_bytes を使う）	docs/design/user-profiles.md
+U557	101	150	実装: 停止の印のファイルの既定の置き場所を決めて割り当てる（既定が空文字なら直す）	docs/design/user-profiles.md
+U571	111	450	実装: 分厚い検証（学習と検証の差・固定プロンプトの生成サンプル・用途の規則チェックを、チェックポイントごとに測る）。最良の判定と停止に使い、損失だけに頼らない。既存の benchsuite と U548 を使う	docs/design/first-language-model-training.md

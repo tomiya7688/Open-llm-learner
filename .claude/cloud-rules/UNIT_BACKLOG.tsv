@@ -3,13 +3,14 @@ U550	94	450	実装: 容量再利用の統合学習と、再配分の場所を選
 U552	96	150	実装: ids の成果物の stream（逐次返し）を通す。拒否されるかを確かめてから直す	docs/design/first-language-model-training.md
 U553	97	350	実装: 学習画面に成果物フォルダの探索・削除を足す（確認つき。サーバー側の op も含む）	docs/design/gui-chat.md
 U554	98	300	実装: 学習画面に LoRA・チェックポイントの詳細設定を足す	docs/design/gui-chat.md
-U556	100	150	実装: detect() に空きストレージを追加する（U505 の read_free_bytes を使う）	docs/design/user-profiles.md
-U557	101	150	実装: 停止の印のファイルの既定の置き場所を決めて割り当てる（既定が空文字なら直す）	docs/design/user-profiles.md
 U561	102	400	実装: 環境導入を画面から行う（/ops/env_setup で setup_train_env.sh の計画表示と、確認つきの実行。進捗は NDJSON）。偽スクリプトで試験する	docs/design/user-profiles.md
 U559	105	350	実装: 監査記録の読み出しと検索（audit_log に read・search を足し、利用者・操作・結果・期間で絞る。認証つきの op。壊れた行は読み飛ばす）	docs/design/user-profiles.md
 U560	106	250	実装: トークンの有効期限と失効（OLL_SERVE_TOKENS に期限を足し、期限切れは 401 と監査の「期限切れ」。境界の時刻と不正な形式の試験）	docs/design/user-profiles.md
 U569	107	150	実装: 配信のトークン表を SIGHUP で読み直す（失敗時は古い表を残し、監査に残す）。試験を足す	docs/design/model-package.md
 U567	108	200	実装: CLI から監査の確認・トークンの検査（serve_main に --audit-query・--check-tokens。引数の拒否と出力の試験）。U559・U560 の後	docs/design/user-profiles.md
 U563	109	450	実装: GGUF の量子化の種類を q5_0・q4_1・q5_1 に広げる（GGUF_DTYPES・quantize.py・write_gguf に接続し、読み戻し誤差を試験）	docs/design/gguf-quantization-distribution.md
-U571	111	450	実装: 分厚い検証（学習と検証の差・固定プロンプトの生成サンプル・用途の規則チェックを、チェックポイントごとに測る）。最良の判定と停止に使い、損失だけに頼らない。既存の benchsuite と U548 を使う	docs/design/first-language-model-training.md
 U573	113	250	実装: 時間枠ごとの分割実行（枠ごとにチェックポイントを保存して止め、次の枠で resume する。枠の外ではメモリに載せず退避する）。既存の checkpoint・resume・spill を使う	docs/design/user-profiles.md
+U581	116	200	実装: MoE の負荷偏りの損失（moe.py の aux_loss）を trainer の学習ループに足す。aux_coef が 0 の時は従来と同じ。試験で損失が加わることを確かめる	docs/design/llm-training.md
+U580	117	150	実装: 配信の応答の token 数を chat_tokens.count_tokens に接続し、画面の「概算」表示を、正確な値の時は出さない（serve_main の応答の count）	docs/design/gui-chat.md
+U582	118	150	実装: U571 の分厚い検証を学習ループから渡す（trainer の保存の呼び出し側で thick を渡し、最良の判定と早期停止に組み込む）。既定は従来どおり	docs/design/first-language-model-training.md
+U583	119	40	実装: trainer.py の DEFAULTS の pause_file の既定（空文字）を、U557 の既定の置き場所に揃える。試験を足す	docs/design/user-profiles.md
