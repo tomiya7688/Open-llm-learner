@@ -98,12 +98,16 @@ def _pad_batch(seqs):
 
 # {"責務":{"seq2seq_train":"入力文→出力文の対で Encoder-Decoder を学習し model.pt と config.json を保存する（op: seq2seq_train）"},
 #  "処理":["設定を検査する","対を読み語彙を作る","教師強制の交差エントロピー（PAD は除く）を AdamW で下げる","保存して、最初と最後のエポックの損失を返す"],
-#  "引数":{"req":"dataset・out_dir・d_model（8〜256 で n_head の倍数、既定 32）・n_head（1〜8、既定 2）・n_layer（1〜4、既定 1）・epochs（1〜500、既定 30）・batch_size（1〜256、既定 8）・lr（正、既定 0.003）・seed（既定 0）"},
-#  "戻り値":{"out_dir":"保存先","vocab":"語彙の大きさ","pairs":"対の数","first_loss":"最初のエポックの損失","final_loss":"最後のエポックの損失"},
-#  "副作用":"out_dir に model.pt と config.json を書く","エラー":"不正な入力は ValueError"}
+#  "引数":{"req":"dataset・out_dir・preset（任意。translate・proofread・annotate。d_model・n_head・n_layer・batch_size の既定を差し替え、明示した値を優先）・d_model（8〜256 で n_head の倍数、既定 32）・n_head（1〜8、既定 2）・n_layer（1〜4、既定 1）・epochs（1〜500、既定 30）・batch_size（1〜256、既定 8）・lr（正、既定 0.003）・seed（既定 0）"},
+#  "戻り値":{"out_dir":"保存先","vocab":"語彙の大きさ","pairs":"対の数","first_loss":"最初のエポックの損失","final_loss":"最後のエポックの損失","preset_ignored":"preset 指定時のみ。seq2seq が使わず無視した設定名の一覧"},
+#  "副作用":"out_dir に model.pt と config.json を書く","エラー":"不正な入力・未知の preset は ValueError"}
 def seq2seq_train(req):
-    d_model, n_head, n_layer = req.get("d_model", 32), req.get("n_head", 2), req.get("n_layer", 1)
-    epochs, batch_size, lr, seed = req.get("epochs", 30), req.get("batch_size", 8), req.get("lr", 0.003), req.get("seed", 0)
+    defaults, ignored = _preset_defaults(req.get("preset")) if "preset" in req else ({}, None)
+    d_model = req.get("d_model", defaults.get("d_model", 32))
+    n_head = req.get("n_head", defaults.get("n_head", 2))
+    n_layer = req.get("n_layer", defaults.get("n_layer", 1))
+    epochs, batch_size = req.get("epochs", 30), req.get("batch_size", defaults.get("batch_size", 8))
+    lr, seed = req.get("lr", 0.003), req.get("seed", 0)
     if not _int_in(d_model, 8, 256) or not _int_in(n_head, 1, 8) or not _int_in(n_layer, 1, 4):
         raise ValueError("d_model は 8 から 256、n_head は 1 から 8、n_layer は 1 から 4 の整数で指定してください")
     if d_model % n_head != 0:
@@ -155,7 +159,24 @@ def seq2seq_train(req):
     }
     with open(os.path.join(out_dir, "config.json"), "w", encoding="utf-8") as f:
         json.dump(cfg, f, ensure_ascii=False)
-    return {"out_dir": out_dir, "vocab": vocab, "pairs": len(pairs), "first_loss": first, "final_loss": last}
+    res = {"out_dir": out_dir, "vocab": vocab, "pairs": len(pairs), "first_loss": first, "final_loss": last}
+    if ignored is not None:
+        res["preset_ignored"] = ignored
+    return res
+
+
+# {"責務":{"_preset_defaults":"用途プリセットから、seq2seq が使う設定（d_model・n_head・n_layer・batch_size）だけを既定値として取り出す"},
+#  "処理":["presets を使う時に読む（循環の読込みを避ける）","名前から探す","seq2seq が使う名前とそれ以外に分ける"],
+#  "引数":{"name":"プリセット名"},"戻り値":"(既定値の辞書, 無視した設定名のリスト)",
+#  "エラー":"文字列でない・未知の名前は ValueError"}
+def _preset_defaults(name):
+    import presets
+    found = next((p for p in presets.PRESETS if p["id"] == name), None) if isinstance(name, str) else None
+    if found is None:
+        raise ValueError(f"未知の preset です: {name!r}")
+    used = ("d_model", "n_head", "n_layer", "batch_size")  # seq2seq の入力に実在する名前（steps は epochs と単位が違うため使わない）
+    settings = found["settings"]
+    return {k: settings[k] for k in used if k in settings}, sorted(k for k in settings if k not in used)
 
 
 # {"責務":{"load_seq2seq":"config.json と model.pt を読み、モデルと設定を返す"},"引数":{"model_dir":"成果物のフォルダ"},"処理":["config.json と model.pt を読む","形式・版・語彙・各数値を検査する","重みを読み込む"],"戻り値":"(モデル, 設定の辞書)","エラー":"読めない・形式・版が違う・語彙や設定が欠ける・重みが合わない時は ValueError"}

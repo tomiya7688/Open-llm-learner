@@ -81,6 +81,8 @@ Transformerとは異なるMemory/Latency特性を持ちます。
 
 実装状況: U650 で最小実装（`core/cmd/mods/train/seq2seq.py`）を入れました。入力と出力の対（JSONL の `input`・`output`）から文字単位の小さな Encoder-Decoder を学習し、`model.pt` と `config.json`（語彙・PAD/BOS/EOS）で保存し、貪欲法で上限長つきに生成します（op: `seq2seq_train`・`seq2seq_generate`）。ビーム探索・評価指標・トークナイザ連携・Go 側の入口・GUI 連携は未実装で、U651 以降で扱います。
 
+用途プリセットとの接続（U664）: `seq2seq_train` は任意の入力 `preset`（`translate`・`proofread`・`annotate`）を受け付けます。指定すると、プリセットのうち `d_model`・`n_head`・`n_layer`・`batch_size` を既定値として使い、利用者が明示した値を優先します。`steps` は seq2seq の `epochs` と単位が違うため使わず、`arch`・`context` も seq2seq に対応する入力が無い（最大長は定数 `MAX_LEN`）ため無視します。無視した名前は結果の `preset_ignored` で返します。未知の名前は `ValueError`（INVALID_INPUT）で拒否し、`preset` が無ければ従来どおりです。
+
 ## 11. Decoder-only Transformer
 
 用途: open-ended generation、chat、code generation、LLM。
