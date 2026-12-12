@@ -18,6 +18,7 @@ FORMAT = "open-llm-learner.seq2seq"  # 成果物の形式名（config.json の f
 FORMAT_VERSION = "1"
 PAD, BOS, EOS = 0, 1, 2  # 特殊記号の番号。通常の文字は 3 以降
 SPECIALS = ["<pad>", "<bos>", "<eos>"]
+MAX_BEAM = 8  # ビーム幅の上限
 MAX_LEN = 256  # 入力・出力の最大文字数（位置埋め込みの大きさ）
 
 
@@ -210,13 +211,16 @@ def load_seq2seq(model_dir):
     return model, cfg
 
 
-# {"責務":{"seq2seq_generate":"入力文から、貪欲法で上限長つきに出力文を作る（op: seq2seq_generate）"},
-#  "処理":["成果物を読み入力を Encoder に通す","BOS から、確率の最も高い文字を EOS か上限長まで一つずつ足す"],
-#  "引数":{"req":"model_dir・text（空でない文字列。語彙にある文字だけ）・max_new_tokens（1〜256、既定 64）"},
+# {"責務":{"seq2seq_generate":"入力文から、貪欲法（beam=1）またはビーム探索で上限長つきに出力文を作る（op: seq2seq_generate）"},
+#  "処理":["成果物を読み入力を Encoder に通す","beam=1 は BOS から確率の最も高い文字を EOS か上限長まで一つずつ足す","beam>1 は _beam_search で上位 beam 本の候補を保ち、長さで割った対数確率が最大のものを選ぶ"],
+#  "引数":{"req":"model_dir・text（空でない文字列。語彙にある文字だけ）・max_new_tokens（1〜256、既定 64）・beam（1〜8 の整数、既定 1）"},
 #  "戻り値":{"text":"生成した出力文"},"エラー":"不正な入力・語彙に無い文字・入力が上限（設定の max_len と MAX_LEN の小さい方）を超える時は ValueError"}
 def seq2seq_generate(req):
     model, cfg = load_seq2seq(req.get("model_dir"))
     text, n = req.get("text"), req.get("max_new_tokens", 64)
+    beam = req.get("beam", 1)
+    if not _int_in(beam, 1, MAX_BEAM):
+        raise ValueError(f"beam は 1 から {MAX_BEAM} の整数で指定してください")
     if not isinstance(text, str) or not text:
         raise ValueError("text は空でない文字列で指定してください")
     if not _int_in(n, 1, MAX_LEN):
@@ -232,12 +236,41 @@ def seq2seq_generate(req):
     ids = [cfg["bos_id"]]
     with torch.no_grad():
         memory = model.encode(src)
-        for _ in range(min(n, limit - 1)):
+        if beam > 1:
+            ids = _beam_search(model, memory, src, cfg, beam, min(n, limit - 1))
+        for _ in range(0 if beam > 1 else min(n, limit - 1)):
             nxt = int(model.decode(memory, src, torch.tensor([ids], dtype=torch.long))[0, -1].argmax())
             if nxt == cfg["eos_id"]:
                 break
             ids.append(nxt)
     return {"text": "".join(chars[i - len(cfg["specials"])] for i in ids[1:] if i >= len(cfg["specials"]))}
+
+
+# {"責務":{"_beam_search":"ビーム探索で、長さで割った対数確率が最大の出力列を選ぶ（乱数を使わず決定的）"},
+#  "処理":["BOS だけの候補から始める","各候補の次の文字の上位 beam 個を展開する","EOS に達した候補は完了として取り置く","上限長か候補が尽きるまで繰り返し、未完了の候補も完了に含めて選ぶ"],
+#  "引数":{"model":"Seq2Seq","memory":"encode の結果","src":"入力の文字番号","cfg":"設定","beam":"ビーム幅","steps":"足せる文字数の上限"},
+#  "戻り値":"BOS から始まり EOS を含まない文字番号の列"}
+def _beam_search(model, memory, src, cfg, beam, steps):
+    live = [([cfg["bos_id"]], 0.0)]
+    done = []
+    for _ in range(steps):
+        cand = []
+        for ids, score in live:
+            logp = F.log_softmax(model.decode(memory, src, torch.tensor([ids], dtype=torch.long))[0, -1], dim=-1)
+            top = torch.topk(logp, min(beam, logp.numel()))
+            for lp, tok in zip(top.values.tolist(), top.indices.tolist()):
+                cand.append((ids + [tok], score + lp))
+        cand.sort(key=lambda c: (-c[1], c[0]))  # 同点は番号の列で決め、結果を固定する
+        live = []
+        for ids, score in cand[:beam]:
+            if ids[-1] == cfg["eos_id"]:
+                done.append((ids[:-1], score))
+            else:
+                live.append((ids, score))
+        if not live:
+            break
+    done.extend(live)
+    return max(done, key=lambda c: (c[1] / max(len(c[0]), 1), c[0]))[0]
 
 
 # {"責務":{"_int_in":"値が整数で、範囲の中にあるかを確かめる"},"引数":{"v":"値","lo":"下限","hi":"上限"},"戻り値":"真偽値"}

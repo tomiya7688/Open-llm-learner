@@ -81,6 +81,8 @@ Transformerとは異なるMemory/Latency特性を持ちます。
 
 実装状況: U650 で最小実装（`core/cmd/mods/train/seq2seq.py`）を入れました。入力と出力の対（JSONL の `input`・`output`）から文字単位の小さな Encoder-Decoder を学習し、`model.pt` と `config.json`（語彙・PAD/BOS/EOS）で保存し、貪欲法で上限長つきに生成します（op: `seq2seq_train`・`seq2seq_generate`）。ビーム探索・評価指標・トークナイザ連携・Go 側の入口・GUI 連携は未実装で、U651 以降で扱います。
 
+実装状況（U731）: `seq2seq_generate` に `beam`（1〜8 の整数、既定 1）を足しました。`beam=1` は従来の貪欲法と同じ経路で、範囲外・整数でない値は `ValueError` です。`beam>1` は上位 beam 本の候補を保ち、長さで割った対数確率が最大の候補を選びます。乱数を使わないため、同じ成果物と入力なら結果は同じです。出力は従来と同じ上限長に収まります。試験は `test_seq2seq_beam.py` です。生成の品質（貪欲法との比較）と速度は未測定です。
+
 用途プリセットとの接続（U664）: `seq2seq_train` は任意の入力 `preset`（`translate`・`proofread`・`annotate`）を受け付けます。指定すると、プリセットのうち `d_model`・`n_head`・`n_layer`・`batch_size` を既定値として使い、利用者が明示した値を優先します。`steps` は seq2seq の `epochs` と単位が違うため使わず、`arch`・`context` も seq2seq に対応する入力が無い（最大長は定数 `MAX_LEN`）ため無視します。無視した名前は結果の `preset_ignored` で返します。未知の名前は `ValueError`（INVALID_INPUT）で拒否し、`preset` が無ければ従来どおりです。
 
 ## 11. Decoder-only Transformer
