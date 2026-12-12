@@ -2719,10 +2719,20 @@ def llama_tensor_names(layers):
     return names
 
 
+# GGUF に書けない構造と、その理由（U721。黙って誤った GGUF を書かないため、理由付きで拒否する）
+GGUF_UNSUPPORTED_ARCH = {
+    "transformer": "出力層に bias があり、学習した値は llama.cpp の gpt2 構造に書けない（GELU の近似も未照合）",
+    "lstm": "再帰の構造は llama.cpp に対応する構造が無い",
+    "gru": "再帰の構造は llama.cpp に対応する構造が無い",
+    "hybrid": "線形状態の層は llama.cpp の構造に無い",
+    "moe": "専門家（expert）の重みの並びと router の名前が llama.cpp の MoE と未照合",
+}
+
+
 # {"責務":{"export_gguf":"llama の成果物を、llama.cpp が読める GGUF（版 3・llama の構造・GPT-2 形式の BPE の語彙）へ書く"},
 #  "処理":["成果物の config.json・model.pt・tokenizer.json を読む","構造の項目（文脈・次元・層・頭・RoPE・正規化）と語彙（トークン・統合の規則）を入れる","重みを llama の名前で書く"],
 #  "引数":{"req":"model_dir と out_path を持つ辞書。dtype（\"f32\" 既定・\"f16\"・\"q8_0\"・\"q4_0\"・\"q5_0\"・\"q4_1\"・\"q5_1\"）を任意で足せる"},"戻り値":{"result":"書いた先・テンソルの数・パラメータ数・バイト数"},
-#  "エラー":{"InputError":"成果物が無い時・書き出し先が無い時・構造が llama でない時・dtype が GGUF_DTYPES に無い時"}}
+#  "エラー":{"InputError":"成果物が無い時・書き出し先が無い時・構造が llama でない時（理由つき。U721）・dtype が GGUF_DTYPES に無い時"}}
 def export_gguf(req):
     dtype = req.get("dtype", "f32")
     if dtype not in GGUF_DTYPES:
@@ -2736,7 +2746,8 @@ def export_gguf(req):
     with open(os.path.join(model_dir, "config.json"), encoding="utf-8") as f:
         cfg = json.load(f)
     if cfg.get("arch") != "llama":
-        fail("GGUF の書き出しは arch が llama の成果物だけです（llama.cpp が読める構造はこの一つ）")
+        why = GGUF_UNSUPPORTED_ARCH.get(cfg.get("arch"), "llama.cpp に対応する構造が分からない")
+        fail(f"GGUF の書き出しは arch が llama の成果物だけです（arch: {cfg.get('arch')!r}。{why}）")
     state = torch.load(os.path.join(model_dir, "model.pt"), map_location="cpu", weights_only=True)
     merges = load_merges(model_dir, cfg)
     if cfg.get("pre_tokenizer", "none") != "gpt2":

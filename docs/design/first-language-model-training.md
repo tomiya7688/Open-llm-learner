@@ -88,6 +88,7 @@
 - 不具合の修正: 存在しないデータファイルは、以前は PyTorch の例外として TRAIN_FAILED で返っていた。利用者が直せる入力の誤りなので、`load_tokens` で先に確かめ INVALID_INPUT を返すように直した（境界試験で見つけた）。
 - LoRA の境界（`lora_boundary_test.go`）: `lora_rank` が負・d_model 超えの時は INVALID_INPUT になる。LoRA で学習した成果物は、補正を重みに足し込んだ後も評価（損失が正）と生成ができる。
 - GGUF の書き出し（`export_gguf`、`gguf_test.go`・`test_gguf.py`）: arch が llama の成果物を、llama.cpp が読む GGUF（版 3、`general.architecture` は llama）へ書く。名前は llama.cpp の名前（token_embd・blk.N.attn_q など）、項目は文脈・次元・層・頭・RoPE・正規化と、GPT-2 形式の語彙（tokens・merges）。他の構造は INVALID_INPUT。公式の読み取り器（gguf パッケージ）で名前・次元・値・項目を元と照らし、さらに llama.cpp の読み込みと対数尤度の照合で確かめる（下の「llama.cpp との照合」）。
+- 実装状況（U721）: 対象は引き続き arch が llama だけです。他の arch は理由つきの INVALID_INPUT で拒否し、ファイルは作りません。理由は `trainer.GGUF_UNSUPPORTED_ARCH`（transformer は出力層に bias があり llama.cpp の gpt2 構造に書けない・GELU の近似も未照合、lstm と gru は再帰で対応する構造が無い、hybrid は線形状態の層が無い、moe は expert の並びが未照合）です。transformer を書けるようにするには出力層の bias を持たない構造の追加が要ります。試験は `test_gguf_arch.py`（llama の書き出しと読み戻し、6 種の arch の理由つき拒否）です。
 - GRU（`gru_test.go`・`test_gru.py`）: GRU の学習・生成、出力の形、出力層の LoRA の足し込み、all の拒否。
 - 他の書き出し形式（`export_manifest`、`manifest_test.go`・`test_manifest.py`）: 成果物の一覧を `manifest.json`（形式 `open-llm-learner.manifest`、版 1）に書く。内容は arch・config（学習の設定）・各ファイルの sha256 と大きさ・テンソルの形と型。純正 Runtime は読込みの前に sha256 を照らし、破損や差し替えを検出する。重みの形式は変えない（重みは safetensors か GGUF の別の書き出しで渡す）。成果物が無い時と書き出し先が無い時は INVALID_INPUT。
 - export の試験（`export_header_test.go`）: 書き出した safetensors のヘッダーのテンソル数と、形から数えたパラメータ数が結果と一致する。成果物（config.json・model.pt）が無い書き出しは INVALID_INPUT になる（以前は PyTorch の例外で TRAIN_FAILED だったものを、読込みの前の確かめで直した）。
