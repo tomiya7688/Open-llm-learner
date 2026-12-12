@@ -2,7 +2,7 @@
 # llama 構造の成果物を GGUF に書き、llama.cpp の読み込みで、トークン化と対数尤度が学習の側と一致するか照らす検査。
 # {"責務":{"main":"小さな llama を学習し、GGUF に書き、llama.cpp の tokenize と perplexity の結果を、この MOD の符号化と損失と照らす"},
 #  "処理":["学習の関数で小さな成果物を作る（既定は一時フォルダ）","export_gguf で GGUF を書く","llama-tokenize のトークン番号が符号化と一致するかを見る","llama-perplexity の値と、この MOD の損失から作った値を比べる"],
-#  "引数":{"--llama-bin":"llama.cpp のビルドの bin フォルダ（省略時は環境変数 LLAMA_CPP_BIN）","--work":"作業のフォルダ（既定は一時フォルダ）","--dtype":"GGUF の重みの型（f32 既定・q4_0。U471）"},
+#  "引数":{"--llama-bin":"llama.cpp のビルドの bin フォルダ（省略時は環境変数 LLAMA_CPP_BIN）","--work":"作業のフォルダ（既定は一時フォルダ）","--dtype":"GGUF の重みの型（f32 既定・q4_0。U471・q8_0。U622）"},
 #  "戻り値":"終了コード（0 は一致、1 は不一致、2 は llama.cpp が無く「未確認」）",
 #  "補足":["llama.cpp が無い時は検査を省略して成功扱いにせず、「未確認」と表示して終了コード 2 を返す","q4_0 は量子化で重みが変わるため、この MOD 側の値は量子化→復元した重みで出す"]}
 import argparse
@@ -46,7 +46,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--llama-bin", default=os.environ.get("LLAMA_CPP_BIN"))
     ap.add_argument("--work", default=None)
-    ap.add_argument("--dtype", default="f32", choices=["f32", "q4_0"])
+    ap.add_argument("--dtype", default="f32", choices=["f32", "q4_0", "q8_0"])
     args = ap.parse_args()
     bin_dir = Path(args.llama_bin) if args.llama_bin else None
     tokenize = bin_dir / "llama-tokenize" if bin_dir else None
@@ -85,6 +85,9 @@ def main():
     if args.dtype == "q4_0":  # GGUF に書く重みと同じにする（2 次元以上を量子化→復元。1 次元は F32 のまま）
         import quantize
         state = {k: quantize.dequantize_q4_0(quantize.quantize_q4_0(t, k), tuple(t.shape)) if t.ndim >= 2 else t
+                 for k, t in state.items()}
+    if args.dtype == "q8_0":  # q8_0 も同じ規則（2 次元以上を量子化→復元。1 次元は F32 のまま。U622）
+        state = {k: trainer.dequantize_q8_0(trainer.quantize_q8_0(t, k), tuple(t.shape)) if t.ndim >= 2 else t
                  for k, t in state.items()}
     model.load_state_dict(state)
     model.eval()
