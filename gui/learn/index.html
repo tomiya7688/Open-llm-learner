@@ -179,6 +179,21 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     <ul id="files-entries" class="artifacts"></ul>
   </section>
 
+  <section aria-labelledby="envsetup-h">
+    <h2 id="envsetup-h">環境の導入（PyTorch）</h2>
+    <p class="status">入れるものと実行するコマンドを先に表示できます（何も入れません）。実行は、確認の欄にチェックを入れた時だけ行い、進捗を順に表示します。</p>
+    <div class="toolbar">
+      <label><input id="envsetup-force" type="checkbox"> 入っていても入れ直す（--force）</label>
+      <button id="envsetup-plan" type="button" class="secondary">計画を見る</button>
+    </div>
+    <div class="toolbar">
+      <label><input id="envsetup-confirm" type="checkbox"> 計画を確かめました。導入を実行します</label>
+      <button id="envsetup-run" type="button">導入を実行</button>
+    </div>
+    <p id="envsetup-status" class="status" role="status" aria-live="polite"></p>
+    <pre id="envsetup-out" aria-label="導入の出力" style="white-space:pre-wrap"></pre>
+  </section>
+
   <section aria-labelledby="art-h">
     <h2 id="art-h">成果物の一覧</h2>
     <p class="status">このブラウザで学習した保存先の一覧です（保存先の文字列だけを覚えます）。</p>

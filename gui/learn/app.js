@@ -672,6 +672,44 @@
   document.getElementById("files-form").addEventListener("submit", function (ev) { ev.preventDefault(); });
   document.getElementById("files-list").addEventListener("click", function (ev) { ev.preventDefault(); listFiles(false); });
 
+  // ---- 環境の導入（U561） ----
+  // {"責務":"導入の要求を作る。計画（plan）は確認なしで作れるが、実行（run）は確認（confirmed）が真の時だけ confirm: true を付けて作る","引数":{"v":"{mode, force, confirmed}"},"戻り値":"{ok, req, errors}。run で確認が無ければ要求を作らない"}
+  function validateEnvSetup(v) {
+    if (v.mode !== "plan" && v.mode !== "run") { return { ok: false, req: {}, errors: { mode: "mode は plan か run です" } }; }
+    var req = { mode: v.mode };
+    if (v.force === true) { req.force = true; }
+    if (v.mode === "run") {
+      if (v.confirmed !== true) { return { ok: false, req: {}, errors: { confirm: "確認の欄にチェックを入れてください。確認なしでは実行しません" } }; }
+      req.confirm = true;
+    }
+    return { ok: true, req: req, errors: {} };
+  }
+
+  // {"責務":"導入の出力を追記する（textContent で入れる）","引数":{"line":"一行の文字列"},"副作用":"出力欄を更新する"}
+  function appendEnvLine(line) {
+    var out = document.getElementById("envsetup-out");
+    out.textContent += line + "\n";
+  }
+
+  // {"責務":"計画の表示、または確認つきの実行を行う。実行は進捗を一行ずつ出す","引数":{"mode":"plan か run"},"副作用":"POST /ops/env_setup を呼び、表示を更新する"}
+  function envSetup(mode) {
+    var statusEl = document.getElementById("envsetup-status");
+    var chk = validateEnvSetup({ mode: mode, force: document.getElementById("envsetup-force").checked, confirmed: document.getElementById("envsetup-confirm").checked });
+    if (!chk.ok) { statusEl.textContent = chk.errors.confirm || chk.errors.mode; statusEl.className = "status error"; return Promise.resolve(); }
+    document.getElementById("envsetup-out").textContent = "";
+    statusEl.className = "status";
+    statusEl.textContent = mode === "plan" ? "計画を調べています…" : "導入を実行しています…";
+    var onEvent = mode === "run" ? function (ev) { if (ev && ev.data && typeof ev.data.line === "string") { appendEnvLine(ev.data.line); } } : undefined;
+    return callOp("env_setup", chk.req, onEvent).then(function (res) {
+      var r = (res && res.result) || {};
+      if (mode === "plan") { (r.lines || []).forEach(appendEnvLine); statusEl.textContent = "計画を表示しました（何も入れていません）"; }
+      else { statusEl.textContent = r.ok ? "導入が終わりました" : "導入が終了コード " + r.exit_code + " で終わりました。出力を確かめてください"; statusEl.className = r.ok ? "status" : "status error"; }
+    }).catch(function (e) { statusEl.textContent = "失敗しました: " + String(e.message || e); statusEl.className = "status error"; });
+  }
+
+  document.getElementById("envsetup-plan").addEventListener("click", function () { envSetup("plan"); });
+  document.getElementById("envsetup-run").addEventListener("click", function () { envSetup("run"); });
+
   document.getElementById("trial-form").addEventListener("submit", runTrial);
   document.getElementById("env-refresh").addEventListener("click", checkEnv);
   document.getElementById("idle-start").addEventListener("click", function () { toggleIdle("idle_start"); });
@@ -679,6 +717,6 @@
   setInterval(pollIdle, 5000);
   checkEnv();
 
-  window.LearnApp = { envSummary: envSummary, idleLabel: idleLabel, validateTrain: validateTrain, validateEval: validateEval, eventLine: eventLine, formatBytes: formatBytes, describeSummary: describeSummary, validateTrial: validateTrial, validateFilesList: validateFilesList, validateFilesDelete: validateFilesDelete };
+  window.LearnApp = { envSummary: envSummary, idleLabel: idleLabel, validateTrain: validateTrain, validateEval: validateEval, eventLine: eventLine, formatBytes: formatBytes, describeSummary: describeSummary, validateTrial: validateTrial, validateFilesList: validateFilesList, validateFilesDelete: validateFilesDelete, validateEnvSetup: validateEnvSetup };
   renderArtifacts();
 })();

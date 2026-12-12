@@ -557,3 +557,25 @@ A〜I が前提にする軸は、資源の量（VRAM・RAM・ストレージの�
 
 - 1 試行ごとの余り（1 秒）と余裕（8 割）は初期値で、実機での確認は未了です。
 - 実行中の探索の中断（時間枠の途中打ち切り）は未対応です。見積もりで上限を決めるだけです。
+
+## 環境導入の画面（U561）
+
+要約: 学習画面に「環境の導入（PyTorch）」の区画を足しました。計画の表示（`--dry-run`）は何も入れず、実行は確認の値が `true` の時だけ行い、出力は NDJSON で一行ずつ表示します。
+
+### 実装状況（U561）
+
+- 入口は op `env_setup`（`env_setup.py`。`serve_main.LEARN_OPS` に名前を足し、`trainer.OPS` へは既存の `setdefault` の並びで登録します）。`mode` は `plan` か `run` です。
+- スクリプトは `tools/setup_train_env.sh` の固定の場所だけです。要求からパスは受けません。`bash` を配列の引数で起動し、シェルを通しません。渡す引数は `--dry-run`（計画のみ）と `--force`（真偽値のときだけ）に限ります。
+- `plan` は常に `--dry-run` を付けて起動し、出力の行を返します（何も入れません）。
+- `run` は `confirm` が真偽値の `true` でなければ、起動せずに拒否します（文字列 `"true"`・`1` も拒否）。起動後は出力の一行ごとに EVENT 行を出し、`stream: true` の NDJSON として画面へ逐次届きます。結果は `exit_code`・`ok`・`line_count` です。終了コード 3（GPU は見つかったが CUDA が使えない警告）も、そのまま `ok: false` で返し、画面が出力の確認を促します。
+- 画面は、確認の欄にチェックが無いと実行の要求を作りません（`validateEnvSetup`）。出力は `textContent` で入れます。
+
+| 仕様 | 試験 |
+|---|---|
+| 計画は `--dry-run` を付ける・`--force` でも外さない | `test_env_setup.py` の `test_plan_passes_dry_run_and_returns_lines`・`test_plan_never_runs_without_dry_run` |
+| 確認なしでは起動しない | `test_run_without_confirm_does_not_start`・`test_op_rejects_unknown_mode_and_unconfirmed_run` |
+| EVENT の逐次出力と終了コード | `test_run_streams_events_and_reports_exit` |
+| 引数の注入・任意のパスの拒否 | `test_force_must_be_bool`・`test_script_path_is_fixed`・`test_missing_script_is_rejected` |
+| 画面の計画・確認なし・確認ありの進捗 | `tools/gui/test_learn_env.js` の 4 件 |
+
+実際の `apt`・`pip` を動かす試験はありません（偽のスクリプトで試します）。実機での導入の確認は未了です。
