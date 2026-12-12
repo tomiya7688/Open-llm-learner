@@ -108,6 +108,8 @@ text
 
 Taskによっては生成Model不要です。
 
+実装状況（U653）：最小実装として `embed_build` と `embed_search`（`core/cmd/mods/train/embed_search.py`）があります。2〜3文字の文字n-gramをハッシュ空間（既定256次元、種つき）に写してL2正規化した決定的な埋め込みを作り、`embed.json` に保存して、質問との内積（コサイン類似度）で上位k件（既定5、上限50）の `{id, score}` を返します。空の文書集合・id重複・textが文字列でない行・kの範囲外・形式や版の違いは拒否します。重みを使う埋め込みModel、近似最近傍探索（ANN）、npy形式の保存は未実装です。
+
 ## 15. Ranker / Reranker
 
 ```text
