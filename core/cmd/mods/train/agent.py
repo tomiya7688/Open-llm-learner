@@ -2,6 +2,7 @@
 # {"責務":{"agent":"言語モデルに道具を選ばせ、観察を見て次の行動を決める手順を、上限付きで実行する"},
 #  "処理":["目標と上限を検査する","モデルに transcript を渡して出力を得る","ACTION なら許可された道具を呼び観察を追記する","FINAL なら答えを返して終わる","上限に達したら max_steps で終わる"],
 #  "引数":[],"戻り値":[],"副作用":{"ファイル":"なし（呼び出し側の成果物を読むだけ）"}}
+import inspect
 import time
 import json
 import os
@@ -12,6 +13,7 @@ import ngram
 import package
 import txt2img
 
+BudgetExceeded = ngram.GenerateTimeout  # 生成の途中で予算を超えた時の例外（U640）
 ACTION_PREFIX = "ACTION: "
 FINAL_PREFIX = "FINAL: "
 MAX_GOAL = 500
@@ -335,6 +337,20 @@ def call_tool(body, tools=None):
     return {"observation": out[:OBSERVATION_LIMIT], "ok": True}
 
 
+# {"責務":{"call_generate":"生成関数を呼ぶ。期限があり、関数が deadline を受け取れる時だけ渡す（U640）"},
+#  "引数":{"prompt":"入力の文字列","generate":"生成関数","deadline":"time.monotonic の期限（None は無し）"},
+#  "戻り値":"生成関数の出力","エラー":"期限を超えると BudgetExceeded","補足":"deadline を受け取らない従来の関数は、そのまま呼ぶ"}
+def call_generate(prompt, generate, deadline):
+    if deadline is not None:
+        try:
+            params = inspect.signature(generate).parameters
+        except (TypeError, ValueError):
+            params = {}
+        if "deadline" in params:
+            return generate(prompt, deadline=deadline)
+    return generate(prompt)
+
+
 # {"責務":{"run_flow":"目標を入れ、モデルの行動と道具の観察を上限まで繰り返す（Flow）"},
 #  "処理":["モデルに目標と transcript を渡す","行動が無ければ注意の観察を追記する","ACTION は道具を呼んで観察を追記する","FINAL で答えを返す","上限に達したら max_steps で返す"],
 #  "引数":{"goal":"目標","generate":"文字列を受け取り文字列を返す関数（Model）","max_steps":"1〜8 の整数"},
@@ -351,7 +367,10 @@ def run_flow(goal, generate, max_steps=DEFAULT_MAX_STEPS, tools=None, max_second
     for _ in range(max_steps):
         if max_seconds is not None and time.monotonic() - started > max_seconds:  # 時間の予算（U292）
             return {"status": "budget", "answer": None, "steps": steps}
-        out = generate("\n".join(transcript) + "\n")
+        try:
+            out = call_generate("\n".join(transcript) + "\n", generate, started + max_seconds if max_seconds is not None else None)
+        except BudgetExceeded:  # 一回の生成の途中で予算を超えた（U640）
+            return {"status": "budget", "answer": None, "steps": steps}
         line = parse_line(out)
         if line["kind"] == "final":
             steps.append({"kind": "final", "action": None, "observation": None})
@@ -382,10 +401,11 @@ def agent_run(req):
     if not isinstance(model_dir, str) or not model_dir:
         raise ValueError("model_dir は空でない文字列にしてください")
 
-    def generate(prompt):
+    # {"責務":{"generate":"N-gram で次の行を作る。deadline があれば字の間で予算を確かめる（U640）"},"引数":{"prompt":"入力","deadline":"期限（省略可）"},"戻り値":"生成した文字列","エラー":"期限超過は BudgetExceeded"}
+    def generate(prompt, deadline=None):
         # 同じ成果物と seed で、同じ入力には同じ出力を返す（再現性）
         res = ngram.ngram_generate({"model_dir": model_dir, "prompt": prompt,
-                                    "max_new_tokens": max_new, "seed": seed})
+                                    "max_new_tokens": max_new, "seed": seed, "deadline": deadline})
         return res["text"]
 
     # 道具の許可リストは固定の二つに、この実行の N-gram 生成を足したもの

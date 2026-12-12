@@ -86,7 +86,7 @@
 ## 予算（U292）
 
 - 要求の `max_seconds`（0 より大きく 600 以下）を付けると、時間の予算を超えた時点で止まり、状態は `budget` になります。手数の上限（`max_steps`）と合わせて、どちらかを超えたら止まります。
-- 制限: 予算は行動の区切りでだけ確かめます。一回の生成や道具の実行が長い時は、その途中では止まりません。
+- 制限: 実装済み（U640）。一回の生成の途中でも、字（トークン）の間で予算を確かめ、超えたら止めて `budget` にします。生成関数が `deadline` 引数を受け取る時だけ期限を渡し（`call_generate`）、`ngram_generate` は `deadline` を超えると `GenerateTimeout`（`BudgetExceeded`）を送出します。`max_seconds` が無い時は従来どおりです。道具としての `ngram_generate` や他の道具の実行の途中では止まりません。試験は `test_agent_budget_mid_generation.py`。
 
 ## 宣言による道具の登録（U345）
 

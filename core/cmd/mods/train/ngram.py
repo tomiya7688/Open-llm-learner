@@ -4,8 +4,15 @@
 #  "補足":"重みは数表なので torch を使わない。語彙は 256（バイト）に固定する。"}
 import math
 import random
+import time
 
 import stopping
+
+
+# {"責務":{"GenerateTimeout":"生成の途中で期限（deadline）を超えたことを表す例外（U640）"},"フィールド":"なし","補足":"ValueError ではないので、入力の誤りとは区別できる"}
+class GenerateTimeout(Exception):
+    pass
+
 
 VOCAB = 256  # バイト語彙。BPE を使わない単純な基準線
 
@@ -248,6 +255,7 @@ def ngram_report(req):
 #  "引数":{"req":"model_dir・prompt（UTF-8 の文字列）・max_new_tokens（1〜4096）・seed（整数、既定 0）・top_k・top_p・repetition_penalty（任意）"},
 #  "戻り値":{"text":"生成した文字列（UTF-8 として戻せた部分）","tokens":"生成したバイト数"}}
 def ngram_generate(req):
+    # deadline（time.monotonic の値、省略可）を超えたら、字の間で GenerateTimeout を送出する（U640）
     table, order, k = ngram_load(need(req, "model_dir"))
     prompt = req.get("prompt")
     if not isinstance(prompt, str):
@@ -259,8 +267,17 @@ def ngram_generate(req):
     if not isinstance(seed, int) or isinstance(seed, bool):
         raise ValueError("seed は整数で指定してください")
     stops = stopping.check_stops(req.get("stop"))
-    out = generate(table, prompt.encode("utf-8"), order, k, n, seed,
-                   req.get("top_k", 0), req.get("top_p", 1.0), req.get("repetition_penalty", 1.0))
+    deadline = req.get("deadline")
+    if deadline is None:
+        out = generate(table, prompt.encode("utf-8"), order, k, n, seed,
+                       req.get("top_k", 0), req.get("top_p", 1.0), req.get("repetition_penalty", 1.0))
+    else:
+        out = []
+        for v in generate_iter(table, prompt.encode("utf-8"), order, k, n, seed,
+                               req.get("top_k", 0), req.get("top_p", 1.0), req.get("repetition_penalty", 1.0)):
+            out.append(v)
+            if time.monotonic() > deadline:  # 字の間で期限を確かめる
+                raise GenerateTimeout("生成の途中で時間の予算を超えました")
     cut = stopping.cut_at_stop(bytes(out).decode("utf-8", errors="replace"), stops)
     return {"text": cut["text"], "tokens": len(out), "stopped": cut["stopped"]}
 
