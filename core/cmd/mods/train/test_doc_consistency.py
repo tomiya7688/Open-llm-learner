@@ -22,10 +22,16 @@ class DocConsistencyTest(unittest.TestCase):
         with open(os.path.join(TRAIN, "trainer.py"), encoding="utf-8") as f:
             self.assertIn('"ssm_evaluate"', f.read())
 
-    # {"責務":{"test_image_judgment_reason_is_stated":"画像の判断が未対応の理由と、img2txt の扱いが書かれている"}}
+    # {"責務":{"test_image_judgment_reason_is_stated":"画像入力の判断が実装済みと書かれ、実在する op と一致し、img2txt（image_describe）との区別が書かれている"}}
     def test_image_judgment_reason_is_stated(self):
         doc = _read("docs/design/model-tasks.md")
-        self.assertIn("画像入力の判断は未対応です。理由は", doc)
+        self.assertIn("画像入力の判断は実装済みで、未対応ではありません", doc)
+        self.assertNotIn("画像入力の判断は未対応です", doc)
+        with open(os.path.join(TRAIN, "trainer.py"), encoding="utf-8") as f:
+            trainer = f.read()
+        for op in ("judgment_image_train", "judgment_image_predict", "judgment_image_evaluate", "judgment_image_report"):
+            self.assertIn('"%s"' % op, trainer)
+            self.assertIn(op, doc)
         self.assertIn("image_describe", doc)
 
 
