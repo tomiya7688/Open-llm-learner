@@ -17,6 +17,7 @@ import crf
 import rule_recipe
 import stopping
 import bm25
+import composite
 import embed_search
 import ranker
 import agent
@@ -3068,6 +3069,7 @@ OPS = {
     "rule_run": rule_recipe.rule_run,
     "bm25_build": bm25.bm25_build,
     "bm25_search": bm25.bm25_search,
+    "composite_run": composite.composite_run,
     "embed_build": embed_search.embed_build,
     "embed_search": embed_search.embed_search,
     "ranker_train": ranker.ranker_train,
