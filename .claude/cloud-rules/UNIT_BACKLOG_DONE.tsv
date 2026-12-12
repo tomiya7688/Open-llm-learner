@@ -342,3 +342,5 @@ U582	118	150	実装: U571 の分厚い検証を学習ループから渡す（tra
 U585	121	120	実装: GGUF の q5_0・q4_1・q5_1 を trainer の GGUF_DTYPES と write_gguf に接続する（write_gguf の分岐を GGUF_BLOCK_QUANTS を引く形にし、1 次元は F32 のまま）。trainer.py の変更の許可が要るため、利用者の確認後に行う	docs/design/gguf-quantization-distribution.md
 U586	122	100	実装: 基本 Cycle の run_cycle から plan_allocation と consolidate を呼び、再配分の接続を足す（capacity-recycling.md の「基本 Cycle の最小実装（U525）」の未実装の項）。trainer.py は変えない	docs/design/capacity-recycling.md
 U587	123	60	実装: 退避先が成果物・設計書フォルダの内側に入る時は拒否する（spill.open_spill に検査を足し、op の引数の出力先を検査する）。決定: 内側は拒否、外側だけ許す	docs/design/user-profiles.md
+U600	210	250	実装: serve の応答の開始と終了で on_busy・on_idle を呼ぶ（応答中は学習を止め、終わったら再開する接続）。設計の未実装の項	docs/design/user-profiles.md
+U602	212	300	実装: 退避の順（apply_order）を train に接続し、最適化の状態の退避を実行中に使う。設計の未実装の項	docs/design/capacity-recycling.md

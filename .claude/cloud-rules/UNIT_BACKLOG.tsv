@@ -1,5 +1,3 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U600	210	250	実装: serve の応答の開始と終了で on_busy・on_idle を呼ぶ（応答中は学習を止め、終わったら再開する接続）。設計の未実装の項	docs/design/user-profiles.md
 U601	211	200	実装: poll_gpu を常駐監視の周期で呼ぶ（待機の判定に GPU 使用を入れる）。設計の未実装の項	docs/design/user-profiles.md
-U602	212	300	実装: 退避の順（apply_order）を train に接続し、最適化の状態の退避を実行中に使う。設計の未実装の項	docs/design/capacity-recycling.md
 U603	213	200	実装: 常駐監視の開始と停止を op（idle_start・idle_stop）から呼べるようにし、CLI からも操作できるようにする。設計の未実装の項	docs/design/user-profiles.md
