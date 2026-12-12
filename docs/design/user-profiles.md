@@ -86,6 +86,14 @@
 - stream の操作は応答の先頭で 200 を返すため、始めた後の失敗は `成功` と記録されます。
 - 401 になった要求は、期限切れ（利用者が分かる）を除いて記録しません（利用者が特定できず、記録の肥大化を避けるため）。
 
+#### 実装状況（U567）
+
+- `serve_main.py` の `main()` は、引数に `--audit-query` か `--check-tokens` があると配信を起動せず `cli_admin.run` に渡します（`--kind` などは不要）。
+- `--audit-query`: `--audit-file`（省略時は `OLL_SERVE_AUDIT_LOG`）を `audit_log.search_records` で検索し、`--user`・`--op`・`--result`・`--since`・`--until`・`--limit` で絞って `time`・`user`・`op`・`result` だけを 1 行 1 件の JSON で出します。
+- `--check-tokens`: `--tokens-file`（省略時は `OLL_SERVE_TOKENS_FILE`）を `tokens.load_with_expiry` で読み、名前順に `name`・`expiry`・`status`（有効 / 期限切れ）だけを出します。トークンの値は出しません。
+- 期間の形が不正、件数が 0 以下か 1000 超、表や監査のファイルが無い・不正、両方同時の指定は、標準エラーに日本語で理由を書いて終了コード 2 です。
+- 試験は `test_cli_admin.py`（絞り込み・件数・値が出ないこと・期限切れ・不正引数の拒否）と `test_serve_main.py` の `ServeMainAdminDispatchTest` です。
+
 ## 設定項目（類型ごとに必要なもの）
 
 | 設定 | 目的 | 対象の類型 | 既定 |

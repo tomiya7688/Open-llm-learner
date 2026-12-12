@@ -214,5 +214,14 @@ class ServeTokenReloadTest(unittest.TestCase):
         self.assertEqual(self._status(ALICE_NEW), 200)
 
 
+class ServeMainAdminDispatchTest(unittest.TestCase):
+    # 管理用の引数（U567）は配信を起動せず cli_admin に渡る（--kind 等が無くても通る）
+    def test_admin_flags_skip_server(self):
+        with mock.patch.object(serve_main, "build_server") as bs, contextlib.redirect_stderr(io.StringIO()):
+            code = serve_main.main(["--check-tokens", "--tokens-file", "/nonexistent/none.txt"])
+        self.assertEqual(code, 2)
+        bs.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

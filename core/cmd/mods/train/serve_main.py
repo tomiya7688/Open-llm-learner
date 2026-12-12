@@ -22,6 +22,7 @@ import serve
 import serve_neural
 import serve_package
 import audit_log
+import cli_admin
 import tokens
 
 HOST = "127.0.0.1"  # 既定の配信先はループバック
@@ -660,8 +661,11 @@ def _install_reload_signal(srv, model_dirs, reload_tokens=None):
 
 
 # {"責務":{"main":"引数を読み、配信サーバーを起動して待つ"},"引数":{"argv":"引数の一覧（省略時は sys.argv[1:]）"},
-#  "戻り値":"終了コード（0 または 2）","副作用":{"通信":"ループバックで待ち受ける"},"エラー":"成果物や引数の誤りは 2"}
+#  "戻り値":"終了コード（0 または 2）","副作用":{"通信":"ループバックで待ち受ける（--audit-query・--check-tokens の時は待ち受けず cli_admin に任せる）"},"エラー":"成果物や引数の誤りは 2"}
 def main(argv=None):
+    cli_args = sys.argv[1:] if argv is None else list(argv)
+    if cli_admin.is_admin_argv(cli_args):  # 管理用（監査の確認・トークンの検査。U567）。配信は起動しない
+        return cli_admin.run(cli_args)
     args = build_parser().parse_args(argv)
     if not (0 <= args.port <= 65535):
         print("port は 0 から 65535 の整数にしてください", file=sys.stderr)
