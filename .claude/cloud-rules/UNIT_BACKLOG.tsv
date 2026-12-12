@@ -10,3 +10,4 @@ U658	604	400	実装: 蒸留の生徒の種類を増やす（カタログ 17 番:
 U659	605	600	実装: 再成長（Regrowth）の段（設計書 iterative-prune-retrain-evaluation-and-retention.md の 30 番）。枝刈り後の親から再分岐し、小さな adapter の容量を足す最小の段を、学習の成果物として追加する	docs/design/iterative-prune-retrain-evaluation-and-retention.md
 U661	606	400	実装: 余力判定（headroom）と時間枠を走行中の学習に反映する。trainer.py で、判定の結果（threads の下げ・停止）を学習の設定と stop_key による停止に接続する（user-profiles.md の「未接続」の項）	docs/design/user-profiles.md
 U662	607	300	実装: 実行中の探索（時間枠の途中打ち切り）。探索の op に、時間枠の終わりで途中の結果を返して止める上限を足す（user-profiles.md の「未対応」の項）	docs/design/user-profiles.md
+U663	608	150	既存の失敗の修正: test_doc_consistency.test_image_judgment_reason_is_stated が、3d7a12d 以前から失敗している（model-tasks.md に「画像入力の判断は未対応です。理由は」の文言が無い）。原因を確かめ、文書の記述か試験の期待のどちらが正しいかを決めて直す	docs/design/model-tasks.md
