@@ -5,6 +5,7 @@
 import json
 import math
 import os
+import pickle
 import random
 
 import torch
@@ -157,7 +158,7 @@ def seq2seq_train(req):
     return {"out_dir": out_dir, "vocab": vocab, "pairs": len(pairs), "first_loss": first, "final_loss": last}
 
 
-# {"責務":{"load_seq2seq":"config.json と model.pt を読み、モデルと設定を返す"},"引数":{"model_dir":"成果物のフォルダ"},"戻り値":"(モデル, 設定の辞書)","エラー":"読めない・形式・版が違う時は ValueError"}
+# {"責務":{"load_seq2seq":"config.json と model.pt を読み、モデルと設定を返す"},"引数":{"model_dir":"成果物のフォルダ"},"処理":["config.json と model.pt を読む","形式・版・語彙・各数値を検査する","重みを読み込む"],"戻り値":"(モデル, 設定の辞書)","エラー":"読めない・形式・版が違う・語彙や設定が欠ける・重みが合わない時は ValueError"}
 def load_seq2seq(model_dir):
     if not isinstance(model_dir, str) or not model_dir:
         raise ValueError("model_dir を指定してください")
@@ -165,14 +166,24 @@ def load_seq2seq(model_dir):
         with open(os.path.join(model_dir, "config.json"), encoding="utf-8") as f:
             cfg = json.load(f)
         state = torch.load(os.path.join(model_dir, "model.pt"), map_location="cpu", weights_only=True)
-    except (OSError, ValueError, RuntimeError) as exc:
+    except (OSError, ValueError, RuntimeError, pickle.UnpicklingError, EOFError) as exc:
         raise ValueError(f"seq2seq の成果物を読めません: {exc}") from exc
     if not isinstance(cfg, dict) or cfg.get("format") != FORMAT or cfg.get("format_version") != FORMAT_VERSION:
         raise ValueError("seq2seq の成果物の形式・版が違います")
-    model = Seq2Seq(len(cfg["chars"]) + len(cfg["specials"]), cfg["d_model"], cfg["n_head"], cfg["n_layer"], cfg["max_len"])
+    # 必須項目の有無と型を先に確かめ、欠けた設定は KeyError ではなく ValueError にする。
+    if not isinstance(cfg.get("chars"), list) or not all(isinstance(c, str) and len(c) == 1 for c in cfg["chars"]):
+        raise ValueError("seq2seq の成果物の config.json に語彙（chars）がありません")
+    if cfg.get("specials") != SPECIALS:
+        raise ValueError("seq2seq の成果物の config.json の specials が不正です")
+    for key in ("d_model", "n_head", "n_layer", "max_len", "pad_id", "bos_id", "eos_id"):
+        if not _int_in(cfg.get(key), 0, 10**6):
+            raise ValueError(f"seq2seq の成果物の config.json の {key} が不正です")
+    if cfg["d_model"] < 1 or cfg["n_head"] < 1 or cfg["d_model"] % cfg["n_head"] != 0:
+        raise ValueError("seq2seq の成果物の config.json の d_model・n_head が不正です")
     try:
+        model = Seq2Seq(len(cfg["chars"]) + len(cfg["specials"]), cfg["d_model"], cfg["n_head"], cfg["n_layer"], cfg["max_len"])
         model.load_state_dict(state)
-    except RuntimeError as exc:
+    except (RuntimeError, TypeError) as exc:
         raise ValueError(f"seq2seq の重みが設定と合いません: {exc}") from exc
     model.eval()
     return model, cfg
