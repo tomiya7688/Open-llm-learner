@@ -1,0 +1,176 @@
+// エージェントの画面（U719）。POST /ops/agent_run を呼び、結果の steps を順に表示する。
+// 値は agent.agent_run の検査（goal 1〜500 字・max_steps 1〜8・max_seconds 0 より大きく 600 以下）に合わせ、不正な値は送らない。
+// トークンは入力欄からメモリに持つだけで、保存しない（gui/learn と同じ）。
+(function () {
+  "use strict";
+
+  var MAX_GOAL = 500; // agent.MAX_GOAL と同じ
+  var MAX_STEPS = 8; // agent.MAX_STEPS_LIMIT と同じ
+  var DEFAULT_STEPS = 4; // agent.DEFAULT_MAX_STEPS と同じ
+  var MAX_SECONDS = 600; // agent_run の max_seconds の上限
+  // 許可できる道具。追加の入力（datasets・model_dirs）が要る道具は、この画面では扱わない。checked は既定で許可するもの
+  var TOOL_CHOICES = [
+    { name: "ngram_generate", label: "ngram_generate（成果物で文を続ける）", checked: true },
+    { name: "judgment_check", label: "judgment_check（判断の形の検査）", checked: false },
+    { name: "txt2img_request", label: "txt2img_request（画像の依頼文を作る。画像は作らない）", checked: false }
+  ];
+  var token = null; // メモリだけ。保存しない
+  var busy = false;
+
+  // {"責務":"文字列が整数を表すか調べて数にする（安全な整数の範囲だけ）","引数":{"s":"入力の文字列"},"戻り値":"整数。整数でなければ null"}
+  function toInt(s) {
+    var t = String(s).trim();
+    if (!/^-?\d+$/.test(t)) { return null; }
+    var n = Number(t);
+    return Number.isSafeInteger(n) ? n : null;
+  }
+
+  // {"責務":"文字列が有限の小数を表すか調べて数にする","引数":{"s":"入力の文字列"},"戻り値":"数。数でなければ null"}
+  function toNum(s) {
+    var t = String(s).trim();
+    if (!/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(t)) { return null; }
+    var n = Number(t);
+    return isFinite(n) ? n : null;
+  }
+
+  // {"責務":"エージェントの入力を確かめ、agent_run へ送る要求を作る。誤りのある値は req に入れない","処理":["goal は空白を除いて 1〜500 字","model_dir は空でない文字列","max_steps は 1〜8 の整数（空なら既定の 4）","max_seconds は 0 より大きく 600 以下の数（空なら送らない）","tools は許可した名前の配列（空でもよい。省略すると既定の道具が全部使えてしまうため、必ず送る）"],"引数":{"v":"{goal, model_dir, max_steps, max_seconds, tools(配列)}"},"戻り値":"{ok, req, errors}"}
+  function validateAgent(v) {
+    var errors = {};
+    var req = {};
+    var goal = typeof v.goal === "string" ? v.goal.trim() : "";
+    if (goal === "") { errors.goal = "目標を入力してください"; }
+    else if (goal.length > MAX_GOAL) { errors.goal = "目標は " + MAX_GOAL + " 字までにしてください"; }
+    else { req.goal = goal; }
+    var model = typeof v.model_dir === "string" ? v.model_dir.trim() : "";
+    if (model === "") { errors.model_dir = "N-gram の成果物のフォルダを指定してください"; } else { req.model_dir = model; }
+    var steps = v.max_steps === undefined || String(v.max_steps).trim() === "" ? DEFAULT_STEPS : toInt(v.max_steps);
+    if (steps === null || steps < 1 || steps > MAX_STEPS) { errors.max_steps = "最大の手数は 1 から " + MAX_STEPS + " の整数にしてください"; } else { req.max_steps = steps; }
+    if (v.max_seconds !== undefined && v.max_seconds !== null && String(v.max_seconds).trim() !== "") {
+      var sec = toNum(v.max_seconds);
+      if (sec === null || sec <= 0 || sec > MAX_SECONDS) { errors.max_seconds = "最大の秒数は 0 より大きく " + MAX_SECONDS + " 以下の数にしてください"; } else { req.max_seconds = sec; }
+    }
+    var allowed = TOOL_CHOICES.map(function (t) { return t.name; });
+    if (!Array.isArray(v.tools) || v.tools.some(function (n) { return allowed.indexOf(n) < 0; })) { errors.tools = "道具は一覧にあるものだけ選べます"; }
+    else { req.tools = allowed.filter(function (n) { return v.tools.indexOf(n) >= 0; }); }
+    return Object.keys(errors).length ? { ok: false, req: {}, errors: errors } : { ok: true, req: req, errors: {} };
+  }
+
+  // {"責務":"ステップ一件を表示用の文字列にする","引数":{"step":"{kind, action, observation}"},"戻り値":"{kind, action, observation} の文字列（欠けは空）"}
+  function describeStep(step) {
+    var s = step && typeof step === "object" ? step : {};
+    var act = s.action === undefined || s.action === null ? "" : (typeof s.action === "string" ? s.action : JSON.stringify(s.action));
+    var obs = s.observation === undefined || s.observation === null ? "" : (typeof s.observation === "string" ? s.observation : JSON.stringify(s.observation));
+    return { kind: String(s.kind === undefined ? "" : s.kind), action: act, observation: obs };
+  }
+
+  // {"責務":"結果の状態を一行の説明にする","引数":{"r":"agent_run の結果"},"戻り値":"文字列"}
+  function describeResult(r) {
+    var n = r && Array.isArray(r.steps) ? r.steps.length : 0;
+    if (!r) { return "結果がありません"; }
+    if (r.status === "final") { return "完了（" + n + " ステップ）。答え: " + (r.answer === null || r.answer === undefined ? "" : r.answer); }
+    if (r.status === "max_steps") { return "手数の上限で止まりました（" + n + " ステップ）"; }
+    if (r.status === "budget") { return "時間の上限で止まりました（" + n + " ステップ）"; }
+    return "状態: " + r.status + "（" + n + " ステップ）";
+  }
+
+  // {"責務":"ステップの一覧を順に表示する（textContent で入れる）","引数":{"steps":"agent_run の steps"},"副作用":"一覧の表示を作り直す"}
+  function renderSteps(steps) {
+    var ol = document.getElementById("a-steps-list");
+    ol.textContent = "";
+    (Array.isArray(steps) ? steps : []).forEach(function (step) {
+      var d = describeStep(step);
+      var li = document.createElement("li");
+      var k = document.createElement("span");
+      k.className = "kind";
+      k.textContent = d.kind;
+      li.appendChild(k);
+      [["行動", d.action], ["観察", d.observation]].forEach(function (p) {
+        if (p[1] === "") { return; }
+        var pre = document.createElement("pre");
+        pre.textContent = p[0] + ": " + p[1];
+        li.appendChild(pre);
+      });
+      ol.appendChild(li);
+    });
+  }
+
+  // {"責務":"POST /ops/<name> を呼ぶ。401 の時はトークン欄を出す","引数":{"name":"op の名前","req":"検査済みの要求"},"戻り値":"Promise。応答の辞書、または例外（message に理由）"}
+  function callOp(name, req) {
+    var headers = { "Content-Type": "application/json" };
+    if (token) { headers.Authorization = "Bearer " + token; }
+    return fetch("/ops/" + name, { method: "POST", headers: headers, body: JSON.stringify(req) }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (doc) {
+        if (r.status === 401) { document.getElementById("token-box").hidden = false; throw new Error("認証が必要です。トークンを入力してください"); }
+        if (!r.ok) { throw new Error((doc && doc.error) || "失敗しました（" + r.status + "）"); }
+        return doc;
+      });
+    }, function () { throw new Error("接続が切れました"); });
+  }
+
+  // {"責務":"画面の入力を集める","戻り値":"validateAgent に渡す辞書"}
+  function readForm() {
+    var tools = [];
+    document.querySelectorAll("#a-tools input[type=checkbox]").forEach(function (c) { if (c.checked) { tools.push(c.value); } });
+    return { goal: document.getElementById("a-goal").value, model_dir: document.getElementById("a-model").value,
+      max_steps: document.getElementById("a-steps").value, max_seconds: document.getElementById("a-seconds").value, tools: tools };
+  }
+
+  // {"責務":"検査の誤りを表示する","引数":{"errors":"項目名→文の辞書"},"副作用":"誤りの一覧と aria-invalid を更新する"}
+  function showErrors(errors) {
+    var ul = document.getElementById("a-errors");
+    ul.textContent = "";
+    var ids = { goal: "a-goal", model_dir: "a-model", max_steps: "a-steps", max_seconds: "a-seconds" };
+    Object.keys(ids).forEach(function (k) { document.getElementById(ids[k]).setAttribute("aria-invalid", errors[k] ? "true" : "false"); });
+    Object.keys(errors).forEach(function (k) { var li = document.createElement("li"); li.textContent = errors[k]; ul.appendChild(li); });
+  }
+
+  // {"責務":"フォームの送信。検査を通った時だけ agent_run を呼び、結果のステップを表示する","引数":{"ev":"submit イベント"},"副作用":"POST /ops/agent_run を呼び、表示を更新する"}
+  function onSubmit(ev) {
+    ev.preventDefault();
+    if (busy) { return; }
+    var chk = validateAgent(readForm());
+    showErrors(chk.errors);
+    if (!chk.ok) { return; }
+    busy = true;
+    document.getElementById("a-run").disabled = true;
+    var status = document.getElementById("a-status");
+    status.className = "status";
+    status.textContent = "実行しています…";
+    callOp("agent_run", chk.req).then(function (doc) {
+      var r = (doc && doc.result) || {};
+      renderSteps(r.steps);
+      document.getElementById("a-result").textContent = describeResult(r);
+      status.textContent = "";
+    }).catch(function (e) {
+      status.textContent = "失敗しました: " + String(e.message || e);
+      status.className = "status error";
+    }).then(function () { busy = false; document.getElementById("a-run").disabled = false; });
+  }
+
+  // {"責務":"道具のチェックボックスを作る（既定は checked が真のものだけ）","副作用":"一覧の欄に追加する"}
+  function renderTools() {
+    var box = document.getElementById("a-tools");
+    TOOL_CHOICES.forEach(function (t) {
+      var label = document.createElement("label");
+      var c = document.createElement("input");
+      c.type = "checkbox";
+      c.value = t.name;
+      c.checked = t.checked;
+      label.appendChild(c);
+      label.appendChild(document.createTextNode(t.label));
+      box.appendChild(label);
+    });
+  }
+
+  document.getElementById("token-box").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var el = document.getElementById("token-input");
+    token = el.value || null;
+    el.value = "";
+    document.getElementById("token-box").hidden = true;
+  });
+  document.getElementById("agent-form").addEventListener("submit", onSubmit);
+  renderTools();
+
+  window.AgentApp = { validateAgent: validateAgent, describeStep: describeStep, describeResult: describeResult, TOOL_CHOICES: TOOL_CHOICES };
+})();

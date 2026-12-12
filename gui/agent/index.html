@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open LLM Learner エージェント</title>
+<link rel="stylesheet" href="style.css">
+<style>
+/* エージェントの画面だけの見た目。共通の部分は style.css（gui/learn と同じ）を使う */
+.tools { border: 0; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.tools label { display: flex; gap: 8px; align-items: baseline; color: var(--color-text); font-size: var(--font-size); }
+.steps { margin: 0; padding-left: 1.5em; display: flex; flex-direction: column; gap: 8px; }
+.steps li { overflow-wrap: anywhere; }
+.steps .kind { font-weight: 600; }
+.steps pre { margin: 4px 0 0; padding: 8px; background: var(--color-bg); border-radius: var(--radius-sm); white-space: pre-wrap; font-size: var(--font-size-sm); }
+textarea { width: 100%; padding: var(--space-2); border: 1px solid var(--color-line); border-radius: var(--radius-sm); font: inherit; background: var(--color-surface); color: var(--color-text); }
+textarea[aria-invalid=true] { border-color: var(--color-error); }
+</style>
+</head>
+<body>
+<main class="learn">
+  <h1>エージェント</h1>
+  <p class="status">目標を渡すと、許可した道具だけを使って、決めた回数と時間の範囲で進めます。不正な値は送りません。</p>
+  <form id="token-box" class="toolbar" hidden>
+    <label for="token-input">トークン</label>
+    <input id="token-input" type="password" autocomplete="off" spellcheck="false">
+    <button id="token-set" type="submit" class="secondary small">使う</button>
+    <span class="status">保存されません。ページを閉じると消えます。</span>
+  </form>
+
+  <section aria-labelledby="run-h">
+    <h2 id="run-h">実行</h2>
+    <form id="agent-form" novalidate>
+      <div class="grid">
+        <label for="a-goal">目標（500 字まで）</label>
+        <textarea id="a-goal" rows="3" autocomplete="off"></textarea>
+        <label for="a-model">N-gram の成果物</label>
+        <input id="a-model" type="text" placeholder="例: ./models/my-ngram" autocomplete="off">
+        <label for="a-steps">最大の手数（1〜8）</label>
+        <input id="a-steps" type="text" inputmode="numeric" value="4">
+        <label for="a-seconds">最大の秒数（0 より大きく 600 まで。空なら制限なし）</label>
+        <input id="a-seconds" type="text" inputmode="decimal" value="60">
+      </div>
+      <fieldset id="a-tools" class="tools" aria-labelledby="tools-h">
+        <legend id="tools-h">使ってよい道具（既定は最小限）</legend>
+      </fieldset>
+      <div class="toolbar">
+        <button id="a-run" type="submit">実行</button>
+        <p id="a-status" class="status" role="status" aria-live="polite"></p>
+      </div>
+      <ul id="a-errors" class="status error" aria-live="polite"></ul>
+    </form>
+  </section>
+
+  <section aria-labelledby="steps-h">
+    <h2 id="steps-h">ステップ</h2>
+    <p id="a-result" class="status" role="status" aria-live="polite">まだ実行していません。</p>
+    <ol id="a-steps-list" class="steps"></ol>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
