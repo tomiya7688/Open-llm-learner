@@ -133,3 +133,7 @@ APIキーは環境変数 `STRATA_API_KEY` から読み、ファイルには保�
 - 入力の誤り（ラベル・文・timeout の形）は、測る前に ValueError で止めます。
 - 試験: `test_strata_timing.py`（偽の Strata をループバックの一時ポートで立てます。秒数の型と遅延との整合、未測定の扱い、時間切れ、答えの不一致と秒数の併存、`strata_evaluate` の従来の動作を確かめます）。
 - 評価表への接続（U485・実装済み）: `benchtable.strata_bench_row(req)` が、`strata_judge_timed` を各文で二回呼び、損失（期待ラベルとの不一致率）・再現率・平均秒数の行にします。一件も測れなければ値はすべて None の未測定の行です。比較は `benchcompare.compare_runtimes`（U486）で行い、OpenAI 互換と同じ列に並べます。
+
+### 他の arch のラベルでの試験とスタブの応答時間（U720・実装済み、実 Strata は未確認）
+
+`test_strata_archs.py` が、gru・ssm・transformer 由来のラベル集合で `strata_judge` を呼び、スタブ（ループバックの偽サーバー）が受けた要求（全ラベルと文を含む `messages`、`max_tokens` が 16）と、答えの照合（一致は label、不一致は None）を確かめます。スタブでの応答時間を 5 回測り、遅延以上・上限以内で小数第 3 位に丸まることも確かめます。この環境では実 Strata に届かないため、実 Strata の応答速度と、実機での他 arch の成果物との組み合わせは未確認です。
