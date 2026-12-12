@@ -58,8 +58,8 @@
 | 一般 | 一画面の導入と学習 | 部分実装（学習画面 `gui/learn` は学習の入力欄のみ。環境導入は `tools/setup_train_env.sh` の手動実行） | `gui/learn/index.html` |
 | 一般 | 失敗時の日本語の対処案内 | 部分実装（`error_table_test.go` の `TestStderrToCodeTable` で符号は決まる。画面は入力の誤りだけを日本語で返し、メモリ不足・容量不足への対処は出さない） | `main.go`・`gui/learn/app.js` |
 | 企業 | 配信の認証（トークン） | 実装済み（`test_serve_remote_auth.py` の `test_wrong_or_missing_token_is_401`） | `serve_main.py` の `OLL_SERVE_TOKEN` |
-| 企業 | 利用者ごとの認証・複数人の共有 | 未実装（トークンは 1 つだけで、利用者の区別が無い） | `serve_main.py` |
-| 企業 | 監査の記録 | 未実装（コード・設計書とも記録の仕組みが無い） | 全体の検索 |
+| 企業 | 利用者ごとの認証・複数人の共有 | 実装済み（`tokens.py` の名前付き複数トークンに加え、ハッシュだけをファイルに持つ `user_tokens.py`。環境変数 `OLL_SERVE_TOKEN_STORE`。`test_user_tokens.py`。単一トークンの `OLL_SERVE_TOKEN` も従来どおり動く） | `serve_main.py`・`user_tokens.py` |
+| 企業 | 監査の記録 | 実装済み（`audit_log.py` の追記のみの `audit.jsonl`。各行に直前の行のハッシュ `prev` を持ち、`verify_chain` で改ざんを検出。配信の要求と、学習系 op（train・regrowth・finetune・distill）の入口 `trainer.py` で記録。`test_audit_chain.py`。学習の記録は環境変数 `OLL_SERVE_AUDIT_LOG` の指定時のみ） | `audit_log.py` |
 | 逸般人 | 大きなモデル（llama・hybrid） | 実装済み（`llama_test.go` の `TestLlamaTrainsAndGenerates`、`hybrid_roundtrip_test.go` の `TestHybridRoundTripOverGo`） | `trainer.py` の `ARCHES` |
 | 逸般人 | CLI からの細かい制御 | 実装済み（`main.go` の op 一覧に約 150 の op。入口の検査は `op_entry_reject_test.go`） | `core/cmd/mods/train/main.go` |
 | 逸般人 | MoE | 未実装（設計は `llm-training.md` の「9. MoE」だけで、コードは無い） | `llm-training.md` |

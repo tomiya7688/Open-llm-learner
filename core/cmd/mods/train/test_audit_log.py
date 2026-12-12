@@ -38,7 +38,7 @@ class AuditLogTest(unittest.TestCase):
         self.assertTrue(open(self.path, "rb").read().startswith(first))  # 既存の行は変わらない
         rows = self._lines()
         self.assertEqual([r["user"] for r in rows], ["alice", "bob"])
-        self.assertEqual(set(rows[0]), {"time", "user", "op", "result"})
+        self.assertEqual(set(rows[0]), {"time", "user", "op", "result", "prev"})
         self.assertRegex(rows[0]["time"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
 
     def test_existing_content_is_kept_on_reopen(self):

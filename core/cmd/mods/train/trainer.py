@@ -60,6 +60,7 @@ import image_label
 import ngram_label
 import text_cnn_label
 import pipeline
+import audit_log  # 監査記録（U701）
 import regrowth  # Regrowth 段（U659）
 import img2txt
 import vit_encoder
@@ -3168,7 +3169,7 @@ OPS = {
 
 
 # {"責務":{"main":"入力の JSON を読み、op の処理を行い、結果を RESULT 行で出す"},
-#  "処理":["引数の JSON を読む","op に対応する処理を行う","結果を RESULT: の1行で出す。誤りは標準エラーへ出して終了する"]}
+#  "処理":["引数の JSON を読む","学習系の op は監査へ 開始・成功・失敗 を残す（U701）","op に対応する処理を行う","結果を RESULT: の1行で出す。誤りは標準エラーへ出して終了する"]}
 def main():
     try:
         req = json.loads(sys.stdin.read())
@@ -3177,7 +3178,13 @@ def main():
         op = req.get("op")
         if op not in OPS:
             fail("op は train、generate、evaluate、export、export_gguf のどれかにしてください")
-        result = OPS[op](req)
+        finish = audit_log.begin_op(op)  # 学習系の op だけ監査へ 開始 を残す（U701）。指定が無ければ何もしない
+        try:
+            result = OPS[op](req)
+        except BaseException:
+            finish(False)
+            raise
+        finish(True)
     except Exception as exc:  # 誤りは利用者へ分かる形で返す（Go の MOD が CodedError にする）
         print(f"{type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
         sys.exit(1)
