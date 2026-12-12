@@ -96,6 +96,19 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
           <input id="t-resume" type="checkbox" style="width:auto;justify-self:start">
         </div>
       </details>
+      <details id="lora-adv">
+        <summary>LoRA・チェックポイントの詳細設定（既定のままで大丈夫です）</summary>
+        <div class="grid">
+          <label for="t-lora-rank">lora_rank（0 は LoRA を使わない）</label>
+          <input id="t-lora-rank" type="text" inputmode="numeric" value="0">
+          <label for="t-lora-target">lora_target</label>
+          <select id="t-lora-target"><option value="head">head（出力層だけ）</option><option value="all">all（出力層と各層の全結合。transformer のみ）</option></select>
+          <label for="t-ckpt-every">checkpoint_every（0 は保存しない）</label>
+          <input id="t-ckpt-every" type="text" inputmode="numeric" value="0">
+          <label for="t-ckpt-keep">checkpoint_keep_last（残す世代数）</label>
+          <input id="t-ckpt-keep" type="text" inputmode="numeric" value="3">
+        </div>
+      </details>
     </form>
     <div class="toolbar">
       <button id="train-start" type="submit" form="train-form">学習を開始</button>
@@ -150,6 +163,20 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     </div>
     <p id="trial-status" class="status" role="status" aria-live="polite"></p>
     <pre id="trial-out" aria-label="試し打ちの結果" style="white-space:pre-wrap"></pre>
+  </section>
+
+  <section aria-labelledby="files-h">
+    <h2 id="files-h">成果物フォルダの探索と削除</h2>
+    <p class="status">成果物を置いているフォルダ（例: ./models）を指定すると、直下のフォルダを一覧できます。削除は、この置き場の直下のフォルダだけで、確認のあとに行います。</p>
+    <form id="files-form" class="grid" novalidate>
+      <label for="f-root">成果物の置き場（フォルダ）</label>
+      <input id="f-root" type="text" placeholder="例: ./models" autocomplete="off">
+    </form>
+    <div class="toolbar">
+      <button id="files-list" type="submit" form="files-form">一覧を見る</button>
+    </div>
+    <p id="files-status" class="status" role="status" aria-live="polite"></p>
+    <ul id="files-entries" class="artifacts"></ul>
   </section>
 
   <section aria-labelledby="art-h">

@@ -55,7 +55,35 @@
     if (req.d_model && req.n_head && !errors.d_model && !errors.n_head && req.d_model % req.n_head !== 0) {
       errors.d_model = "d_model は n_head で割り切れる値にしてください";
     }
+    validateAdvanced(v, req, errors);
     return Object.keys(errors).length ? { ok: false, req: {}, errors: errors } : { ok: true, req: req, errors: {} };
+  }
+
+  // {"責務":"LoRA・チェックポイントの詳細設定（U554）を trainer.settings の検査に合わせて確かめる。項目が無い（undefined）入力は検査せず、既定と同じ値は req に入れない","処理":["lora_rank は 0 から d_model までの整数","lora_target は head か all（all は transformer だけ）","checkpoint_every は 0 以上、checkpoint_keep_last は 1 以上の整数","誤りは errors に入れ、req には入れない"],"引数":{"v":"フォームの値","req":"送る要求（更新する）","errors":"誤りの辞書（更新する）"},"戻り値":"なし"}
+  function validateAdvanced(v, req, errors) {
+    var rank = null;
+    if (v.lora_rank !== undefined) {
+      rank = toInt(v.lora_rank);
+      var dm = req.d_model;
+      if (rank === null || rank < 0) { errors.lora_rank = "lora_rank は 0（LoRA を使わない）以上の整数にしてください"; }
+      else if (dm && rank > dm) { errors.lora_rank = "lora_rank は d_model（" + dm + "）以下にしてください"; }
+      else if (rank > 0) { req.lora_rank = rank; }
+    }
+    if (v.lora_target !== undefined) {
+      if (["head", "all"].indexOf(v.lora_target) < 0) { errors.lora_target = "lora_target は head か all にしてください"; }
+      else if (v.lora_target === "all" && req.arch && req.arch !== "transformer") { errors.lora_target = "lora_target が all は transformer だけで使えます"; }
+      else if (v.lora_target !== "head") { req.lora_target = v.lora_target; }
+    }
+    if (v.checkpoint_every !== undefined) {
+      var ev = toInt(v.checkpoint_every);
+      if (ev === null || ev < 0) { errors.checkpoint_every = "checkpoint_every は 0 以上の整数にしてください（0 は保存しない）"; }
+      else if (ev > 0) { req.checkpoint_every = ev; }
+    }
+    if (v.checkpoint_keep_last !== undefined) {
+      var kp = toInt(v.checkpoint_keep_last);
+      if (kp === null || kp < 1) { errors.checkpoint_keep_last = "checkpoint_keep_last は 1 以上の整数にしてください"; }
+      else if (kp !== 3) { req.checkpoint_keep_last = kp; }
+    }
   }
 
   // {"責務":"評価の入力を確かめ、送る要求を作る","引数":{"v":"{model_dir,dataset,device} の文字列"},"戻り値":"{ok, req, errors}"}
@@ -339,7 +367,8 @@
     });
   }
 
-  var TRAIN_MAP = { dataset: "t-dataset", out_dir: "t-out", arch: "t-arch", steps: "t-steps", batch_size: "t-batch", lr: "t-lr", seed: "t-seed", valid_fraction: "t-valid", d_model: "t-dmodel", n_layer: "t-layer", n_head: "t-head", context: "t-context", device: "t-device", precision: "t-precision", resume: "t-resume" };
+  var TRAIN_MAP = { dataset: "t-dataset", out_dir: "t-out", arch: "t-arch", steps: "t-steps", batch_size: "t-batch", lr: "t-lr", seed: "t-seed", valid_fraction: "t-valid", d_model: "t-dmodel", n_layer: "t-layer", n_head: "t-head", context: "t-context", device: "t-device", precision: "t-precision", resume: "t-resume", lora_rank: "t-lora-rank", lora_target: "t-lora-target", checkpoint_every: "t-ckpt-every", checkpoint_keep_last: "t-ckpt-keep" };
+  var ADV_KEYS = ["lora_rank", "lora_target", "checkpoint_every", "checkpoint_keep_last"]; // 詳細設定（U554）の項目。自動調整には送らない
   var EVAL_MAP = { model_dir: "e-model", dataset: "e-dataset", device: "e-device" };
 
   // {"責務":"検査を通った入力だけを op に送り、結果を状態に出す","引数":{"op":"op の名前","validate":"検査の関数","map":"入力欄の対応","statusId":"状態の要素の id","done":"(res, req)=>文字列。成功時の表示と後処理","onEvent":"進捗を一件ずつ受ける関数（省略可。U478）"},"副作用":"通信・表示"}
@@ -350,7 +379,7 @@
     showHint(hintEl, null);
     var chk = validate(readForm(map));
     showErrors(map, chk.errors, statusEl);
-    if (!chk.ok) { return; } // 不正な値は送らない
+    if (!chk.ok) { openAdvancedOnError(chk.errors); return; } // 不正な値は送らない
     runningOut = op === "train" ? chk.req.out_dir : null;
     var out = runningOut; // 切れた時に止める宛先（この実行の中で固定する）
     stopSentFor = null; // 新しい実行は、まだ停止を送っていない（U489）
@@ -365,6 +394,11 @@
       showHint(hintEl, e && e.hint);
       if (e && e.disconnected && out !== null) { stopAfterDisconnect(out, statusEl); } // 学習の途中で切れた時だけ止める（U489）
     }).then(function () { runningOut = null; setBusy(false); });
+  }
+
+  // {"責務":"詳細設定（U554）の項目に誤りがあれば、折りたたみを開いて誤りの欄が見えるようにする","引数":{"errors":"{項目名: 理由}"},"副作用":"details の open を変える"}
+  function openAdvancedOnError(errors) {
+    if (ADV_KEYS.some(function (k) { return errors[k]; })) { document.getElementById("lora-adv").open = true; }
   }
 
   // {"責務":"失敗の対処文を欄に出す・隠す（U542）","引数":{"el":"欄の要素（無ければ何もしない）","text":"対処文。空なら隠す"},"副作用":"表示を更新する（textContent で入れる）"}
@@ -393,10 +427,11 @@
   });
   // ---- 学習率の自動調整（U570）: 「自動」を選ぶと、機器と時間枠から候補と試行の上限を決めて lr_search を呼ぶ ----
   var AUTO_MAP = Object.assign({ auto_minutes: "t-auto-min" }, TRAIN_MAP);
+  ADV_KEYS.forEach(function (k) { delete AUTO_MAP[k]; }); // 自動調整は LoRA・チェックポイントを使わない
 
   // {"責務":"自動調整の入力を検査し、auto_tune に送る要求を作る（U570）。lr・resume は送らず、時間枠は分から秒にする","引数":{"v":"validateTrain の入力に auto_minutes（分）を足したもの"},"戻り値":"{ok, req, errors}。時間枠は 1/6 分（10 秒）から 1440 分"}
   function validateAuto(v) {
-    var chk = validateTrain(Object.assign({}, v, { lr: "0.003", resume: false }));
+    var chk = validateTrain(Object.assign({}, v, { lr: "0.003", resume: false, lora_rank: undefined, lora_target: undefined, checkpoint_every: undefined, checkpoint_keep_last: undefined }));
     var errors = Object.assign({}, chk.errors);
     var min = toNum(v.auto_minutes);
     if (min === null || min < 10 / 60 || min > 1440) { errors.auto_minutes = "時間枠は 10 秒（約 0.17 分）から 1440 分の数で指定してください"; }
@@ -563,6 +598,80 @@
     fetchResources().then(function (res) { if (res) { renderIdle(res.idle_monitor); } });
   }
 
+
+  // ---- 成果物フォルダの探索と削除（U553） ----
+  // {"責務":"置き場の入力を確かめ、artifact_list へ送る要求を作る","引数":{"v":"{root}"},"戻り値":"{ok, req, errors}。root が空なら拒否"}
+  function validateFilesList(v) {
+    var root = String(v.root || "").trim();
+    return root ? { ok: true, req: { root: root }, errors: {} } : { ok: false, req: {}, errors: { root: "成果物の置き場のフォルダを指定してください" } };
+  }
+
+  // {"責務":"削除の入力を確かめ、artifact_delete へ送る要求を作る。確認（confirmed）が真でなければ要求を作らない","処理":["置き場と名前が空なら拒否","名前に .. ・絶対パス・区切り文字・: を含めば拒否（サーバーも同じ検査をする）","確認が真の時だけ confirm: true を付ける"],"引数":{"v":"{root, name, confirmed}"},"戻り値":"{ok, req, errors}"}
+  function validateFilesDelete(v) {
+    var errors = {};
+    var root = String(v.root || "").trim();
+    var name = String(v.name || "").trim();
+    if (!root) { errors.root = "成果物の置き場のフォルダを指定してください"; }
+    if (!name) { errors.name = "削除するフォルダの名前を指定してください"; }
+    else if (/[\\/:\0]/.test(name) || name === "." || name === "..") { errors.name = "名前は置き場の直下のフォルダ名だけにしてください（.. ・絶対パス・区切り文字は使えません）"; }
+    if (!errors.root && !errors.name && v.confirmed !== true) { errors.confirm = "削除の確認が取れていないため、削除しません"; }
+    return Object.keys(errors).length ? { ok: false, req: {}, errors: errors } : { ok: true, req: { root: root, name: name, confirm: true }, errors: {} };
+  }
+
+  // {"責務":"置き場の一覧を描く。名前は textContent で入れ、行ごとに削除ボタンを付ける","引数":{"entries":"artifact_list の entries"},"副作用":"一覧の表示を入れ替える"}
+  function renderFiles(entries) {
+    var ul = document.getElementById("files-entries");
+    ul.textContent = "";
+    (Array.isArray(entries) ? entries : []).forEach(function (e) {
+      var li = document.createElement("li");
+      var span = document.createElement("span");
+      span.className = "path";
+      span.textContent = e.name;
+      var info = document.createElement("span");
+      info.className = "status";
+      info.textContent = "種類: " + e.kind + (e.has_checkpoint ? "（チェックポイントあり）" : "") + " / 大きさ: " + formatBytes(e.size_bytes);
+      var del = document.createElement("button");
+      del.type = "button"; del.className = "secondary small"; del.textContent = "削除";
+      del.setAttribute("aria-label", e.name + " を削除");
+      del.addEventListener("click", function () { deleteFile(e.name); });
+      li.appendChild(span); li.appendChild(info); li.appendChild(del);
+      ul.appendChild(li);
+    });
+  }
+
+  // {"責務":"置き場の一覧を取って表示する","引数":{"keep":"状態の文を残すなら true（削除の直後）"},"副作用":"POST /ops/artifact_list を呼び、表示を更新する"}
+  function listFiles(keep) {
+    var statusEl = document.getElementById("files-status");
+    var chk = validateFilesList({ root: document.getElementById("f-root").value });
+    if (!keep || !chk.ok) { showErrors({ root: "f-root" }, chk.errors, statusEl); } // 削除の直後は、削除の結果の文を消さない
+    if (!chk.ok) { renderFiles([]); return Promise.resolve(); }
+    if (!keep) { statusEl.textContent = "調べています…"; }
+    return callOp("artifact_list", chk.req).then(function (res) {
+      var r = (res && res.result) || {};
+      renderFiles(r.entries);
+      if (!keep) { statusEl.textContent = (r.entries || []).length ? (r.entries.length + " 件のフォルダがあります" + (r.truncated ? "（一部だけ表示）" : "")) : "フォルダはありません"; }
+      statusEl.className = "status";
+    }).catch(function (e) { renderFiles([]); statusEl.textContent = "一覧を取れません: " + String(e.message || e); statusEl.className = "status error"; });
+  }
+
+  // {"責務":"確認のダイアログで了承された時だけ、置き場の直下のフォルダを一つ削除する","処理":["window.confirm で名前を示して確認する（取り消しなら何も送らない）","validateFilesDelete が通った時だけ artifact_delete を呼ぶ","成功したら一覧を読み直す"],"引数":{"name":"削除するフォルダの名前"},"副作用":"通信・表示。成果物の一覧（localStorage）に同じ保存先があっても、そちらは変えない"}
+  function deleteFile(name) {
+    var statusEl = document.getElementById("files-status");
+    var root = document.getElementById("f-root").value;
+    var ok = window.confirm("「" + name + "」を削除します。元に戻せません。よろしいですか？");
+    var chk = validateFilesDelete({ root: root, name: name, confirmed: ok === true });
+    if (!chk.ok) { statusEl.textContent = chk.errors.confirm || Object.keys(chk.errors).map(function (k) { return chk.errors[k]; }).join(" / "); statusEl.className = "status"; return; }
+    statusEl.textContent = "削除しています…"; statusEl.className = "status";
+    callOp("artifact_delete", chk.req).then(function (res) {
+      var r = (res && res.result) || {};
+      statusEl.textContent = "「" + (r.deleted || name) + "」を削除しました（" + formatBytes(r.freed_bytes) + "）";
+      return listFiles(true);
+    }).catch(function (e) { statusEl.textContent = "削除できませんでした: " + String(e.message || e); statusEl.className = "status error"; });
+  }
+
+  document.getElementById("files-form").addEventListener("submit", function (ev) { ev.preventDefault(); });
+  document.getElementById("files-list").addEventListener("click", function (ev) { ev.preventDefault(); listFiles(false); });
+
   document.getElementById("trial-form").addEventListener("submit", runTrial);
   document.getElementById("env-refresh").addEventListener("click", checkEnv);
   document.getElementById("idle-start").addEventListener("click", function () { toggleIdle("idle_start"); });
@@ -570,6 +679,6 @@
   setInterval(pollIdle, 5000);
   checkEnv();
 
-  window.LearnApp = { envSummary: envSummary, idleLabel: idleLabel, validateTrain: validateTrain, validateEval: validateEval, eventLine: eventLine, formatBytes: formatBytes, describeSummary: describeSummary, validateTrial: validateTrial };
+  window.LearnApp = { envSummary: envSummary, idleLabel: idleLabel, validateTrain: validateTrain, validateEval: validateEval, eventLine: eventLine, formatBytes: formatBytes, describeSummary: describeSummary, validateTrial: validateTrial, validateFilesList: validateFilesList, validateFilesDelete: validateFilesDelete };
   renderArtifacts();
 })();

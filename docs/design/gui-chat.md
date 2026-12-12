@@ -286,7 +286,23 @@
 
 ### 未対応
 
-成果物のフォルダ探索・削除、LoRA・チェックポイント等の詳細設定。（接続が切れた時の学習の停止は U489 で対応済みです。）
+成果物のフォルダ探索・削除と LoRA・チェックポイントの詳細設定は U553・U554 で対応済みです（下の「実装状況（U553・U554）」）。（接続が切れた時の学習の停止は U489 で対応済みです。）
+
+### 実装状況（U553・U554）
+
+- **成果物フォルダの探索・削除（U553）**: 学習画面に「成果物フォルダの探索と削除」の欄を足しました。成果物の置き場（例 `./models`）を指定すると、直下のフォルダを名前順に、種類（package・model・checkpoint・folder）・大きさ・チェックポイントの有無つきで一覧します。削除は行ごとの「削除」ボタンで、`window.confirm` で名前を示して了承された時だけ送ります。取り消しなら何も送りません。
+- **サーバー側**: 新規の `core/cmd/mods/train/learn_files.py`（純粋な処理）に `list_artifacts`・`delete_artifact` を置き、`serve_main.py` が `artifact_list`・`artifact_delete` を `LEARN_OPS` に足して `trainer.OPS` へ登録します（`auto_tune` と同じ `setdefault` の形。`trainer.py` は変えません）。入力の誤りは `trainer.InputError`（400）になります。
+- **削除の安全策**: `confirm` が真偽値の `true` でなければ拒否します（確認なしでは消しません）。`name` は置き場の直下のフォルダ名だけを受け、空・`.`・`..`・区切り文字・絶対パス・`:`・NUL は拒否します。対象はシンボリックリンクでない実フォルダで、実パスの親が置き場と一致する場合だけ消します（外を指すリンクはたどらず、一覧にも出しません）。置き場自体は消せません。画面側（`validateFilesDelete`）も同じ名前の検査をし、確認が取れていなければ要求を作りません。
+- **LoRA・チェックポイントの詳細設定（U554）**: 学習の入力に、既定で折りたたまれた「LoRA・チェックポイントの詳細設定」を足しました。項目は `lora_rank`（0〜`d_model`）・`lora_target`（`head` か `all`。`all` は transformer だけ）・`checkpoint_every`（0 以上）・`checkpoint_keep_last`（1 以上）で、`trainer.settings` の検査に合わせます。誤りは入力欄の `aria-invalid` と状態欄の日本語で示し、要求（JSON）には入れません。誤りがある時は折りたたみを自動で開きます。既定と同じ値（0・head・0・3）は要求に入れないため、従来の学習の要求は変わりません。自動調整（`auto_tune`）には送りません。
+
+| 確かめること | 試験 |
+| --- | --- |
+| 一覧の種類・大きさ・名前順・ファイルの除外・root の誤りの拒否 | `core/cmd/mods/train/test_learn_files.py`（`LearnFilesPureTest`） |
+| 確認なしの削除の拒否（`true` 以外の値を含む）・実際の削除 | `test_learn_files.py`（`test_delete_without_confirm_never_deletes`・`test_delete_inside_root`） |
+| 空の名前・`..`・絶対パス・入れ子・外を指すリンクの拒否（外のファイルが残る） | `test_learn_files.py`（`test_empty_name_is_rejected`・`test_escaping_names_are_rejected`・`test_symlink_out_of_root_is_not_followed`） |
+| `/ops/artifact_*` の許可と 400 の拒否 | `test_learn_files.py`（`LearnFilesEndpointTest`） |
+| 一覧の表示・確認の取り消しで送らない・了承後だけ `confirm: true` で削除 | `tools/gui/test_learn_files.js`（U553 の三件） |
+| 詳細設定が既定で折りたたみ・誤りは `aria-invalid` で JSON に入れない・設定値は送る | `tools/gui/test_learn_files.js`（U554 の三件） |
 
 ## 資源の設定欄と capabilities の資源（U488・U490）
 
