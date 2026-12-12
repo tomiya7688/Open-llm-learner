@@ -147,6 +147,8 @@ Regex
 
 でもAI Packageとして成立します。
 
+検索段の差し替え（U666）として、`core/cmd/mods/train/retrieval_stage.py` の `search_stage(kind, index_dir, query, k)` を実装しました。kind は `bm25`（本章）か `embed`（14番の埋め込み検索）を選べ、どちらも `{id, score}` の一覧で返します。kind が未知、query が空、k が 1〜50 の範囲外、index_dir が無い場合は拒否します。BM25 の件数上限は 20 のため、k がそれを超える分は丸めます。未実装の範囲は、合成処理の成果物（U654）への接続、ranker・テンプレート段との結合、検索段の kind を成果物の設定から選ぶ処理です。
+
 ## 19. Recommendation principle
 
 Taskに対して小さく単純な方式から検討します。
