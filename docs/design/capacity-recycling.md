@@ -187,6 +187,8 @@ Next Cycle
 - `spill.apply_order` は引数 `weights_ok`（既定 False）を持ち、`weights_offload` を指定した時だけ重み・勾配の退避を順に含めることを許します。
 - 掃除: 退避のサブフォルダ名は `spill-<owner>-<run>` で、owner は保存先から決まる学習の印（`spill.owner_of`）です。学習の開始時に `spill.cleanup_stale` が、同じ owner で run が違う古いサブフォルダだけを消します。他の owner の退避・今回の run・目印の無いフォルダは消しません。
 - 試験は `test_recycle_weights.py` です（既定の動作・有効時と無効時の検証損失の一致・退避先なしと容量不足の拒否・往復の一致・掃除の範囲）。
+- 再開の試験は `test_recycle_weights_resume.py`（U723）です。退避ありで 3 反復の途中保存から再開した結果が、退避ありの通しの結果とも退避なしの通しの結果とも一致すること、再開後の反復でも退避が行われる（最後の反復を除く）ことを、小さな CPU モデルで確かめます。
+- 拒否の試験は `test_recycle_weights_reject.py`（U724）です。有効で退避先が無い時は `WeightsOffloadError`（文言に退避先と `spill_dir`）、退避先の上限を超える時は `SpillError` 系でメモリの値を残して拒否し、無効なら `None` を返すこと、`spill.apply_order` の既定の拒否（`SpillError`、`weights_offload: true` を案内）とは型と文言が別であることを確かめます。
 
 | 仕様 | 試験（`test_spill_order.py`） |
 | --- | --- |
