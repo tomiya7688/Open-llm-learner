@@ -4,6 +4,7 @@ import os
 import shutil
 
 import atomic_io
+import importance
 import prune
 import quantize
 
@@ -14,6 +15,7 @@ VALID_FRACTION = 0.1  # データ末尾のうち、損失の測定にだけ使�
 MAX_REGRESSION = 0.05  # 既定: 旧データの損失の悪化をこの値まで許す
 MIN_GAIN = 0.0  # 既定: 新データの損失の改善がこの値以上なら良しとする
 CONSOLIDATE_OLD_RATIO = 0.5  # 統合学習で旧データを使う step の割合
+CONSOLIDATE_STEPS = 4  # run_cycle の統合学習の既定 step 数（0 で省略）
 
 
 # {"責務":{"decide":"サイクルの結果から accept か rollback を決める純関数。旧データの悪化が許容内で、新データが改善した時だけ accept"},
@@ -128,9 +130,9 @@ def consolidate(trainer, model, old_tr, new_tr, old_va, new_va, steps, ctx, size
             "new_loss": float(trainer.evaluate_loss(model, new_va, ctx, size, device)), "steps": steps}
 
 
-# {"責務":{"run_cycle":"基本 Cycle を一回まわす（構造化の枝刈り、再配分、重点学習、評価、accept か rollback）"},
-#  "処理":["入力（ratio・focus_steps・許容）を検査する","structured_prune で out_dir に派生を作る","空いたチャネルへ新しい重みを入れる","新データ（無ければ旧データ）で focus_steps だけ重点学習する","旧データと新データの損失を測り、decide で判定する","accept なら重みを out_dir に保存、rollback なら out_dir を消して正本を残す"],
-#  "引数":{"req":"model_dir・out_dir・dataset（旧データ）・任意で new_dataset・ratio（既定 0.3）・focus_steps（既定 20）・seed・device・max_regression・min_gain"},
+# {"責務":{"run_cycle":"基本 Cycle を一回まわす（構造化の枝刈り、再配分、重点学習、統合学習、評価、accept か rollback）"},
+#  "処理":["入力（ratio・focus_steps・consolidate_steps・許容）を検査する","structured_prune で out_dir に派生を作る","importance.plan_allocation で予算（budget。既定は空きの全部）を層へ割り当てる","割り当てに従って空いたチャネルへ新しい重みを入れる","新データ（無ければ旧データ）で focus_steps だけ重点学習する","consolidate_steps が 1 以上なら consolidate で旧新を混ぜて学習し、その損失を判定に使う（0 なら重点学習後に直接測る）","decide で判定する","accept なら重みを out_dir に保存、rollback なら out_dir を消して正本を残す"],
+#  "引数":{"req":"model_dir・out_dir・dataset（旧データ）・任意で new_dataset・ratio（既定 0.3）・focus_steps（既定 20）・consolidate_steps（既定 4）・budget（再配分するチャネル数の上限。既定は空きの全部）・seed・device・max_regression・min_gain"},
 #  "戻り値":{"verdict":"accept か rollback","reason":"理由","reinit_channels":"再配分したチャネル数","old_before":"旧データの損失（サイクル前）","old_after":"旧データの損失（後）","new_before":"新データの損失（再配分直後）","new_after":"新データの損失（後）"},
 #  "エラー":{"ValueError":"入力が不正な時、データが短すぎる時"},
 #  "副作用":{"ファイル":"accept の時だけ out_dir に成果物を残す。正本は変えない"}}
@@ -141,6 +143,9 @@ def run_cycle(req):
     steps = req.get("focus_steps", 20)
     if isinstance(steps, bool) or not isinstance(steps, int) or not 0 <= steps <= FOCUS_MAX_STEPS:
         raise ValueError(f"focus_steps は 0 以上 {FOCUS_MAX_STEPS} 以下の整数で指定してください")
+    cons_steps = req.get("consolidate_steps", CONSOLIDATE_STEPS)
+    if isinstance(cons_steps, bool) or not isinstance(cons_steps, int) or not 0 <= cons_steps <= FOCUS_MAX_STEPS:
+        raise ValueError(f"consolidate_steps は 0 以上 {FOCUS_MAX_STEPS} 以下の整数で指定してください")
     dataset = req.get("dataset")
     if not isinstance(dataset, str) or not dataset:
         raise ValueError("run_cycle には dataset（旧データ）が必要です")
@@ -154,7 +159,7 @@ def run_cycle(req):
     # 枝刈り前の旧データの損失（回帰の基準）
     model0, cfg, merges = trainer.load_model(src, device)
     ctx, size = cfg["context"], cfg["batch_size"]
-    _, old_va = _tokens(trainer, req, dataset, merges, cfg)
+    old_tr, old_va = _tokens(trainer, req, dataset, merges, cfg)
     new_tr, new_va = _tokens(trainer, req, new_set, merges, cfg)
     old_before = float(trainer.evaluate_loss(model0, old_va, ctx, size, device))
 
@@ -164,15 +169,20 @@ def run_cycle(req):
     try:
         weights = os.path.join(dst, quantize.WEIGHTS)
         state = torch.load(weights, map_location="cpu", weights_only=True)
-        re = reinit_freed(state, seed)
+        plan = importance.plan_allocation(state, req.get("budget"))  # 需要の大きい層から予算を割り当てる
+        re = reinit_freed(state, seed, allocation=plan["allocation"])
         atomic_io.atomic_torch_save(re["state"], weights)
         model, _, _ = trainer.load_model(dst, device)
         new_before = float(trainer.evaluate_loss(model, new_va, ctx, size, device))
 
         # 重点学習（再配分したチャネルも含め、全体を更新する）
         train_steps(trainer, model, {"new": new_tr}, ["new"] * steps, ctx, size, seed, device)
-        old_after = float(trainer.evaluate_loss(model, old_va, ctx, size, device))
-        new_after = float(trainer.evaluate_loss(model, new_va, ctx, size, device))
+        if cons_steps > 0:  # 統合学習: 旧データと新データを混ぜ、判定用の損失もここで得る
+            cons = consolidate(trainer, model, old_tr, new_tr, old_va, new_va, cons_steps, ctx, size, seed, device)
+            old_after, new_after = cons["old_loss"], cons["new_loss"]
+        else:
+            old_after = float(trainer.evaluate_loss(model, old_va, ctx, size, device))
+            new_after = float(trainer.evaluate_loss(model, new_va, ctx, size, device))
         verdict = decide(old_before, old_after, new_before, new_after,
                          req.get("max_regression", MAX_REGRESSION), req.get("min_gain", MIN_GAIN))
         if verdict["verdict"] == "accept":

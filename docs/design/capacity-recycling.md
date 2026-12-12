@@ -99,7 +99,8 @@ Next Cycle
 - 重要度: `importance.channel_importance` は FFN のチャネルごとに、行の L2 ノルムと次の層の列の L2 ノルムの積の平方根を求めます。0 は空きです。`layer_report` が層ごとの空き・残りの平均・合計を、`rank_layers` が残りの平均が高い順（同点は層の順）の順位を返します。
 - 再配分の場所: `plan_allocation(state, budget)` が順位の高い層から、層の空きの数と残りの予算の小さい方を割り当てます。層ごとの割り当ては空きを、合計は予算を超えません。`reinit_freed(..., allocation=...)` がこの割り当てに従って入れます（指定が無ければ従来どおり空きの全部）。
 - 比較: `compare_importance(before, after)` が二つの重みの層ごとの合計の差と、順位の入れ替わりを返します。
-- 未実装（別の単位）: `run_cycle` が `plan_allocation` を呼ぶ接続、`consolidate` を `run_cycle` の判定の前に入れる接続、`trainer.py` の学習ループからの呼び出しです。
+- 接続済み（U586）: `run_cycle` は枝刈り後の重みに `plan_allocation(state, req["budget"])` を呼び、その割り当てで `reinit_freed` します（`budget` 省略時は空きの全部）。重点学習の後、`consolidate_steps`（既定 4、0 で省略）が 1 以上なら `consolidate` を判定の前に入れ、その旧・新の損失を `decide` に渡します。`test_recycle_cycle_wiring.py` で確かめます。
+- 未実装（別の単位）: `trainer.py` の学習ループからの呼び出しです。
 - 試験: `test_importance.py`（順位の決定性・再現性・不正入力の拒否・割り当ての上限）と、`test_recycle.py` の `mix_plan`・割り当て・統合学習の試験です。
 
 ## 学習の資源の設定（U400）
