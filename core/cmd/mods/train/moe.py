@@ -1,7 +1,7 @@
 # MoE（Mixture of Experts：experts・top-k・router）の層（U545）。総パラメータ数と有効（active）パラメータ数を別々に指定できる。
 # {"責務":{"module":"全結合を router と複数の expert に置き換えた Llama 系の言語モデルと、目標の総数・有効数から expert の数と幅を決める計画"},
 #  "処理":["router が各位置の expert の確率を出し、上位 k 個だけを選んで重みを再正規化する","選ばれた expert（SwiGLU）の出力を重み付きで足す","共有 expert は常に通す"],
-#  "補足":["trainer.py とは循環を避けるため、RMSNorm・RoPE は trainer のモジュールを引数 base で受け取る","負荷の偏りの損失（aux_loss）はモデルが持つ。学習ループへの足し込みは別の単位"]}
+#  "補足":["trainer.py とは循環を避けるため、RMSNorm・RoPE は trainer のモジュールを引数 base で受け取る","負荷の偏りの損失（aux_loss）はモデルが持つ。学習ループへの足し込みは with_aux（U581）"]}
 import math
 
 import torch
@@ -262,3 +262,14 @@ class MoeLM(nn.Module):
 def build(base, cfg, vocab):
     p = plan(cfg.get("moe"), cfg["d_model"], cfg["n_layer"], cfg["n_head"], cfg.get("n_kv_head"), vocab)
     return MoeLM(base, cfg["d_model"], cfg["n_layer"], cfg["n_head"], vocab, cfg.get("n_kv_head"), p)
+
+
+# {"責務":{"with_aux":"学習ループの損失に、MoE の負荷偏り損失（aux_loss）を足して返す"},
+#  "処理":["モデルが aux_loss を持たない（MoE 以外）、または aux_coef が 0 の時は、loss をそのまま返す（従来と同じ）","それ以外は aux_loss を fp32 にして loss と同じ装置で足す"],
+#  "引数":{"model":"学習中のモデル","loss":"交差エントロピーなどの損失（スカラ）"},"戻り値":{"loss":"足した後の損失（足さない時は引数と同一のオブジェクト）"}}
+def with_aux(model, loss):
+    fn = getattr(model, "aux_loss", None)
+    plan_ = getattr(model, "plan", None)
+    if fn is None or not isinstance(plan_, dict) or not plan_.get("aux_coef"):
+        return loss
+    return loss + fn().float().to(loss.device)

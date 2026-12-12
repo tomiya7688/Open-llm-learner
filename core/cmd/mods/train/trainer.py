@@ -1530,6 +1530,7 @@ def _train_body(req, stop_event):
                 loss = F.cross_entropy(logits.reshape(-1, logits.shape[-1]), y.to(device).reshape(-1), label_smoothing=ls)
             else:
                 loss = F.cross_entropy(logits.reshape(-1, logits.shape[-1]), y.to(device).reshape(-1))
+            loss = moe.with_aux(model, loss)  # MoE の負荷偏り損失を足す。aux_coef=0 や MoE 以外は変わらない（U581）
             if not math.isfinite(loss.item()):
                 fail(f"損失が有限になりません（step {step}）。lr を下げてください")
             (loss / cfg["grad_accum"]).backward()  # 積んだ分を平均にする

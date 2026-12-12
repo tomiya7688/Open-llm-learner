@@ -135,7 +135,8 @@ Advancedで:
 - 指定は `moe` の辞書です。`target_total_parameters` と `target_active_parameters` の両方、または `experts` と `expert_hidden` の直接指定のどちらかが必要です。`top_k`（既定 2）、`shared_experts`（既定 0）、`aux_coef`（既定 0.01）で上書きできます。
 - 目標から指定する時は、expert 数（top_k+1 から 64）を走らせ、expert の幅を総数に合わせて丸め、有効数が目標に最も近い組を選びます。総数は expert の幅の丸め分だけ目標と差が出ます。
 - 有効パラメータ数は、固定部分（埋め込み・出力層・注意・正規化）と router と、選ぶ k 個と共有 expert の重みの合計です。
-- router は softmax の後に上位 k 個を選び、選んだ重みを合計 1 に再正規化します。負荷の偏りは Switch 形式の損失 `aux_loss()` で測ります。学習ループへの足し込みは未実装です（次の単位）。
+- router は softmax の後に上位 k 個を選び、選んだ重みを合計 1 に再正規化します。負荷の偏りは Switch 形式の損失 `aux_loss()` で測ります。学習ループへの足し込みは U581 で実装しました。
+- 学習ループ（U581）: trainer は交差エントロピーの直後に `moe.with_aux(model, loss)` で `aux_loss()`（係数 `aux_coef` 掛け、層の平均）を損失に足してから逆伝播します。`aux_coef` が 0 の時と MoE 以外のモデルは損失をそのまま返し、従来と同じです。足し込みは fp32 で、検証用の損失（evaluate_loss）には足しません。
 - 拒否する入力は、空の experts、top_k が experts を超える指定、総数以上の有効数、固定部分以下の有効数、未知のキー、arch が moe 以外での指定です。
 
 ## 10. Low-memory execution
