@@ -9,6 +9,7 @@ import random
 from collections import defaultdict
 
 SPLITS = ("train", "validation", "test")
+GROUP_COLUMN_METHODS = ("project", "repository")  # 列の値（プロジェクト名・リポジトリ名）の単位で分ける方式
 
 
 # {"責務":{"check_ratios":"割合（train・validation・test）を検査して返す"},
@@ -99,9 +100,35 @@ def _time_split(times, ratios):
     return result
 
 
+# {"責務":{"_check_group_values":"project・repository の列の値が、空でない文字列か整数であることを確かめる"},
+#  "引数":{"values":"行ごとの値","method":"方式名（エラー表示用）"},"戻り値":"なし",
+#  "エラー":"None・空文字・空白だけ・bool・文字列と整数以外・NaN は ValueError（行番号つき）","補足":"空の group を黙って一つの塊にせず止める"}
+def _check_group_values(values, method):
+    for i, v in enumerate(values, 1):
+        ok = (isinstance(v, str) and v.strip() != "") or (isinstance(v, int) and not isinstance(v, bool))
+        if not ok:
+            raise ValueError(f"{i} 行目の {method} が空か、文字列・整数ではありません")
+
+
+# {"責務":{"groups_from_jsonl":"JSON Lines の各行から、project・repository などの列の値を取り出す"},
+#  "引数":{"lines":"JSON Lines の行の列","column":"列名（例 project・repository）"},"戻り値":"行ごとの値の列（空の値の検査は split_indices が行う）",
+#  "エラー":"JSON でない行・オブジェクトでない行・列が無い行は ValueError（行番号つき）"}
+def groups_from_jsonl(lines, column="project"):
+    out = []
+    for i, line in enumerate(lines, 1):
+        try:
+            obj = json.loads(line)
+        except ValueError:
+            raise ValueError(f"{i} 行目が JSON として読めません")
+        if not isinstance(obj, dict) or column not in obj:
+            raise ValueError(f"{i} 行目に列 {column!r} がありません")
+        out.append(obj[column])
+    return out
+
+
 # {"責務":{"split_indices":"行の添字を三つの分割に分ける"},
-#  "処理":["random: 全体を seed で混ぜて切る","stratified: ラベルごとに混ぜて切り、結合する","group: グループ単位で混ぜて切る（同じグループは同じ分割）","time: 時刻の昇順に切る（同時刻は同じ分割。seed は使わない）"],
-#  "引数":{"n":"行数","ratios":"割合","seed":"乱数の種","method":"random・stratified・group・time","labels":"stratified のラベル列","groups":"group のグループ列","times":"time の時刻列（数値か ISO 8601）"},
+#  "処理":["project・repository: groups（その列の値）が空でないことを確かめ、group と同じく値の単位で切る","random: 全体を seed で混ぜて切る","stratified: ラベルごとに混ぜて切り、結合する","group: グループ単位で混ぜて切る（同じグループは同じ分割）","time: 時刻の昇順に切る（同時刻は同じ分割。seed は使わない）"],
+#  "引数":{"n":"行数","ratios":"割合","seed":"乱数の種","method":"random・stratified・group・project・repository・time","labels":"stratified のラベル列","groups":"group のグループ列","times":"time の時刻列（数値か ISO 8601）"},
 #  "戻り値":"{train, validation, test} の添字リストの辞書","エラー":"方式が不明・必要な列が無い・長さが違う時は ValueError"}
 def split_indices(n, ratios=(0.8, 0.1, 0.1), seed=0, method="random", labels=None, groups=None, times=None):
     ratios = check_ratios(ratios)
@@ -118,11 +145,14 @@ def split_indices(n, ratios=(0.8, 0.1, 0.1), seed=0, method="random", labels=Non
         for k, p in zip(SPLITS, parts):
             result[k] = sorted(p)
         return result
-    key = labels if method == "stratified" else groups if method == "group" else None
-    if method not in ("stratified", "group"):
+    if method not in ("stratified", "group") + GROUP_COLUMN_METHODS:
         raise ValueError(f"分割の方式が不明です: {method}")
+    key = labels if method == "stratified" else groups
     if key is None or len(key) != n:
         raise ValueError("labels（または groups）が無いか、行数と合いません")
+    if method in GROUP_COLUMN_METHODS:
+        _check_group_values(key, method)
+        method = "group"  # 以降は group と同じ（同じ値の行は同じ側に入る）
     buckets = defaultdict(list)
     for i, k in enumerate(key):
         buckets[k].append(i)
