@@ -318,3 +318,4 @@ U562	103	300	実装: 学習結果の試し打ち（学習画面の小さな入�
 U558	104	300	実装: 学習の前に dataset の manifest を検証する（train と pipeline_run が verify_manifest を通し、不一致は日本語で拒否。一致・不一致・manifest 無しの試験）	docs/design/dataset-pipeline.md
 U572	112	300	実装: 余力を残す実行（CPU・RAM の余力率と時間帯を、学習の並列数・スレッド数・一時停止に反映。枠の外は停止して資源を返す）。既存の resource_modes と idle_window を使う	docs/design/user-profiles.md
 U570	110	350	実装: 自動調整（学習率・規模・反復数を機器と時間枠から決め、lr_search を一画面の「自動」から呼ぶ。試行の上限は時間見積もりから決める）。既存の tune.lr_search を使う	docs/design/user-profiles.md
+U551	95	400	実装: 疎な形のまま量子化して保存する（密な fp16 とは別の単位）	docs/design/gguf-quantization-distribution.md
