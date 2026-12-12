@@ -41,6 +41,7 @@ import image_preflight
 import split_check
 import txt2img
 import hybrid
+import llama_cpp_setup
 import moe  # MoE（experts・top-k・router）の層（U545）
 import model_fetch
 import hybrid_label
@@ -69,6 +70,7 @@ import time
 
 import unicodedata
 
+import numpy as np  # q8_0 の読み戻し（dequantize_q8_0）に使う（U622）
 import torch
 import torch.utils.checkpoint
 import torch.nn as nn
@@ -2046,6 +2048,8 @@ def gguf_value(v):
 GGUF_DTYPES = {"f32": (0, torch.float32), "f16": (1, torch.float16), "q8_0": (8, torch.float32), "q4_0": (2, torch.float32),
                "q5_0": (6, torch.float32), "q4_1": (3, torch.float32), "q5_1": (7, torch.float32)}
 BLOCK_QUANT_DTYPES = ("q4_0", "q5_0", "q4_1", "q5_1")  # quantize.GGUF_BLOCK_QUANTS を引いて書く型（1 次元は F32 のまま。U585）
+# 量子化して書く型（q8_0 と、ブロック量子化の型）。1 次元のテンソルは、どの型でも F32 のまま書く（U622）
+QUANT_DTYPES = ("q8_0",) + BLOCK_QUANT_DTYPES
 
 
 # {"責務":{"quantize_q8_0":"テンソルを ggml の Q8_0 のバイト列にする（32 要素ごとに f16 の scale 1 つ + int8 を 32 個、1 ブロック 34 バイト）"},
@@ -2071,12 +2075,24 @@ def quantize_q8_0(tensor, name="tensor"):
     return bytes(out)
 
 
+# {"責務":{"dequantize_q8_0":"quantize_q8_0 のバイト列を f32 のテンソルに戻す（書いた重みと同じ値を、比較の基準として作るため）"},
+#  "処理":["34 バイトずつ区切り、先頭 2 バイトの f16 の scale を読む","残りの 32 バイトの int8 に scale を掛ける","形に並べ直す"],
+#  "引数":{"raw":"quantize_q8_0 のバイト列","shape":"戻す形（要素数の積がブロックの要素数と合うこと）"},
+#  "戻り値":{"tensor":"f32 のテンソル"},
+#  "補足":["quantize_q8_0 の逆（読み戻しの誤差を確かめるため）"]}
+def dequantize_q8_0(raw, shape):
+    arr = np.frombuffer(raw, dtype=np.uint8).reshape(-1, 34)
+    scale = arr[:, :2].copy().view(np.float16).astype(np.float32)  # ブロックごとの scale（f16）
+    q = arr[:, 2:].copy().view(np.int8).astype(np.float32)
+    return torch.from_numpy((q * scale).reshape(tuple(shape)).copy())
+
+
 # {"責務":{"write_gguf":"重みを GGUF（版 3）の形で一つのファイルに書く。浮動小数（F32）の重みと、項目（メタデータ）を入れる"},
 #  "処理":["ヘッダ（マジック・版・テンソルの数・項目の数）を書く","項目（キーと型と値）を書く","テンソルの名前・次元（ggml の順）・型・位置を書く","データを 32 バイトの境界に合わせて並べる"],
 #  "引数":{"out_path":"書き出すファイル","state":"重みの辞書（名前→テンソル）","meta":"項目の辞書（値は gguf_value の型に従う）","dtype":"重みの型。\"f32\"（既定）・\"f16\"・\"q8_0\"・\"q4_0\"・\"q5_0\"・\"q4_1\"・\"q5_1\" だけ"},
 #  "戻り値":{"size":"書いたバイト数"},
 #  "エラー":{"InputError":"dtype が GGUF_DTYPES に無い時、または q8_0 とブロック量子化の型（q4_0・q5_0・q4_1・q5_1）でテンソルの要素数が 32 の倍数でない時"},
-#  "補足":["ggml の次元は torch の形を逆にして書く","整列は 32 バイト（GGUF の既定の alignment）","型番号は ggml の F32=0・F16=1。F16 は半精度のバイト列で書く","Q8_0 は型番号 8（quantize_q8_0 のブロック形式）","Q4_0 は型番号 2（quantize.quantize_q4_0 のブロック形式。U471）","Q4_0 でも 1 次元のテンソル（正規化の重み）は F32 のまま書く（llama.cpp が F32 を要求するため）","Q5_0（6）・Q4_1（3）・Q5_1（7）は quantize.GGUF_BLOCK_QUANTS から（型番号, 量子化関数）を引いて書く。1 次元は同じく F32（U585）"]}
+#  "補足":["ggml の次元は torch の形を逆にして書く","整列は 32 バイト（GGUF の既定の alignment）","型番号は ggml の F32=0・F16=1。F16 は半精度のバイト列で書く","Q8_0 は型番号 8（quantize_q8_0 のブロック形式）","Q4_0 は型番号 2（quantize.quantize_q4_0 のブロック形式。U471）","Q4_0 でも 1 次元のテンソル（正規化の重み）は F32 のまま書く（llama.cpp が F32 を要求するため）","q8_0 も同じ規則で、1 次元は F32 のまま書く（U622。q8_0 で 1 次元を Q8_0 にすると llama.cpp が binary_op: unsupported types f32,q8_0 で止まる）","Q5_0（6）・Q4_1（3）・Q5_1（7）は quantize.GGUF_BLOCK_QUANTS から（型番号, 量子化関数）を引いて書く。1 次元は同じく F32（U585）"]}
 def write_gguf(out_path, state, meta, dtype="f32"):
     if dtype not in GGUF_DTYPES:
         fail(f"GGUF の重みの型は {'・'.join(GGUF_DTYPES)} のどれかです（指定: {dtype!r}）")
@@ -2091,7 +2107,7 @@ def write_gguf(out_path, state, meta, dtype="f32"):
     names = list(state.keys())
     offsets, data_parts, pos = {}, [], 0
     for name in names:
-        if dtype == "q8_0":
+        if dtype == "q8_0" and state[name].ndim >= 2:  # 1 次元（正規化の重み）は llama.cpp が F32 を要求するため量子化しない（U622）
             raw = quantize_q8_0(state[name], name)
         elif dtype in BLOCK_QUANT_DTYPES and state[name].ndim >= 2:  # 1 次元（正規化の重み）は llama.cpp が F32 を要求するため量子化しない
             import quantize
@@ -2111,7 +2127,7 @@ def write_gguf(out_path, state, meta, dtype="f32"):
     for name in names:
         dims = list(reversed(state[name].shape))
         infos += s_(name) + struct.pack("<I", len(dims)) + b"".join(struct.pack("<Q", d) for d in dims)
-        tensor_type = 0 if dtype in BLOCK_QUANT_DTYPES and state[name].ndim < 2 else ggml_type  # ブロック量子化の 1 次元は F32
+        tensor_type = 0 if dtype in QUANT_DTYPES and state[name].ndim < 2 else ggml_type  # 量子化型の 1 次元は F32（U622）
         infos += struct.pack("<IQ", tensor_type, offsets[name])  # 0 は F32・1 は F16・2 は Q4_0・8 は Q8_0
     body = header + kvs + infos
     body += b"\x00" * ((-len(body)) % GGUF_ALIGN)
@@ -3079,6 +3095,7 @@ OPS = {
     "hybrid_predict": hybrid.hybrid_predict,
     "hybrid_evaluate": hybrid.hybrid_evaluate,
     "hybrid_report": hybrid.hybrid_report,
+    "llama_cpp_setup": llama_cpp_setup.llama_cpp_setup_op,  # llama.cpp の導入（U621）。計画は表示のみ、実行は confirm つき
 }
 
 

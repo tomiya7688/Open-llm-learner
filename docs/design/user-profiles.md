@@ -590,3 +590,13 @@ A〜I が前提にする軸は、資源の量（VRAM・RAM・ストレージの�
 | 画面の計画・確認なし・確認ありの進捗 | `tools/gui/test_learn_env.js` の 4 件 |
 
 実際の `apt`・`pip` を動かす試験はありません（偽のスクリプトで試します）。実機での導入の確認は未了です。
+
+## llama.cpp の導入 op（U621）
+
+要約: op `llama_cpp_setup`（`llama_cpp_setup.py`）は、`env_setup` と同じ二段構えで llama.cpp を取得して build し、`llama-cli`・`llama-tokenize`・`llama-perplexity` を作ります。`mode: plan` は実行する argv と固定の版を返すだけで、`mode: run` は `confirm` が真偽値の `true` の時だけ起動します。
+
+- 版の固定: `PINNED_REVISION = 87fc32a540247fdf74e0f34ed534b6790ed2501b`。これは先に build に成功した取得済みのソース（`git rev-parse HEAD`）の sha です。取得先は `https://github.com/ggml-org/llama.cpp.git` だけで、要求からパス・URL・版は受けません（余計な項目は拒否）。
+- インストール先: `~/.cache/open-llm-learner/llama.cpp`（プロジェクトのキャッシュ内の固定の場所。成果物フォルダではありません）。
+- 起動する argv（シェルを通さず順に実行し、非 0 で止めます）: `git clone --depth 1 --no-checkout`、`git fetch --depth 1 origin <sha>`、`git checkout --detach FETCH_HEAD`、`cmake -S <dir> -B <dir>/build -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF`、`cmake --build <dir>/build --target llama-cli llama-tokenize llama-perplexity`。
+- 進捗は EVENT 行（`name: llama_cpp_setup`、開始と終了ごと）で出します。`trainer.OPS` へ直接登録し、CLI から呼べます。
+- 試験は `test_llama_cpp_setup.py`（plan は起動しない・確認なしは拒否・確認ありは argv を順に起動・失敗で停止・不正な要求の拒否）。実際の clone と build は試験で行いません。
