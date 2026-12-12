@@ -398,3 +398,6 @@ U713	713	500	実装: GUI の学習画面で各種 Task（img2txt・判断・規�
 U714	714	400	実装: 用途プリセットを追加する（翻訳・校正・補足・検索・判断など、各 3 件以上）と、preset 試験を拡張する（presets-and-templates.md）	docs/design/presets-and-templates.md
 U715	715	400	実装: OpenAI 互換の配信口 /v1/models と /v1/chat/completions を serve_main.py に足し、既存のトークン認証を適用する（openai-compatible-runtime.md）	docs/design/openai-compatible-runtime.md
 U716	716	350	実装: 外部アプリ向けの書き出し（Ollama の Modelfile、LM Studio の配置）を runtime export の op として足す（runtime-export-v1-draft.md）	docs/runtime-export-v1-draft.md
+U717	717	300	実装: CLI（main.go の op 表）に regrowth・embed_build・embed_search・composite_run・seq2seq_train・seq2seq_generate を登録し、op_entry 試験を更新する（language-processing-method-catalog.md）	docs/design/language-processing-method-catalog.md
+U718	718	250	実装: thick_validation の報告を最良の保存と早期停止に接続する（first-language-model-training.md の分厚い検証の節）	docs/design/first-language-model-training.md
+U720	720	300	実装: Strata 連携の他モデルでの試験と速度の計測を、既存の試験の形で追加する（strata-runtime-adapter.md）	docs/design/strata-runtime-adapter.md
