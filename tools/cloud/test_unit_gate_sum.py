@@ -101,6 +101,22 @@ class UnitGateSumTest(unittest.TestCase):
         self.assertEqual(gate_total(root, ALL_ROWS_TARGET), table_sum(text))
 
 
+    def test_sum_over_target_breaks_the_premise_unless_target_is_raised(self):
+        # {"責務":{"test_sum_over_target_breaks_the_premise_unless_target_is_raised":"候補の合計が目安（5000）を超える時、目安が 5000 のままだとゲートの合計が表の合計より小さくなり（前提が崩れ）、目安を大きくすると一致することを確かめる"}}
+        text = ("# id\t順番\t見積もり行数\t作業\t設計書\n"
+                "A\t1\t3000\t作業A\t.claude/cloud-rules/UNIT_BACKLOG.tsv\n"
+                "B\t2\t3000\t作業B\t.claude/cloud-rules/UNIT_BACKLOG.tsv\n"
+                "C\t3\t3000\t作業C\t.claude/cloud-rules/UNIT_BACKLOG.tsv\n")
+        root = self.make(text)
+        total = table_sum(text)
+        self.assertGreater(total, 5000)
+        self.assertLess(gate_total(root, "5000"), total)  # 目安に届いた時点で選択が止まるため、表の合計より小さい
+        self.assertEqual(gate_total(root, ALL_ROWS_TARGET), total)
+
+    def test_real_backlog_sum_is_below_all_rows_target(self):
+        # {"責務":{"test_real_backlog_sum_is_below_all_rows_target":"実際の作業表の合計が ALL_ROWS_TARGET より小さい（全候補を含める前提が保たれている）ことを確かめる"}}
+        self.assertLess(table_sum(REAL_BACKLOG.read_text(encoding="utf-8")), int(ALL_ROWS_TARGET))
+
 
 if __name__ == "__main__":
     unittest.main()

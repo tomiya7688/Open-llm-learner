@@ -115,10 +115,12 @@ def auto_tune_op(req):
     if not p["feasible"]:
         trainer.fail("；".join(p["notes"]))
     started = time.perf_counter()
-    res = tune.lr_search({**base, "lrs": p["lrs"], "steps": p["steps"], "rungs": p["rungs"]})
+    res = tune.lr_search({**base, "lrs": p["lrs"], "steps": p["steps"], "rungs": p["rungs"],
+                           "deadline_seconds": budget})  # 見積もりが外れても、時間枠の終わりで途中の結果を返して止める（U662）
     used = time.perf_counter() - started
     reason = (f"最良の学習率は {res['best_lr']:g} です。候補 {len(p['lrs'])} 個（{', '.join(format(x, 'g') for x in p['lrs'])}）を、"
               f"最大 {p['steps']} 反復・{p['rungs']} 段階で試し、時間は {used:.1f} 秒（時間枠 {budget:g} 秒）でした")
     return {"best_lr": res["best_lr"], "best_dir": res["best_dir"], "table": res["table"], "candidates": p["lrs"],
             "steps": p["steps"], "rungs": p["rungs"], "used_seconds": used, "budget_seconds": budget,
-            "fallback": p["fallback"], "notes": p["notes"], "reason": reason}
+            "fallback": p["fallback"], "notes": p["notes"], "reason": reason,
+            "stopped_by_deadline": bool(res.get("stopped_by_deadline"))}

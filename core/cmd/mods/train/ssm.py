@@ -30,7 +30,7 @@ class SSM(nn.Module):
     def forward(self, x):
         a = torch.sigmoid(self.a_raw)  # 0〜1 に収め、状態が発散しないようにする
         u = self.embed(x)
-        h = torch.zeros(x.size(0), u.size(2))
+        h = torch.zeros(x.size(0), u.size(2), device=u.device, dtype=u.dtype)  # 状態は入力（埋め込み）と同じ装置・dtype に作る
         outs = []
         for t in range(x.size(1)):
             h = a * h + self.B(u[:, t])

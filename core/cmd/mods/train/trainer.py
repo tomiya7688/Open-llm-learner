@@ -995,6 +995,7 @@ class GRULM(nn.Module):
 
 
 # {"責務":{"make_model":"設定から言語モデルを作る"},"引数":{"cfg":"検査済みの設定"},"戻り値":{"model":"nn.Module"}}
+# {"責務":{"make_model":"config の arch から言語モデルを作る（ssm は蒸留の生徒の読み直し用。U682）"},"引数":{"cfg":"arch・d_model・n_layer・n_head・vocab_merges などの設定"},"戻り値":"nn.Module"}
 def make_model(cfg):
     vocab = cfg["vocab_size"] if cfg.get("tokenizer") == "ids" else VOCAB + cfg["vocab_merges"]  # ids は HF の語彙の大きさ（U305）
     if cfg["arch"] == "lstm":
@@ -1008,6 +1009,8 @@ def make_model(cfg):
             return moe.build(sys.modules[__name__], cfg, vocab)
         except ValueError as e:
             fail(str(e))
+    if cfg["arch"] == "ssm":  # 蒸留で作った SSM の生徒（U682）。語彙の大きさと d_model だけで決まる
+        return ssm.SSM(vocab, cfg["d_model"])
     if cfg["arch"] == "hybrid":
         return HybridLM(cfg["d_model"], cfg["n_layer"], cfg["n_head"], vocab, cfg.get("n_kv_head"))
     model = TransformerLM(cfg["d_model"], cfg["n_layer"], cfg["n_head"], cfg["context"], vocab)
