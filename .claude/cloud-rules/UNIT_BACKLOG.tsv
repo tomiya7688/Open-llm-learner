@@ -1,8 +1,5 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U545	80	450	実装: MoE の層（experts・top-k・router）を trainer に足す。目標の総パラメータと有効パラメータを別に指定する。根拠は llm-training の「9. MoE」	docs/design/llm-training.md
-U546	90	150	実装: prune_rounds を trainer の op 表に登録し、入口の試験を足す（Go の入口も確かめる）	docs/design/iterative-prune-retrain.md
-U547	91	250	実装: 世代つき保存（generation=True）を trainer の学習保存へ適用する（image_label・img2txt と同じ規則）	docs/design/first-language-model-training.md
-U548	92	200	実装: 検証の損失で最良を決める（patience を使わない時も検証を測る）	docs/design/first-language-model-training.md
 U550	94	450	実装: 容量再利用の統合学習と、再配分の場所を選ぶ重要度の分析	docs/design/capacity-recycling.md
 U551	95	400	実装: 疎な形のまま量子化して保存する（密な fp16 とは別の単位）	docs/design/gguf-quantization-distribution.md
 U552	96	150	実装: ids の成果物の stream（逐次返し）を通す。拒否されるかを確かめてから直す	docs/design/first-language-model-training.md

@@ -311,3 +311,6 @@ U555	99	150	実装: チャットのトークン数を実トークナイザで数
 U540	20	400	実装: 学習画面で、環境の確認・用途プリセットの選択・学習の開始を一画面で通す（一般の人の一画面の導入と学習）。根拠は gui-chat の「学習画面（U397）」と user-profiles の「優先順位」	docs/design/gui-chat.md
 U541	30	200	実装: 待機中だけ学習する常駐監視（idle_daemon）を、学習画面の既定（B・C・F の値）から始め、状態を表示する。根拠は user-profiles の「夜間・アイドル時と余った資源（U411）」	docs/design/user-profiles.md
 U542	40	250	実装: 失敗の符号ごとの日本語の対処文（メモリ不足→小さい用途・退避の提案、容量不足→退避先）を学習画面に出す。根拠は user-profiles の「退避先（U410）」と「優先順位」	docs/design/user-profiles.md
+U546	90	150	実装: prune_rounds を trainer の op 表に登録し、入口の試験を足す（Go の入口も確かめる）	docs/design/iterative-prune-retrain.md
+U547	91	250	実装: 世代つき保存（generation=True）を trainer の学習保存へ適用する（image_label・img2txt と同じ規則）	docs/design/first-language-model-training.md
+U548	92	200	実装: 検証の損失で最良を決める（patience を使わない時も検証を測る）	docs/design/first-language-model-training.md
