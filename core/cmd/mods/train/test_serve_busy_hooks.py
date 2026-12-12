@@ -100,3 +100,49 @@ class ServeBusyHooksTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# {"責務":{"ResourceSetEndpointTest":"POST /ops/resource_set が ResourceModes.update に渡り、誤りは 400 になることの試験（U712）"}}
+class ResourceSetEndpointTest(unittest.TestCase):
+    # {"責務":{"_call":"本文つきで /ops/resource_set を呼び、(状態, 辞書) を返す補助"},"引数":{"modes":"偽または実物の modes","raw":"本文のバイト列"},"戻り値":"(status, doc)"}
+    def _call(self, modes, raw):
+        import json
+        log = []
+        server = HTTPServer(("127.0.0.1", 0), serve_main.with_resource_modes(make_base(log), modes))
+        th = threading.Thread(target=server.serve_forever, daemon=True)
+        th.start()
+        try:
+            conn = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+            conn.request("POST", "/ops/resource_set", body=raw)
+            r = conn.getresponse()
+            doc = json.loads(r.read().decode("utf-8"))
+            conn.close()
+            return r.status, doc, log
+        finally:
+            server.shutdown()
+            server.server_close()
+            th.join(5)
+
+    # {"責務":{"test_update_reaches_modes":"変更が modes.update に渡り、応答の切り替え（busy・idle）は呼ばれない"}}
+    def test_update_reaches_modes(self):
+        import resource_modes
+        from unittest import mock
+        with mock.patch("os.setpriority"):
+            modes = resource_modes.ResourceModes({})
+            modes._set_threads = lambda n: n
+            status, doc, log = self._call(modes, b'{"idle_threads": 3}')
+        self.assertEqual(status, 200)
+        self.assertEqual(doc["modes"]["idle_threads"], 3)
+        self.assertEqual(modes.modes["idle_threads"], 3)
+        self.assertEqual(log, [])
+
+    # {"責務":{"test_bad_body_is_400":"値の誤り・辞書でない本文は 400 で、設定は変わらない"}}
+    def test_bad_body_is_400(self):
+        import resource_modes
+        modes = resource_modes.ResourceModes({})
+        for raw in (b'{"idle_threads": 0}', b'[1]', b'not json', b'{"x": 1}'):
+            with self.subTest(raw=raw):
+                status, doc, _ = self._call(modes, raw)
+                self.assertEqual(status, 400)
+                self.assertIn("error", doc)
+        self.assertEqual(modes.modes["idle_threads"], resource_modes.DEFAULTS["idle_threads"])

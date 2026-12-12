@@ -14,8 +14,14 @@ const CHAT_DIR = path.join(__dirname, '..', '..', 'gui', 'chat');
 /**
  * {"責務":"gui/chat を配る一時サーバーを起動する（/package は api に任せる）","引数":{"api":"(req,res,body)=>なし。/package の POST を受ける関数"},"戻り値":"{server,port}"}
  */
-function startChat(api) {
+function startChat(api, ops) {
   const server = http.createServer((req, res) => {
+    if (req.method === 'POST' && req.url === '/ops/resource_set' && ops) { // 走行中の資源の設定（U712）
+      let raw = '';
+      req.on('data', (c) => { raw += c; });
+      req.on('end', () => ops(req, res, raw ? JSON.parse(raw) : {}));
+      return;
+    }
     if (req.method === 'POST' && req.url === '/package') {
       let raw = '';
       req.on('data', (c) => { raw += c; });
@@ -254,6 +260,60 @@ test('U488: resource_modes がある時は既定の値を出し、不正な値�
   const text = bodies.filter((b) => b.kind === 'text');
   assert.strictEqual(text.length, 1);
   assert.deepStrictEqual(Object.keys(text[0]).sort(), ['kind', 'text']);
+});
+
+test('U712: 資源の設定を「反映する」で /ops/resource_set に送る。誤りがある間は送らず、404・400・401 を案内する', async () => {
+  const sent = [];
+  let mode = 'ok';
+  const caps = { image_generate: false, image_describe: false, models: [], resource_modes: { ram_free_bytes: 8 * 1073741824, vram_free_bytes: null, cores: 8, alternatives: [] } };
+  const { server, port } = await startChat((req, res, body) => sendJson(res, 200, body.kind === 'capabilities' ? caps : { text: 'x' }), (req, res, body) => {
+    sent.push({ body, auth: req.headers.authorization || null });
+    if (mode === '404') { res.writeHead(404); res.end(); return; }
+    if (mode === '401') { sendJson(res, 401, { error: 'auth' }); return; }
+    if (mode === '400') { sendJson(res, 400, { error: 'idle_threads は 1 から 1024 の整数で指定してください' }); return; }
+    sendJson(res, 200, { modes: body, applied: {}, warnings: mode === 'warn' ? ['GPU の使用を検知できません'] : [] });
+  });
+  try {
+    await withPage(port, async (page) => {
+      await page.waitForSelector('#settings:not([hidden])', { timeout: 10000 });
+      await page.click('#settings summary');
+      assert.match(await page.textContent('label[for="rs-idle-threads"]'), /CPU を譲る/);
+      assert.match(await page.textContent('label[for="rs-gpu-mb"]'), /VRAM/);
+      assert.match(await page.textContent('#settings'), /RAM からの退避先/);
+      // 誤りの値がある間は送らない
+      await page.fill('#rs-idle-threads', '0');
+      await page.click('#rs-apply');
+      assert.match(await page.textContent('#rs-apply-status'), /反映しません/);
+      assert.strictEqual(sent.length, 0);
+      // 正しい値は全項目を送る（走行中に変えた値だけでなく検査済みの全体）
+      await page.fill('#rs-idle-threads', '2');
+      await page.click('#rs-apply');
+      await page.waitForFunction(() => /反映しました/.test(document.getElementById('rs-apply-status').textContent));
+      assert.strictEqual(sent.length, 1);
+      assert.deepStrictEqual(sent[0].body, Object.assign({}, RESOURCE_DEFAULTS_EXPECTED, { idle_threads: 2 }));
+      assert.strictEqual(sent[0].auth, null);
+      // 再度変えると、また送られる（走行中の切替）
+      await page.fill('#rs-busy-threads', '4');
+      await page.click('#rs-apply');
+      await page.waitForFunction(() => document.getElementById('rs-apply-status').textContent === '反映しました。' && true);
+      await page.waitForTimeout(100);
+      assert.strictEqual(sent.length, 2);
+      assert.strictEqual(sent[1].body.busy_threads, 4);
+      mode = 'warn';
+      await page.click('#rs-apply');
+      await page.waitForFunction(() => /検知できません/.test(document.getElementById('rs-apply-status').textContent));
+      mode = '404';
+      await page.click('#rs-apply');
+      await page.waitForFunction(() => /起動時に資源の設定が無い/.test(document.getElementById('rs-apply-status').textContent));
+      mode = '400';
+      await page.click('#rs-apply');
+      await page.waitForFunction(() => /反映できません: idle_threads/.test(document.getElementById('rs-apply-status').textContent));
+      mode = '401';
+      await page.click('#rs-apply');
+      await page.waitForFunction(() => /認証が必要/.test(document.getElementById('rs-apply-status').textContent));
+      assert.strictEqual(await page.isVisible('#token-box'), true);
+    });
+  } finally { server.close(); }
 });
 
 test('U515: GET /resources の idle_monitor を表示し、キーが無い従来の応答では何も足さない', async () => {

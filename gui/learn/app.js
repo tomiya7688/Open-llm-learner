@@ -589,7 +589,7 @@
         if (!r.ok) { throw failError(doc, "失敗しました（" + r.status + "）"); }
         renderIdle(doc);
       });
-    }).catch(function (e) { detail.textContent = String(e.message || e); });
+    }).catch(function (e) { detail.textContent = String(e.message || e) + (e && e.hint ? " " + e.hint : ""); }); // 失敗の対処文があれば添える（U711）
   }
 
   // {"責務":"常駐監視の状態だけを定期的に読み直す（U541）","副作用":"通信・表示。動いている間だけ読む"}

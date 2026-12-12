@@ -87,7 +87,15 @@ class ResourceModes:
         self.warnings = []
         self.yielded = False
         self.yield_enabled = False
+        self.busy = False  # 応答中か（update が今の状態へ設定を反映するために持つ）
         self.base_nice = self._current_nice()
+        self._refresh_yield()
+
+    # {"責務":{"_refresh_yield":"yield_when_gpu_busy の設定から、退避が有効に動けるかを決め直す"},
+    #  "処理":["設定が無効なら yield_enabled を偽にする","有効でも pause_file が空か GPU の使用を検知できなければ無効にして warnings に残す"],
+    #  "副作用":{"外部":"検知の確認で detect を 1 回呼ぶことがある"}}
+    def _refresh_yield(self):
+        self.yield_enabled = False
         if self.modes["yield_when_gpu_busy"]:
             if not self.pause_file:
                 self.warnings.append("yield_when_gpu_busy には pause_file が要ります。退避は無効のままです")
@@ -95,6 +103,28 @@ class ResourceModes:
                 self.warnings.append("GPU の使用を検知できないため、yield_when_gpu_busy は無効のままです")
             else:
                 self.yield_enabled = True
+
+    # {"責務":{"update":"走行中に設定の一部を変え、今の状態（応答中か待機中か）にすぐ反映する（U712）"},
+    #  "処理":["今の設定に変更を重ねて validate_modes で検査する（誤りなら何も変えない）","設定を差し替え、退避の可否を決め直す","退避を無効にした時、自分が立てた印があれば外す","応答中なら on_busy、待機中なら on_idle を呼んで優先度とスレッド数を合わせる"],
+    #  "引数":{"changes":"変えたい項目の辞書（DEFAULTS のキーだけ。未知のキーは拒否）"},"戻り値":{"result":"modes（新しい設定）・applied（on_busy か on_idle の結果）・warnings"},
+    #  "副作用":{"プロセス":"優先度とスレッド数を変える","ファイル":"退避を無効にした時に自分が立てた pause_file の印を外すことがある"},"エラー":{"ResourceModeError":"設定の誤り・未知のキー"}}
+    def update(self, changes):
+        if not isinstance(changes, dict):
+            raise ResourceModeError("変更は辞書で指定してください")
+        unknown = sorted(k for k in changes if k not in DEFAULTS)
+        if unknown:
+            raise ResourceModeError(f"未知の項目です: {', '.join(unknown)}")
+        merged = dict(self.modes)
+        merged.update(changes)
+        new = validate_modes(merged)  # 誤りの時はここで例外になり、今の設定は変わらない
+        self.warnings = []
+        self.modes = new
+        self._refresh_yield()
+        if not self.yield_enabled and self.yielded:
+            self.yielded = False
+            idle_window.apply_pause(self.pause_file, True)  # 自分が立てた印は、退避をやめた時に外す
+        applied = self.on_busy() if self.busy else self.on_idle()
+        return {"modes": dict(self.modes), "applied": applied, "warnings": list(self.warnings)}
 
     # {"責務":{"_current_nice":"現在のプロセスの優先度を返す（取れない環境は 0）"},"戻り値":{"nice":"整数"}}
     def _current_nice(self):
@@ -132,6 +162,7 @@ class ResourceModes:
     # {"責務":{"on_busy":"応答の開始時に、優先度を既定へ戻しスレッド数を上げる。full は何も下げないので変えない"},
     #  "戻り値":{"result":"nice_applied・threads_applied"}}
     def on_busy(self):
+        self.busy = True
         if self.modes["serve_mode"] == "full":
             return {"nice_applied": None, "threads_applied": 0}
         threads = self.modes["busy_threads"] or (os.cpu_count() or 1)
@@ -140,6 +171,7 @@ class ResourceModes:
     # {"責務":{"on_idle":"応答の終了時（待機中）に、優先度を上げスレッド数を下げる。full は常に使い切るので変えない"},
     #  "戻り値":{"result":"nice_applied・threads_applied"}}
     def on_idle(self):
+        self.busy = False
         if self.modes["serve_mode"] == "full":
             return {"nice_applied": None, "threads_applied": 0}
         return {"nice_applied": self._set_nice(self.modes["idle_nice"]), "threads_applied": self._set_threads(self.modes["idle_threads"])}

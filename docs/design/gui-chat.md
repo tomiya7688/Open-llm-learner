@@ -320,6 +320,8 @@
 | 画面の既定は resource_modes.DEFAULTS と同じ | `test_chat_defaults_match_resource_modes` |
 | 設定欄の表示・誤った値を入れない・送信の本文に含めない | ブラウザで確認済み（リポジトリの試験には未追加。`test_chat_app.js` は変更範囲外） |
 
+実装状況（U712・走行中の切替）: 設定欄に「いま走っている配信に反映する」ボタンを足しました。検査を通った全項目を `POST /ops/resource_set` に送り、配信側は `resource_modes.ResourceModes.update` で設定を差し替えて、応答中なら `on_busy`、待機中なら `on_idle` をすぐ呼びます。誤りの値・未知の項目は 400 で、設定は変わりません。退避（`yield_when_gpu_busy`）を切った時は、自分が立てた pause_file の印だけを外します。起動時に資源の設定（`OLL_SERVE_RESOURCE_MODES`）が無い配信は 404 を返し、画面は「走行中は変えられません」と案内します。欄の名前は、CPU を譲る（`idle_threads`・`busy_threads`）、優先度（`*_nice`）、VRAM（`yield_when_gpu_busy`・`gpu_busy_min_mb`）です。RAM からの退避先は `ResourceModes` の項目ではないため、この設定欄では変えられません（学習画面の詳細設定で指定します）。試験は `test_resource_modes.py`（`UpdateTest`）、`test_serve_busy_hooks.py`（`ResourceSetEndpointTest`）、`tools/gui/test_chat_app.js` です。
+
 ## 学習の接続が切れた時の停止（U489）
 
 要約: 学習の途中（NDJSON の読み取り中）で接続が切れたら、その学習を `POST /ops/stop` で一度だけ止めます。停止の入口は U482 と同じです。
@@ -376,6 +378,8 @@
 - 文言は固定の表（符号 → 文）で、`core/cmd/mods/train/learn_hints.py` の `HINTS` に置きます。符号は MOD の符号表（`TestStderrToCodeTable` の INVALID_INPUT・PYTHON_UNAVAILABLE・TRAIN_FAILED）と同じ名前に、配信側で TRAIN_FAILED をさらに分けた OUT_OF_MEMORY・DISK_FULL を足したものです（Go 側の符号表は変えません）。
 - `/ops/<名前>` の失敗の応答（400・500・NDJSON の error の行）に `code` と `hint` を足します。分類 `classify` は、入力の誤りなら INVALID_INPUT、「out of memory」などなら OUT_OF_MEMORY、「No space left」などなら DISK_FULL、「No module named 'torch'」なら PYTHON_UNAVAILABLE、他は TRAIN_FAILED です。
 - メモリ不足は「小さい用途を選ぶか、退避先を指定する」、容量不足は「空きのある保存先か退避先を指定する」を案内します。画面は `hint` を学習の状態の下（`#train-hint`）に出し、次の開始で消します。
+
+実装状況（U710・U711）: 常駐監視の開始・停止・状態は、CLI の op `idle_start`・`idle_stop`・`idle_status`（`trainer.OPS`）と `/ops/idle_*` が同じ `idle_daemon` の関数を呼びます。既定は停止で、学習画面のボタンを押した時だけ動き、開始に失敗した時は理由と対処文を詳細欄に出します（`test_idle_ops.py`・`tools/gui/test_learn_flow.js`）。対処文の表は `core/cmd/mods/train/user_hints.py` で、`learn_hints.py` の符号に `OUT_OF_VRAM`（GPU の記憶の不足）・`GPU_UNAVAILABLE`（GPU が使えない）・`PERMISSION_DENIED`（書き込めない）を足し、符号ごとに「何が起きたか」と「何をすればよいか」を持ちます。配信（`serve_main.py`）の失敗の応答は `user_hints.error_fields` を使い、学習画面は学習・評価の失敗で対処文を出します（評価の欄 `#eval-hint` を追加）。試験は `test_user_hints.py` です。
 
 ### 試験
 

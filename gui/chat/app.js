@@ -470,6 +470,26 @@
     if (rm) { settingsRef.textContent = "この機の目安: 空き RAM " + fmt(rm.ram_free_bytes) + " / 空き VRAM " + fmt(rm.vram_free_bytes); }
   }
 
+  // {"責務":"検査を通った資源の設定を POST /ops/resource_set で走行中の配信へ送り、結果を状態欄に出す（U712）","処理":["誤りの欄がある時は送らない","トークンがあれば Bearer を付ける","401 は入力欄を出す。404 は起動時に資源の設定が無い配信として案内する","成功時は適用できなかった内容（warnings）を添える"],
+  //  "副作用":"通信・表示。値は保存しない（resource_modes の update が実際の反映を行う）"}
+  function applyResources() {
+    var out = document.getElementById("rs-apply-status");
+    if (settingsError.textContent) { out.textContent = "正しくない値があるため、反映しません。"; return; }
+    var headers = { "Content-Type": "application/json" };
+    if (token) { headers.Authorization = "Bearer " + token; }
+    out.textContent = "反映しています…";
+    fetch("/ops/resource_set", { method: "POST", headers: headers, body: JSON.stringify(resState) }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (doc) {
+        if (res.status === 401) { askToken(); out.textContent = "認証が必要です。"; return; }
+        if (res.status === 404) { out.textContent = "この配信は、起動時に資源の設定が無いため、走行中は変えられません。下の JSON を起動時の設定に入れてください。"; return; }
+        if (!res.ok) { out.textContent = "反映できません: " + (doc.error || res.status); return; }
+        var w = Array.isArray(doc.warnings) && doc.warnings.length ? "（" + doc.warnings.join(" / ") + "）" : "";
+        out.textContent = "反映しました。" + w;
+      });
+    }).catch(function () { out.textContent = "接続できないため、反映できませんでした。"; });
+  }
+  document.getElementById("rs-apply").addEventListener("click", applyResources);
+
   Object.keys(RESOURCE_FIELDS).forEach(function (key) {
     var el = document.getElementById(RESOURCE_FIELDS[key]);
     el.addEventListener("input", syncResources);

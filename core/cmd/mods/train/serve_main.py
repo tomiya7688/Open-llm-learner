@@ -16,7 +16,7 @@ from http.server import ThreadingHTTPServer
 
 import hardware
 import idle_daemon
-import learn_hints
+import user_hints
 import resource_modes
 import serve
 import serve_neural
@@ -454,10 +454,10 @@ def with_ops(base):
                 with contextlib.redirect_stdout(buf):
                     result = trainer.OPS[name](req)
             except trainer.InputError as exc:
-                return self._ops_json(400, dict({"error": str(exc)}, **learn_hints.error_fields(str(exc), True)))
+                return self._ops_json(400, dict({"error": str(exc)}, **user_hints.error_fields(str(exc), True)))
             except Exception as exc:  # 学習の失敗は理由を返す（サーバーは落とさない）
                 msg = f"{type(exc).__name__}: {exc}"
-                return self._ops_json(500, dict({"error": msg}, **learn_hints.error_fields(msg)))
+                return self._ops_json(500, dict({"error": msg}, **user_hints.error_fields(msg)))
             if name == "package_describe" and isinstance(result, dict):
                 result = dict(result, size_bytes=dir_size_bytes(req.get("package_dir")))  # 成果物の大きさ（U483）
             events = []
@@ -504,14 +504,14 @@ def with_ops(base):
                 sink.flush()
             except trainer.InputError as exc:
                 sink.flush()
-                fields = learn_hints.error_fields(str(exc), True)
+                fields = user_hints.error_fields(str(exc), True)
                 if not started[0]:
                     return self._ops_json(400, dict({"error": str(exc)}, **fields))
                 write(dict({"error": str(exc)}, **fields))
             except Exception as exc:  # 学習の失敗は理由を返す（サーバーは落とさない）
                 sink.flush()
                 msg = f"{type(exc).__name__}: {exc}"
-                fields = learn_hints.error_fields(msg)
+                fields = user_hints.error_fields(msg)
                 if not started[0]:
                     return self._ops_json(500, dict({"error": msg}, **fields))
                 write(dict({"error": msg}, **fields))
@@ -552,8 +552,31 @@ def with_resources(base):
 #  "補足":["with_auth より内側に付けるため、認証に失敗した要求では切り替えない","起動時に on_idle を一度呼ばない（待機の優先度は build_server が適用する）"]}
 def with_resource_modes(base, modes):
     class ModesHandler(base):
+        # {"責務":{"_resource_set":"POST /ops/resource_set（U712）。走行中の資源の設定を ResourceModes.update で変え、今の状態へ反映する"},
+        #  "処理":["本文（JSON の辞書）を読む","modes.update に渡し、新しい設定と警告を返す"],"戻り値":"なし（JSON を返す）","エラー":"本文・値の誤りは 400",
+        #  "副作用":{"プロセス":"優先度とスレッド数を変える"}}
+        def _resource_set(self):
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 0 <= length <= 1 << 20:
+                    raise ValueError("長さ")
+                req = json.loads(self.rfile.read(length).decode("utf-8"))
+                if not isinstance(req, dict):
+                    raise ValueError("辞書")
+                doc, status = modes.update(req), 200
+            except (ValueError, UnicodeDecodeError, resource_modes.ResourceModeError) as exc:
+                doc, status = {"error": str(exc) or "本文は JSON の辞書にしてください"}, 400
+            body = json.dumps(doc, ensure_ascii=False).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
         # {"責務":{"do_POST":"応答の前後で資源を切り替える"},"引数":{},"戻り値":"なし","エラー":"元の例外はそのまま送出"}
         def do_POST(self):
+            if self.path == "/ops/resource_set":  # 走行中の設定の変更（U712）。応答の切り替えの対象にしない
+                return self._resource_set()
             modes.on_busy()
             try:
                 return super().do_POST()

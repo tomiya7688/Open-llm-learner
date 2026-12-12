@@ -132,6 +132,67 @@ class YieldTest(unittest.TestCase):
             self.assertTrue(resources.pause_requested(p))
 
 
+class UpdateTest(unittest.TestCase):
+    # {"責務":{"test_update_applies_to_idle_state":"待機中に idle_threads・idle_nice を変えると、すぐ反映される（U712）"}}
+    def test_update_applies_to_idle_state(self):
+        c = make({})
+        with mock.patch("os.setpriority") as sp, mock.patch.object(c, "_set_threads", return_value=3) as st:
+            r = c.update({"idle_threads": 3, "idle_nice": 7})
+        self.assertEqual(r["modes"]["idle_threads"], 3)
+        sp.assert_called_with(os.PRIO_PROCESS, 0, 9)  # 開始時の nice 2 + 7
+        st.assert_called_with(3)
+        self.assertEqual(r["applied"]["threads_applied"], 3)
+
+    # {"責務":{"test_update_applies_busy_state_when_busy":"応答中に変えると busy 側の値が反映される"}}
+    def test_update_applies_busy_state_when_busy(self):
+        c = make({})
+        with mock.patch("os.setpriority"), mock.patch.object(c, "_set_threads", return_value=4) as st:
+            c.on_busy()
+            c.update({"busy_threads": 4, "idle_threads": 2})
+        st.assert_called_with(4)
+        with mock.patch("os.setpriority"), mock.patch.object(c, "_set_threads", return_value=2) as st:
+            c.on_idle()
+        st.assert_called_with(2)
+
+    # {"責務":{"test_update_rejects_and_keeps_old":"誤りや未知の項目は拒否し、今の設定を変えない"}}
+    def test_update_rejects_and_keeps_old(self):
+        c = make({})
+        for bad in ({"idle_threads": 0}, {"serve_mode": "x"}, {"nope": 1}, {"idle_nice": True}, [1]):
+            with self.subTest(bad=bad):
+                with self.assertRaises(rm.ResourceModeError):
+                    c.update(bad)
+        self.assertEqual(c.modes["idle_threads"], rm.DEFAULTS["idle_threads"])
+
+    # {"責務":{"test_update_full_changes_nothing":"full の時は変更を保存するが、優先度とスレッドは触らない"}}
+    def test_update_full_changes_nothing(self):
+        c = make({"serve_mode": "full"})
+        with mock.patch("os.setpriority") as sp:
+            r = c.update({"idle_threads": 5})
+        sp.assert_not_called()
+        self.assertEqual(r["applied"], {"nice_applied": None, "threads_applied": 0})
+        self.assertEqual(c.modes["idle_threads"], 5)
+
+    # {"責務":{"test_update_turning_off_yield_removes_own_mark":"退避を切ると、自分が立てた印は外れ、他の印は残る"}}
+    def test_update_turning_off_yield_removes_own_mark(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "pause")
+            c = make({"yield_when_gpu_busy": True, "pause_file": p}, detect=lambda mb: True)
+            c.poll_gpu()
+            self.assertTrue(resources.pause_requested(p))
+            with mock.patch("os.setpriority"), mock.patch.object(c, "_set_threads", return_value=1):
+                c.update({"yield_when_gpu_busy": False})
+            self.assertFalse(resources.pause_requested(p))
+            self.assertFalse(c.yield_enabled)
+
+    # {"責務":{"test_update_enabling_yield_without_detection_warns":"退避を入れても検知できなければ無効のままで、警告を返す"}}
+    def test_update_enabling_yield_without_detection_warns(self):
+        c = make({"pause_file": "/tmp/x-pause"}, detect=lambda mb: None)
+        with mock.patch("os.setpriority"), mock.patch.object(c, "_set_threads", return_value=1):
+            r = c.update({"yield_when_gpu_busy": True})
+        self.assertFalse(c.yield_enabled)
+        self.assertTrue(any("検知できない" in w for w in r["warnings"]))
+
+
 class DetectTest(unittest.TestCase):
     # {"責務":{"test_no_smi_returns_none":"nvidia-smi が無ければ None"}}
     def test_no_smi_returns_none(self):

@@ -167,6 +167,48 @@ test('U541: 常駐監視は既定で停止。開始は idle_start（B・C・F �
   } finally { server.close(); }
 });
 
+test('U710・U711: 監視の開始に失敗したら、理由と対処文を詳細に出し、停止中のまま（開始ボタンは押せる）', async () => {
+  const state = { seen: [], ops: envOps((name, body, json) => (name === 'idle_start' ? (json(400, { error: 'idle_threshold_seconds は 0 以上の数にしてください', code: 'INVALID_INPUT', hint: '入力の値に誤りがあります。赤く示された項目を直して、もう一度開始してください。' }), true) : false)) };
+  const { server, port } = await start(state);
+  try {
+    await withPage(port, async (page) => {
+      assert.strictEqual(await page.innerText('#idle-state'), '停止中');
+      await page.click('#idle-start');
+      await page.waitForFunction(() => /idle_threshold_seconds/.test(document.getElementById('idle-detail').textContent));
+      assert.match(await page.innerText('#idle-detail'), /もう一度開始してください/);
+      assert.strictEqual(await page.innerText('#idle-state'), '停止中');
+      assert.strictEqual(await page.locator('#idle-start').isDisabled(), false);
+    });
+  } finally { server.close(); }
+});
+
+test('U711: GPU の記憶の不足・GPU が使えない符号の対処文を学習の状態の下に出す。評価の失敗にも出る', async () => {
+  const HINTS = {
+    OUT_OF_VRAM: 'GPU の記憶（VRAM）が足りません。用途を小さくするか、バッチの大きさを下げて、もう一度開始してください。',
+    GPU_UNAVAILABLE: 'GPU が見つからないか、使えません。GPU のドライバと学習用の環境を確かめてください。',
+  };
+  let next = 'OUT_OF_VRAM';
+  const fail = (json) => (json(500, { error: 'RuntimeError: ' + next, code: next, hint: HINTS[next] }), true);
+  const state = { seen: [], ops: envOps((name, body, json) => (name === 'train' || name === 'evaluate' ? fail(json) : false)) };
+  const { server, port } = await start(state);
+  try {
+    await withPage(port, async (page) => {
+      await page.fill('#t-dataset', 'd.txt');
+      await page.fill('#t-out', 'models/f1');
+      await page.click('#train-start');
+      await page.waitForFunction(() => document.getElementById('train-hint').textContent.length > 0);
+      assert.strictEqual(await page.innerText('#train-hint'), HINTS.OUT_OF_VRAM);
+      next = 'GPU_UNAVAILABLE';
+      await page.fill('#e-model', 'models/f1');
+      await page.fill('#e-dataset', 'd.txt');
+      assert.strictEqual(await page.locator('#eval-hint').isVisible(), false);
+      await page.click('#eval-start');
+      await page.waitForFunction(() => document.getElementById('eval-hint').textContent.length > 0);
+      assert.strictEqual(await page.innerText('#eval-hint'), HINTS.GPU_UNAVAILABLE);
+    });
+  } finally { server.close(); }
+});
+
 test('U541: 資源の値（トークン）は保存しない。監視の開始・停止の要求にも値を載せない', async () => {
   const state = { seen: [], ops: envOps((name, body, json) => (name.startsWith('idle_') ? (json(200, { running: name === 'idle_start' }), true) : false)) };
   const { server, port } = await start(state);
