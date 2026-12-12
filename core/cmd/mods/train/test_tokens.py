@@ -80,5 +80,40 @@ class TokensTest(unittest.TestCase):
             self.assertIsNone(tokens.identify(bad, table))
 
 
+class TokenExpiryTest(unittest.TestCase):
+    # {"責務":{"TokenExpiryTest":"トークンの期限（U560）の形式・境界・不正な形式の拒否を確かめる"},"引数":{},"戻り値":{},"副作用":{}}
+    def test_parse_expiry_per_user_and_without(self):
+        table, expiry = tokens.parse_tokens_ex(f"alice={A}@exp:2030-01-02T03:04:05Z\nbob={B}")
+        self.assertEqual(table, {"alice": A, "bob": B})  # 期限の印はトークンの値に含まれない
+        self.assertEqual(expiry, {"alice": "2030-01-02T03:04:05Z"})
+        self.assertEqual(tokens.parse_tokens(f"alice={A}@exp:2030-01-02T03:04:05Z"), {"alice": A})
+
+    def test_bad_expiry_rejected_without_value(self):
+        for bad in ("2030-01-02", "2030-01-02T03:04:05", "2030-02-30T00:00:00Z", "2030-13-01T00:00:00Z",
+                    "2030-01-02T25:00:00Z", "", "tomorrow", "2030-01-02T03:04:05+09:00"):
+            with self.assertRaises(ValueError) as cm:
+                tokens.parse_tokens_ex(f"alice={A}@exp:{bad}")
+            self.assertNotIn(A, str(cm.exception))
+
+    def test_short_token_with_expiry_still_rejected(self):
+        with self.assertRaises(ValueError):
+            tokens.parse_tokens_ex("alice=short@exp:2030-01-02T03:04:05Z")
+
+    def test_boundary_time_is_expired(self):
+        exp = {"alice": "2030-01-02T03:04:05Z"}
+        self.assertFalse(tokens.is_expired("alice", exp, "2030-01-02T03:04:04Z"))
+        self.assertTrue(tokens.is_expired("alice", exp, "2030-01-02T03:04:05Z"))  # ちょうどの時刻は期限切れ
+        self.assertTrue(tokens.is_expired("alice", exp, "2031-01-01T00:00:00Z"))
+        self.assertFalse(tokens.is_expired("bob", exp, "2099-01-01T00:00:00Z"))  # 期限なしは無期限
+        self.assertFalse(tokens.is_expired("alice", None, "2099-01-01T00:00:00Z"))
+
+    def test_load_with_expiry_from_env_and_default_never_expires(self):
+        env = {"OLL_SERVE_TOKENS": f"alice={A}@exp:2030-01-02T03:04:05Z", "OLL_SERVE_TOKEN": B}
+        table, expiry = tokens.load_with_expiry(env)
+        self.assertEqual(table, {"alice": A, "default": B})
+        self.assertEqual(expiry, {"alice": "2030-01-02T03:04:05Z"})
+        self.assertEqual(tokens.load_from_env(env), table)
+
+
 if __name__ == "__main__":
     unittest.main()

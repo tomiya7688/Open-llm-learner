@@ -4,6 +4,7 @@
 #  "引数":{},"戻り値":{},"副作用":{"なし":"外部通信もファイル書込みもしない"},
 #  "エラー":"設定の誤りは ValueError（理由に名前は含めるがトークンの値は含めない）",
 #  "補足":["トークンの値は保存・ログ出力しない。監査記録に残すのは名前だけ","OLL_SERVE_TOKEN だけの時の利用者名は default"]}
+import datetime
 import hmac
 import os
 import re
@@ -13,6 +14,8 @@ TOKEN_ENV = "OLL_SERVE_TOKEN"  # 従来の 1 つだけのトークン（名前�
 FILE_ENV = "OLL_SERVE_TOKENS_FILE"  # 名前=トークン の表を書いたファイル（起動時と SIGHUP で読む。U569）
 DEFAULT_NAME = "default"  # 単一トークンの利用者名
 MIN_TOKEN = 16  # トークンの最短の文字数
+EXP_MARK = "@exp:"  # トークンの後ろに期限を足す印（名前=トークン@exp:2026-12-31T00:00:00Z。U560）
+EXP_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")  # 期限の形（UTC・秒まで）
 NAME_RE = re.compile(r"^[A-Za-z0-9_.-]{1,32}$")  # 利用者名の形（個人情報を入れにくい短い識別子）
 
 
@@ -21,9 +24,32 @@ NAME_RE = re.compile(r"^[A-Za-z0-9_.-]{1,32}$")  # 利用者名の形（個人�
 #  "引数":{"text":"設定の文字列（None や空は空の辞書）"},"戻り値":{"table":"名前からトークンへの辞書"},
 #  "エラー":{"ValueError":"= が無い・名前が不正・トークンが 16 文字未満・重複（理由にトークンの値は入れない）"}}
 def parse_tokens(text):
+    return parse_tokens_ex(text)[0]
+
+
+# {"責務":{"parse_expiry":"期限の文字列（YYYY-MM-DDTHH:MM:SSZ・UTC）を検査し、同じ形のまま返す（U560）"},
+#  "処理":["形を正規表現で確かめる","暦として正しい日時かを strptime で確かめる（2026-02-30 などは拒否）"],
+#  "引数":{"text":"期限の文字列"},"戻り値":{"exp":"検査済みの期限（文字列。辞書順が時刻順になる）"},
+#  "エラー":{"ValueError":"形が不正（理由に値は含めない）"}}
+def parse_expiry(text):
+    if not EXP_RE.match(text):
+        raise ValueError("期限は YYYY-MM-DDTHH:MM:SSZ（UTC）の形にしてください")
+    try:
+        datetime.datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ")
+    except ValueError:
+        raise ValueError("期限が暦として正しくありません")
+    return text
+
+
+# {"責務":{"parse_tokens_ex":"「名前=トークン[@exp:期限]」の並びを、トークンの表と期限の表にする（U560）"},
+#  "処理":["parse_tokens と同じ分割・検査をする","トークンの末尾の @exp:期限 を切り離し、parse_expiry で検査する（期限が無ければ無期限）","期限の付いた名前だけを期限の表に入れる"],
+#  "引数":{"text":"設定の文字列"},"戻り値":{"table":"名前からトークンへの辞書","expiry":"名前から期限（文字列）への辞書"},
+#  "エラー":{"ValueError":"parse_tokens と同じ。期限の形が不正（理由にトークン・期限の値は入れない）"}}
+def parse_tokens_ex(text):
     table = {}
+    expiry = {}
     if not text:
-        return table
+        return table, expiry
     for item in re.split(r"[\n,]", text):
         item = item.strip()
         if not item:
@@ -32,6 +58,12 @@ def parse_tokens(text):
         name = name.strip()
         if not sep or not NAME_RE.match(name):
             raise ValueError("トークンの設定は 名前=トークン の形にしてください（名前は英数字・_・.・- の 1〜32 文字）")
+        if EXP_MARK in token:
+            token, _, exp_text = token.rpartition(EXP_MARK)
+            try:
+                expiry[name] = parse_expiry(exp_text.strip())
+            except ValueError as exc:
+                raise ValueError(f"利用者 {name} の{exc}")
         if len(token) < MIN_TOKEN:
             raise ValueError(f"利用者 {name} のトークンは {MIN_TOKEN} 文字以上にしてください")
         if name in table:
@@ -39,7 +71,7 @@ def parse_tokens(text):
         if token in table.values():
             raise ValueError(f"利用者 {name} のトークンが他の利用者と同じです")
         table[name] = token
-    return table
+    return table, expiry
 
 
 # {"責務":{"read_token_file":"OLL_SERVE_TOKENS_FILE のファイルを UTF-8 の文字列として読む（無ければ空）"},
@@ -62,9 +94,17 @@ def read_token_file(path):
 #  "エラー":{"ValueError":"parse_tokens・ファイルの読込みと同じ。default の重複"},
 #  "補足":["環境変数の値は起動後に変わらないため、読み直しで変わるのはファイルの中身だけ"]}
 def load_from_env(environ=None):
+    return load_with_expiry(environ)[0]
+
+
+# {"責務":{"load_with_expiry":"load_from_env と同じ表に、名前ごとの期限の表を添えて返す（U560）"},
+#  "処理":["環境変数とファイルを parse_tokens_ex で読む（期限は 名前=トークン@exp:期限）","OLL_SERVE_TOKEN の default は無期限"],
+#  "引数":{"environ":"環境変数の辞書（省略時は os.environ）"},"戻り値":{"table":"名前からトークン","expiry":"名前から期限（無期限の名前は入らない）"},
+#  "エラー":{"ValueError":"load_from_env と同じ。期限の形が不正"},"補足":["失効は、表から名前を消して SIGHUP で読み直すことで行う（U569）"]}
+def load_with_expiry(environ=None):
     env = os.environ if environ is None else environ
     text = "\n".join(part for part in (env.get(TOKENS_ENV), read_token_file(env.get(FILE_ENV))) if part)
-    table = parse_tokens(text)
+    table, expiry = parse_tokens_ex(text)
     single = env.get(TOKEN_ENV)
     if single:
         if len(single) < MIN_TOKEN:
@@ -74,7 +114,7 @@ def load_from_env(environ=None):
         if single in table.values():
             raise ValueError(f"{TOKEN_ENV} のトークンが他の利用者と同じです")
         table[DEFAULT_NAME] = single
-    return table
+    return table, expiry
 
 
 # {"責務":{"identify":"Authorization ヘッダの Bearer トークンから利用者の名前を引く"},
@@ -90,3 +130,15 @@ def identify(header, table):
         if hmac.compare_digest(given, token.encode("utf-8")):
             found = name
     return found
+
+
+# {"責務":{"is_expired":"期限を過ぎているかを判定する（U560）"},
+#  "処理":["期限が無ければ False","now が期限以上なら True（期限ちょうどの時刻は期限切れ）"],
+#  "引数":{"name":"利用者名","expiry":"名前から期限（YYYY-MM-DDTHH:MM:SSZ）への辞書（None は無期限）","now":"現在時刻（同じ形の文字列。省略時は UTC の今）"},
+#  "戻り値":{"expired":"期限切れなら True"},"補足":["同じ形の文字列は辞書順が時刻順なので、文字列のまま比べる"]}
+def is_expired(name, expiry, now=None):
+    if not expiry or name not in expiry:
+        return False
+    if now is None:
+        now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return now >= expiry[name]

@@ -99,15 +99,48 @@ def audit_op_name(path):
 
 # {"責務":{"with_auth":"既存の要求処理に、トークンの検査と（あれば）監査の記録を足した派生クラスを返す"},
 #  "処理":["token が文字列なら従来の 1 つの照合（利用者名は default）、辞書なら利用者ごとに照合する","不一致は 401 を返し、元の処理は呼ばない","audit があれば、実行前に 開始 を追記し、書けなければ 503 で実行しない","応答のヘッダを送る前（送らずに終わった時は実行後）に、応答の状態から 成功（400 未満）か 失敗 を追記する"],
-#  "引数":{"base":"既存の要求処理クラス","token":"設定のトークン（文字列）または {名前: トークン} の辞書","audit":"audit_log.AuditLog（無ければ None で記録しない）"},"戻り値":"認証付きの要求処理クラス",
+#  "引数":{"base":"既存の要求処理クラス","token":"設定のトークン（文字列）または {名前: トークン} の辞書","audit":"audit_log.AuditLog（無ければ None で記録しない）","expiry":"{名前: 期限（YYYY-MM-DDTHH:MM:SSZ）}（無ければ無期限。U560）"},"戻り値":"認証付きの要求処理クラス",
 #  "副作用":{"ファイル":"audit があれば監査記録へ追記する"},
-#  "補足":["トークンが無い・違う時は 401 を返し、元の処理は呼ばない","最後の 成功・失敗 の追記が失敗しても、実行済みの操作は戻せないため標準エラーへ書くだけにする。開始の記録が先に残る","stream の操作は応答の先頭で 200 を送るため、始めた後の失敗は 成功 と記録される"]}
-def with_auth(base, token, audit=None):
+#  "補足":["トークンが無い・違う時は 401 を返し、元の処理は呼ばない","最後の 成功・失敗 の追記が失敗しても、実行済みの操作は戻せないため標準エラーへ書くだけにする。開始の記録が先に残る","stream の操作は応答の先頭で 200 を送るため、始めた後の失敗は 成功 と記録される","期限を過ぎたトークンは 401 を返し、audit があれば 結果 期限切れ を 1 行だけ残す（U560）","POST /audit/search は認証後に監査記録を検索して返す（audit が無ければ 404。この読み出し自体は記録しない。U559）"]}
+def with_auth(base, token, audit=None, expiry=None):
     table = token if isinstance(token, dict) else {tokens.DEFAULT_NAME: token}
 
     class AuthHandler(base):
         # 利用者の表。SIGHUP の読み直しでは、完成した新しい表をクラスの属性へ一度に入れ替える（U569）
         token_table = table
+        token_expiry = dict(expiry or {})  # 名前ごとの期限。読み直しでは表と同時に入れ替える（U560）
+
+        # {"責務":{"_auth_json":"認証・検索の JSON 応答を送って接続を閉じる"},"引数":{"code":"HTTP の状態","doc":"応答の辞書","www":"True なら WWW-Authenticate を付ける"},"戻り値":"なし","エラー":"なし"}
+        def _auth_json(self, code, doc, www=False):
+            body = json.dumps(doc, ensure_ascii=False).encode("utf-8")
+            self.send_response(code)
+            if www:
+                self.send_header("WWW-Authenticate", "Bearer")
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(body)
+            self.close_connection = True
+
+        # {"責務":{"_audit_search":"POST /audit/search の本文の条件で監査記録を検索して返す（U559）"},
+        #  "処理":["本文を JSON の辞書として読む（1 MiB まで）","許可した条件の名前だけを AuditLog.search へ渡す","不正な条件・本文は 400、読めない時は 500"],
+        #  "引数":{},"戻り値":"なし","副作用":{"通信":"検索結果を返す"},"エラー":"400・500 の JSON"}
+        def _audit_search(self):
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 0 <= length <= 1 << 20:
+                    raise ValueError("長さ")
+                req = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
+                if not isinstance(req, dict) or not set(req) <= {"user", "op", "result", "since", "until", "limit"}:
+                    raise ValueError("辞書")
+            except (ValueError, UnicodeDecodeError):
+                return self._auth_json(400, {"error": "本文は user・op・result・since・until・limit だけの JSON の辞書にしてください"})
+            try:
+                records = audit.search(**req)
+            except audit_log.AuditError as exc:
+                return self._auth_json(400 if "読めません" not in str(exc) else 500, {"error": str(exc)})
+            self._auth_json(200, {"records": records})
 
         # {"責務":{"_audit_unavailable":"監査を書けない時の 503 を返す"},"引数":{},"戻り値":"なし","エラー":"なし"}
         def _audit_unavailable(self):
@@ -145,6 +178,13 @@ def with_auth(base, token, audit=None):
         # {"責務":{"do_POST":"認証を確かめ、監査を記録してから元の do_POST へ渡す"},"引数":{},"戻り値":"なし","エラー":"認証の失敗は 401、監査を書けない時は 503"}
         def do_POST(self):
             user = tokens.identify(self.headers.get("Authorization"), self.token_table)
+            if user is not None and tokens.is_expired(user, self.token_expiry):
+                if audit is not None:  # 期限切れは利用者が分かるので記録する。書けなくても 401 は変わらない
+                    try:
+                        audit.append(user, audit_op_name(self.path), "期限切れ")
+                    except audit_log.AuditError as exc:
+                        print(f"監査記録の追記に失敗しました: {exc}", file=sys.stderr)
+                user = None
             if user is None:
                 body = json.dumps({"error": "認証が必要です"}, ensure_ascii=False).encode("utf-8")
                 self.send_response(401)
@@ -158,6 +198,8 @@ def with_auth(base, token, audit=None):
                 return
             if audit is None:
                 return super().do_POST()
+            if self.path.split("?", 1)[0] == "/audit/search":
+                return self._audit_search()
             op = audit_op_name(self.path)
             try:
                 audit.append(user, op, "開始")
@@ -518,9 +560,9 @@ def with_resource_modes(base, modes):
 
 # {"責務":{"build_server":"検査と認証を足した配信サーバーを作る（起動はしない）"},
 #  "処理":["check_bind で組み合わせを検査する","既存の start で成果物を読み込んだ一時サーバーから要求処理を取る","トークンがあれば認証を足し、指定のアドレスで HTTPServer を作る"],
-#  "引数":{"kind":"ngram・neural・package","model_dir":"成果物のフォルダ（package だけは一覧も可。名前＝フォルダ名で model から選ぶ。U475）","host":"待ち受けるアドレス","port":"ポート","allow_remote":"外部を許すか","token":"認証トークン（文字列、または利用者ごとの {名前: トークン}。無ければ None。U543）","modes":"ResourceModes（無ければ None で今と同じ動き。U450）","audit":"AuditLog（無ければ記録しない。U544）"},
+#  "引数":{"kind":"ngram・neural・package","model_dir":"成果物のフォルダ（package だけは一覧も可。名前＝フォルダ名で model から選ぶ。U475）","host":"待ち受けるアドレス","port":"ポート","allow_remote":"外部を許すか","token":"認証トークン（文字列、または利用者ごとの {名前: トークン}。無ければ None。U543）","modes":"ResourceModes（無ければ None で今と同じ動き。U450）","audit":"AuditLog（無ければ記録しない。U544）","expiry":"{名前: 期限}（無ければ無期限。U560）"},
 #  "戻り値":{"server":"HTTPServer"},"副作用":{"通信":"ポートを開く"},"エラー":{"ValueError":"組み合わせ・成果物の誤り","OSError":"ポートを開けない"}}
-def build_server(kind, model_dir, host=HOST, port=0, allow_remote=False, token=None, modes=None, audit=None):
+def build_server(kind, model_dir, host=HOST, port=0, allow_remote=False, token=None, modes=None, audit=None, expiry=None):
     check_bind(host, allow_remote, token)
     if token is not None and not isinstance(token, dict) and (not isinstance(token, str) or len(token) < MIN_TOKEN):
         raise ValueError(f"トークンは {MIN_TOKEN} 文字以上にしてください")
@@ -538,7 +580,7 @@ def build_server(kind, model_dir, host=HOST, port=0, allow_remote=False, token=N
         modes.on_idle()
         handler = with_resource_modes(handler, modes)
     if token is not None:
-        handler = with_auth(handler, token, audit)
+        handler = with_auth(handler, token, audit, expiry)
     server = ThreadingHTTPServer((host, port), handler)  # 学習中も停止要求を受けるため並行で受ける（U482）
     server.daemon_threads = True
     reload_fn = getattr(tmp.RequestHandlerClass, "reload_packages", None)
@@ -557,20 +599,21 @@ def build_parser():
 
 
 # {"責務":{"_reload_tokens":"配信トークンの表を OLL_SERVE_TOKENS_FILE から読み直し、成功・失敗を監査に残す（U569）"},
-#  "処理":["tokens.load_from_env で新しい表を作る（失敗・空は拒否）","成功なら要求処理の token_table を一度に入れ替える","失敗なら古い表のまま、標準エラーと監査（/tokens/reload・失敗）に残す"],
+#  "処理":["tokens.load_with_expiry で新しい表と期限を作る（失敗・空は拒否）","成功なら要求処理の token_expiry と token_table を一度に入れ替える","失敗なら古い表のまま、標準エラーと監査（/tokens/reload・失敗）に残す"],
 #  "引数":{"srv":"build_server の戻り値（認証付きの時だけ使う）","audit":"audit_log.AuditLog（無ければ監査に残さない）"},"戻り値":"なし",
 #  "副作用":{"ファイル":"監査があれば 1 行追記する","出力":"結果を標準エラーへ書く（トークンの値は書かない。名前だけ）"},
 #  "補足":["監査の利用者は - とする（特定の利用者の操作ではないため）"]}
 def _reload_tokens(srv, audit):
     op = "/tokens/reload"
     try:
-        table = tokens.load_from_env()
+        table, expiry = tokens.load_with_expiry()
         if not table:
             raise ValueError("読み直した表が空です（認証を外すための読み直しは拒否します）")
     except ValueError as exc:
         print(f"トークンの表を読み直せません（古い表のままです）: {exc}", file=sys.stderr, flush=True)
         _audit_reload(audit, op, "失敗")
         return
+    srv.RequestHandlerClass.token_expiry = expiry  # 期限も入れ替える（表より先。名前が消えた分は照合で落ちる）
     srv.RequestHandlerClass.token_table = table  # 完成した表を一度に入れ替える（読込み途中の表は見えない）
     print(f"トークンの表を入れ替えました: {', '.join(sorted(table))}", file=sys.stderr, flush=True)
     _audit_reload(audit, op, "成功")
@@ -631,11 +674,11 @@ def main(argv=None):
                 modes = resource_modes.ResourceModes(cfg)
             except (ValueError, resource_modes.ResourceModeError) as exc:
                 raise ValueError(f"{MODES_ENV} が不正です: {exc}")
-        table = tokens.load_from_env()  # OLL_SERVE_TOKENS（複数）と OLL_SERVE_TOKEN（1 つ）。値は保存もログ出力もしない（U543）
+        table, expiry = tokens.load_with_expiry()  # OLL_SERVE_TOKENS（複数）と OLL_SERVE_TOKEN（1 つ）。値は保存もログ出力もしない（U543）
         audit = audit_log.AuditLog(os.environ[AUDIT_ENV]) if os.environ.get(AUDIT_ENV) else None
         if audit is not None and not table:
             raise ValueError(f"{AUDIT_ENV} を使うには利用者の特定のため {tokens.TOKENS_ENV} か {TOKEN_ENV} が必要です")
-        srv = build_server(args.kind, args.model_dir, host, args.port, allow_remote, table or None, modes, audit)
+        srv = build_server(args.kind, args.model_dir, host, args.port, allow_remote, table or None, modes, audit, expiry)
     except (ValueError, OSError, audit_log.AuditError) as exc:
         print(f"起動できません: {exc}", file=sys.stderr)
         return 2
