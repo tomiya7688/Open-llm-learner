@@ -7,5 +7,4 @@ U658	604	400	実装: 蒸留の生徒の種類を増やす（カタログ 17 番:
 U659	605	600	実装: 再成長（Regrowth）の段（設計書 iterative-prune-retrain-evaluation-and-retention.md の 30 番）。枝刈り後の親から再分岐し、小さな adapter の容量を足す最小の段を、学習の成果物として追加する	docs/design/iterative-prune-retrain-evaluation-and-retention.md
 U661	606	400	実装: 余力判定（headroom）と時間枠を走行中の学習に反映する。trainer.py で、判定の結果（threads の下げ・停止）を学習の設定と stop_key による停止に接続する（user-profiles.md の「未接続」の項）	docs/design/user-profiles.md
 U662	607	300	実装: 実行中の探索（時間枠の途中打ち切り）。探索の op に、時間枠の終わりで途中の結果を返して止める上限を足す（user-profiles.md の「未対応」の項）	docs/design/user-profiles.md
-U665	611	250	実装: エージェントの道具選択（カタログ 15 番「Agent tool selection」）。質問文から、宣言された道具のうち最も合う道具を ranker（または埋め込み）で選び、agent.py の計画に渡す。道具が無い時は選ばない	docs/design/language-processing-method-catalog.md
 U666	612	150	実装: 合成処理（カタログ 18 番）の検索段に、BM25 だけでなく埋め込み検索（U653 の embed_search）を選べるようにする。14 番と 18 番の両方に載る部品を、差し替え可能にする	docs/design/language-processing-method-catalog.md
