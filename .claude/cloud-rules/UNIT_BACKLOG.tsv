@@ -1,3 +1,1 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U620	300	250	調査と修正: q4_0 の GGUF を llama.cpp で読むと対数尤度が一致しない（51.57 対 66.81）。量子化の書き出し（quantize.py・write_gguf）と llama.cpp の解釈のどちらのずれかを、1 次元の扱い・ブロックの並び・scale の型から切り分けて直す	docs/design/gguf-quantization-distribution.md
-U622	302	250	修正: q8_0 の GGUF は 1 次元の重み（正規化）も q8_0 で書くため、llama.cpp が binary_op: unsupported types f32,q8_0 で異常終了する。1 次元の重みは F32 で書く（q4_0 と同じ規則に揃える）	docs/design/gguf-quantization-distribution.md

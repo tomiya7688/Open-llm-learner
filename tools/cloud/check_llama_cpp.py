@@ -103,13 +103,22 @@ def main():
     ours_ppl = math.exp(total / scored)
     prompt = work / "prompt.txt"
     prompt.write_text(corpus.read_text(encoding="utf-8"), encoding="utf-8")
-    ppl_out = run([str(perplexity), "-m", str(gguf), "-f", str(prompt), "-c", str(ctx)])
-    theirs_ppl = None
-    for line in ppl_out.splitlines():
-        if "PPL =" in line:
-            theirs_ppl = float(line.split("PPL =")[1].split("+")[0].strip())
-    ppl_ok = theirs_ppl is not None and abs(theirs_ppl - ours_ppl) / ours_ppl < 0.01
-    print(f"対数尤度の一致: {ppl_ok}（この MOD {ours_ppl:.4f} / llama.cpp {theirs_ppl}）")
+    # 対数尤度は 2 通りで照らす。--no-repack は参照の演算（この MOD の書き出しの判定）、既定は利用者の実行経路。
+    # 既定の経路は、llama.cpp 自身が作った q4_0 でも同じずれが出る（上流の既定経路の差、U620・U622 で確認）。
+    def ppl_of(extra):
+        out = run([str(perplexity), "-m", str(gguf), "-f", str(prompt), "-c", str(ctx)] + extra)
+        for line in out.splitlines():
+            if "PPL =" in line:
+                return float(line.split("PPL =")[1].split("+")[0].strip())
+        return None
+
+    theirs_ref = ppl_of(["--no-repack"])
+    ppl_ok = theirs_ref is not None and abs(theirs_ref - ours_ppl) / ours_ppl < 0.01
+    print(f"対数尤度の一致（--no-repack・判定に使う）: {ppl_ok}（この MOD {ours_ppl:.4f} / llama.cpp {theirs_ref}）")
+    if args.dtype != "f32":
+        theirs_def = ppl_of([])
+        def_ok = theirs_def is not None and abs(theirs_def - ours_ppl) / ours_ppl < 0.01
+        print(f"既定の経路（repack あり・参考）: {def_ok}（llama.cpp {theirs_def}）。不一致でも書き出しの誤りではない（上流の既定経路の差）")
     return 0 if tok_ok and ppl_ok else 1
 
 

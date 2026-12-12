@@ -184,3 +184,6 @@ GGUF の量子化の型を q5_0（型番号 6）・q4_1（3）・q5_1（7）に�
 
 - 接続済み（U585）: `trainer.GGUF_DTYPES` に q5_0（6）・q4_1（3）・q5_1（7）を足し、`write_gguf` のブロック量子化の分岐を `quantize.GGUF_BLOCK_QUANTS[dtype]` を引く形にしました（`BLOCK_QUANT_DTYPES`）。2 次元以上の重みだけを量子化し、1 次元（正規化の重み）は F32 のままです。要素数が 32 の倍数でない時は InputError、未対応の型名も InputError です。`export_gguf` の dtype でも選べます。
 - 試験: `test_quantize_q5.py` の `test_write_gguf_q5_0_readback`（q5_0 の書き出しを読み戻し、型番号・バイト列・F32 の 1 次元・誤差を確かめ、q4_1・q5_1 も書けることを見る）。上の「未接続」は、この接続で解消しました。
+
+
+**U620・U622 の結論（調査で閉じる）**: 同じ f32 の重みを llama.cpp 自身の llama-quantize で q4_0・q8_0 にしても、既定の経路は約 66、`--no-repack` は約 51.2 になります。つまり、ずれは我々の書き出しではなく、llama.cpp の既定の repack 経路（この機の AVX2・AVX512 の gemm、小さい行列）の挙動です（証明: 同一ファイルの経路の差。原因の逐行の特定は未了で、上流の既知の差として扱います）。GGUF の変更は不要です。判定（`check_llama_cpp.py`）は `--no-repack` で照らし、既定の経路は参考として表示します。実モデル（大きい d_model）で既定の経路がどうなるかは未確認です。
