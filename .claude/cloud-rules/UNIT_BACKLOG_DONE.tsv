@@ -401,3 +401,5 @@ U716	716	350	実装: 外部アプリ向けの書き出し（Ollama の Modelfile
 U717	717	300	実装: CLI（main.go の op 表）に regrowth・embed_build・embed_search・composite_run・seq2seq_train・seq2seq_generate を登録し、op_entry 試験を更新する（language-processing-method-catalog.md）	docs/design/language-processing-method-catalog.md
 U718	718	250	実装: thick_validation の報告を最良の保存と早期停止に接続する（first-language-model-training.md の分厚い検証の節）	docs/design/first-language-model-training.md
 U720	720	300	実装: Strata 連携の他モデルでの試験と速度の計測を、既存の試験の形で追加する（strata-runtime-adapter.md）	docs/design/strata-runtime-adapter.md
+U719	719	400	実装: エージェントの画面（gui/agent）を新規に作り、目標入力・道具の許可一覧・ステップ表示・上限を出す（agent-runner.md）	docs/design/agent-runner.md
+U721	721	300	実装: GGUF の書き出しを llama 以外の arch に広げる（first-language-model-training.md の GGUF の節）	docs/design/first-language-model-training.md

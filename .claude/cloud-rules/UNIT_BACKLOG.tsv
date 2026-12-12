@@ -1,4 +1,2 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U719	719	400	実装: エージェントの画面（gui/agent）を新規に作り、目標入力・道具の許可一覧・ステップ表示・上限を出す（agent-runner.md）	docs/design/agent-runner.md
-U721	721	300	実装: GGUF の書き出しを llama 以外の arch に広げる（first-language-model-training.md の GGUF の節）	docs/design/first-language-model-training.md
 U722	722	400	実装: 空き容量の退避（重み・勾配）を trainer に接続し、異常終了後の掃除を足す（capacity-recycling.md の退避の項）	docs/design/capacity-recycling.md
