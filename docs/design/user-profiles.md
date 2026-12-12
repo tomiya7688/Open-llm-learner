@@ -299,7 +299,12 @@
 - `headroom.decide_headroom` は、空きコア・空き RAM の率と時間帯（`idle_window` の窓・曜日の枠）から、スレッド数・並列数・一時停止の可否を決める純粋関数です。時刻（0 時からの分）と余力は引数で渡します。
 - 窓の外は `stop`（threads 0・parallel 0・pause 真。資源を返す）。空きコア率または空き RAM 率が 5% 未満なら `pause`（初期値で実測の根拠は無い。未確定）。余力が少なければ `throttle` で、スレッドは上限 × 空きコア率を切り捨てて最低 1、並列数は空きコア ÷ スレッド数（最低 1、`max_parallel` 以下）。余力が十分でも `busy_threads`（0 ならコア数）を超えません。
 - `resources.apply_headroom_to_cfg` が判定を学習設定へ重ねます（threads は利用者の上限を超えず、`headroom_action`・`headroom_reason`・`headroom_parallel` を付ける）。
-- 未接続: 学習への反映（trainer.py の stop_key・request_stop による停止、走行中のスレッド変更）は、この単位に含めず次の単位で行います。現状は判定と設定への重ねまでです。
+- 学習への接続（U661）: 要求に `headroom_enabled: true` を入れた時だけ、`trainer._train_body` が余力判定（`trainer.read_headroom_decision`。時刻・空きコア・空き RAM を読んで `decide_headroom` を呼ぶ）を使います。既定は無効で、従来と同じ動きです。
+  - 開始時に 1 回判定し、`apply_headroom_to_cfg` の結果の threads を `apply_limits` に渡します（二重適用はしません。走行中は同じ関数の結果で上書きするだけです）。
+  - 走行中は `headroom_every` ステップごと（既定 50）に判定します。`stop`・`pause` なら `headroom` の通知を出し、停止の印（`stop_key` と `request_stop` が使う `stop_event`）を立てて、既存の停止の経路で直近のチェックポイントを保存して `stopped: true` で戻ります。`throttle` は threads だけを `torch.set_num_threads` で更新します（優先度は触りません）。
+  - 窓の設定（`idle_*`）・`busy_threads`・`max_parallel` は要求から読みます。
+  - 未接続: `parallel`（並列数）の実行への反映と、停止後の窓の再開での自動再開（U573 の分割実行との結合）は、まだ行っていません。
+  - 試験（`test_headroom_training.py`）: `test_stop_decision_stops_training`・`test_disabled_runs_to_end`・`test_throttle_keeps_running`。
 - 試験（`core/cmd/mods/train/test_headroom.py`）: `test_outside_window_stops`・`test_inside_window_wraps_midnight`・`test_disabled_ignores_window`・`test_low_headroom_reduces_threads_min_one`・`test_never_exceeds_busy_threads`・`test_parallel_limited_by_free_cores`・`test_no_cpu_headroom_pauses`・`test_no_ram_headroom_pauses`・`test_unknown_values_do_not_stop`・`test_schedule_needs_weekday`・`test_bad_arguments`・`test_pure_does_not_mutate_cfg`・`test_throttle_sets_threads_within_user_limit`・`test_stop_keeps_threads_and_marks`。
 
 ### 4c. 時間枠ごとの分割実行（U573）

@@ -25,6 +25,7 @@ import preflight
 import hardware
 import atomic_io
 import resources
+import headroom  # 余力判定（U572・U661）
 import resource_modes
 import checkpoint_retention
 import timing
@@ -1123,6 +1124,7 @@ def arch_signature(cfg, train_bytes):
             "schedule_steps": cfg["steps"] if cfg["lr_schedule"] != "constant" else None}
 
 
+HEADROOM_EVERY = 50  # 余力判定を走行中に行う間隔（反復数）。要求の headroom_every で上書きできる（U661）。実測の根拠は無い（未確定）
 GPU_POLL_EVERY = 10  # 他の作業の GPU 使用を調べる間隔（反復数）。nvidia-smi を毎回呼ばないため。実測の根拠は無い（未確定）
 
 
@@ -1468,12 +1470,55 @@ def make_thick_hook(req, model, merges, cfg, device, curve):
     return thick
 
 
+# {"責務":{"read_headroom_decision":"今の時刻と空きコア・空き RAM を読み、余力判定（headroom.decide_headroom）の結果を返す（U661）"},
+#  "処理":["コア数は os.cpu_count、他の作業のコア数相当は 1 分平均の負荷から自分の分を除かずに近似する","空き RAM は /proc/meminfo の MemAvailable と MemTotal（読めなければ 0 で取れない扱い）","時刻と曜日はローカルの現在時刻","decide_headroom に渡す"],
+#  "引数":{"cfg":"学習設定（idle_*・busy_threads・max_parallel は要求から読む）"},"戻り値":{"decision":"decide_headroom の結果の辞書"},
+#  "エラー":{"ValueError":"busy_threads・max_parallel の誤り","IdleWindowError":"窓の誤り"},
+#  "補足":"試験では trainer.read_headroom_decision を差し替えて判定を固定する。値が取れない時は安全側（変えない）に倒す"}
+def read_headroom_decision(cfg):
+    now = time.localtime()
+    cores = os.cpu_count() or 0
+    try:
+        busy = os.getloadavg()[0]
+    except (OSError, AttributeError):  # 負荷が取れない環境では、取れない扱いにする
+        busy = 0.0
+    free_ram, total_ram = 0, 0
+    try:
+        with open("/proc/meminfo", "r", encoding="ascii") as f:
+            info = {line.split(":")[0]: int(line.split()[1]) * 1024 for line in f if ":" in line}
+        free_ram, total_ram = info.get("MemAvailable", 0), info.get("MemTotal", 0)
+    except (OSError, ValueError, IndexError):
+        pass
+    return headroom.decide_headroom(cfg, now.tm_hour * 60 + now.tm_min, cores=cores, busy_cores=busy,
+                                    free_ram_bytes=free_ram, total_ram_bytes=total_ram, weekday=now.tm_wday)
+
+
+# {"責務":{"headroom_options":"要求から余力判定の有効・間隔・判定用の設定を取り出す（U661）"},
+#  "処理":["headroom_enabled が真でなければ None（従来どおり何もしない）","headroom_every は 1 以上の整数（既定 HEADROOM_EVERY）","判定用の設定は cfg に idle_*・busy_threads・max_parallel を要求から重ねたもの"],
+#  "引数":{"req":"学習の要求","cfg":"学習設定"},"戻り値":{"opts":"every と cfg を持つ辞書。無効なら None"},"エラー":{"InputError":"headroom_every が 1 以上の整数でない時"}}
+def headroom_options(req, cfg):
+    if req.get("headroom_enabled") is not True:
+        return None
+    every = req.get("headroom_every", HEADROOM_EVERY)
+    if not is_int(every) or every < 1:
+        fail("headroom_every は 1 以上の整数で指定してください")
+    hcfg = dict(cfg)
+    for key in ("idle_enabled", "idle_window_start", "idle_window_end", "idle_schedule", "busy_threads", "max_parallel"):
+        if key in req:
+            hcfg[key] = req[key]
+    return {"every": every, "cfg": hcfg}
+
+
 # {"責務":{"_train_body":"学習の本体。毎反復の終わりに停止の印を確かめ、あれば直近のチェックポイントを保存して stopped: true で正常終了する"},
 #  "引数":{"req":"入力（dataset・out_dir と設定）","stop_event":"停止の印（threading.Event）"},"戻り値":{"result":"学習の結果"}}
 def _train_body(req, stop_event):
     started = time.monotonic()
     cfg = settings(req)
-    limits = resources.apply_limits(cfg)  # スレッド数と優先度（U400）。失敗は警告に残して続ける
+    hopts = headroom_options(req, cfg)  # 余力判定（U661）。無効（既定）なら None で、従来と同じ動き
+    limit_cfg = cfg
+    if hopts is not None:
+        limit_cfg = resources.apply_headroom_to_cfg(cfg, read_headroom_decision(hopts["cfg"]))  # 開始時に 1 回だけ重ねる（以降は走行中の判定が更新する）
+    limits = resources.apply_limits(limit_cfg)  # スレッド数と優先度（U400）。失敗は警告に残して続ける
     ok, reason = resources.check_ram_limit(cfg, hardware.detect())
     if not ok:
         fail(reason)
@@ -1613,6 +1658,16 @@ def _train_body(req, stop_event):
                                      hook=capacity_hook, valid_loss=ckpt_valid, thick=thick_hook)
         if modes is not None and step % GPU_POLL_EVERY == 0 and step < cfg["steps"]:
             modes.poll_gpu()  # 他の作業が GPU を使う間は pause_file を立てる。直後の判定が既存の一時停止へ流す
+        if hopts is not None and step % hopts["every"] == 0 and step < cfg["steps"]:
+            # 走行中の余力判定（U661）。停止・一時停止は停止要求と同じ経路に流し、throttle はスレッド数だけ更新する
+            hdec = read_headroom_decision(hopts["cfg"])
+            hnew = resources.apply_headroom_to_cfg(cfg, hdec)
+            if hnew["headroom_action"] in ("pause", "stop"):
+                emit("headroom", {"step": step, "action": hnew["headroom_action"], "reason": hnew["headroom_reason"]})
+                stop_event.set()
+            elif hnew.get("threads") and hnew["threads"] != limit_cfg.get("threads"):
+                resources.apply_limits(dict(hnew, nice=0))  # 優先度は開始時に適用済み。スレッド数だけ更新する
+                limit_cfg = hnew
         if step < cfg["steps"] and stop_event.is_set():
             # 停止要求（U482）。直近の状態を保存して正常終了する（resume: true で続きから再開できる）
             save_checkpoint(ckpt_path, model, opt, step, curve, gen, sig,
