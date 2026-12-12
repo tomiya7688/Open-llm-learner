@@ -139,6 +139,7 @@ func main() {
 		"import_open_weights":         handler("import_open_weights"),
 		"lr_search":                   handler("lr_search"),
 		"prune":                       handler("prune"),
+		"prune_rounds":                handler("prune_rounds"),
 		"postprocess":                 handler("postprocess"),
 		"rules_build":                 handler("rules_build"),
 		"rules_evaluate":              handler("rules_evaluate"),

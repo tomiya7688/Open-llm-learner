@@ -1160,9 +1160,10 @@ def checkpoint_need_bytes(model, opt):
 
 # {"責務":{"save_periodic_checkpoint":"定期保存を世代ファイルとして書き、最新の保存を更新し、保持上限を守る（U441）。退避の hook があれば保存の直前に書く先を決める（U481）"},
 #  "処理":["hook があれば before_save(checkpoint, 見込み) を呼び、返った警告を checkpoint_warning として出す","保存の直前に空きの下限を確かめ、足りなければ古い世代を消す","世代ファイルを（退避時は退避先に）書き、checkpoint.pt を同じ実体にして置き換える","個数と合計容量の上限を超えた古い世代を消す","SpillError は学習を止めず、警告を出して保存を見送る","警告は warnings に足し、学習は止めない"],
-#  "引数":{"out_dir":"保存先","ckpt_path":"最新の保存のパス","cfg":"設定","losses":"反復数から損失への辞書（更新する）","warnings":"警告の一覧（更新する）","model":"モデル","opt":"最適化器","step":"反復","curve":"損失の曲線","gen":"乱数","sig":"構造の署名","early":"早期終了の状態","hook":"CapacityHook か None（既定 None は従来どおり）"},
+#  "引数":{"out_dir":"保存先","ckpt_path":"最新の保存のパス","cfg":"設定","losses":"反復数から損失への辞書（更新する）","warnings":"警告の一覧（更新する）","model":"モデル","opt":"最適化器","step":"反復","curve":"損失の曲線","gen":"乱数","sig":"構造の署名","early":"早期終了の状態","hook":"CapacityHook か None（既定 None は従来どおり）","valid_loss":"この反復で測った検証の損失（U548）。有限の数なら最良の判定に使い、None なら学習の曲線の最後の損失を使う"},
 #  "戻り値":{"saved":"保存したら True、見送ったら False"},"副作用":{"ファイル":"世代ファイルと checkpoint.pt を書き、古い世代を消す","出力":"警告があれば checkpoint_warning を出す"}}
-def save_periodic_checkpoint(out_dir, ckpt_path, cfg, losses, warnings, model, opt, step, curve, gen, sig, early, hook=None):
+def save_periodic_checkpoint(out_dir, ckpt_path, cfg, losses, warnings, model, opt, step, curve, gen, sig, early, hook=None,
+                             valid_loss=None):
     keep_best = cfg["checkpoint_keep_best"]
     new = []
     target = out_dir
@@ -1177,8 +1178,10 @@ def save_periodic_checkpoint(out_dir, ckpt_path, cfg, losses, warnings, model, o
         gen_path = os.path.join(target, checkpoint_retention.generation_name(step))
         save_checkpoint(gen_path, model, opt, step, curve, gen, sig, early=early)
         checkpoint_retention.link_or_copy(gen_path, ckpt_path)
-        if curve and isinstance(curve[-1].get("loss"), (int, float)):
-            losses[step] = curve[-1]["loss"]
+        if isinstance(valid_loss, (int, float)) and not isinstance(valid_loss, bool) and math.isfinite(valid_loss):
+            losses[step] = valid_loss  # 最良は検証の損失で決める（U548）
+        elif curve and isinstance(curve[-1].get("loss"), (int, float)):
+            losses[step] = curve[-1]["loss"]  # 検証の損失が無い時は、従来どおり学習の損失
         post = checkpoint_retention.enforce_retention(out_dir, cfg["checkpoint_keep_last"], cfg["checkpoint_max_bytes"],
                                                       keep_best, losses)
         new += post["warnings"]
@@ -1495,9 +1498,12 @@ def _train_body(req, stop_event):
                     stopped_step = step
                     break
         if cfg["checkpoint_every"] and step % cfg["checkpoint_every"] == 0 and step < cfg["steps"]:
+            # 定期保存の最良は検証の損失で決める（U548）。patience で今の反復を測った時は再利用し、無い時だけ測る
+            ckpt_valid = now if (cfg["patience"] and step % cfg["eval_every"] == 0) else evaluate_loss(
+                model, valid_tokens, cfg["context"], cfg["batch_size"], device)
             save_periodic_checkpoint(out_dir, ckpt_path, cfg, ckpt_losses, ckpt_warnings, model, opt, step, curve, gen, sig,
                                      {"best_loss": best_loss, "best_step": best_step, "bad": bad, "best_state": best_state},
-                                     hook=capacity_hook)
+                                     hook=capacity_hook, valid_loss=ckpt_valid)
         if modes is not None and step % GPU_POLL_EVERY == 0 and step < cfg["steps"]:
             modes.poll_gpu()  # 他の作業が GPU を使う間は pause_file を立てる。直後の判定が既存の一時停止へ流す
         if step < cfg["steps"] and stop_event.is_set():
@@ -1533,7 +1539,8 @@ def _train_body(req, stop_event):
     if contract is not None:
         meta["dataset_contract"] = contract
     # tokenizer.json・model.pt・config.json を一組で置き換える（途中で止まっても新旧が混ざらない。U430）
-    atomic_io.atomic_save_model_pair(out_dir, model.state_dict(), meta, extra=[("tokenizer.json", tok_bytes)])
+    # 世代つきで保存する（U547）。model-<世代>.pt を先に書き、config.json の generation で組を指す。model.pt も同じ内容で書く
+    atomic_io.atomic_save_model_pair(out_dir, model.state_dict(), meta, extra=[("tokenizer.json", tok_bytes)], generation=True)
     seconds = round(time.monotonic() - started, 3)
     log = {"curve": curve, "valid_loss": valid_loss, "torch": torch.__version__, "dataset_contract": contract,
            "dataset_files": dataset_listing(req.get("dataset", "")),
@@ -2703,6 +2710,12 @@ def prune_op(req):
     return prune.prune(req)
 
 
+# {"責務":{"prune_rounds_op":"剪定→回復の複数ラウンド（op: prune_rounds）を、循環の読込みを避けて呼ぶ（U546）"},"引数":{"req":"prune.prune_rounds の入力"},"戻り値":{"result":"ラウンドごとの記録と最後の派生"},"エラー":"入力の誤りは ValueError（入口で INVALID_INPUT になる）"}
+def prune_rounds_op(req):
+    import prune  # 循環の読込みを避けるため、使う時に読む
+    return prune.prune_rounds(req)
+
+
 # {"責務":{"distill_op":"蒸留（op: distill）を、循環の読込みを避けて呼ぶ"},"引数":{"req":"distill.distill の入力"},"戻り値":{"result":"教師と生徒の損失"}}
 def distill_op(req):
     import distill  # 循環の読込みを避けるため、使う時に読む
@@ -2837,6 +2850,7 @@ OPS = {
     "import_open_weights": import_open_weights_op,
     "lr_search": lr_search_op,
     "prune": prune_op,
+    "prune_rounds": prune_rounds_op,
     "postprocess": postprocess.postprocess,
     "rules_build": rules_build_op,
     "rules_evaluate": rules_evaluate_op,

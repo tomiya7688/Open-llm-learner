@@ -410,7 +410,7 @@ U511 で llama（GQA を含む）と hybrid にも広げました。`LlamaLM.ste
 - 適用先は `trainer.py` の最終保存と `image_label.py` です。他の保存（ngram_label・package・quantize・prune など）は単一ファイルの `atomic_write` のままです。
 - 試験は `test_atomic_pair.py` です（正常・置き換えの直前の停止・model.pt の後の停止・書き込み中の停止・初回保存の停止）。
 
-世代つきの保存と読込み（U517）: `atomic_save_model_pair(..., generation=True)` は `model-<世代>.pt` を先に書き、`config.json` に `generation` を入れて組を置き換え、古い世代の重みを消します。読込み側は `atomic_io.resolve_model_pair` で `config.json` が指す世代の重みだけを読むため、rename の途中で kill されても新旧は混ざりません。世代の無い既存の成果物は従来どおり `model.pt` を読みます。既定の保存（`generation` 偽）は変えておらず、読込みの適用先は `image_label.py` と `img2txt.py` です。`trainer.py` の保存は未適用で、世代つきへの切り替えは未確定です。試験は `test_atomic_generation.py`。
+世代つきの保存と読込み（U517）: `atomic_save_model_pair(..., generation=True)` は `model-<世代>.pt` を先に書き、`config.json` に `generation` を入れて組を置き換え、古い世代の重みを消します。読込み側は `atomic_io.resolve_model_pair` で `config.json` が指す世代の重みだけを読むため、rename の途中で kill されても新旧は混ざりません。世代の無い既存の成果物は従来どおり `model.pt` を読みます。既定の保存（`generation` 偽）は変えておらず、読込みの適用先は `image_label.py` と `img2txt.py` です。`trainer.py` の学習の最終保存にも適用しました（U547）。`model-<世代>.pt` と従来の `model.pt` を同じ内容で書くため、`model.pt` を直接読む既存の読込みも変わりません。試験は `test_atomic_generation.py` と `test_generation_save.py`。
 
 ## チェックポイントの保持上限（U441）
 
@@ -434,7 +434,7 @@ U511 で llama（GQA を含む）と hybrid にも広げました。`LlamaLM.ste
 ### 消す順序
 
 1. 個数が `checkpoint_keep_last` を超える、または合計が `checkpoint_max_bytes` を超える間、反復数の古い順に消します。
-2. 最新の世代と、`checkpoint_keep_best` が真の時の最良（学習の記録 `curve` の最後の損失が最小の世代、同値なら新しい方）は消しません。損失が分からない世代（再開前のもの）は最良の候補にしません。
+2. 最新の世代と、`checkpoint_keep_best` が真の時の最良（検証の損失が最小の世代、同値なら新しい方。検証の損失が無い時は学習の記録 `curve` の最後の損失。U548）は消しません。損失が分からない世代（再開前のもの）は最良の候補にしません。
 3. 消せるものが尽きても超える時は、警告を結果の `checkpoint_warnings` と進捗の `checkpoint_warning` に残し、学習と保存は続けます。同じ警告は繰り返しません。最良を守るため個数が上限を一つ超えることがあります。
 4. 消す対象は名前が `^checkpoint-step\d{8}\.pt$` に完全一致する通常ファイルだけです。見知らぬファイル・似た名前・フォルダ・`checkpoint.pt`・`model.pt` は消しません。
 
@@ -448,7 +448,7 @@ U511 で llama（GQA を含む）と hybrid にも広げました。`LlamaLM.ste
 
 ### 未確定
 
-- 最良は検証の損失ではなく、記録した学習の損失で決めます（検証は `patience` を使う時だけ測るため）。
+- 解決済み（U548）: 最良は検証の損失で決めます。`patience` が 0 でも、定期保存のたびに検証の損失を測って記録します（`patience` で同じ反復を測った時は再利用します）。検証の損失が有限でない時だけ、従来の学習の損失で代えます。試験は `test_best_by_validation.py`。
 - 一時停止の保存は世代に数えません。
 
 ## 生成のサンプリング設定（U458）

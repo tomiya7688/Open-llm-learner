@@ -128,6 +128,7 @@ MoEでは「ほとんど選ばれないExpert」という利用統計が特に�
 
 - `structured_prune` は、FFN のチャネルに加えて `head_ratio`（注意の頭を削る割合）と `importance`（`norm` か `activation`）を受け付けます。頭の剪定は qkv の頭の行と proj の対応する列を 0 にします。`activation` は数バッチの活性化の平均の大きさの小さい順に削ります。既定（`head_ratio` 0・`norm`）は従来と同じ結果です。
 - `prune_rounds`（`prune.py`）は、非減少の割合の列 `ratios` に沿って剪定→回復を最大 8 ラウンド回し、ラウンドごとの割合・0 の割合・回復前後の損失を `rounds.json` に記録します。
+- 入口への登録（U546）: `prune_rounds` を trainer の op 表（`OPS`）と Go の `main.go` の handler 表に登録しました。空の要求の拒否は `op_entry_reject_test.go`、op 表の登録と呼び出しは `test_prune_rounds_op.py` で確かめます。
 
 ## 子文書
 
