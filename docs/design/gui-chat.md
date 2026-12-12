@@ -183,7 +183,7 @@
 
 実装(U555): 成果物の `tokenizer.json` で数える関数 `chat_tokens.count_tokens`（`core/cmd/mods/train/chat_tokens.py`）を足しました。数えられた時は `token_source` が `tokenizer`、読めない・符号化できない時は UTF-8 のバイト数の概算にして `fallback` を返します。画面（`gui/chat/app.js`）は応答の `tokens` を状態欄に出し、`token_source` が `tokenizer` でない時（従来の応答を含む）は「（概算・トークナイザー未使用）」と付けます。試験は `test_chat_tokens.py`（`test_real_count_with_merges`・`test_fallback_without_file`・`test_fallback_on_broken_json_and_unknown_char`）と `tools/gui/test_chat_tokens.js` です。
 
-残り: `serve_main.py` がまだ `chat_tokens.count_tokens` を呼ばないため、配信の応答は従来どおりバイト数の概算（画面には「概算」と出ます）。呼び出しの接続は別の単位です。
+接続(U580): 配信（`serve_package.py` の `_add_speed`）が `chat_tokens.count_tokens` を呼び、text の応答に `token_source` を足します。会話モデルの成果物に `tokenizer.json` があれば `tokens` は実測（`tokenizer`）で、画面は「概算」を出しません。無い成果物（バイト語彙）は従来どおりバイト数の概算（`fallback`）で、「概算」と出ます。試験は `test_serve_package_ids_stream.py` の `test_plain_response_tokens_are_measured` です。
 
 ## 要件（追加）
 

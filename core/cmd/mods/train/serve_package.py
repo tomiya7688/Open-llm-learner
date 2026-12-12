@@ -10,6 +10,8 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
+import chat_tokens
+import hf_tokenizer
 import img2txt
 import package
 import serve_common
@@ -125,7 +127,7 @@ def make_package_handler(package_dirs):
             # 会話の返答を、増えた文字列ごとに NDJSON の一行として返す（最後に done の行）
             gen = None
             try:
-                gen = package.package_stream(dict(body, package_dir=package_dir))
+                gen = _package_stream(dict(body, package_dir=package_dir))
                 first = next(gen, None)  # 誤りは応答を始める前に見つける
             except ValueError as exc:
                 return self._error(400, str(exc))
@@ -240,16 +242,72 @@ def _features(package_dir):
     return doc
 
 
-# {"責務":{"_add_speed":"text の応答に、生成の秒数・トークン数・tokens_per_second を足す（既存のキーは変えない）"},
-#  "処理":["kind が text で text が文字列の時だけ足す","トークン数は、バイト語彙のため生成した文字列の UTF-8 のバイト数とする","秒数が 0 の時の tokens_per_second は 0.0"],
-#  "引数":{"res":"package_run の結果の辞書","elapsed":"生成にかかった秒数"},"戻り値":{"res":"キーを足した辞書"},"補足":["tokens は概算（バイト単位）"]}
-def _add_speed(res, elapsed):
+# {"責務":{"_add_speed":"text の応答に、生成の秒数・トークン数・token_source・tokens_per_second を足す（既存のキーは変えない。U580）"},
+#  "処理":["kind が text で text が文字列の時だけ足す","トークン数は chat_tokens.count_tokens で数える（成果物の tokenizer.json があれば実測で token_source は tokenizer、無ければ UTF-8 のバイト数の概算で fallback）","秒数が 0 の時の tokens_per_second は 0.0"],
+#  "引数":{"res":"package_run の結果の辞書","elapsed":"生成にかかった秒数","model_dir":"会話モデルの成果物のフォルダ（無ければ None で概算）"},"戻り値":{"res":"キーを足した辞書"},"補足":["fallback の時の tokens は概算（バイト単位）で、画面が「概算」と表示する"]}
+def _add_speed(res, elapsed, model_dir=None):
     if res.get("kind") == "text" and isinstance(res.get("text"), str):
-        tokens = len(res["text"].encode("utf-8"))
+        counted = chat_tokens.count_tokens(model_dir, res["text"])
+        tokens = counted["tokens"]
         res["elapsed_seconds"] = round(elapsed, 6)
         res["tokens"] = tokens
+        res["token_source"] = counted["token_source"]
         res["tokens_per_second"] = round(tokens / elapsed, 3) if elapsed > 0 else 0.0
     return res
+
+
+# {"責務":{"_ids_stream":"tokenizer が ids の会話モデルの返答を、増えた文字列ごとに返す生成器（U552）"},
+#  "処理":["入力を package_stream と同じ規則で検査する","tokenizer.json で prompt を ID にし、trainer._sample_ids で一つずつ選ぶ","選んだ ID の列を復号し、前回の結果の続きになった時だけ増えた分を返す（途中の不完全な文字は次に回す）"],
+#  "引数":{"model_dir":"ids の成果物のフォルダ","body":"text・max_new_tokens・temperature・seed"},"戻り値":"増えた文字列（str）を順に yield する生成器",
+#  "副作用":{"ファイル":"成果物を読む"},"エラー":"誤りは ValueError（trainer.InputError を含む）"}
+def _ids_stream(model_dir, body):
+    import torch
+    import trainer
+    text = body.get("text")
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("text は空でない文字列にしてください")
+    max_new = body.get("max_new_tokens", 40)
+    if not isinstance(max_new, int) or isinstance(max_new, bool) or not (1 <= max_new <= 512):
+        raise ValueError("max_new_tokens は 1 から 512 の整数にしてください")
+    temperature = body.get("temperature", 0)
+    seed = body.get("seed", 0)
+    if not trainer.is_int(seed) or not (0 <= seed <= trainer.MAX_SEED):
+        raise ValueError(f"seed は 0 から {trainer.MAX_SEED} までの整数にしてください")
+    if not trainer.is_number(temperature) or float(temperature) < 0:
+        raise ValueError("temperature は 0 以上の有限な数にしてください")
+    hf = hf_tokenizer.load(os.path.join(model_dir, "tokenizer.json"))
+    device = trainer.pick_device("auto")
+    model, cfg, _ = trainer.load_model(model_dir, device, ids_ok=True)
+    ids = hf.encode(text)
+    if not ids or len(ids) > cfg["context"] or not all(0 <= i < cfg["vocab_size"] for i in ids):
+        raise ValueError("prompt は、文脈以内で 1 以上の ID になる文字列にしてください")
+    prompt_len = len(ids)
+    gen = torch.Generator().manual_seed(seed)
+    prev = ""
+    for nxt in trainer._sample_ids(model, ids, cfg["context"], max_new, float(temperature), gen, device):
+        ids.append(nxt)
+        cur = hf.decode(ids[prompt_len:])
+        if cur.startswith(prev) and len(cur) > len(prev):  # 不完全な文字で前回と合わない間は送らない
+            yield cur[len(prev):]
+            prev = cur
+
+
+# {"責務":{"_package_stream":"会話の段階応答の生成器を選ぶ。ids の会話モデルは _ids_stream、それ以外は package.package_stream（U552）"},
+#  "処理":["kind が text で会話モデルの config.json の tokenizer が ids なら _ids_stream に回す","それ以外は package.package_stream をそのまま返す"],
+#  "引数":{"req":"package_dir を含む要求の辞書"},"戻り値":"増えた文字列（str）を順に yield する生成器","エラー":"誤りは ValueError"}
+def _package_stream(req):
+    if req.get("kind", "text") == "text":
+        conv = package._load(req.get("package_dir")).get("conversation")
+        cfg_path = os.path.join(conv, "config.json") if conv else ""
+        if conv and os.path.isfile(cfg_path):
+            try:
+                with open(cfg_path, encoding="utf-8") as f:
+                    cfg = json.load(f)
+            except ValueError:
+                cfg = None
+            if isinstance(cfg, dict) and cfg.get("tokenizer") == "ids":
+                return _ids_stream(conv, req)
+    return package.package_stream(req)
 
 
 # {"責務":{"_run":"package_run を呼ぶ。画像生成は一時ファイルの PGM を読んで、文字列として返す"},
@@ -260,7 +318,12 @@ def _run(package_dir, body):
     if body.get("kind") != "image_generate":
         start = time.perf_counter()
         res = package.package_run(dict(body, package_dir=package_dir))
-        return _add_speed(res, time.perf_counter() - start)
+        conv = None
+        try:
+            conv = package._load(package_dir).get("conversation")  # token 数を数える成果物（tokenizer.json があれば実測。U580）
+        except (ValueError, OSError):
+            pass
+        return _add_speed(res, time.perf_counter() - start, conv)
     fd, path = tempfile.mkstemp(suffix=".pgm")
     os.close(fd)
     try:

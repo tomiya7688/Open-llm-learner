@@ -377,7 +377,7 @@ U511 で llama（GQA を含む）と hybrid にも広げました。`LlamaLM.ste
 
 - HF の BPE トークナイザ（U307）: `hf_tokenizer.py` は HF の tokenizer.json（BPE の vocab と merges、`<0xXX>` のバイトフォールバック）を読み、文字列を ID の列にします。文字を全体で一列にしてから統合するため、語をまたいだ統合も優先度どおりに行われます。復号はバイトの列を UTF-8 として戻します。試験は `test_hf_tokenizer.py` の 3 件です。統合はヒープと連結リストで行い、語の長さに対して概ね線形の計算量です（素朴な統合と同じ結果になることを試験で確かめています）。ID の生成への接続は、後続の U312・U313 で実装済みです（下記）。
 - tokenize / detokenize の op（U311）: 成果物のフォルダの `tokenizer.json` を使い、文字列を ID の列にしたり、ID の列を文字列に戻したりします（`tokenize`・`detokenize`）。Go の入口から往復を確かめる試験（`TestTokenizeOverGo`）と、Python の試験 `test_tokenize_ops.py` があります。ID の生成（`prompt_ids`）の前段として使えます。文字列から直接生成する経路は U312 で接続済みです（下記）。
-- 文字列の prompt での生成（U312）: `tokenizer` が `ids` の成果物でも、`prompt`（文字列）を渡せば、フォルダの `tokenizer.json` で ID にして生成し、続きを文字列で返します（`generate` のみ。`stream` は未対応のままです）。文脈より長い prompt は拒否します。
+- 文字列の prompt での生成（U312）: `tokenizer` が `ids` の成果物でも、`prompt`（文字列）を渡せば、フォルダの `tokenizer.json` で ID にして生成し、続きを文字列で返します（`generate` のみ）。`stream`（段階応答）は U552 で `POST /package` の `stream: true` に対応しました（`serve_package.py` の `_ids_stream`。HF の tokenizer で復号し、前回の結果の続きになった時だけ増えた分を返す）。試験は `test_serve_package_ids_stream.py` の `test_ids_stream_matches_plain_response`（拒否されていたことを先に確かめて直した）です。文脈より長い prompt は拒否します。
 - stream での文字列の prompt（U313）: HF 語彙の成果物では、`stream` でも文字列の prompt を渡せます。増えた文字列は、UTF-8 の途中で切れていない分だけ送ります。本文は `generate` の続き（`continuation`）と一致します（試験 `test_stream_text_prompt.py`）。
 - データ読み込みの先読み（U323）: 実測の結果、対応しない（効果が無い）。バッチの作成は 1 回あたり約 0.04 ミリ秒で、一ステップの約 2,800 ミリ秒（25.6M のモデル、CPU）に比べて無視できるため、別スレッドで先読みしても速くならない。作業表からは完了（対応しない）へ移す。
 - 学習データの種類の絞り込み（U314）: フォルダの学習データは、既定では `.txt`・Markdown・主なコードを読みます。`dataset_kinds`（`text`・`markdown`・`code` の配列）を渡すと、その種類のファイルだけを読みます。知らない種類や配列でない指定は拒否します（試験 `test_dataset_kinds.py`）。
