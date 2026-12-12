@@ -391,3 +391,6 @@ U681	627	150	既存部分の堅牢化: ssm.py の SSM.forward で、状態 h を
 U682	628	200	実装: 蒸留で作った SSM の生徒（config.json の arch が ssm）を、trainer.load_model で読み直せるようにする。読込みの経路と、読み直した結果が保存前と同じになる試験（U658 の報告の未対応項）	docs/design/language-processing-method-catalog.md
 U700	700	300	実装: 配信の利用者ごとのトークン（複数持てる）。現状はトークンが 1 つだけなので、利用者ごとに発行・失効できる形にし、401 の判定と試験を足す（user-profiles.md の「企業 利用者ごとの認証」）	docs/design/user-profiles.md
 U701	701	350	実装: 追記のみの監査記録（誰がいつ何を学習・配信したか）。学習・配信の op の実行を、記録ファイルに 1 行ずつ追記する仕組みを足し、読み戻しと改ざん検知（前行のハッシュ）の試験を付ける（user-profiles.md の「企業 監査の記録」）	docs/design/user-profiles.md
+U710	710	250	実装: 空き時間の学習を画面から始める・止める（idle_daemon の開始・停止を gui/learn に出し、op を足す）。一般の利用者の既定で止まっている項目の解消（user-profiles.md の空き時間の項）	docs/design/user-profiles.md
+U711	711	200	実装: 失敗時の日本語の対処案内。メモリ不足・容量不足のエラー符号を日本語の対処文に変え、画面に出す（user-profiles.md の失敗時の案内の項）	docs/design/user-profiles.md
+U712	712	300	実装: 資源の設定（CPU を譲る・優先度・退避）を gui/chat の設定欄に出し、走行中の切替を resource_modes に接続する（gui-chat.md と user-profiles.md）	docs/design/gui-chat.md
