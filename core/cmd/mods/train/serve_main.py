@@ -36,7 +36,7 @@ LEARN_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file
 SERIAL_LOCK = threading.Lock()  # /ops/ 以外の POST（生成など）を一件ずつにする錠。学習中に停止要求を受けるため並行で受けるが、従来の直列の動きは保つ（U482）
 TRIAL_MAX_TOKENS = 64  # 学習画面の試し打ち（package_run）の続きの長さの上限（U562。gui/learn/app.js と同じ）
 TRIAL_MAX_CHARS = 500  # 試し打ちの入力文字数の上限（U562）
-LEARN_OPS = ("train", "evaluate", "package_describe", "profile_defaults", "preset_list", "package_run")  # 学習画面から POST /ops/<名前> で呼べる既存の op（trainer.OPS の中の許可リスト。U397）
+LEARN_OPS = ("train", "evaluate", "package_describe", "profile_defaults", "preset_list", "package_run", "auto_tune")  # 学習画面から POST /ops/<名前> で呼べる既存の op（trainer.OPS の中の許可リスト。U397）
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 
 
@@ -395,6 +395,8 @@ def with_ops(base):
             import contextlib
             import io
             import trainer  # 重い読込みは最初の呼び出しまで遅らせる
+            import auto_tune
+            trainer.OPS.setdefault("auto_tune", auto_tune.auto_tune_op)  # 自動調整の op（U570）。trainer を変えずに登録する
             if stream:
                 return self._ops_stream(name, req, trainer)
             buf = io.StringIO()

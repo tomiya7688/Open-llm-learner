@@ -50,6 +50,21 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
         <label for="t-out">成果物の保存先</label>
         <input id="t-out" type="text" placeholder="例: ./models/my-model" autocomplete="off">
       </div>
+      <div class="grid">
+        <label for="t-lr-mode">学習率の決め方</label>
+        <select id="t-lr-mode"><option value="manual">手動（詳細設定の lr を使う）</option><option value="auto">自動（機器と時間枠から決める）</option></select>
+      </div>
+      <div id="auto-box" hidden>
+        <div class="grid">
+          <label for="t-auto-min">時間枠（分）</label>
+          <input id="t-auto-min" type="text" inputmode="decimal" value="10">
+        </div>
+        <div class="toolbar">
+          <button id="auto-start" type="button" class="secondary">学習率を自動で調べる</button>
+        </div>
+        <p id="auto-status" class="status" role="status" aria-live="polite"></p>
+        <p id="auto-hint" class="hint" role="status" aria-live="polite" hidden></p>
+      </div>
       <details id="advanced">
         <summary>詳細設定（ふだんは触らなくて大丈夫です）</summary>
         <div class="grid">

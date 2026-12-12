@@ -513,3 +513,32 @@ A〜I が前提にする軸は、資源の量（VRAM・RAM・ストレージの�
 
 - 設定を実行中の配信へ届ける方法（起動し直しなしで変える方法）は未確定です。今は起動時の JSON として使います。
 - 画面の項目名（on_busy・on_idle・poll_gpu）は、この単位で決めた名前です。
+
+## 学習画面の自動調整（U570）
+
+要約: 学習画面で学習率の決め方を「自動」にすると、機器の判定（`profile_defaults`）と 1 ステップの時間（`timing`）から、学習率の候補・反復数・段階数を決め、既存の `tune.lr_search` を呼びます。試行の上限は時間枠から決め、上限を超える試行はしません。結果は最良の学習率と、その理由（候補数・使った時間）を日本語で表示し、lr 欄へ入れます。
+
+### 決めたこと
+
+- 入口は op `auto_tune`（`auto_tune.py`。`serve_main.LEARN_OPS` に追加し、`trainer.OPS` へは配信の入口で登録します）。`tune.lr_search` は変更せず呼ぶだけです。
+- 候補は、類型が A・D・H・I なら 4 個（0.0003・0.001・0.003・0.01）、それ以外は小さい規模の既定の 3 個（0.001・0.003・0.01）です。
+- 試行の上限は、時間枠（既定 10 分）の 8 割に、見積もり（延べ反復数 × 1 ステップの秒数 + 1 試行ごとの余り 1 秒）が収まる最大の反復数です。収まらない時は候補を中央寄りに減らし、1 候補でも 10 反復が入らなければ、日本語で拒否します。段階は 3 候補以上で 2 段階（早期終了）です。
+- 機器の情報や時間が取れない時は、小さい規模の既定の候補（時間が取れない時は 40 反復）に戻し、その旨を `notes` に返して画面に出します。この場合、時間枠は守れないことがあります。
+- 利用者の資源の値・機器の情報は保存しません。画面は結果を lr 欄に入れるだけで、`localStorage` へは書きません。
+
+### 試験
+
+| 仕様 | 試験 |
+|---|---|
+| 類型ごとの候補の数 | `test_auto_tune.py` の `test_small_type_gets_three_candidates_and_large_gets_four` |
+| 見積もりが時間枠に収まる | `test_estimate_stays_within_the_budget` |
+| 時間枠が短いと反復数が減り、さらに短いと候補を減らして拒否する | `test_shorter_budget_means_fewer_steps`・`test_tight_budget_drops_candidates_then_refuses` |
+| 機器・時間が取れない時の戻しと注記 | `test_missing_profile_falls_back_with_a_note`・`test_missing_timing_uses_small_steps_and_says_so`・`test_op_falls_back_when_hardware_and_timing_fail` |
+| lr_search を計画の上限で呼ぶ | `test_op_passes_the_planned_limits_to_lr_search`・`test_op_runs_lr_search_within_plan` |
+| 資源の値を保存しない | `test_op_saves_nothing_about_resources` |
+| 画面の選択・要求・表示・拒否・失敗 | `tools/gui/test_learn_auto.js` の 5 件（U570） |
+
+### 未確定のこと
+
+- 1 試行ごとの余り（1 秒）と余裕（8 割）は初期値で、実機での確認は未了です。
+- 実行中の探索の中断（時間枠の途中打ち切り）は未対応です。見積もりで上限を決めるだけです。

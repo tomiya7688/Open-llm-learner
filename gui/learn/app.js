@@ -293,6 +293,7 @@
     busy = on;
     document.getElementById("train-start").disabled = on;
     document.getElementById("eval-start").disabled = on;
+    document.getElementById("auto-start").disabled = on;
     document.getElementById("train-stop").disabled = !on || runningOut === null;
   }
 
@@ -389,6 +390,41 @@
       renderArtifacts();
       return "学習が終わりました。保存先: " + req.out_dir + (r.perplexity !== undefined ? "（perplexity " + fmt(r.perplexity) + "）" : "");
     }, function (ev) { addProgress(eventLine(ev)); });
+  });
+  // ---- 学習率の自動調整（U570）: 「自動」を選ぶと、機器と時間枠から候補と試行の上限を決めて lr_search を呼ぶ ----
+  var AUTO_MAP = Object.assign({ auto_minutes: "t-auto-min" }, TRAIN_MAP);
+
+  // {"責務":"自動調整の入力を検査し、auto_tune に送る要求を作る（U570）。lr・resume は送らず、時間枠は分から秒にする","引数":{"v":"validateTrain の入力に auto_minutes（分）を足したもの"},"戻り値":"{ok, req, errors}。時間枠は 1/6 分（10 秒）から 1440 分"}
+  function validateAuto(v) {
+    var chk = validateTrain(Object.assign({}, v, { lr: "0.003", resume: false }));
+    var errors = Object.assign({}, chk.errors);
+    var min = toNum(v.auto_minutes);
+    if (min === null || min < 10 / 60 || min > 1440) { errors.auto_minutes = "時間枠は 10 秒（約 0.17 分）から 1440 分の数で指定してください"; }
+    if (Object.keys(errors).length) { return { ok: false, req: {}, errors: errors }; }
+    var req = Object.assign({}, chk.req);
+    delete req.lr;
+    delete req.resume;
+    req.out_dir = req.out_dir.replace(/[\\/]+$/, "") + "/auto-tune"; // 本番の成果物と混ざらない場所へ書く
+    req.budget_seconds = Math.round(min * 60);
+    return { ok: true, req: req, errors: {} };
+  }
+
+  // {"責務":"自動調整の結果を日本語の一文にする（U570）。最良の学習率・候補数・使った時間と、戻した旨の注記を含める","引数":{"r":"auto_tune の result"},"戻り値":"文字列"}
+  function autoSummary(r) {
+    var text = "最良の学習率は " + fmt(r.best_lr) + " です（候補 " + (r.candidates || []).length + " 個、使った時間 " + (typeof r.used_seconds === "number" ? r.used_seconds.toFixed(1) : "不明") + " 秒 / 時間枠 " + fmt(r.budget_seconds) + " 秒）。lr 欄に入れました。";
+    if (Array.isArray(r.notes) && r.notes.length) { text += " 注記: " + r.notes.join("、") + "。"; }
+    return text;
+  }
+
+  document.getElementById("t-lr-mode").addEventListener("change", function () {
+    document.getElementById("auto-box").hidden = this.value !== "auto";
+  });
+  document.getElementById("auto-start").addEventListener("click", function () {
+    run("auto_tune", validateAuto, AUTO_MAP, "auto-status", function (res) {
+      var r = res.result || {};
+      if (typeof r.best_lr === "number") { document.getElementById("t-lr").value = String(r.best_lr); } // 値は画面の欄だけに入れ、保存しない
+      return autoSummary(r);
+    });
   });
   document.getElementById("train-stop").addEventListener("click", requestStop);
   document.getElementById("eval-form").addEventListener("submit", function (ev) {
