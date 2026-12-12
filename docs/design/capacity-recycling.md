@@ -165,6 +165,17 @@ Next Cycle
 - 再開: 退避先に書いた世代は `checkpoint.pt` から読め、既存の `resume: true` でそのまま再開できます。
 - 未実装: 最適化の状態を実行中に層ごとに退避・読み戻しする処理と、重み・勾配の退避は残っています。この単位は、順の決定・容量の見込み・失敗の扱いまでです。
 
+### 実装状況（U584）
+
+最適化の状態（Adam の運動量・分散など）を、層ごとに退避先へ書き、読み戻す部品を `core/cmd/mods/train/optim_offload.py` に足しました。退避先は既存の `spill.SpillArea` をそのまま使います。
+
+- 層は `layers_from_model` でモデルの直接の親モジュール単位に分けます。層 1 つが退避ファイル 1 つ（`optim-<層名>`）です。
+- `OptimOffloader.offload` は、全層を書き終えてから初めてメモリの状態を外します。1 層でも書けなければ、元の状態はそのまま残ります。
+- `OptimOffloader.restore` は、全層を読んで検査してから初めて状態を戻します。読めなければ状態も退避ファイルも変えません。
+- 状態が空なら何も書かず、不正な入力（型・層名・管理外や重複の引数）は `OptimOffloadError`（`SpillError` の派生）で拒否します。
+- 試験は `test_optim_offload.py` です（一致・更新結果の一致・書き込み失敗・上限超過・読み戻し失敗・空・不正入力）。
+- 未接続: 学習の実行中に `plan_spill_order` の順で呼ぶ接続（`trainer.py` の変更）と、データ・重み・勾配の退避は別の単位とします。
+
 | 仕様 | 試験（`test_spill_order.py`） |
 | --- | --- |
 | 入る時は退避しない・資源が読めない時は止めない | `test_fits_means_no_spill`・`test_unreadable_resource_does_not_stop` |
