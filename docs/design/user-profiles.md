@@ -281,6 +281,14 @@
 - 余った分が `check_fits` を通らない規模の時は、U398 の既存の動作（開始の拒否と代替の提示）に従います。
 - 使う量が下限（`threads` = 1 かつ RAM が最小の見積もり）に届かない時は、走らせずに待機とし、理由を記録します。
 
+### 4b. 余力を残す実行の判定（U572）
+
+- `headroom.decide_headroom` は、空きコア・空き RAM の率と時間帯（`idle_window` の窓・曜日の枠）から、スレッド数・並列数・一時停止の可否を決める純粋関数です。時刻（0 時からの分）と余力は引数で渡します。
+- 窓の外は `stop`（threads 0・parallel 0・pause 真。資源を返す）。空きコア率または空き RAM 率が 5% 未満なら `pause`（初期値で実測の根拠は無い。未確定）。余力が少なければ `throttle` で、スレッドは上限 × 空きコア率を切り捨てて最低 1、並列数は空きコア ÷ スレッド数（最低 1、`max_parallel` 以下）。余力が十分でも `busy_threads`（0 ならコア数）を超えません。
+- `resources.apply_headroom_to_cfg` が判定を学習設定へ重ねます（threads は利用者の上限を超えず、`headroom_action`・`headroom_reason`・`headroom_parallel` を付ける）。
+- 未接続: 学習への反映（trainer.py の stop_key・request_stop による停止、走行中のスレッド変更）は、この単位に含めず次の単位で行います。現状は判定と設定への重ねまでです。
+- 試験（`core/cmd/mods/train/test_headroom.py`）: `test_outside_window_stops`・`test_inside_window_wraps_midnight`・`test_disabled_ignores_window`・`test_low_headroom_reduces_threads_min_one`・`test_never_exceeds_busy_threads`・`test_parallel_limited_by_free_cores`・`test_no_cpu_headroom_pauses`・`test_no_ram_headroom_pauses`・`test_unknown_values_do_not_stop`・`test_schedule_needs_weekday`・`test_bad_arguments`・`test_pure_does_not_mutate_cfg`・`test_throttle_sets_threads_within_user_limit`・`test_stop_keeps_threads_and_marks`。
+
 ### 5. 利用者への見せ方
 
 - 状態は、次の 3 つを持ちます: 走行中、一時停止中（理由つき）、待機中（時間帯の外・使われている・資源が足りない）。

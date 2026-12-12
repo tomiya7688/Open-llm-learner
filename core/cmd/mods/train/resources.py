@@ -90,3 +90,18 @@ def apply_spare_to_cfg(cfg, spare):
         old = cfg.get(key, 0)
         new_cfg[key] = min(old, value) if old else value
     return new_cfg
+
+
+# {"責務":{"apply_headroom_to_cfg":"余力の判定（headroom.decide_headroom の結果）を学習設定へ重ねる（U572）"},
+#  "処理":["pause・stop の時は threads を変えず headroom_action・headroom_reason を付けて返す（学習側が止める）","それ以外は threads だけを spare 形式にして apply_spare_to_cfg に渡す（利用者の上限を超えない）","parallel は cfg の headroom_parallel に入れる"],
+#  "引数":{"cfg":"学習設定（変更しない）","decision":"decide_headroom の結果"},"戻り値":{"new_cfg":"新しい設定の辞書"},
+#  "副作用":"なし（cfg は書き換えない）","補足":"学習への反映（trainer.py）は次の単位。ここでは設定に印を重ねるだけ"}
+def apply_headroom_to_cfg(cfg, decision):
+    halted = decision.get("action") in ("pause", "stop")
+    spare = {"threads": decision.get("threads", 0), "ram_limit_mb": 0, "waiting": halted, "reason": decision.get("reason")}
+    new_cfg = apply_spare_to_cfg(cfg, spare)
+    new_cfg["headroom_action"] = decision.get("action", "run")
+    new_cfg["headroom_reason"] = decision.get("reason")
+    if not halted and decision.get("parallel"):
+        new_cfg["headroom_parallel"] = decision["parallel"]
+    return new_cfg
