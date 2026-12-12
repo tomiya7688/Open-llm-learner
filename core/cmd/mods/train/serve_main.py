@@ -75,7 +75,7 @@ def audit_op_name(path):
 
 
 # {"責務":{"with_auth":"既存の要求処理に、トークンの検査と（あれば）監査の記録を足した派生クラスを返す"},
-#  "処理":["token が文字列なら従来の 1 つの照合（利用者名は default）、辞書なら利用者ごとに照合する","不一致は 401 を返し、元の処理は呼ばない","audit があれば、実行前に 開始 を追記し、書けなければ 503 で実行しない","実行後に応答の状態から 成功（400 未満）か 失敗 を追記する"],
+#  "処理":["token が文字列なら従来の 1 つの照合（利用者名は default）、辞書なら利用者ごとに照合する","不一致は 401 を返し、元の処理は呼ばない","audit があれば、実行前に 開始 を追記し、書けなければ 503 で実行しない","応答のヘッダを送る前（送らずに終わった時は実行後）に、応答の状態から 成功（400 未満）か 失敗 を追記する"],
 #  "引数":{"base":"既存の要求処理クラス","token":"設定のトークン（文字列）または {名前: トークン} の辞書","audit":"audit_log.AuditLog（無ければ None で記録しない）"},"戻り値":"認証付きの要求処理クラス",
 #  "副作用":{"ファイル":"audit があれば監査記録へ追記する"},
 #  "補足":["トークンが無い・違う時は 401 を返し、元の処理は呼ばない","最後の 成功・失敗 の追記が失敗しても、実行済みの操作は戻せないため標準エラーへ書くだけにする。開始の記録が先に残る","stream の操作は応答の先頭で 200 を送るため、始めた後の失敗は 成功 と記録される"]}
@@ -99,6 +99,23 @@ def with_auth(base, token, audit=None):
             self._audit_status = code
             return super().send_response(code, message)
 
+        # {"責務":{"_audit_finish":"保留中の 成功/失敗 の行を 1 回だけ追記する"},"処理":["保留でなければ何もしない","応答の状態が 400 未満なら 成功、それ以外は 失敗"],"引数":{},"戻り値":"なし","副作用":{"ファイル":"監査記録へ追記する"},"エラー":"追記に失敗しても例外にせず標準エラーへ出す","補足":"応答の先頭（end_headers）より前に呼ぶので、応答を受けた時点で行が存在する"}
+        def _audit_finish(self):
+            pending = getattr(self, "_audit_pending", None)
+            if pending is None:
+                return
+            self._audit_pending = None
+            ok = 0 < getattr(self, "_audit_status", 0) < 400
+            try:
+                audit.append(pending[0], pending[1], "成功" if ok else "失敗")
+            except audit_log.AuditError as exc:
+                print(f"監査記録の追記に失敗しました: {exc}", file=sys.stderr)
+
+        # {"責務":{"end_headers":"応答のヘッダを送る直前に、監査の 成功/失敗 の行を書く"},"引数":{},"戻り値":"なし","エラー":"なし","補足":"stream は先頭で 200 を返すので、始めた後の失敗も 成功 と記録される（設計どおり）"}
+        def end_headers(self):
+            self._audit_finish()
+            return super().end_headers()
+
         # {"責務":{"do_POST":"認証を確かめ、監査を記録してから元の do_POST へ渡す"},"引数":{},"戻り値":"なし","エラー":"認証の失敗は 401、監査を書けない時は 503"}
         def do_POST(self):
             user = tokens.identify(self.headers.get("Authorization"), table)
@@ -121,14 +138,11 @@ def with_auth(base, token, audit=None):
             except audit_log.AuditError:
                 return self._audit_unavailable()
             self._audit_status = 0
+            self._audit_pending = (user, op)
             try:
                 return super().do_POST()
             finally:
-                ok = 0 < self._audit_status < 400
-                try:
-                    audit.append(user, op, "成功" if ok else "失敗")
-                except audit_log.AuditError as exc:
-                    print(f"監査記録の追記に失敗しました: {exc}", file=sys.stderr)
+                self._audit_finish()  # 応答のヘッダを送らずに終わった時の取りこぼしを防ぐ
 
     return AuthHandler
 

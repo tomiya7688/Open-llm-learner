@@ -121,10 +121,13 @@ class ServeAuditTest(unittest.TestCase):
         self.assertEqual(self._post(base + "/generate", "Bearer wrong-token-0123456789"), 401)
         self.assertEqual(self._post(base + "/ops/train", "Bearer " + A, {"x": 1}), 400)  # 入力の誤りは失敗として残る
         rows = [json.loads(x) for x in open(path, encoding="utf-8").read().splitlines()]
-        got = [(r["user"], r["op"], r["result"]) for r in rows]
-        self.assertEqual(got, [("alice", "/generate", "開始"), ("alice", "/generate", "成功"),
-                               ("bob", "/generate", "開始"), ("bob", "/generate", "成功"),
-                               ("alice", "/ops/train", "開始"), ("alice", "/ops/train", "失敗")])
+        # 利用者×操作ごとに集めて比べる（行の並びの偶然に依らない）。応答を受けた時点で行が存在することも確かめる
+        by_key = {}
+        for r in rows:
+            by_key.setdefault((r["user"], r["op"]), []).append(r["result"])
+        self.assertEqual(by_key, {("alice", "/generate"): ["開始", "成功"], ("bob", "/generate"): ["開始", "成功"],
+                                  ("alice", "/ops/train"): ["開始", "失敗"]})
+        self.assertEqual(len(rows), 6)  # 401 の要求は記録されない
         text = open(path, encoding="utf-8").read()
         for secret in (A, B, self.tmp.name, self.model):
             self.assertNotIn(secret, text)
@@ -134,10 +137,11 @@ class ServeAuditTest(unittest.TestCase):
         log = audit_log.AuditLog(path)
         base = self._serve(log)
         self.assertEqual(self._post(base + "/generate", "Bearer " + A), 200)
+        self.assertEqual([r["result"] for r in map(json.loads, open(path, encoding="utf-8"))], ["開始", "成功"])  # 応答の前に書かれている
         os.remove(path)
         os.mkdir(path)
+        self.addCleanup(lambda: os.path.isdir(path) and os.rmdir(path))
         self.assertEqual(self._post(base + "/generate", "Bearer " + A), 503)
-        os.rmdir(path)
 
     def test_without_audit_behaves_as_before(self):
         base = self._serve(None)
