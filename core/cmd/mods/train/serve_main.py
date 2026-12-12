@@ -21,6 +21,7 @@ import resource_modes
 import serve
 import serve_neural
 import serve_package
+import serve_openai
 import audit_log
 import cli_admin
 import tokens
@@ -182,8 +183,8 @@ def with_auth(base, token, audit=None, expiry=None, token_store=None):
             self._audit_finish()
             return super().end_headers()
 
-        # {"責務":{"do_POST":"認証を確かめ、監査を記録してから元の do_POST へ渡す"},"引数":{},"戻り値":"なし","エラー":"認証の失敗は 401、監査を書けない時は 503"}
-        def do_POST(self):
+        # {"責務":{"_authenticate":"Authorization を照合し、利用者名を返す。無い・違う・期限切れは 401 を送って None を返す"},"引数":{},"戻り値":"利用者名（失敗時は None）","副作用":{"通信":"失敗時に 401 を書く","ファイル":"期限切れは audit があれば記録する"}}
+        def _authenticate(self):
             user = tokens.identify(self.headers.get("Authorization"), self.token_table)
             if user is None and self.store_path:  # 従来の表に無ければ、有効なトークンのハッシュとの一致を見る（U700）
                 user = user_tokens.identify(self.headers.get("Authorization"), self.store_path)
@@ -204,6 +205,19 @@ def with_auth(base, token, audit=None, expiry=None, token_store=None):
                 self.end_headers()
                 self.wfile.write(body)
                 self.close_connection = True
+                return None
+            return user
+
+        # {"責務":{"do_GET":"/v1/ の GET（OpenAI 互換の一覧。U715）だけ認証を要求し、他の GET は従来どおり元へ渡す"},"引数":{},"戻り値":"なし","エラー":"認証の失敗は 401"}
+        def do_GET(self):
+            if self.path.split("?", 1)[0].startswith("/v1/") and self._authenticate() is None:
+                return
+            return super().do_GET()
+
+        # {"責務":{"do_POST":"認証を確かめ、監査を記録してから元の do_POST へ渡す"},"引数":{},"戻り値":"なし","エラー":"認証の失敗は 401、監査を書けない時は 503"}
+        def do_POST(self):
+            user = self._authenticate()
+            if user is None:
                 return
             if audit is None:
                 return super().do_POST()
@@ -602,7 +616,7 @@ def build_server(kind, model_dir, host=HOST, port=0, allow_remote=False, token=N
     starter = {"ngram": serve.start, "package": serve_package.start_package, "neural": serve_neural.start_neural}[kind]
     # 成果物の読込みは既存の start（ループバック固定）に任せ、要求処理だけを借りて画面の配信を足す
     tmp = starter(model_dir, HOST, 0)
-    handler = with_ops(with_resources(with_gui(tmp.RequestHandlerClass)))
+    handler = with_ops(with_resources(serve_openai.with_openai(with_gui(tmp.RequestHandlerClass), kind, model_dir)))
     tmp.server_close()
     if modes is not None:  # 資源の設定がある時だけ、応答の前後で切り替える（認証より内側）
         modes.on_idle()

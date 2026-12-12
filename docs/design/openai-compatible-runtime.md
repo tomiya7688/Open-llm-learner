@@ -92,3 +92,7 @@
 - 接続できない・応答の誤りは、例外にせず `measured: false` で値がすべて None の行にします。入力の形の誤りだけが ValueError です。
 - `benchcompare.compare_runtimes(req)`: `openai` と `strata`（どちらか一方でも可）を測り、同じ列（`loss`・`reproducible_rate`・`expected_match_rate`・`seconds`）の表に並べます。None・非数・未測定の行の値は文字列「未測定」にし、値を作りません。損失が数値の行を昇順に、未測定の行を後ろに置きます。
 - 試験: `test_benchtable_openai.py`（損失・再現率の行、再現しない応答、接続失敗、入力の誤り）と `test_benchcompare_runtimes.py`（同じ表への並び、未測定、接続失敗で表が壊れない、入力の誤り）。偽サーバーのみを使います。
+
+## 12. 配信口の実装状況（U715）
+
+`serve_main.py` の配信（ngram・neural・package のどれでも）は、`core/cmd/mods/train/serve_openai.py` により `GET /v1/models`（成果物のフォルダ名を OpenAI の list 形式で返す）と `POST /v1/chat/completions`（非ストリーム。`choices[0].message.role` は `assistant`）を受け付けます。生成は既存の `ngram.ngram_generate`・`trainer.generate`・`package.package_run` を呼び、新しい生成器は持ちません。トークン認証（`user_tokens`・`OLL_SERVE_TOKEN` 系）は `/v1/` の GET と POST の両方に適用し、認証なしは 401 です。不正な JSON・不正な `messages`・`stream: true` は 400、未知の `model` は 404 です（`stream` は未対応のため明示的に拒否します）。試験は `test_serve_openai.py`（7 件）です。外部の OpenAI 互換クライアントとの実機の接続は未確認です。

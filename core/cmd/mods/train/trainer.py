@@ -36,6 +36,7 @@ import dataset_map
 import dataset_manifest  # 学習前の manifest 検証（U558）
 import openai_compat
 import openai_image
+import runtime_export
 import strata_image
 import postprocess
 import presets
@@ -3082,6 +3083,7 @@ OPS = {
     "agent_config_run": agent_config_run_op,
     "distill": distill_op,
     "openai_image_generate": openai_image.openai_image_generate,
+    "runtime_export": runtime_export.runtime_export,
     "image_label_train": image_label_op(image_label.image_label_train),
     "ngram_label_train": image_label_op(ngram_label.ngram_label_train),
     "ngram_label_predict": image_label_op(ngram_label.ngram_label_predict),

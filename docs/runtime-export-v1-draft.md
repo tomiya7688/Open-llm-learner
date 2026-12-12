@@ -280,3 +280,6 @@ Standard ONNX operators/functions should be preferred where possible.
 When Custom Ops are required, export metadata must declare them explicitly. The Package may bundle the required native library or bind to a compatible installed provider.
 
 An ONNX Artifact with unavailable Custom Ops must fail preflight rather than silently changing behavior.
+## Implementation status (U716)
+
+`core/cmd/mods/train/runtime_export.py` implements two exporters, registered as the trainer op `runtime_export` (input: `target` = `ollama` or `lm_studio`, `model_dir`, `out_dir`). `ollama` writes `model.gguf` and a `Modelfile` (`FROM ./model.gguf`, `PARAMETER num_ctx`/`temperature` from `config.json`, `TEMPLATE """{{ .Prompt }}"""`). `lm_studio` writes `out_dir/open-llm-learner/<model>/<model>.gguf`. The GGUF is an existing single `.gguf` in `model_dir` if present, otherwise it is produced by the existing `export_gguf`; when that is not possible the export is refused with `ValueError` and the reason. Unknown targets and a missing `model_dir` are refused. Tested in `test_runtime_export.py` (6 cases, GGUF generation stubbed). Import into real Ollama or LM Studio has not been verified.
