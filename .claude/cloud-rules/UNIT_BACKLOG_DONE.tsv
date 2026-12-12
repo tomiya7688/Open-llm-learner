@@ -396,3 +396,5 @@ U711	711	200	実装: 失敗時の日本語の対処案内。メモリ不足・�
 U712	712	300	実装: 資源の設定（CPU を譲る・優先度・退避）を gui/chat の設定欄に出し、走行中の切替を resource_modes に接続する（gui-chat.md と user-profiles.md）	docs/design/gui-chat.md
 U713	713	500	実装: GUI の学習画面で各種 Task（img2txt・判断・規則・翻訳・校正・補足）を選べるようにし、入力欄・送信・結果表示を足す（model-builder-flow.md）	docs/design/model-builder-flow.md
 U714	714	400	実装: 用途プリセットを追加する（翻訳・校正・補足・検索・判断など、各 3 件以上）と、preset 試験を拡張する（presets-and-templates.md）	docs/design/presets-and-templates.md
+U715	715	400	実装: OpenAI 互換の配信口 /v1/models と /v1/chat/completions を serve_main.py に足し、既存のトークン認証を適用する（openai-compatible-runtime.md）	docs/design/openai-compatible-runtime.md
+U716	716	350	実装: 外部アプリ向けの書き出し（Ollama の Modelfile、LM Studio の配置）を runtime export の op として足す（runtime-export-v1-draft.md）	docs/runtime-export-v1-draft.md
