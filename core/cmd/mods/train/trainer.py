@@ -41,6 +41,7 @@ import image_preflight
 import split_check
 import txt2img
 import hybrid
+import moe  # MoE（experts・top-k・router）の層（U545）
 import model_fetch
 import hybrid_label
 import ssm_label
@@ -77,7 +78,7 @@ VOCAB = 256
 BPE_SAMPLE_BYTES = 200000  # 統合の規則を学習に使う、学習データ先頭のバイト数
 # 種の上限。JSON の数を Go（float64）で正確に受け取れる範囲に収める
 MAX_SEED = 2**53 - 1
-ARCHES = ("transformer", "lstm", "gru", "llama", "hybrid")  # hybrid は線形状態と注意の交互（U463）
+ARCHES = ("transformer", "lstm", "gru", "llama", "hybrid", "moe")  # hybrid は線形状態と注意の交互（U463）
 # 新しい成果物の前処理（BPE の区切り）。llama.cpp の既定の BPE（GPT-2 形式の区切り）と同じ
 PRE_TOKENIZER = "gpt2"
 # 学習手法（最適化の方法）。adamw は既定、sgd は運動量つきの確率的勾配降下
@@ -218,6 +219,15 @@ def settings(req):
     cfg["recipe_id"] = recipe_id
     if "n_kv_head" in req:  # 省略可の KV の頭数（U470）。省略時は cfg に入れず、従来の config.json を変えない
         cfg["n_kv_head"] = req["n_kv_head"]
+    if "moe" in req:  # arch=moe の専用指定（U545）。他の arch では指定できない
+        if cfg["arch"] != "moe":
+            fail("moe は arch が moe の時だけ指定できます")
+        try:
+            cfg["moe"] = moe.check_spec(req["moe"])
+        except ValueError as e:
+            fail(str(e))
+    elif cfg["arch"] == "moe":
+        fail("arch が moe の時は moe（目標の総数と有効数、または experts と expert_hidden）を指定してください")
     if cfg["precision"] not in ("fp32", "bf16"):
         raise InputError("precision は fp32 か bf16 にしてください")
     if cfg["runtime_profile"] not in ("generic", "native"):
@@ -270,11 +280,11 @@ def settings(req):
         fail("context は 1024 以下にしてください")
     if cfg["steps"] > 1000000:
         fail("steps は 1000000 以下にしてください")
-    if cfg["arch"] in ("transformer", "llama", "hybrid") and cfg["d_model"] % cfg["n_head"] != 0:
+    if cfg["arch"] in ("transformer", "llama", "hybrid", "moe") and cfg["d_model"] % cfg["n_head"] != 0:
         fail("d_model は n_head で割り切れる値にしてください")
     if "n_kv_head" in cfg:
         kv = cfg["n_kv_head"]
-        if cfg["arch"] not in ("llama", "hybrid"):
+        if cfg["arch"] not in ("llama", "hybrid", "moe"):
             fail("n_kv_head は arch が llama か hybrid の時だけ指定できます")
         if not is_int(kv) or kv < 1 or cfg["n_head"] % kv != 0:
             fail("n_kv_head は 1 以上で、n_head を割り切る整数にしてください（Q の頭数が K・V の整数倍である必要があります）")
@@ -301,7 +311,7 @@ def settings(req):
         fail("lora_target は head（出力層だけ）か all（出力層と各層の全結合）で指定してください")
     if cfg["lora_target"] == "all" and cfg["arch"] not in ("transformer", "llama"):
         fail("lora_target が all は transformer と llama だけで使えます（lstm と gru は head だけ）")
-    if cfg["arch"] in ("llama", "hybrid") and (cfg["d_model"] // cfg["n_head"]) % 2 != 0:
+    if cfg["arch"] in ("llama", "hybrid", "moe") and (cfg["d_model"] // cfg["n_head"]) % 2 != 0:
         fail("llama と hybrid は頭の次元（d_model ÷ n_head）が偶数である必要があります（RoPE のため）")
     if not isinstance(cfg["resume"], bool):
         fail("resume は true か false で指定してください")
@@ -986,6 +996,11 @@ def make_model(cfg):
         return GRULM(cfg["d_model"], cfg["n_layer"], vocab)
     if cfg["arch"] == "llama":
         return LlamaLM(cfg["d_model"], cfg["n_layer"], cfg["n_head"], vocab, cfg.get("n_kv_head"))
+    if cfg["arch"] == "moe":  # 目標の総数と有効数から expert の数と幅を決めて作る（U545）
+        try:
+            return moe.build(sys.modules[__name__], cfg, vocab)
+        except ValueError as e:
+            fail(str(e))
     if cfg["arch"] == "hybrid":
         return HybridLM(cfg["d_model"], cfg["n_layer"], cfg["n_head"], vocab, cfg.get("n_kv_head"))
     model = TransformerLM(cfg["d_model"], cfg["n_layer"], cfg["n_head"], cfg["context"], vocab)
