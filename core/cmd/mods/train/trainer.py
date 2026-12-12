@@ -1176,10 +1176,10 @@ def checkpoint_need_bytes(model, opt):
 
 # {"責務":{"save_periodic_checkpoint":"定期保存を世代ファイルとして書き、最新の保存を更新し、保持上限を守る（U441）。退避の hook があれば保存の直前に書く先を決める（U481）"},
 #  "処理":["hook があれば before_save(checkpoint, 見込み) を呼び、返った警告を checkpoint_warning として出す","保存の直前に空きの下限を確かめ、足りなければ古い世代を消す","世代ファイルを（退避時は退避先に）書き、checkpoint.pt を同じ実体にして置き換える","個数と合計容量の上限を超えた古い世代を消す","SpillError は学習を止めず、警告を出して保存を見送る","警告は warnings に足し、学習は止めない"],
-#  "引数":{"out_dir":"保存先","ckpt_path":"最新の保存のパス","cfg":"設定","losses":"反復数から損失への辞書（更新する）","warnings":"警告の一覧（更新する）","model":"モデル","opt":"最適化器","step":"反復","curve":"損失の曲線","gen":"乱数","sig":"構造の署名","early":"早期終了の状態","hook":"CapacityHook か None（既定 None は従来どおり）","valid_loss":"この反復で測った検証の損失（U548）。有限の数なら最良の判定に使い、None なら学習の曲線の最後の損失を使う"},
+#  "引数":{"out_dir":"保存先","ckpt_path":"最新の保存のパス","cfg":"設定","losses":"反復数から損失への辞書（更新する）","warnings":"警告の一覧（更新する）","model":"モデル","opt":"最適化器","step":"反復","curve":"損失の曲線","gen":"乱数","sig":"構造の署名","early":"早期終了の状態","hook":"CapacityHook か None（既定 None は従来どおり）","valid_loss":"この反復で測った検証の損失（U548）。有限の数なら最良の判定に使い、None なら学習の曲線の最後の損失を使う","thick":"分厚い検証（U571）の関数 thick(step, valid_loss) -> 報告の辞書、または None（既定。従来どおり何もしない）"},
 #  "戻り値":{"saved":"保存したら True、見送ったら False"},"副作用":{"ファイル":"世代ファイルと checkpoint.pt を書き、古い世代を消す","出力":"警告があれば checkpoint_warning を出す"}}
 def save_periodic_checkpoint(out_dir, ckpt_path, cfg, losses, warnings, model, opt, step, curve, gen, sig, early, hook=None,
-                             valid_loss=None):
+                             valid_loss=None, thick=None):
     keep_best = cfg["checkpoint_keep_best"]
     new = []
     target = out_dir
@@ -1210,6 +1210,15 @@ def save_periodic_checkpoint(out_dir, ckpt_path, cfg, losses, warnings, model, o
         if w not in warnings:  # 同じ警告は繰り返さない
             warnings.append(w)
             emit("checkpoint_warning", {"step": step, "message": w})
+    if thick is not None and saved:
+        # 分厚い検証（U571）。明示された時だけ動き、報告を出す。不合格は警告として残し、学習は止めない
+        report = thick(step, valid_loss)
+        if report is not None:
+            emit("thick_validation", {"step": step, "pass": report["pass"], "reasons": report["reasons"]})
+            for r in report["reasons"]:
+                w = f"step {step} の分厚い検証: {r}"
+                if w not in warnings:
+                    warnings.append(w)
     return saved
 
 

@@ -451,6 +451,10 @@ U511 で llama（GQA を含む）と hybrid にも広げました。`LlamaLM.ste
 - 解決済み（U548）: 最良は検証の損失で決めます。`patience` が 0 でも、定期保存のたびに検証の損失を測って記録します（`patience` で同じ反復を測った時は再利用します）。検証の損失が有限でない時だけ、従来の学習の損失で代えます。試験は `test_best_by_validation.py`。
 - 一時停止の保存は世代に数えません。
 
+### 実装状況（U571）
+
+分厚い検証を `core/cmd/mods/train/thick_validation.py` に足しました。損失だけに頼らず、(1) 学習と検証の損失の差（`generalization_gap`。上限 `max_gap` を超えたら不合格）、(2) 固定プロンプトの生成サンプル（種を `seed + 位置` で固定し、同じ入力なら同じ出力）、(3) 用途の規則チェック（長さ・必須語・禁止語・同じ文字の繰り返し）を一つの報告（`thick_validate`）にまとめます。生成は呼び出し側が渡す関数で行います。`save_periodic_checkpoint` に任意の `thick` 引数を足し、渡した時だけ保存後に報告を `thick_validation` として出し、不合格の理由を警告に残します（既定は None で従来と同じ。学習は止めません）。試験は `test_thick_validation.py`。最良の判定への組み込みは未実装です。
+
 ## 生成のサンプリング設定（U458）
 
 `generate`・`runtime_generate_stream`（`generate_text_iter`）と `ngram_generate` に、次の任意の入力を足しました。どれも既定は「使わない」で、省略した時の出力は従来と同じです（従来の選び方を写した基準との一致を試験で確かめます）。
