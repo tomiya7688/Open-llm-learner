@@ -2915,7 +2915,42 @@ def profile_defaults_op(req):
     return _checked(user_profile.profile_defaults, user_profile.ProfileError, req)
 
 
+# {"責務":{"_idle_req":"アイドル常駐の op の要求を検査する（U603）"},
+#  "引数":{"req":"要求"},"戻り値":{"req":"検査済みの辞書"},"エラー":{"InputError":"辞書でない・空の時"}}
+def _idle_req(req):
+    if not isinstance(req, dict) or not req:
+        fail("要求は空でない JSON のオブジェクトで渡してください")
+    return req
+
+
+# {"責務":{"idle_start_op":"アイドル常駐を始める（op: idle_start。serve の /ops/idle_start と同じ処理）"},
+#  "引数":{"req":"interval_seconds・idle_threshold_seconds・idle_cpu_threshold_percent・os_readers（省略可）"},"戻り値":{"result":"常駐の状態（running など）"},
+#  "副作用":{"スレッド":"daemon スレッドを 1 本作る"},"エラー":{"InputError":"要求の形や値の誤り"}}
+def idle_start_op(req):
+    import idle_daemon
+    return _checked(idle_daemon.start_from_request, ValueError, _idle_req(req))
+
+
+# {"責務":{"idle_stop_op":"アイドル常駐を止める（op: idle_stop）"},
+#  "引数":{"req":"要求（辞書）"},"戻り値":{"result":"常駐の状態"},"副作用":{"スレッド":"動いていれば止める"},"エラー":{"InputError":"辞書でない・空の時"}}
+def idle_stop_op(req):
+    import idle_daemon
+    _idle_req(req)
+    return idle_daemon.stop_default()
+
+
+# {"責務":{"idle_status_op":"アイドル常駐の今の状態を返す（op: idle_status）"},
+#  "引数":{"req":"要求（辞書）"},"戻り値":{"result":"常駐の状態"},"エラー":{"InputError":"辞書でない・空の時"}}
+def idle_status_op(req):
+    import idle_daemon
+    _idle_req(req)
+    return idle_daemon.status()
+
+
 OPS = {
+    "idle_start": idle_start_op,
+    "idle_stop": idle_stop_op,
+    "idle_status": idle_status_op,
     "train": train,
     "hardware_check": hardware_check_op,
     "spill_check": spill_check_op,

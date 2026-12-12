@@ -394,21 +394,12 @@ def with_ops(base):
             except (ValueError, UnicodeDecodeError):
                 return self._ops_json(400, {"error": "本文は JSON の辞書にしてください"})
             if name == "idle_stop":
-                idle_daemon.get_monitor().stop()
-                return self._ops_json(200, idle_daemon.status())
-            cfg = {"enabled": True, "os_readers": req.get("os_readers", True) is True}
-            for key, lo in (("idle_threshold_seconds", 0), ("idle_cpu_threshold_percent", 0)):
-                if key in req:
-                    v = req[key]
-                    if isinstance(v, bool) or not isinstance(v, (int, float)) or v < lo:
-                        return self._ops_json(400, {"error": f"{key} は {lo} 以上の数にしてください"})
-                    cfg[key] = v
+                return self._ops_json(200, idle_daemon.stop_default())
             try:
-                monitor = idle_daemon.IdleMonitor(cfg, req.get("interval_seconds", idle_daemon.DEFAULT_INTERVAL))
+                state = idle_daemon.start_from_request(req)  # CLI の idle_start と同じ処理（U603）
             except ValueError as exc:
                 return self._ops_json(400, {"error": str(exc)})
-            idle_daemon.set_monitor(monitor).start()
-            self._ops_json(200, idle_daemon.status())
+            self._ops_json(200, state)
 
         # {"責務":{"do_POST":"/ops/<名前> を処理し、他の POST は元の do_POST へ渡す"},"引数":{},"戻り値":"なし","エラー":"400・404・500 の JSON"}
         def do_POST(self):

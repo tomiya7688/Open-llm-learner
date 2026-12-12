@@ -124,3 +124,27 @@ def set_monitor(monitor):
 # {"責務":{"status":"既定の常駐の状態を返す"},"戻り値":{"doc":"IdleMonitor.status の辞書"}}
 def status():
     return _default.status()
+
+
+# {"責務":{"start_from_request":"要求を検査して常駐を作り直して始める（serve の idle_start と CLI の idle_start が共有する, U603）"},
+#  "処理":["enabled と os_readers を真にした設定を作る（pause_file は使わない）","idle_threshold_seconds・idle_cpu_threshold_percent は 0 以上の数だけ受ける","IdleMonitor を作って差し替え、始める"],
+#  "引数":{"req":"interval_seconds・idle_threshold_seconds・idle_cpu_threshold_percent・os_readers を持ちうる辞書"},"戻り値":{"doc":"status() の状態"},
+#  "副作用":{"スレッド":"daemon スレッドを 1 本作る。古い常駐は止める"},"エラー":{"ValueError":"値が数でない・範囲外"}}
+def start_from_request(req):
+    cfg = {"enabled": True, "os_readers": req.get("os_readers", True) is True}
+    for key in ("idle_threshold_seconds", "idle_cpu_threshold_percent"):
+        if key in req:
+            v = req[key]
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0:
+                raise ValueError(f"{key} は 0 以上の数にしてください")
+            cfg[key] = v
+    monitor = IdleMonitor(cfg, req.get("interval_seconds", DEFAULT_INTERVAL))
+    set_monitor(monitor).start()
+    return status()
+
+
+# {"責務":{"stop_default":"既定の常駐を止め、状態を返す（serve の idle_stop と CLI の idle_stop が共有する, U603）"},
+#  "戻り値":{"doc":"status() の状態"},"副作用":{"スレッド":"動いていれば止める"}}
+def stop_default():
+    get_monitor().stop()
+    return status()
