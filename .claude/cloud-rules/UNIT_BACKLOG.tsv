@@ -12,3 +12,6 @@ U672	618	100	工夫（既存部分の堅牢化）: check_backlog.py の検査に
 U673	619	100	工夫（既存部分の堅牢化）: embed_search と bm25 の成果物（JSON）の読込みに、ファイルの大きさの上限を設け、超えたら ValueError で拒否する。上限の値は設定として書き、試験で境界を確かめる	docs/design/language-processing-method-catalog.md
 U674	620	100	工夫（試験の拡充）: retrieval_stage の拒否入力（未知の kind・空の query・範囲外の k・無い index_dir）を、U668 の表とは別に、結果の形（results の各要素が id と score を持つこと）まで確かめる試験を足す	docs/design/language-processing-method-catalog.md
 U675	621	100	工夫（試験の拡充）: seq2seq_train の preset_ignored（無視した設定名）が、プリセットごとに期待どおりの一覧になることを試験で確かめる（translate・proofread・annotate の三件）	docs/design/language-processing-method-catalog.md
+U676	622	100	工夫（試験の拡充）: composite_run の rule 段で、reply が無い規則は止めずに次の段へ進むことを試験で確かめる（rule 段の両分岐）	docs/design/language-processing-method-catalog.md
+U677	623	100	工夫（試験の拡充）: select_tool の k の上限と question の文字数上限（2000 字）の境界を試験で確かめる（上限ちょうどは通り、超えると ValueError）	docs/design/language-processing-method-catalog.md
+U678	624	100	工夫（試験の拡充）: search_stage の結果が score の降順で並ぶこと、同点の時は id の順で安定することを、bm25 と embed の両方で試験する	docs/design/language-processing-method-catalog.md
