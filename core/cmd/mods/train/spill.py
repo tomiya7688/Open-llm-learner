@@ -174,6 +174,7 @@ class CapacityHook:
         self.reserved = {}
         self.warned = set()
         self.pending = []
+        self.plan = None  # 退避の順（apply_order が設定する）
         self.area = None
         try:
             area, warnings = open_spill(dict(cfg))
@@ -221,3 +222,72 @@ class CapacityHook:
             return {"dir": self.area.root, "spilled": True, "warnings": self._new(warnings)}
         self.reserved.pop(kind, None)
         return {"dir": self.default_dir, "spilled": False, "warnings": self._new(warnings)}
+
+
+# {"責務":{"spill_parts":"学習に要るバイト数を、退避の対象ごとに分けて概算する（純粋関数）"},
+#  "処理":["重み: パラメータ × 4 バイト、最適化の状態: 重みの 2 倍、勾配: 重みと同じ","活性化: hardware.estimate_train_bytes の残り","データ: 退避できる分として data_bytes を別に数える（重みなどには含めない）"],
+#  "引数":{"cfg":"学習設定","data_bytes":"退避できるデータの概算バイト数（既定 0）"},
+#  "戻り値":{"parts":"optimizer・data・weights_grads・activations のバイト数の辞書"}}
+def spill_parts(cfg, data_bytes=0):
+    params = hardware._param_count(cfg) * 4  # 概算: float32 は 4 バイト
+    total = hardware.estimate_train_bytes(cfg)
+    return {"optimizer": 2 * params, "data": max(0, int(data_bytes)), "weights_grads": 2 * params,
+            "activations": max(0, total - 4 * params)}
+
+
+# {"責務":{"plan_spill_order":"退避の順（最適化の状態、データ、重み・勾配）を決める純粋関数。活性化は退避せず再計算に回す（設計: user-profiles.md の退避先 §1）"},
+#  "処理":["必要量が利用可能量の margin 倍に入るなら、退避なし","入らない間、optimizer、data、weights_grads の順に 1 つずつ退避に足す。前の項目で入れば後は足さない","全部足しても入らない時は fits を偽にし、recompute を真にする（活性化は勾配チェックポイントで減らす）"],
+#  "引数":{"parts":"spill_parts の形の辞書","avail_bytes":"利用可能なバイト数（読めない時は None か 0）","margin":"使ってよい割合（既定 0.8）"},
+#  "戻り値":{"plan":"order（退避する対象の一覧）・spill_bytes（退避の合計）・fits・recompute を持つ辞書"},
+#  "補足":["資源が読めない時は退避なしで fits を真にする（check_fits と同じく止めない）","同じ入力には常に同じ結果を返し、ファイルや機器に触れない"]}
+def plan_spill_order(parts, avail_bytes, margin=0.8):
+    if not avail_bytes:
+        return {"order": [], "spill_bytes": 0, "fits": True, "recompute": False}
+    budget = int(avail_bytes * margin)
+    need = sum(parts.values())
+    order, spilled = [], 0
+    for key in SPILL_ORDER:
+        if need - spilled <= budget:
+            break
+        if parts.get(key, 0) <= 0:
+            continue  # 大きさ 0 の対象は退避しても意味がないので飛ばす
+        order.append(key)
+        spilled += parts[key]
+    fits = need - spilled <= budget
+    return {"order": order, "spill_bytes": spilled, "fits": fits, "recompute": not fits}
+
+
+SPILL_ORDER = ("optimizer", "data", "weights_grads")  # 退避の順。活性化は退避しない
+
+
+# {"責務":{"plan_for_cfg":"設定と機器から退避の順を決める（機器の読み取りだけを行い、判断は plan_spill_order に任せる）"},
+#  "引数":{"cfg":"学習設定","hw":"hardware.detect の結果の形（省略時は detect）","data_bytes":"退避できるデータのバイト数"},
+#  "戻り値":{"plan":"plan_spill_order の結果"},"副作用":{"外部":"hw 省略時は機器の資源を読む"}}
+def plan_for_cfg(cfg, hw=None, data_bytes=0):
+    hw = hw if hw is not None else hardware.detect()
+    vram = hw.get("vram_bytes") or 0
+    avail = vram if (vram > 0 and cfg.get("device") != "cpu") else hw.get("ram_bytes")
+    return plan_spill_order(spill_parts(cfg, data_bytes), avail)
+
+
+# {"責務":{"apply_order":"退避の順を CapacityHook に適用する。退避が要るのに行えない時は、黙らず SpillError で止める"},
+#  "処理":["順が空なら何もしない","退避先が無い、順の合計が上限を超える、全部退避しても入らない、重み・勾配の退避が要る（未実装）時は SpillError","通れば hook.plan に順を記録し、最適化の状態の分を reserved に見込む"],
+#  "引数":{"hook":"CapacityHook","plan":"plan_spill_order の結果","parts":"spill_parts の形の辞書（見込みの計算に使う）"},
+#  "戻り値":{"order":"適用した退避の順（空なら退避なし）"},"副作用":{"状態":"hook.plan と hook.reserved を更新する"},
+#  "エラー":{"SpillError":"退避先が無い・上限超過・入らない・重み・勾配の退避が要る時"}}
+def apply_order(hook, plan, parts):
+    order = plan["order"]
+    hook.plan = plan
+    if not order:
+        return []
+    if hook.area is None:
+        raise SpillError("機器に入らない見込みで退避が要りますが、退避先が使えません（spill_dir と spill_limit_bytes を確かめてください）")
+    if plan["spill_bytes"] > hook.area.limit:
+        raise SpillError(f"退避が約 {plan['spill_bytes']} バイト要る見込みですが、上限 {hook.area.limit} バイトを超えます")
+    if "weights_grads" in order:
+        raise SpillError("最適化の状態とデータの退避でも入りません。重み・勾配の退避は未実装のため、学習を始めません")
+    if not plan["fits"]:
+        raise SpillError("退避を尽くしても入りません。モデルかバッチを小さくするか、勾配チェックポイントを使ってください")
+    if "optimizer" in order:
+        hook.reserved["optimizer"] = parts["optimizer"]  # 最適化の状態の分を、退避の上限へ見込む
+    return list(order)

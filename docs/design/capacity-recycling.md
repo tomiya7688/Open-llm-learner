@@ -144,3 +144,21 @@ Next Cycle
 - 成果物（artifact）の保存への接続は、この単位では行いません。
 
 試験は `test_capacity_wiring.py` です。
+
+### 退避の順の適用と退避先からの再開（U503）
+
+要約: 設計（`user-profiles.md` の「退避先（U410）」§1）の順を、純粋関数 `plan_spill_order` で決め、`train()` が開始前に `apply_order` で適用します。退避が要るのに行えない時は、`SpillError` で学習を始めません（黙って続けません）。
+
+- 順: 最適化の状態、データ、重み・勾配の順に足し、前の項目で入れば後は足しません。活性化は退避せず、全部足しても入らない時は `recompute`（勾配チェックポイント）の印を付けます。資源が読めない時は、`check_fits` と同じく止めません。
+- 適用（`apply_order`）: 退避先が無い・順の合計が上限を超える・全部でも入らない・重み・勾配の退避が要る（未実装）時は `SpillError` です。通った時は最適化の状態の分を `reserved` に見込み、`spill_plan` の EVENT を出します。
+- 再開: 退避先に書いた世代は `checkpoint.pt` から読め、既存の `resume: true` でそのまま再開できます。
+- 未実装: 最適化の状態を実行中に層ごとに退避・読み戻しする処理と、重み・勾配の退避は残っています。この単位は、順の決定・容量の見込み・失敗の扱いまでです。
+
+| 仕様 | 試験（`test_spill_order.py`） |
+| --- | --- |
+| 入る時は退避しない・資源が読めない時は止めない | `test_fits_means_no_spill`・`test_unreadable_resource_does_not_stop` |
+| 最適化の状態、データ、重み・勾配の順で、入れば止める | `test_optimizer_first_then_stop`・`test_data_second`・`test_weights_last_and_recompute` |
+| 純粋で、対象の合計が概算と一致する | `test_pure_same_input_same_result`・`test_parts_sum_matches_estimate` |
+| 退避先が無い・上限超過・重み退避は SpillError | `test_no_spill_dir_raises`・`test_over_limit_raises`・`test_weights_needed_raises` |
+| 順を適用して見込む | `test_applies_optimizer` |
+| 退避先の世代から読み戻せる | `test_resume_from_spilled_checkpoint` |

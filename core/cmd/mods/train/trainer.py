@@ -1416,6 +1416,13 @@ def _train_body(req, stop_event):
     if req.get("spill_dir"):
         import spill
         capacity_hook = spill.CapacityHook({k: req[k] for k in ("spill_dir", "spill_limit_bytes") if k in req}, out_dir)
+        try:  # 退避の順を適用する（U503）。要るのに行えない時は SpillError で学習を始めない
+            parts = spill.spill_parts(cfg)
+            applied = spill.apply_order(capacity_hook, spill.plan_for_cfg(cfg), parts)
+        except spill.SpillError as e:
+            fail(str(e))
+        if applied:
+            emit("spill_plan", {"order": applied, "spill_bytes": capacity_hook.plan["spill_bytes"]})
     sig = arch_signature(cfg, len(train_tokens))
     early_saved = None
     if not cfg["resume"] and os.path.exists(ckpt_path):
