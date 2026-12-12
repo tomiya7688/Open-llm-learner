@@ -326,3 +326,4 @@ U571	111	450	実装: 分厚い検証（学習と検証の差・固定プロン�
 U581	116	200	実装: MoE の負荷偏りの損失（moe.py の aux_loss）を trainer の学習ループに足す。aux_coef が 0 の時は従来と同じ。試験で損失が加わることを確かめる	docs/design/llm-training.md
 U569	107	150	実装: 配信のトークン表を SIGHUP で読み直す（失敗時は古い表を残し、監査に残す）。試験を足す	docs/design/model-package.md
 U573	113	250	実装: 時間枠ごとの分割実行（枠ごとにチェックポイントを保存して止め、次の枠で resume する。枠の外ではメモリに載せず退避する）。既存の checkpoint・resume・spill を使う	docs/design/user-profiles.md
+U550	94	450	実装: 容量再利用の統合学習と、再配分の場所を選ぶ重要度の分析	docs/design/capacity-recycling.md
