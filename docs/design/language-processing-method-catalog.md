@@ -149,7 +149,7 @@ Regex
 
 でもAI Packageとして成立します。
 
-検索段の差し替え（U666）として、`core/cmd/mods/train/retrieval_stage.py` の `search_stage(kind, index_dir, query, k)` を実装しました。kind は `bm25`（本章）か `embed`（14番の埋め込み検索）を選べ、どちらも `{id, score}` の一覧で返します。kind が未知、query が空、k が 1〜50 の範囲外、index_dir が無い場合は拒否します。BM25 の件数上限は 20 のため、k がそれを超える分は丸めます。未実装の範囲は、検索段の kind を成果物の設定から選ぶ処理です。
+検索段の差し替え（U666）として、`core/cmd/mods/train/retrieval_stage.py` の `search_stage(kind, index_dir, query, k)` を実装しました。kind は `bm25`（本章）か `embed`（14番の埋め込み検索）を選べ、どちらも `{id, score}` の一覧で返します。kind が未知、query が空、k が 1〜50 の範囲外、index_dir が無い場合は拒否します。BM25 の件数上限は 20 のため、k がそれを超える分は丸めます。結果は得点の降順に並び、同点は id の昇順（文字列の順）にします（U678）。同点が切り口をまたぐ時は、bm25 は 20 件、embed は 50 件の候補の中で選びます。未実装の範囲は、検索段の kind を成果物の設定から選ぶ処理です。
 
 合成処理の実行（U654）として、`core/cmd/mods/train/composite.py` の `run_composite(spec, query)` と op `composite_run` を実装しました。spec は `stages`（`rule`・`bm25`・`ranker`・`template` の並び）で、各段の出力を次の段へ渡します。rule 段は規則が一致して `reply` があればそこで止め、後の段は実行しません。bm25 段が候補を作り、ranker 段が並べ替え、template 段が `{query}`・`{top}`・`{count}` を文字列置換します。stages が空、未知の kind、候補の無い ranker、空の query は ValueError で拒否します。未実装の範囲は、分類段、検索段の kind（embed）を spec から選ぶ処理です。
 
