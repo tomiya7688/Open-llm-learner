@@ -329,3 +329,5 @@ U573	113	250	実装: 時間枠ごとの分割実行（枠ごとにチェック�
 U550	94	450	実装: 容量再利用の統合学習と、再配分の場所を選ぶ重要度の分析	docs/design/capacity-recycling.md
 U580	117	150	実装: 配信の応答の token 数を chat_tokens.count_tokens に接続し、画面の「概算」表示を、正確な値の時は出さない（serve_main の応答の count）	docs/design/gui-chat.md
 U552	96	150	実装: ids の成果物の stream（逐次返し）を通す。拒否されるかを確かめてから直す	docs/design/first-language-model-training.md
+U559	105	350	実装: 監査記録の読み出しと検索（audit_log に read・search を足し、利用者・操作・結果・期間で絞る。認証つきの op。壊れた行は読み飛ばす）	docs/design/user-profiles.md
+U560	106	250	実装: トークンの有効期限と失効（OLL_SERVE_TOKENS に期限を足し、期限切れは 401 と監査の「期限切れ」。境界の時刻と不正な形式の試験）	docs/design/user-profiles.md
