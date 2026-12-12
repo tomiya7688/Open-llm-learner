@@ -9,10 +9,27 @@ import shutil
 import torch
 import torch.nn.functional as F
 
+import ssm
 import trainer
 
 MAX_STEPS = 500
 MAX_T = 10.0
+# 生徒の種類（U658）。transformer・llama は従来どおり、gru・lstm は小さな RNN、ssm は対角の線形再帰
+STUDENT_KINDS = ("transformer", "llama", "gru", "lstm", "ssm")
+
+
+# {"責務":{"_make_student":"生徒の種類から生徒のモデルを作る"},
+#  "処理":["未知の種類を拒否する","ssm は ssm.SSM を、それ以外は trainer.make_model を使う"],
+#  "引数":{"cfg":"arch・d_model・n_layer・n_head・context・vocab_merges を持つ設定"},
+#  "戻り値":{"model":"nn.Module（出力は batch×長さ×語彙）"},
+#  "エラー":{"ValueError":"生徒の種類が STUDENT_KINDS に無い時"}}
+def _make_student(cfg):
+    kind = cfg["arch"]
+    if kind not in STUDENT_KINDS:
+        raise ValueError(f"生徒の種類は {', '.join(STUDENT_KINDS)} のいずれかにしてください: {kind!r}")
+    if kind == "ssm":
+        return ssm.SSM(trainer.VOCAB + cfg["vocab_merges"], cfg["d_model"])
+    return trainer.make_model(cfg)
 
 
 def _check(req):
@@ -54,11 +71,11 @@ def distill(req):
            "n_layer": req.get("n_layer", 1), "n_head": req.get("n_head", 2), "context": ctx,
            "vocab_merges": tcfg["vocab_merges"], "pre_tokenizer": tcfg.get("pre_tokenizer", "none"),
            "batch_size": tcfg["batch_size"]}
-    if cfg["arch"] not in ("transformer", "llama"):
-        raise trainer.InputError("生徒の構造は transformer か llama にしてください（蒸留の出力は語彙の全体を使うため）")
+    if cfg["arch"] not in STUDENT_KINDS:
+        raise trainer.InputError("生徒の構造は transformer・llama・gru・lstm・ssm のいずれかにしてください（蒸留の出力は語彙の全体を使うため）")
     seed = req.get("seed", 0)
     torch.manual_seed(seed)
-    student = trainer.make_model(cfg).to(device)
+    student = _make_student(cfg).to(device)
     raw = trainer.load_tokens(dataset)
     tokens = trainer.encode_bpe(raw, merges, cfg["pre_tokenizer"])
     if len(tokens) <= ctx + 1:

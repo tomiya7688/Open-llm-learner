@@ -52,7 +52,7 @@ class DistillTest(unittest.TestCase):
     def test_refuses_bad_inputs(self):
         # 範囲外の温度・混合・反復数・生徒の構造・同じ出力先は拒否する
         bad = [{"temperature": 0}, {"temperature": 11}, {"alpha": 1.5}, {"steps": 0}, {"steps": 501},
-               {"arch": "lstm"}, {"context": 99}]
+               {"arch": "unknown"}, {"context": 99}]
         for over in bad:
             with self.subTest(over=over), self.assertRaises(trainer.InputError):
                 distill.distill(self._req(**over))

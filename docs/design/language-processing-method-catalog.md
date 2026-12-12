@@ -133,6 +133,8 @@ Agent tool selection の最小実装（U665）は `core/cmd/mods/train/tool_sele
 
 Strong Teacherからclassical model、small encoder、RNN、SSM、compact decoder等へTask能力を移せます。
 
+生徒の種類の追加（U658）として、`core/cmd/mods/train/distill.py` の生徒に `gru`・`lstm`（小さな RNN）と `ssm`（`ssm.py` の対角の線形再帰）を足しました。既存の `transformer`・`llama` の挙動は変えていません。未知の種類は拒否します（`distill` は InputError、内部の `_make_student` は ValueError）。`ssm` の生徒の成果物は `config.json` の arch が `ssm` で、`trainer.load_model` では読めません。未実装の範囲は、compact decoder 専用の生徒、small encoder・古典モデルの生徒、`ssm` 成果物の読込みです。
+
 ## 18. Composite Processing
 
 一つの手法で全部を担当する必要はありません。
