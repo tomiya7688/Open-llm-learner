@@ -37,6 +37,7 @@ MIN_TOKEN = 16  # トークンの最短の文字数
 GUI_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "gui", "chat"))  # 配信する画面のフォルダ（リポジトリの gui/chat）
 LEARN_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "gui", "learn"))  # 学習画面のフォルダ（リポジトリの gui/learn。U397）
 SERIAL_LOCK = threading.Lock()  # /ops/ 以外の POST（生成など）を一件ずつにする錠。学習中に停止要求を受けるため並行で受けるが、従来の直列の動きは保つ（U482）
+AGENT_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "gui", "agent"))  # エージェント画面のフォルダ（リポジトリの gui/agent。U730）
 TRIAL_MAX_TOKENS = 64  # 学習画面の試し打ち（package_run）の続きの長さの上限（U562。gui/learn/app.js と同じ）
 TRIAL_MAX_CHARS = 500  # 試し打ちの入力文字数の上限（U562）
 LEARN_OPS = ("train", "evaluate", "package_describe", "profile_defaults", "preset_list", "package_run", "auto_tune", "artifact_list", "artifact_delete", "env_setup")  # 学習画面から POST /ops/<名前> で呼べる既存の op（trainer.OPS の中の許可リスト。U397）
@@ -239,12 +240,16 @@ def with_auth(base, token, audit=None, expiry=None, token_store=None):
 
 
 # {"責務":{"gui_file":"GET のパスを、gui/chat の中の実在するファイルの実パスに解く"},
-#  "処理":["/ は index.html にする","/static/ の後ろだけを取り、クエリを除く","区切り・.. ・NUL・隠しファイルを含む名前を拒否する","実パスが gui/chat の直下にあるかを確かめる"],
+#  "処理":["/ は index.html にする","/agent・/agent/static/ は gui/agent、/learn・/learn/static/ は gui/learn の直下に切り替える（U730）","/static/ の後ろだけを取り、クエリを除く","区切り・.. ・NUL・隠しファイルを含む名前を拒否する","実パスが gui/chat の直下にあるかを確かめる"],
 #  "引数":{"path":"要求のパス","gui_dir":"画面のフォルダ"},"戻り値":{"path":"ファイルの実パス（配信できなければ None）"},
 #  "補足":["配信するのは gui/chat 直下の通常ファイルだけ（サブフォルダ・シンボリックリンクの脱出は不可）"]}
-def gui_file(path, gui_dir=GUI_DIR, learn_dir=LEARN_DIR):
+def gui_file(path, gui_dir=GUI_DIR, learn_dir=LEARN_DIR, agent_dir=AGENT_DIR):
     path = path.split("?", 1)[0].split("#", 1)[0]
-    if path in ("/learn", "/learn/"):  # 学習画面（U397）。/learn/static/<file> は gui/learn の直下だけ
+    if path in ("/agent", "/agent/"):  # エージェント画面（U730）。/agent/static/<file> は gui/agent の直下だけ
+        path, gui_dir = "/", agent_dir
+    elif path.startswith("/agent/static/"):
+        path, gui_dir = path[len("/agent"):], agent_dir
+    elif path in ("/learn", "/learn/"):  # 学習画面（U397）。/learn/static/<file> は gui/learn の直下だけ
         path, gui_dir = "/", learn_dir
     elif path.startswith("/learn/static/"):
         path, gui_dir = path[len("/learn"):], learn_dir

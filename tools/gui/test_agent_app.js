@@ -129,7 +129,7 @@ test('U719: 送信の形が agent_run の引数と一致し、既定は最小限
   assert.ok(typeof body.max_seconds === 'number' && body.max_seconds > 0 && body.max_seconds <= 600);
   assert.ok(Array.isArray(body.tools) && body.tools.every((n) => typeof n === 'string'));
   const declared = src.slice(src.indexOf('TOOLS = {'), src.indexOf('}', src.indexOf('TOOLS = {')));
-  const known = new Set(['ngram_generate', ...[...declared.matchAll(/"([a-z_0-9]+)":/g)].map((m) => m[1])]);
+  const known = new Set(['ngram_generate', 'dataset_check', 'eval_table', 'rule_run', 'bm25_search', ...[...declared.matchAll(/"([a-z_0-9]+)":/g)].map((m) => m[1])]);
   const choices = await page.evaluate(() => AgentApp.TOOL_CHOICES.map((t) => t.name));
   for (const n of choices) { assert.ok(known.has(n), `agent.py に無い道具: ${n}`); }
 });
@@ -168,4 +168,39 @@ test('U719: トークンは Authorization に付くが localStorage・sessionSto
   assert.strictEqual(posts[0].auth, 'Bearer secret-token');
   const stored = await page.evaluate(() => JSON.stringify(localStorage) + JSON.stringify(sessionStorage));
   assert.ok(!stored.includes('secret-token'));
+});
+
+test('U730: datasets・model_dirs を要する道具は、入力欄の値を一覧にして agent_run の鍵で送る', async () => {
+  await page.fill('#a-goal', 'テスト');
+  await page.uncheck('#a-tools input[value=ngram_generate]');
+  for (const n of ['dataset_check', 'eval_table', 'rule_run', 'bm25_search']) { await page.check(`#a-tools input[value=${n}]`); }
+  await page.fill('#a-datasets', ' data/a.txt \n\n data/b.txt\n');
+  await page.fill('#a-model-dirs', 'models/ng1\nmodels/ng2');
+  await submit();
+  assert.strictEqual(posts.length, 1);
+  const body = posts[0].body;
+  assert.deepStrictEqual(body.tools, ['dataset_check', 'eval_table', 'rule_run', 'bm25_search']);
+  assert.deepStrictEqual(body.datasets, ['data/a.txt', 'data/b.txt']);
+  assert.deepStrictEqual(body.model_dirs, ['models/ng1', 'models/ng2']);
+  const src = fs.readFileSync(AGENT_PY, 'utf8');
+  const fn = src.slice(src.indexOf('def agent_run(req):'));
+  for (const k of ['datasets', 'model_dirs']) { assert.ok(fn.includes(`req.get("${k}"`) || fn.includes(`req["${k}"]`) || fn.includes(`"${k}" in req`), `agent_run が読まない鍵: ${k}`); }
+});
+
+test('U730: 道具が要る一覧が空なら送らず、誤りを出す', async () => {
+  await page.fill('#a-goal', 'テスト');
+  await page.check('#a-tools input[value=dataset_check]');
+  await submit();
+  assert.strictEqual(posts.length, 0);
+  assert.match(await page.textContent('#a-errors'), /datasets/);
+  await page.uncheck('#a-tools input[value=dataset_check]');
+  await page.check('#a-tools input[value=rule_run]');
+  await submit();
+  assert.strictEqual(posts.length, 0);
+  assert.match(await page.textContent('#a-errors'), /model_dirs/);
+  await page.fill('#a-model-dirs', 'models/ng');
+  await submit();
+  assert.strictEqual(posts.length, 1);
+  assert.ok(!('datasets' in posts[0].body));
+  assert.deepStrictEqual(posts[0].body.model_dirs, ['models/ng']);
 });

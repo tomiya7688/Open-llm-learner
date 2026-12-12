@@ -105,4 +105,6 @@
 
 ## エージェントの画面（U719）
 
-- 実装状況: `gui/agent/`（`index.html`・`app.js`・`style.css`）に、目標・N-gram の成果物・最大の手数（1〜8）・最大の秒数（0 より大きく 600 以下、空なら送らない）・許可する道具のチェックボックス（既定は `ngram_generate` だけ。`judgment_check`・`txt2img_request` は任意）を置きました。`POST /ops/agent_run` を呼び、結果の `steps` を順に表示します。目標が空・500 字超、上限の範囲外は送りません。`tools` は選んだ名前を必ず送ります（省略すると既定の道具が全部使えるため）。トークンは `gui/learn` と同じくメモリだけで保存しません。試験は `tools/gui/test_agent_app.js`（8 件）です。サーバー（`serve_main.py`）からの配信と、`datasets`・`model_dirs` を要する道具の入力、`agent_config_run` の呼出しは未接続です。
+- 実装状況: `gui/agent/`（`index.html`・`app.js`・`style.css`）に、目標・N-gram の成果物・最大の手数（1〜8）・最大の秒数（0 より大きく 600 以下、空なら送らない）・許可する道具のチェックボックス（既定は `ngram_generate` だけ。`judgment_check`・`txt2img_request` は任意）を置きました。`POST /ops/agent_run` を呼び、結果の `steps` を順に表示します。目標が空・500 字超、上限の範囲外は送りません。`tools` は選んだ名前を必ず送ります（省略すると既定の道具が全部使えるため）。トークンは `gui/learn` と同じくメモリだけで保存しません。試験は `tools/gui/test_agent_app.js`（8 件）です。`agent_config_run` の呼出しは未接続です。
+
+実装状況（U730）: 配信（`serve_main.py` の `gui_file`・`with_gui`）が `GET /agent`・`/agent/` で `gui/agent/index.html` を、`/agent/static/<file>` で `gui/agent` 直下のファイルを返します。`gui/learn` と同じ扱いで、認証は要らず、サブフォルダ・`..`・隠しファイルは 404 です。画面には `datasets`・`model_dirs` の入力欄（一行に一つのパス）と、道具 `dataset_check`・`eval_table`・`rule_run`・`bm25_search` のチェックボックスを足しました。空でない一覧だけを `datasets`・`model_dirs` の鍵で送り、選んだ道具が要る一覧が空なら送りません。試験は `test_serve_gui.py`（`test_agent_screen_is_served`）と `tools/gui/test_agent_app.js`（10 件）です。

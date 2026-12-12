@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Open LLM Learner エージェント</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="/agent/static/style.css">
 <style>
 /* エージェントの画面だけの見た目。共通の部分は style.css（gui/learn と同じ）を使う */
 .tools { border: 0; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -40,6 +40,10 @@ textarea[aria-invalid=true] { border-color: var(--color-error); }
         <input id="a-steps" type="text" inputmode="numeric" value="4">
         <label for="a-seconds">最大の秒数（0 より大きく 600 まで。空なら制限なし）</label>
         <input id="a-seconds" type="text" inputmode="decimal" value="60">
+        <label for="a-datasets">datasets（検査・評価に使うデータファイル。一行に一つ。使う道具を選んだ時だけ）</label>
+        <textarea id="a-datasets" rows="2" autocomplete="off" placeholder="例: ./data/train.txt"></textarea>
+        <label for="a-model-dirs">model_dirs（評価・検索に使う成果物のフォルダ。一行に一つ）</label>
+        <textarea id="a-model-dirs" rows="2" autocomplete="off" placeholder="例: ./models/my-ngram"></textarea>
       </div>
       <fieldset id="a-tools" class="tools" aria-labelledby="tools-h">
         <legend id="tools-h">使ってよい道具（既定は最小限）</legend>
@@ -58,6 +62,6 @@ textarea[aria-invalid=true] { border-color: var(--color-error); }
     <ol id="a-steps-list" class="steps"></ol>
   </section>
 </main>
-<script src="app.js"></script>
+<script src="/agent/static/app.js"></script>
 </body>
 </html>

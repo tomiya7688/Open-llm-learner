@@ -8,11 +8,15 @@
   var MAX_STEPS = 8; // agent.MAX_STEPS_LIMIT と同じ
   var DEFAULT_STEPS = 4; // agent.DEFAULT_MAX_STEPS と同じ
   var MAX_SECONDS = 600; // agent_run の max_seconds の上限
-  // 許可できる道具。追加の入力（datasets・model_dirs）が要る道具は、この画面では扱わない。checked は既定で許可するもの
+  // 許可できる道具。needs は、その道具に要る追加の入力（datasets・model_dirs）。checked は既定で許可するもの
   var TOOL_CHOICES = [
     { name: "ngram_generate", label: "ngram_generate（成果物で文を続ける）", checked: true },
     { name: "judgment_check", label: "judgment_check（判断の形の検査）", checked: false },
-    { name: "txt2img_request", label: "txt2img_request（画像の依頼文を作る。画像は作らない）", checked: false }
+    { name: "txt2img_request", label: "txt2img_request（画像の依頼文を作る。画像は作らない）", checked: false },
+    { name: "dataset_check", label: "dataset_check（下の datasets のファイルだけを検査する）", checked: false, needs: ["datasets"] },
+    { name: "eval_table", label: "eval_table（下の model_dirs を datasets で比べる）", checked: false, needs: ["datasets", "model_dirs"] },
+    { name: "rule_run", label: "rule_run（下の model_dirs の成果物で規則検索）", checked: false, needs: ["model_dirs"] },
+    { name: "bm25_search", label: "bm25_search（下の model_dirs の成果物で BM25 検索）", checked: false, needs: ["model_dirs"] }
   ];
   var token = null; // メモリだけ。保存しない
   var busy = false;
@@ -33,7 +37,15 @@
     return isFinite(n) ? n : null;
   }
 
-  // {"責務":"エージェントの入力を確かめ、agent_run へ送る要求を作る。誤りのある値は req に入れない","処理":["goal は空白を除いて 1〜500 字","model_dir は空でない文字列","max_steps は 1〜8 の整数（空なら既定の 4）","max_seconds は 0 より大きく 600 以下の数（空なら送らない）","tools は許可した名前の配列（空でもよい。省略すると既定の道具が全部使えてしまうため、必ず送る）"],"引数":{"v":"{goal, model_dir, max_steps, max_seconds, tools(配列)}"},"戻り値":"{ok, req, errors}"}
+  // {"責務":"複数行の文字列を、空行を除いた一覧にする（一行に一つのパス）","引数":{"v":"文字列または配列"},"戻り値":"空でない文字列の配列（形が違えば null）"}
+  function toList(v) {
+    if (v === undefined || v === null) { return []; }
+    var items = Array.isArray(v) ? v : (typeof v === "string" ? v.split("\n") : null);
+    if (items === null || items.some(function (x) { return typeof x !== "string"; })) { return null; }
+    return items.map(function (x) { return x.trim(); }).filter(function (x) { return x !== ""; });
+  }
+
+  // {"責務":"エージェントの入力を確かめ、agent_run へ送る要求を作る。誤りのある値は req に入れない","処理":["goal は空白を除いて 1〜500 字","model_dir は空でない文字列","max_steps は 1〜8 の整数（空なら既定の 4）","max_seconds は 0 より大きく 600 以下の数（空なら送らない）","tools は許可した名前の配列（空でもよい。省略すると既定の道具が全部使えてしまうため、必ず送る）"],"datasets・model_dirs は一行一つの一覧（空なら送らない）。選んだ道具が要る一覧が空なら誤り"],"引数":{"v":"{goal, model_dir, max_steps, max_seconds, tools(配列), datasets, model_dirs}"},"戻り値":"{ok, req, errors}"}
   function validateAgent(v) {
     var errors = {};
     var req = {};
@@ -52,6 +64,19 @@
     var allowed = TOOL_CHOICES.map(function (t) { return t.name; });
     if (!Array.isArray(v.tools) || v.tools.some(function (n) { return allowed.indexOf(n) < 0; })) { errors.tools = "道具は一覧にあるものだけ選べます"; }
     else { req.tools = allowed.filter(function (n) { return v.tools.indexOf(n) >= 0; }); }
+    var lists = { datasets: toList(v.datasets), model_dirs: toList(v.model_dirs) };
+    Object.keys(lists).forEach(function (k) {
+      if (lists[k] === null) { errors[k] = k + " は一行に一つのパスで書いてください"; }
+      else if (lists[k].length) { req[k] = lists[k]; }
+    });
+    if (req.tools) {
+      TOOL_CHOICES.forEach(function (t) {
+        if (req.tools.indexOf(t.name) < 0) { return; }
+        (t.needs || []).forEach(function (k) {
+          if (lists[k] !== null && lists[k].length === 0 && !errors[k]) { errors[k] = t.name + " を使うには " + k + " を一行に一つ入力してください"; }
+        });
+      });
+    }
     return Object.keys(errors).length ? { ok: false, req: {}, errors: errors } : { ok: true, req: req, errors: {} };
   }
 
@@ -112,14 +137,15 @@
     var tools = [];
     document.querySelectorAll("#a-tools input[type=checkbox]").forEach(function (c) { if (c.checked) { tools.push(c.value); } });
     return { goal: document.getElementById("a-goal").value, model_dir: document.getElementById("a-model").value,
-      max_steps: document.getElementById("a-steps").value, max_seconds: document.getElementById("a-seconds").value, tools: tools };
+      max_steps: document.getElementById("a-steps").value, max_seconds: document.getElementById("a-seconds").value, tools: tools,
+      datasets: document.getElementById("a-datasets").value, model_dirs: document.getElementById("a-model-dirs").value };
   }
 
   // {"責務":"検査の誤りを表示する","引数":{"errors":"項目名→文の辞書"},"副作用":"誤りの一覧と aria-invalid を更新する"}
   function showErrors(errors) {
     var ul = document.getElementById("a-errors");
     ul.textContent = "";
-    var ids = { goal: "a-goal", model_dir: "a-model", max_steps: "a-steps", max_seconds: "a-seconds" };
+    var ids = { goal: "a-goal", model_dir: "a-model", max_steps: "a-steps", max_seconds: "a-seconds", datasets: "a-datasets", model_dirs: "a-model-dirs" };
     Object.keys(ids).forEach(function (k) { document.getElementById(ids[k]).setAttribute("aria-invalid", errors[k] ? "true" : "false"); });
     Object.keys(errors).forEach(function (k) { var li = document.createElement("li"); li.textContent = errors[k]; ul.appendChild(li); });
   }

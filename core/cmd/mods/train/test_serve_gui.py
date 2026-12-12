@@ -83,6 +83,21 @@ class ServeGuiTest(unittest.TestCase):
         for path in ["/learn/static/../index.html", "/learn/static/sub/x.js", "/learn/static/none.js"]:
             self.assertEqual(self.get(path)[0], 404, path)
 
+    def test_agent_screen_is_served(self):
+        # エージェント画面（U730）は /agent と /agent/ と /agent/static/<file>。gui/agent の外へは出さない
+        for path in ["/agent", "/agent/", "/agent?x=1"]:
+            status, ctype, body = self.get(path)
+            self.assertEqual((status, ctype), (200, "text/html; charset=utf-8"), path)
+            self.assertIn("agent-form", body.decode("utf-8"))
+        for path, ctype in [("/agent/static/app.js", "text/javascript"), ("/agent/static/style.css", "text/css")]:
+            status, got, body = self.get(path)
+            self.assertEqual((status, got.split(";")[0]), (200, ctype), path)
+            self.assertTrue(body)
+        for path in ["/agent/static/../index.html", "/agent/static/sub/x.js", "/agent/static/none.js", "/agent/static/.x", "/agentx"]:
+            self.assertEqual(self.get(path)[0], 404, path)
+        # 既存の画面は変わらない
+        self.assertIn("<form", self.get("/")[2].decode("utf-8"))
+
     def post(self, path, body, token=None):
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
         headers = {"Content-Type": "application/json"}
