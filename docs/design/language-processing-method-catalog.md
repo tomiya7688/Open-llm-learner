@@ -174,3 +174,7 @@ Rule / Search
 設計・Schema・UIは最初から特定Familyに閉じません。
 
 少なくともRule/Template、Retrieval、Classical classifier、Transformer task model、non-Transformer neural model、LLMの複数経路をE2Eで証明することを目標にします。
+
+### CLI の op 登録（U717・実装済み）
+
+`core/cmd/mods/train/main.go` の op 表に regrowth・embed_build・embed_search・composite_run・seq2seq_train・seq2seq_generate を登録しました（`trainer.OPS` に存在するものだけ）。`op_entry_reject_test.go` の空要求の拒否の一覧にこの 6 op を加え、`test_main_ops_table.py` で表と `trainer.OPS` の対応を確かめます。Go の拒否の試験は実行して通過しましたが、各 op の実データでの CLI 経由の実行は未確認です。
