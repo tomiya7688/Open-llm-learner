@@ -324,3 +324,5 @@ U556	100	150	実装: detect() に空きストレージを追加する（U505 の
 U557	101	150	実装: 停止の印のファイルの既定の置き場所を決めて割り当てる（既定が空文字なら直す）	docs/design/user-profiles.md
 U571	111	450	実装: 分厚い検証（学習と検証の差・固定プロンプトの生成サンプル・用途の規則チェックを、チェックポイントごとに測る）。最良の判定と停止に使い、損失だけに頼らない。既存の benchsuite と U548 を使う	docs/design/first-language-model-training.md
 U581	116	200	実装: MoE の負荷偏りの損失（moe.py の aux_loss）を trainer の学習ループに足す。aux_coef が 0 の時は従来と同じ。試験で損失が加わることを確かめる	docs/design/llm-training.md
+U569	107	150	実装: 配信のトークン表を SIGHUP で読み直す（失敗時は古い表を残し、監査に残す）。試験を足す	docs/design/model-package.md
+U573	113	250	実装: 時間枠ごとの分割実行（枠ごとにチェックポイントを保存して止め、次の枠で resume する。枠の外ではメモリに載せず退避する）。既存の checkpoint・resume・spill を使う	docs/design/user-profiles.md
