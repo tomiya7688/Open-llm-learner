@@ -140,3 +140,11 @@ Task/Recipe側は対応Contract Versionを宣言できます。
 ## 規則の評価の Go 入口の試験（U295）
 
 - 試験 `core/cmd/mods/train/rules_roundtrip_test.go` の `TestRulesRoundTripOverGo` で、Go の入口から rules_build → train → rules_evaluate を通します。違反の例が教師データに入らないこと、適合率と総数が返ることを確かめます。
+
+## 10. 人の修正ラベルと生成元 metadata（U524、実装済み）
+
+- 実装: `human_labels.py`。1 件のラベルは `original`・`corrected`・`source`（`{name, row}`。ファイル名と行番号だけで、絶対パスは記録しない）・`reviewer`（利用者が付けた識別子。氏名などの個人情報は入れない）を持ちます。
+- `record_correction` は修正を記録し、`original` と `corrected` が同じなら `changed` を false にします。`write_labels` は changed が false の記録を保存しません。
+- 生成元 metadata（`build_metadata`）は、生成時刻（UTC、`generated_at`）・入力の digest（`input_digest`、`dataset_manifest` の digest を使えます）・ツールの版（`tool_version`）です。
+- `write_labels` は `atomic_write_json` で保存し、`read_labels` は必須項目・型・`changed` の整合を検査して、違えば ValueError にします。外部通信はしません。
+- 試験: `test_human_labels.py` の 9 件（変更あり・なし、source の拒否、型の誤り、metadata、保存と読み込み、欠けと型違いの拒否、JSON でない入力、絶対パスが残らないこと）。
