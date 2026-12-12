@@ -1,5 +1,7 @@
 # 利用者ごとの配信トークンの試験（U543）。
 # {"責務":{"test_tokens":"tokens.py の読み取り・照合の振る舞いを確かめる"},"処理":["書式・長さ・重複の検査","Bearer からの利用者の特定"],"引数":{},"戻り値":"なし","副作用":"なし"}
+import os
+import tempfile
 import unittest
 
 import tokens
@@ -44,6 +46,31 @@ class TokensTest(unittest.TestCase):
             tokens.load_from_env({"OLL_SERVE_TOKEN": "short"})
         with self.assertRaises(ValueError):
             tokens.load_from_env({"OLL_SERVE_TOKENS": f"default={A}", "OLL_SERVE_TOKEN": B})
+
+    def test_token_file_is_read_with_env_tokens(self):
+        # U569: OLL_SERVE_TOKENS_FILE の表と OLL_SERVE_TOKENS の表を合わせて作る
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "tokens.txt")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(f"bob={B}\n")
+            env = {"OLL_SERVE_TOKENS": f"alice={A}", tokens.FILE_ENV: path}
+            self.assertEqual(tokens.load_from_env(env), {"alice": A, "bob": B})
+            self.assertEqual(tokens.load_from_env({tokens.FILE_ENV: path}), {"bob": B})
+
+    def test_missing_token_file_rejected_without_value(self):
+        with self.assertRaises(ValueError) as cm:
+            tokens.load_from_env({tokens.FILE_ENV: "/no/such/tokens.txt"})
+        self.assertIn(tokens.FILE_ENV, str(cm.exception))
+
+    def test_bad_token_file_content_rejected_without_value(self):
+        # U569: 読み直しで形の誤りがあれば ValueError。エラーにトークンの値は入らない
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "tokens.txt")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("alice=short-secret\n")
+            with self.assertRaises(ValueError) as cm:
+                tokens.load_from_env({tokens.FILE_ENV: path})
+            self.assertNotIn("short-secret", str(cm.exception))
 
     def test_identify(self):
         table = {"alice": A, "bob": B}

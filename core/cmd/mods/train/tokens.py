@@ -10,6 +10,7 @@ import re
 
 TOKENS_ENV = "OLL_SERVE_TOKENS"  # 名前=トークン の組を改行または , で区切った設定
 TOKEN_ENV = "OLL_SERVE_TOKEN"  # 従来の 1 つだけのトークン（名前は default）
+FILE_ENV = "OLL_SERVE_TOKENS_FILE"  # 名前=トークン の表を書いたファイル（起動時と SIGHUP で読む。U569）
 DEFAULT_NAME = "default"  # 単一トークンの利用者名
 MIN_TOKEN = 16  # トークンの最短の文字数
 NAME_RE = re.compile(r"^[A-Za-z0-9_.-]{1,32}$")  # 利用者名の形（個人情報を入れにくい短い識別子）
@@ -41,13 +42,29 @@ def parse_tokens(text):
     return table
 
 
-# {"責務":{"load_from_env":"環境変数から利用者の表を作る"},
-#  "処理":["OLL_SERVE_TOKENS を parse_tokens で読む","OLL_SERVE_TOKEN があれば default として足す（名前の重複は拒否）"],
+# {"責務":{"read_token_file":"OLL_SERVE_TOKENS_FILE のファイルを UTF-8 の文字列として読む（無ければ空）"},
+#  "処理":["環境変数が空ならファイルを読まない","読めなければ理由（OS の説明）だけを ValueError にする"],
+#  "引数":{"path":"ファイルのパス（None や空は読まない）"},"戻り値":{"text":"ファイルの中身（無い時は空文字）"},
+#  "エラー":{"ValueError":"読めない（パスと OS の理由。トークンの値は含めない）"}}
+def read_token_file(path):
+    if not path:
+        return ""
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return f.read()
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ValueError(f"{FILE_ENV} のファイルを読めません: {getattr(exc, 'strerror', None) or type(exc).__name__}")
+
+
+# {"責務":{"load_from_env":"環境変数とファイルから利用者の表を作る（起動時と SIGHUP の読み直しに使う）"},
+#  "処理":["OLL_SERVE_TOKENS と OLL_SERVE_TOKENS_FILE の中身を、改行で続けて parse_tokens で読む（重複は拒否）","OLL_SERVE_TOKEN があれば default として足す（名前の重複は拒否）","空の表は返す（呼び出し側が読み直しで空を拒否する）"],
 #  "引数":{"environ":"環境変数の辞書（省略時は os.environ）"},"戻り値":{"table":"空なら認証なし"},
-#  "エラー":{"ValueError":"parse_tokens と同じ。default の重複"}}
+#  "エラー":{"ValueError":"parse_tokens・ファイルの読込みと同じ。default の重複"},
+#  "補足":["環境変数の値は起動後に変わらないため、読み直しで変わるのはファイルの中身だけ"]}
 def load_from_env(environ=None):
     env = os.environ if environ is None else environ
-    table = parse_tokens(env.get(TOKENS_ENV))
+    text = "\n".join(part for part in (env.get(TOKENS_ENV), read_token_file(env.get(FILE_ENV))) if part)
+    table = parse_tokens(text)
     single = env.get(TOKEN_ENV)
     if single:
         if len(single) < MIN_TOKEN:

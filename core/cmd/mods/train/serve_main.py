@@ -106,6 +106,9 @@ def with_auth(base, token, audit=None):
     table = token if isinstance(token, dict) else {tokens.DEFAULT_NAME: token}
 
     class AuthHandler(base):
+        # 利用者の表。SIGHUP の読み直しでは、完成した新しい表をクラスの属性へ一度に入れ替える（U569）
+        token_table = table
+
         # {"責務":{"_audit_unavailable":"監査を書けない時の 503 を返す"},"引数":{},"戻り値":"なし","エラー":"なし"}
         def _audit_unavailable(self):
             body = json.dumps({"error": "監査記録を書けないため実行しません"}, ensure_ascii=False).encode("utf-8")
@@ -141,7 +144,7 @@ def with_auth(base, token, audit=None):
 
         # {"責務":{"do_POST":"認証を確かめ、監査を記録してから元の do_POST へ渡す"},"引数":{},"戻り値":"なし","エラー":"認証の失敗は 401、監査を書けない時は 503"}
         def do_POST(self):
-            user = tokens.identify(self.headers.get("Authorization"), table)
+            user = tokens.identify(self.headers.get("Authorization"), self.token_table)
             if user is None:
                 body = json.dumps({"error": "認証が必要です"}, ensure_ascii=False).encode("utf-8")
                 self.send_response(401)
@@ -553,20 +556,57 @@ def build_parser():
     return p
 
 
-# {"責務":{"_install_reload_signal":"SIGHUP を受けたら --model-dir を読み直して成果物の一覧を入れ替える（U502）"},
-#  "処理":["reload_packages を持つサーバー（package）だけ、SIGHUP の処理を登録する","読み直しに失敗したら古い一覧のまま標準エラーへ書く"],
-#  "引数":{"srv":"build_server の戻り値","model_dirs":"--model-dir のフォルダの一覧"},"戻り値":"なし",
-#  "副作用":{"通信":"SIGHUP の処理を登録する","出力":"結果を標準エラーへ書く"},"補足":["SIGHUP が無い環境（Windows）では何もしない"]}
-def _install_reload_signal(srv, model_dirs):
-    if not hasattr(srv, "reload_packages") or not hasattr(signal, "SIGHUP"):
+# {"責務":{"_reload_tokens":"配信トークンの表を OLL_SERVE_TOKENS_FILE から読み直し、成功・失敗を監査に残す（U569）"},
+#  "処理":["tokens.load_from_env で新しい表を作る（失敗・空は拒否）","成功なら要求処理の token_table を一度に入れ替える","失敗なら古い表のまま、標準エラーと監査（/tokens/reload・失敗）に残す"],
+#  "引数":{"srv":"build_server の戻り値（認証付きの時だけ使う）","audit":"audit_log.AuditLog（無ければ監査に残さない）"},"戻り値":"なし",
+#  "副作用":{"ファイル":"監査があれば 1 行追記する","出力":"結果を標準エラーへ書く（トークンの値は書かない。名前だけ）"},
+#  "補足":["監査の利用者は - とする（特定の利用者の操作ではないため）"]}
+def _reload_tokens(srv, audit):
+    op = "/tokens/reload"
+    try:
+        table = tokens.load_from_env()
+        if not table:
+            raise ValueError("読み直した表が空です（認証を外すための読み直しは拒否します）")
+    except ValueError as exc:
+        print(f"トークンの表を読み直せません（古い表のままです）: {exc}", file=sys.stderr, flush=True)
+        _audit_reload(audit, op, "失敗")
+        return
+    srv.RequestHandlerClass.token_table = table  # 完成した表を一度に入れ替える（読込み途中の表は見えない）
+    print(f"トークンの表を入れ替えました: {', '.join(sorted(table))}", file=sys.stderr, flush=True)
+    _audit_reload(audit, op, "成功")
+
+
+# {"責務":{"_audit_reload":"読み直しの結果を監査に 1 行残す"},
+#  "処理":["audit が無ければ何もしない","追記に失敗しても例外にせず標準エラーへ出す（配信は止めない）"],
+#  "引数":{"audit":"audit_log.AuditLog（無ければ None）","op":"操作の経路名","result":"成功・失敗"},"戻り値":"なし",
+#  "副作用":{"ファイル":"監査記録へ追記する"},"エラー":"追記の失敗は標準エラーへ出す"}
+def _audit_reload(audit, op, result):
+    if audit is None:
+        return
+    try:
+        audit.append("-", op, result)
+    except audit_log.AuditError as exc:
+        print(f"監査記録の追記に失敗しました: {exc}", file=sys.stderr, flush=True)
+
+
+# {"責務":{"_install_reload_signal":"SIGHUP を受けたら成果物の一覧と配信トークンの表を読み直す（U502・U569）"},
+#  "処理":["reload_packages を持つサーバー（package）は一覧を読み直す","reload_tokens があれば表も読み直す（両方の結果は独立に扱う）","どちらの読み直しが失敗しても、古い状態のまま配信を続け、標準エラーへ書く"],
+#  "引数":{"srv":"build_server の戻り値","model_dirs":"--model-dir のフォルダの一覧","reload_tokens":"表を読み直す関数（無ければ None）"},"戻り値":"なし",
+#  "副作用":{"通信":"SIGHUP の処理を登録する","出力":"結果を標準エラーへ書く"},"補足":["SIGHUP が無い環境（Windows）では何もしない","読み直す対象が無ければ登録しない"]}
+def _install_reload_signal(srv, model_dirs, reload_tokens=None):
+    has_packages = hasattr(srv, "reload_packages")
+    if (not has_packages and reload_tokens is None) or not hasattr(signal, "SIGHUP"):
         return
 
     def on_hup(signum, frame):
-        try:
-            names = srv.reload_packages(model_dirs)
-            print(f"成果物の一覧を入れ替えました: {', '.join(names)}", file=sys.stderr, flush=True)
-        except (ValueError, OSError) as exc:
-            print(f"入れ替えできません（古い一覧のままです）: {exc}", file=sys.stderr, flush=True)
+        if has_packages:
+            try:
+                names = srv.reload_packages(model_dirs)
+                print(f"成果物の一覧を入れ替えました: {', '.join(names)}", file=sys.stderr, flush=True)
+            except (ValueError, OSError) as exc:
+                print(f"入れ替えできません（古い一覧のままです）: {exc}", file=sys.stderr, flush=True)
+        if reload_tokens is not None:
+            reload_tokens()
 
     signal.signal(signal.SIGHUP, on_hup)
 
@@ -601,7 +641,11 @@ def main(argv=None):
         return 2
     path = "/package" if args.kind == "package" else "/generate"
     print(json.dumps({"url": f"http://{host}:{srv.server_address[1]}{path}"}), flush=True)
-    _install_reload_signal(srv, args.model_dir)
+    # 認証の表は OLL_SERVE_TOKENS_FILE があり、認証が有効な時だけ SIGHUP で読み直す（U569）
+    reload_tokens = None
+    if table and os.environ.get(tokens.FILE_ENV):
+        reload_tokens = lambda: _reload_tokens(srv, audit)
+    _install_reload_signal(srv, args.model_dir, reload_tokens)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

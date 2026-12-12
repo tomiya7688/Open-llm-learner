@@ -69,14 +69,16 @@
 
 ### 企業向けの認証と監査（U543・U544）
 
-要約: 配信のトークンを利用者ごとに分けて名前付きで複数持てるようにし（U543）、誰がいつ何を学習・配信したかを追記のみの JSONL に残します（U544）。どちらも環境変数で有効にする後付けの機能で、設定が無ければ従来と同じ動きです。
+要約: 配信のトークンを利用者ごとに分けて名前付きで複数持てるようにし（U543）、誰がいつ何を学習・配信したかを追記のみの JSONL に残します（U544）。トークンの表は `OLL_SERVE_TOKENS_FILE` のファイルから SIGHUP で読み直せ、失敗時は古い表のまま監査に残します（U569）。どれも環境変数で有効にする後付けの機能で、設定が無ければ従来と同じ動きです。
 
 | 項目 | 内容 | 試験 |
 | --- | --- | --- |
 | 利用者ごとのトークン（U543） | `OLL_SERVE_TOKENS` に `名前=トークン` を改行か `,` で並べます。従来の `OLL_SERVE_TOKEN` は利用者名 `default` として併用できます。トークンは 16 文字以上、名前は英数字・`_`・`.`・`-` の 1〜32 文字で、名前・トークンの重複は起動時に拒否します。値は保存・ログ出力せず、記録に残すのは名前だけです。不正・無しは 401 です（`tokens.py`、`serve_main.with_auth`） | `test_tokens.py` の `test_parse_newline_and_comma`・`test_short_token_and_bad_name_rejected_without_value`・`test_duplicates_rejected`・`test_load_from_env_merges_single_as_default`・`test_identify`、`test_audit_log.py` の `test_per_user_tokens_and_audit_rows` |
 | 監査の記録（U544） | `OLL_SERVE_AUDIT_LOG` に指定したファイルへ、1 行 1 件の JSON（`time`（UTC）・`user`・`op`・`result`）を追記だけします。`op` は `/ops/<名前>` や `/package` のような経路名で、絶対パス・トークン・本文は書きません。実行前に `開始` を書き、書けなければ 503 で実行しません。実行後に `成功`（400 未満）か `失敗` を書きます（`audit_log.py`） | `test_audit_log.py` の `test_append_only_and_shape`・`test_bad_fields_rejected`・`test_unwritable_raises`・`test_audit_op_name_narrows_input`・`test_unwritable_audit_blocks_the_operation`・`test_without_audit_behaves_as_before` |
+| トークン表の読み直し（U569） | `OLL_SERVE_TOKENS_FILE` に `名前=トークン` の表を書いたファイルを指定すると、起動時に読み、`SIGHUP` で読み直します。環境変数は起動後に変わらないため、読み直すのはファイルの中身だけです。読み直しが成功すると、完成した新しい表を一度に入れ替えます。失敗（形の誤り・重複・空・読めない）した時は古い表のまま配信を続け、標準エラーに理由を書き、監査に `利用者 -`・`操作 /tokens/reload`・`結果 失敗` を残します。成功も `成功` として残します（トークンの値は書きません）。認証が無い起動や、ファイル指定の無い起動では読み直しは登録しません（`tokens.load_from_env`、`serve_main._reload_tokens`、`_install_reload_signal`） | `test_tokens.py` の `test_token_file_is_read_with_env_tokens`・`test_missing_token_file_rejected_without_value`・`test_bad_token_file_content_rejected_without_value`、`test_serve_main.py` の `ServeTokenReloadTest`（読み直しの成功で入れ替わる・形の誤りや空で古い表が残り監査に `失敗` が残る・失敗の後の成功・SIGHUP で読み直しが呼ばれる・監査なし） |
 
 - 監査を使うには利用者を特定するため、トークンの設定が必要です。
+- 読み直しの失敗は、トークンの値を含まない理由だけを標準エラーと監査に残します。認証を外す（空の表）読み直しは拒否します。
 - 実行後の `成功`・`失敗` の追記に失敗した時は、実行済みの操作を戻せないため標準エラーへ書くだけです。先に `開始` が残ります。
 - `成功`・`失敗` の行は応答のヘッダを送る前に書くため、応答を受け取った時点で行が存在します。
 - stream の操作は応答の先頭で 200 を返すため、始めた後の失敗は `成功` と記録されます。
