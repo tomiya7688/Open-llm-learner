@@ -351,3 +351,4 @@ U611	221	250	実装: Windows の画面ロック（LogonUI.exe の実行有無）
 U621	301	250	実装: llama.cpp の取得とビルドを、既存の env_setup と同じ plan と run の二段階の op（llama_cpp_setup）にする。固定したリビジョンのみを使い、run は確認の真を要求する	docs/design/user-profiles.md
 U620	300	250	調査と修正: q4_0 の GGUF を llama.cpp で読むと対数尤度が一致しない（51.57 対 66.81）。量子化の書き出し（quantize.py・write_gguf）と llama.cpp の解釈のどちらのずれかを、1 次元の扱い・ブロックの並び・scale の型から切り分けて直す	docs/design/gguf-quantization-distribution.md
 U622	302	250	修正: q8_0 の GGUF は 1 次元の重み（正規化）も q8_0 で書くため、llama.cpp が binary_op: unsupported types f32,q8_0 で異常終了する。1 次元の重みは F32 で書く（q4_0 と同じ規則に揃える）	docs/design/gguf-quantization-distribution.md
+U640	400	250	実装: エージェントの予算を、一回の生成の途中（トークンごと）でも確かめる。設計の制限「予算は行動の区切りでだけ確かめる」を解消する。max_seconds を超えたら生成を止め、状態を budget にする	docs/design/agent-runner.md
