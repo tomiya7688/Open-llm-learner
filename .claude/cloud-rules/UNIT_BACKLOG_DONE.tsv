@@ -406,3 +406,5 @@ U721	721	300	実装: GGUF の書き出しを llama 以外の arch に広げる�
 U731	731	500	実装: 翻訳・校正・補足の seq2seq 生成にビーム探索（既定は貪欲法のまま、beam 指定時のみ）を足し、試験で長さ上限と結果の決定性を確かめる（language-processing-method-catalog.md の系列→系列の節）	docs/design/language-processing-method-catalog.md
 U732	732	400	実装: データの分割に project・repository 単位を足す（dataset_split.py。random・stratified・group-aware に加える）。試験で同じ group が別々の側に入らないことを確かめる（dataset-pipeline.md の分割の節）	docs/design/dataset-pipeline.md
 U734	734	500	実装: txt2img の高解像度生成（既定 512 より大きい指定を、分割生成で扱う）と試験を足す（model-package.md の画像の大きさの節）	docs/design/model-package.md
+U730	730	200	実装: エージェント画面（gui/agent）を配信に接続し /agent で開けるようにする。道具の入力欄に datasets・model_dirs を要する道具（dataset_check・eval_table・検索系）を足す（agent-runner.md の実装状況の未接続の項）	docs/design/agent-runner.md
+U733	733	200	実装: 配信経由の GUI 検査（/static/ の応答・キャッシュ・パスの除外）を試験に足す（gui-chat.md の未接続の項）	docs/design/gui-chat.md

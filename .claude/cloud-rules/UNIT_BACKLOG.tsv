@@ -1,4 +1,2 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U722	722	400	実装: 空き容量の退避（重み・勾配）を trainer に接続し、異常終了後の掃除を足す（capacity-recycling.md の退避の項）	docs/design/capacity-recycling.md
-U730	730	200	実装: エージェント画面（gui/agent）を配信に接続し /agent で開けるようにする。道具の入力欄に datasets・model_dirs を要する道具（dataset_check・eval_table・検索系）を足す（agent-runner.md の実装状況の未接続の項）	docs/design/agent-runner.md
-U733	733	200	実装: 配信経由の GUI 検査（/static/ の応答・キャッシュ・パスの除外）を試験に足す（gui-chat.md の未接続の項）	docs/design/gui-chat.md
