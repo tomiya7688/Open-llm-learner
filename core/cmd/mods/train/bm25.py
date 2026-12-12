@@ -110,7 +110,8 @@ def bm25_search(req):
     if len(terms) > MAX_QUERY_TERMS:
         raise ValueError("検索語は 50 語以内にしてください")
     top_k = req.get("top_k", 5)
-    if not isinstance(top_k, int) or not 1 <= top_k <= MAX_TOP_K:
+    # bool は int の下位型なので、True（1）と False（0）を数として通さないために先に除く
+    if isinstance(top_k, bool) or not isinstance(top_k, int) or not 1 <= top_k <= MAX_TOP_K:
         raise ValueError("top_k は 1 から 20 の整数にしてください")
     docs = doc["docs"]
     n = len(docs)

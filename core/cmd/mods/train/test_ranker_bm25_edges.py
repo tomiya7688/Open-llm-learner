@@ -142,6 +142,14 @@ class Bm25EdgeTest(unittest.TestCase):
             with self.subTest(top_k=top_k), self.assertRaises(ValueError):
                 bm25.bm25_search({"model_dir": out, "query": "cat", "top_k": top_k})
 
+    # {"責務":{"test_top_k_bool_is_refused":"top_k に True と False を渡すと、数の 1 や 0 として扱わず ValueError になる"},
+    #  "処理":["True と False を top_k に渡して検索する"],"エラー":"ValueError"}
+    def test_top_k_bool_is_refused(self):
+        out = _bm25_model(["cat", "cat dog", "cat cat"])
+        for top_k in [True, False]:
+            with self.subTest(top_k=top_k), self.assertRaises(ValueError):
+                bm25.bm25_search({"model_dir": out, "query": "cat", "top_k": top_k})
+
     # {"責務":{"test_top_k_boundaries_are_accepted":"top_k が 1 のときは 1 件、20 のときは一致の件数まで返す"},
     #  "処理":["top_k を 1 と 20 にして検索する","件数を確かめる"]}
     def test_top_k_boundaries_are_accepted(self):

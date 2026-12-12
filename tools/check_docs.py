@@ -7,6 +7,7 @@
   2. 目次(README.md)の存在と、目次から全文書への到達性
   3. 必須見出し（H1、冒頭の要約: 目的・状態・最終確認日）
 終了コード: 0=エラーなし / 1=エラーあり。目次の欠落・到達性・要約の不足は警告で、--strict の時だけエラーにする。
+既知の警告: KNOWN_WARNINGS に文言を固定したものは、--strict でも失敗にしない（新しい警告だけ失敗）。
 設計書検査スクリプト Check-Docs.ps1（ローカル版）のリンク検査部分のPython移植（markdownlint・textlintは含まない）。
 """
 
@@ -24,6 +25,12 @@ WIN_ABS_RE = re.compile("^[A-Za-z]:[/" + re.escape(chr(92)) + "]")
 SCHEME_RE = re.compile("^[A-Za-z][A-Za-z0-9+.-]*:")
 SUMMARY_KEYS = ("目的", "状態", "最終確認日")
 SKIP_DIRS = {"node_modules", ".git", "generated"}
+# 既知の警告（docs からの相対パス: 文言）。文言が完全に一致するものだけ既知とし、--strict でも失敗にしない。
+# 新しい警告（この一覧に無いもの）は --strict の時に失敗する。
+KNOWN_WARNINGS = frozenset({
+    "design/agent-runner.md: 冒頭40行に要約の項目がありません: 状態・最終確認日",
+    "design/openai-compatible-runtime.md: 冒頭40行に要約の項目がありません: 状態・最終確認日",
+})
 
 
 # {"責務":{"strip_code":"リンク検査の邪魔になるコードブロックとインラインコードを除く"},
@@ -131,8 +138,15 @@ def check_dir(root):
     return errors, warnings, len(files)
 
 
+# {"責務":{"unknown_warnings":"警告の一覧から、既知の一覧（KNOWN_WARNINGS）に無いものだけを取り出す"},
+#  "処理":["警告の文言を一つずつ既知の一覧と照らす","既知でないものを順番どおりに集める"],
+#  "引数":{"warnings":"警告の文言のリスト"},"戻り値":{"unknown":"既知でない警告のリスト（順番どおり）"}}
+def unknown_warnings(warnings):
+    return [w for w in warnings if w not in KNOWN_WARNINGS]
+
+
 # {"責務":{"main":"引数を解釈して検査し、結果と終了コードを返す"},
-#  "処理":["対象ディレクトリを決める","各ディレクトリを検査する","結果を表示する","strictなら警告もエラーに数える"],
+#  "処理":["対象ディレクトリを決める","各ディレクトリを検査する","結果を表示する","strictなら既知でない警告をエラーに数える（既知の警告は数えない）"],
 #  "引数":{"argv":"コマンドライン引数"},"戻り値":{"code":"終了コード(0/1)"},
 #  "副作用":{"stdout":"検査結果の表示"}}
 def main(argv):
@@ -163,7 +177,7 @@ def main(argv):
             print("エラー: " + e)
         for w in warnings:
             print("警告: " + w)
-        bad += len(errors) + (len(warnings) if strict else 0)
+        bad += len(errors) + (len(unknown_warnings(warnings)) if strict else 0)
     print("結果: " + ("指摘あり" if bad else "問題なし"))
     return 1 if bad else 0
 

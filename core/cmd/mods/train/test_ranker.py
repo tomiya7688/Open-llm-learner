@@ -71,6 +71,24 @@ class RankerTest(unittest.TestCase):
             with self.subTest(req=req), self.assertRaises(ValueError):
                 ranker.ranker_rank(dict(req, model_dir=out))
 
+    # {"責務":{"test_rank_has_no_top_k_and_returns_all_candidates":"ranker_rank に top_k が無く、top_k を渡しても候補の全件を返すことを確かめる"},
+    #  "処理":["候補 3 件に top_k=1 を添えて順位付けする","件数が候補の数（3）と等しいことを確かめる"]}
+    def test_rank_has_no_top_k_and_returns_all_candidates(self):
+        out, _ = self._train()
+        cands = ["天気予報", "猫の餌の種類", "株価"]
+        res = ranker.ranker_rank({"model_dir": out, "query": "猫の餌 は何", "candidates": cands, "top_k": 1})
+        self.assertEqual(len(res["ranked"]), len(cands))
+        self.assertEqual(sorted(r["index"] for r in res["ranked"]), [0, 1, 2])
+
+    # {"責務":{"test_candidate_cap_boundary":"候補が 50 件ちょうどは受け付け、51 件は ValueError になることを確かめる"},
+    #  "処理":["50 件の候補で順位付けして件数を確かめる","51 件の候補で ValueError を確かめる"]}
+    def test_candidate_cap_boundary(self):
+        out, _ = self._train()
+        res = ranker.ranker_rank({"model_dir": out, "query": "猫", "candidates": [f"c{i}" for i in range(50)]})
+        self.assertEqual(len(res["ranked"]), 50)
+        with self.assertRaises(ValueError):
+            ranker.ranker_rank({"model_dir": out, "query": "猫", "candidates": [f"c{i}" for i in range(51)]})
+
     def test_train_refuses_bad_parameters(self):
         _, path = _data(PAIRS)
         for extra in [{"epochs": 0}, {"lr": 2}, {"seed": "x"}]:

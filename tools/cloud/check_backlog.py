@@ -61,12 +61,34 @@ def check_done_overlap(backlog, done):
     return [f"id が候補表と完了表の両方にあります: {uid}（完了した作業は候補表から消してください）" for uid in both]
 
 
+def check_done_table(done):
+    # {"責務":{"check_done_table":"完了表の中だけを見て、列の数の誤りと id の重複（完了表の側だけに残った重複）を集める"},
+    #  "処理":["完了表が無ければ何もしない","空行と # の行を飛ばし、列の数を確かめる","同じ id が二度出たら、その行を一行の理由にする"],
+    #  "引数":{"done":"完了表のパス"},"戻り値":"注意の文字列のリスト（無ければ空）"}
+    if not Path(done).exists():
+        return []
+    notes = []
+    seen = set()
+    for number, line in enumerate(Path(done).read_text(encoding="utf-8").splitlines(), start=1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        cols = line.split("\t")
+        if len(cols) != 5:
+            notes.append(f"完了表 {number}行目: 列が 5 つではありません（{len(cols)} 列）")
+        if cols[0] in seen:
+            notes.append(f"完了表 {number}行目: id が完了表の中で重複しています: {cols[0]}")
+        seen.add(cols[0])
+    return notes
+
+
 def main():
     # {"責務":{"main":"候補表を検査し、結果を表示して終了コードを返す"},
-    #  "処理":["引数の候補表（無ければ既定）を検査する","完了表との id の重複を検査する","問題があれば一行ずつ表示して 1 で終わる"],
+    #  "処理":["引数の候補表（無ければ既定）を検査する","完了表との id の重複を検査する","完了表だけの注意（列の数・重複）を警告として表示する（終了コードは変えない）","問題があれば一行ずつ表示して 1 で終わる"],
     #  "引数":[],"戻り値":[],"副作用":{"stdout":"検査の結果"}}
     path = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT
     problems = check(path) + check_done_overlap(path, DONE)
+    for note in check_done_table(DONE):
+        print("警告: " + note)
     if problems:
         print("\n".join(problems))
         return 1
