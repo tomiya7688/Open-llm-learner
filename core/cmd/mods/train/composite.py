@@ -1,7 +1,10 @@
 # 合成処理（規則→検索→ranker→テンプレート）を一つの spec で順に実行する。
 # {"責務":{"module":"stages の並びを順に実行し、各段の出力を次の段へ渡して最後の結果を返す"},
 #  "処理":["spec と query を検める","段の順序を実行前に検める","規則・検索・順位付け・テンプレートの段を順に実行する"],
-#  "補足":"成果物の保存と読込み（U655）は未実装。pipeline.py（op の連鎖実行）とは別の役割。"}
+#  "補足":"成果物 pipeline.json の保存と読込み（U655）を含む。pipeline.py（op の連鎖実行）とは別の役割。"}
+import json
+import os
+
 import bm25
 import ranker
 import rule_recipe
@@ -9,17 +12,17 @@ import rule_recipe
 KINDS = ("rule", "bm25", "ranker", "template")
 MAX_STAGES = 16
 MAX_QUERY_CHARS = 1000
+FORMAT_VERSION = 1
+PIPELINE_FILE = "pipeline.json"
+# 部品のフォルダを指す設定キー（kind ごと）
+PART_KEYS = {"rule": "model_dir", "bm25": "index_dir", "ranker": "model_dir"}
 
 
-# {"責務":{"_check_spec":"spec と query を検め、段の順序（ranker は候補を作る bm25 の後）を確かめる"},
-#  "引数":{"spec":"stages を持つ辞書","query":"問い"},
+# {"責務":{"_check_stages":"spec の stages を検め、段の順序（ranker は候補を作る bm25 の後）を確かめる"},
+#  "引数":{"spec":"stages を持つ辞書"},
 #  "戻り値":"段の一覧",
-#  "エラー":"stages が空・多すぎる・未知の kind・順序が不正・query が空なら ValueError"}
-def _check_spec(spec, query):
-    if not isinstance(query, str) or not query.strip():
-        raise ValueError("query を入れてください")
-    if len(query) > MAX_QUERY_CHARS:
-        raise ValueError("query は 1000 文字以内にしてください")
+#  "エラー":"stages が空・多すぎる・未知の kind・順序が不正なら ValueError"}
+def _check_stages(spec):
     stages = spec.get("stages") if isinstance(spec, dict) else None
     if not isinstance(stages, list) or not stages:
         raise ValueError("stages は 1 件以上の配列にしてください")
@@ -36,6 +39,37 @@ def _check_spec(spec, query):
             raise ValueError("stages[%d] の ranker の前に候補を作る bm25 段が必要です" % i)
         elif kind == "template" and not isinstance(st.get("template"), str):
             raise ValueError("stages[%d] の template は文字列にしてください" % i)
+    return stages
+
+
+# {"責務":{"_check_spec":"spec と query を検める"},
+#  "引数":{"spec":"stages を持つ辞書","query":"問い"},
+#  "戻り値":"段の一覧",
+#  "エラー":"query が空・長すぎる、または _check_stages の拒否で ValueError"}
+def _check_spec(spec, query):
+    if not isinstance(query, str) or not query.strip():
+        raise ValueError("query を入れてください")
+    if len(query) > MAX_QUERY_CHARS:
+        raise ValueError("query は 1000 文字以内にしてください")
+    return _check_stages(spec)
+
+
+# {"責務":{"_check_artifact_spec":"保存・読込み用に spec を検め、循環参照と存在しない部品の参照を拒否する"},
+#  "処理":["_check_stages で形を検める","段の ref が自分自身（番号または id）を指す循環を拒否する","rule・bm25・ranker が参照するフォルダの存在を確かめる"],
+#  "引数":{"spec":"stages を持つ辞書"},
+#  "戻り値":"段の一覧",
+#  "エラー":"形の誤り・循環・部品フォルダが無い場合は ValueError"}
+def _check_artifact_spec(spec):
+    stages = _check_stages(spec)
+    for i, st in enumerate(stages):
+        ref = st.get("ref")
+        if ref is not None and (ref == i or (isinstance(ref, str) and ref == st.get("id"))):
+            raise ValueError("stages[%d] の ref が自分自身を指しています（循環）" % i)
+        key = PART_KEYS.get(st["kind"])
+        if key is not None and st.get(key) not in (None, ""):
+            path = st[key]
+            if not isinstance(path, str) or not os.path.isdir(path):
+                raise ValueError("stages[%d] の %s が指すフォルダがありません" % (i, key))
     return stages
 
 
@@ -73,9 +107,50 @@ def run_composite(spec, query):
     return {"text": text, "candidates": candidates, "stopped_at": None}
 
 
-# {"責務":{"composite_run":"op 入口。req の spec と query で run_composite を呼ぶ"},
-#  "引数":{"req":"spec と query を持つ辞書"},
+# {"責務":{"save_composite":"spec を検めて model_dir/pipeline.json に版つきで保存する"},
+#  "処理":["_check_artifact_spec で検める","model_dir を作り、format_version と spec を JSON で書く"],
+#  "引数":{"model_dir":"保存先フォルダ","spec":"stages を持つ辞書"},
+#  "戻り値":"書いた pipeline.json のパス",
+#  "エラー":"spec の誤り・model_dir が文字列でない場合は ValueError"}
+def save_composite(model_dir, spec):
+    if not isinstance(model_dir, str) or not model_dir:
+        raise ValueError("model_dir を入れてください")
+    _check_artifact_spec(spec)
+    os.makedirs(model_dir, exist_ok=True)
+    path = os.path.join(model_dir, PIPELINE_FILE)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump({"format_version": FORMAT_VERSION, "spec": spec}, f, ensure_ascii=False, indent=2)
+    return path
+
+
+# {"責務":{"load_composite":"model_dir/pipeline.json を読み、検めて spec を返す"},
+#  "引数":{"model_dir":"成果物のフォルダ"},
+#  "戻り値":"spec（stages を持つ辞書）",
+#  "エラー":"pipeline.json が無い・JSON が壊れている・版が違う・spec の誤り（空の段・循環・部品が無い）は ValueError"}
+def load_composite(model_dir):
+    path = os.path.join(model_dir if isinstance(model_dir, str) else "", PIPELINE_FILE)
+    if not os.path.isfile(path):
+        raise ValueError("pipeline.json がありません")
+    try:
+        with open(path, encoding="utf-8") as f:
+            doc = json.load(f)
+    except (ValueError, OSError):
+        raise ValueError("pipeline.json を読めません（JSON が壊れています）")
+    if not isinstance(doc, dict) or doc.get("format_version") != FORMAT_VERSION:
+        raise ValueError("pipeline.json の format_version が違います")
+    spec = doc.get("spec")
+    _check_artifact_spec(spec)
+    return spec
+
+
+# {"責務":{"composite_run":"op 入口。req の spec（または model_dir から読んだ spec）と query で run_composite を呼ぶ"},
+#  "引数":{"req":"query と、spec か model_dir を持つ辞書"},
 #  "戻り値":"run_composite の結果",
-#  "エラー":"run_composite と同じ（ValueError）"}
+#  "エラー":"spec と model_dir の両方が無い場合、および run_composite・load_composite と同じ（ValueError）"}
 def composite_run(req):
-    return run_composite(req.get("spec"), req.get("query"))
+    spec = req.get("spec")
+    if spec is None:
+        if not req.get("model_dir"):
+            raise ValueError("spec か model_dir を入れてください")
+        spec = load_composite(req["model_dir"])
+    return run_composite(spec, req.get("query"))
