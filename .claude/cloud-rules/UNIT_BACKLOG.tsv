@@ -11,3 +11,5 @@ U563	109	450	実装: GGUF の量子化の種類を q5_0・q4_1・q5_1 に広げ�
 U580	117	150	実装: 配信の応答の token 数を chat_tokens.count_tokens に接続し、画面の「概算」表示を、正確な値の時は出さない（serve_main の応答の count）	docs/design/gui-chat.md
 U582	118	150	実装: U571 の分厚い検証を学習ループから渡す（trainer の保存の呼び出し側で thick を渡し、最良の判定と早期停止に組み込む）。既定は従来どおり	docs/design/first-language-model-training.md
 U583	119	40	実装: trainer.py の DEFAULTS の pause_file の既定（空文字）を、U557 の既定の置き場所に揃える。試験を足す	docs/design/user-profiles.md
+U584	120	300	実装: 最適化の状態を実行中に層ごとに退避・読み戻しする（capacity-recycling.md の未実装の項目。順の決定と容量の見込みは実装済み）。試験は一時ディレクトリで、読み戻した状態が退避前と一致すること	docs/design/capacity-recycling.md
+U585	121	120	実装: GGUF の q5_0・q4_1・q5_1 を trainer の GGUF_DTYPES と write_gguf に接続する（write_gguf の分岐を GGUF_BLOCK_QUANTS を引く形にし、1 次元は F32 のまま）。trainer.py の変更の許可が要るため、利用者の確認後に行う	docs/design/gguf-quantization-distribution.md
