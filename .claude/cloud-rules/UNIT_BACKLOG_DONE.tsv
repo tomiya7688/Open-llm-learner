@@ -356,3 +356,4 @@ U650	500	400	実装: 系列→系列（Transformer Encoder-Decoder）の学習�
 U651	501	250	実装: 系列→系列の成果物の生成（入力から出力を作る op）と、読込み・保存の往復の試験（U650 の続き）	docs/design/language-processing-method-catalog.md
 U663	608	150	既存の失敗の修正: test_doc_consistency.test_image_judgment_reason_is_stated が、3d7a12d 以前から失敗している（model-tasks.md に「画像入力の判断は未対応です。理由は」の文言が無い）。原因を確かめ、文書の記述か試験の期待のどちらが正しいかを決めて直す	docs/design/model-tasks.md
 U652	502	200	実装: 用途プリセットに、翻訳・校正・補足説明を追加する（U650 の成果物を使う設定）	docs/design/language-processing-method-catalog.md
+U653	503	300	実装: 埋め込み検索（カタログの 14 番）。埋め込みの成果物と、近い文書を返す op と試験	docs/design/language-processing-method-catalog.md
