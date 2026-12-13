@@ -445,9 +445,9 @@ def read_dataset_bytes(path, kinds=None, workers=None):
     return raw
 
 
-def load_tokens(path, kinds=None):
-    # {"責務":{"load_tokens":"学習・評価のデータを、バイトの ID（0〜255）の列にする"},"引数":{"path":"ファイルまたはフォルダ"},"戻り値":{"tokens":"long のテンソル"},"エラー":"read_dataset_bytes と同じ"}
-    raw = read_dataset_bytes(path, kinds)
+def load_tokens(path, kinds=None, workers=None):
+    # {"責務":{"load_tokens":"学習・評価のデータを、バイトの ID（0〜255）の列にする"},"引数":{"path":"ファイルまたはフォルダ","kinds":"種類の絞り込み","workers":"読込みの並列数（None で既定）"},"戻り値":{"tokens":"long のテンソル"},"エラー":"read_dataset_bytes と同じ"}
+    raw = read_dataset_bytes(path, kinds, workers)
     return torch.tensor(list(raw), dtype=torch.long)
 
 
@@ -1141,6 +1141,31 @@ HEADROOM_EVERY = 50  # 余力判定を走行中に行う間隔（反復数）。
 GPU_POLL_EVERY = 10  # 他の作業の GPU 使用を調べる間隔（反復数）。nvidia-smi を毎回呼ばないため。実測の根拠は無い（未確定）
 
 
+# {"責務":{"apply_parallel_setting":"並列数の指定を、資源方式の上限の内で実際の値に丸め、torch のスレッド数と読込みのワーカー数へ渡す（U931）"},
+#  "処理":["cfg に headroom_parallel が無ければ None を返し、何もしない（既定のまま）","上限は threads の指定と、resource_modes の idle_threads・busy_threads（0 はコア数）のうち小さい方。上限が無ければ 0","resources.clamp_parallel で丸め、resources.apply_parallel でスレッド数へ合わせる"],
+#  "引数":{"cfg":"開始時に余力の判定を重ねた学習設定（headroom_parallel を読む）","req":"学習の要求（resource_modes を読む）"},
+#  "戻り値":{"parallel":"実際の並列数（読込みのワーカー数にも使う）。指定が無ければ None"},
+#  "副作用":{"プロセス":"torch のスレッド数を変える","出力":"スレッド数を合わせられない時は warning を出す"},
+#  "補足":"resource_modes の検査が誤りなら上限には使わず、後段の make_resource_modes が誤りを報告する"}
+def apply_parallel_setting(cfg, req):
+    requested = cfg.get("headroom_parallel")
+    if requested is None:
+        return None
+    cores = os.cpu_count() or 1
+    caps = [cfg["threads"]] if cfg.get("threads", 0) else []
+    raw = req.get("resource_modes")
+    if isinstance(raw, dict):
+        try:
+            m = resource_modes.validate_modes(raw)
+            caps += [m["idle_threads"], m["busy_threads"] or cores]
+        except resource_modes.ResourceModeError:
+            pass  # 誤りは make_resource_modes が報告する
+    value = resources.clamp_parallel(requested, cores, min(caps) if caps else 0)
+    if not resources.apply_parallel(value):
+        emit("warning", {"message": "並列数をスレッド数へ合わせられませんでした（既定のまま続けます）"})
+    return value
+
+
 # {"責務":{"make_resource_modes":"要求の resource_modes から、学習の途中で GPU 使用を調べる ResourceModes を作る（U450）"},
 #  "処理":["resource_modes が無い（None）なら None を返し、既存の動きを変えない","辞書でなければ INVALID_INPUT","resource_modes.ResourceModes に pause_file と一緒に渡して検査する","退避が使えない時の警告は warning として通知する"],
 #  "引数":{"req":"学習の要求","cfg":"検査済みの学習設定（pause_file を読む）"},
@@ -1677,7 +1702,10 @@ def _train_body(req, stop_event):
     random.seed(cfg["seed"])
     gen = torch.Generator().manual_seed(cfg["seed"])
     device = pick_device(cfg["device"])
-    raw = load_tokens(dataset, dataset_kinds(req))
+    parallel = apply_parallel_setting(limit_cfg, req)  # 並列数（U931）。指定が無ければ None で、従来と同じ動き
+    if parallel is not None:
+        limits["parallel_applied"] = parallel
+    raw = load_tokens(dataset, dataset_kinds(req), parallel)
     raw_train, raw_valid = split(raw, cfg["valid_fraction"], cfg["context"])
     # 統合の規則は学習用の部分だけから決める（検証用の情報を使わないため）
     cfg["pre_tokenizer"] = PRE_TOKENIZER  # 新しい成果物は GPT-2 形式の区切りで統合する（古い成果物は none のまま）

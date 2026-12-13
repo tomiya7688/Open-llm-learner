@@ -305,7 +305,7 @@
   - 開始時に 1 回判定し、`apply_headroom_to_cfg` の結果の threads を `apply_limits` に渡します（二重適用はしません。走行中は同じ関数の結果で上書きするだけです）。
   - 走行中は `headroom_every` ステップごと（既定 50）に判定します。`stop`・`pause` なら `headroom` の通知を出し、停止の印（`stop_key` と `request_stop` が使う `stop_event`）を立てて、既存の停止の経路で直近のチェックポイントを保存して `stopped: true` で戻ります。`throttle` は threads だけを `torch.set_num_threads` で更新します（優先度は触りません）。
   - 窓の設定（`idle_*`）・`busy_threads`・`max_parallel` は要求から読みます。
-  - 未接続: `parallel`（並列数）の実行への反映と、停止後の窓の再開での自動再開（U573 の分割実行との結合）は、まだ行っていません。
+  - 接続済み（U931）: `parallel`（並列数）は、指定された時だけ `resources.clamp_parallel` で 1 以上・論理コア数以下・資源方式の上限（`threads`・`idle_threads`・`busy_threads` の小さい方）以下に丸め、`torch.set_num_threads` と読込みのワーカー数に反映します。実際の値は結果の `limits.parallel_applied` に返します。指定が無い時は従来と同じ動きです。停止後の窓の再開での自動再開（U573 の分割実行との結合）は、まだ行っていません。
   - 試験（`test_headroom_training.py`）: `test_stop_decision_stops_training`・`test_disabled_runs_to_end`・`test_throttle_keeps_running`。
 - 試験（`core/cmd/mods/train/test_headroom.py`）: `test_outside_window_stops`・`test_inside_window_wraps_midnight`・`test_disabled_ignores_window`・`test_low_headroom_reduces_threads_min_one`・`test_never_exceeds_busy_threads`・`test_parallel_limited_by_free_cores`・`test_no_cpu_headroom_pauses`・`test_no_ram_headroom_pauses`・`test_unknown_values_do_not_stop`・`test_schedule_needs_weekday`・`test_bad_arguments`・`test_pure_does_not_mutate_cfg`・`test_throttle_sets_threads_within_user_limit`・`test_stop_keeps_threads_and_marks`。
 

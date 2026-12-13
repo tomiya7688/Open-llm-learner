@@ -28,6 +28,35 @@ def apply_limits(cfg):
     return result
 
 
+# {"責務":{"clamp_parallel":"並列数の指定を、1 以上・論理コア数以下・上限以下の実際の値に丸める（U931）"},
+#  "処理":["requested が None なら None を返す（指定が無い時は呼び出し側が既定のまま進める）","指定を 1 以上にする（0 や負は 1）","論理コア数（1 未満なら 1）を超えたらコア数に丸める","limit が 1 以上なら、それを超えたら上限に丸める（上限を優先）"],
+#  "引数":{"requested":"指定された並列数（None で指定なし）","cores":"論理コア数","limit":"資源方式の上限（0 以下は上限なし）"},
+#  "戻り値":{"value":"実際に使う並列数（1 以上）。指定が無ければ None"},
+#  "補足":"範囲外は拒否せず丸める。実際の値は学習の結果（limits.parallel_applied）に返す"}
+def clamp_parallel(requested, cores, limit=0):
+    if requested is None:
+        return None
+    value = max(1, int(requested))
+    value = min(value, max(1, int(cores)))
+    if limit >= 1:
+        value = min(value, int(limit))
+    return value
+
+
+# {"責務":{"apply_parallel":"並列数を torch のスレッド数へ合わせる（U931）"},
+#  "処理":["torch.set_num_threads を呼ぶ","失敗は例外にせず 0 を返す（学習は続ける）"],
+#  "引数":{"n":"clamp_parallel で丸めた並列数（1 以上）"},
+#  "戻り値":{"applied":"合わせた数。合わせられなければ 0"},
+#  "副作用":{"プロセス":"torch のスレッド数を変える"}}
+def apply_parallel(n):
+    try:
+        import torch
+        torch.set_num_threads(n)
+        return n
+    except Exception:  # スレッド数が変えられなくても学習は続ける（呼び出し側が警告にする）
+        return 0
+
+
 # {"責務":{"default_pause_file":"停止の印（pause_file）の既定の置き場所を返す（U557）。利用者ごとのフォルダの中の固定名"},
 #  "処理":["XDG_STATE_HOME があればその下、無ければ ~/.local/state の下に open-llm-learner/pause.flag を作る","ホームが取れない時は一時フォルダの下に置く"],
 #  "戻り値":{"path":"既定の印のパス（空文字にはしない）"},
