@@ -434,3 +434,5 @@ U903	903	60	文書: first-language-model-training.md の学習率の規則に li
 U904	904	100	試験の修正: test_gguf_q8 の非 32 倍数の拒否試験（既存の失敗）の原因を調べ、設計どおりに直す	docs/design/gguf-quantization-distribution.md
 U905	905	150	改良: Windows・Apple の空きメモリを取得する。現状の ram_bytes は総量で、空きは取れない（U902 の注意点。user-profiles.md の資源検出の節）	docs/design/user-profiles.md
 U906	906	50	改良: hardware.detect で rocm-smi を 1 回だけ呼ぶ（現状は空き VRAM の計算で 2 回呼ばれる。U902 の注意点）。結果の形は変えない	docs/design/user-profiles.md
+U907	907	300	実装: 再配分の周期（recycle.run_cycle）を学習の操作（OPS）から呼べるようにする。現状は関数だけで、学習の要求から呼ぶ経路が無い（capacity-recycling.md の「未実装（別の単位）」）。学習ループへの組み込みは別の項とし、この項は操作の接続と試験まで	docs/design/capacity-recycling.md
+U908	908	40	文書: gguf-quantization-distribution.md の「未接続: trainer.GGUF_DTYPES と write_gguf」の文が、後から接続（U585）された事実と食い違う。接続済みの文に直す	docs/design/gguf-quantization-distribution.md
