@@ -125,7 +125,7 @@ cheap retrieval
 
 ゲームHelp、検索、Agent tool selection等に使えます。
 
-Agent tool selection の最小実装（U665）は `core/cmd/mods/train/tool_select.py` の `select_tool` です。道具の説明文と質問文を文字 n-gram の埋め込み（embed_search の `embed_text`）にし、コサイン類似度が最も高い道具の名前と score を返します。道具が空、または score が下限（既定 0.05）未満なら選びません（None）。agent_run は `tool_catalog` が渡され道具が選ばれた時だけ、結果に `selected_tool` を添えます（無い時は従来どおり）。U803 で、学習した選択器を追加しました。`train_ranker` が質問と説明文の埋め込みの要素ごとの積と内積を特徴に、正解の道具の softmax 対数損失を勾配降下（種固定で決定的）で学習し、`rerank_tools` が候補を {name, score} の降順に再順位付けします（空の候補・未知の道具名・版や形状の不一致は ValueError。既定の `select_tool` と agent_run は変えません）。未実装の範囲は、選んだ道具の自動実行、引数の自動生成、日本語の形態素を考慮した類似度です。
+Agent tool selection の最小実装（U665）は `core/cmd/mods/train/tool_select.py` の `select_tool` です。道具の説明文と質問文を文字 n-gram の埋め込み（embed_search の `embed_text`）にし、コサイン類似度が最も高い道具の名前と score を返します。道具が空、または score が下限（既定 0.05）未満なら選びません（None）。agent_run は `tool_catalog` が渡され道具が選ばれた時だけ、結果に `selected_tool` を添えます（無い時は従来どおり）。U803 で、学習した選択器を追加しました。`train_ranker` が質問と説明文の埋め込みの要素ごとの積と内積を特徴に、正解の道具の softmax 対数損失を勾配降下（種固定で決定的）で学習し、`rerank_tools` が候補を {name, score} の降順に再順位付けします（空の候補・未知の道具名・版や形状の不一致は ValueError。既定の `select_tool` と agent_run は変えません）。U812 で、道具の宣言（params）に合わせて質問文から引数を作る `generate_args` を追加しました（文字列は「」や "" の中身か既定値、整数は質問文の数字、取れない必須引数は ValueError）。U811 で、`select_tool` に `auto_run=True`（既定 False）と `registry` を追加し、選んだ道具の関数を呼んで {tool, args, result} を返します（未登録の道具は ValueError で、既定の戻り値は変わりません）。未実装の範囲は、日本語の形態素を考慮した類似度です。
 
 ## 16. Judgment / Scoring
 
