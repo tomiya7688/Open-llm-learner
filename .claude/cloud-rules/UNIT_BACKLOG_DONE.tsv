@@ -488,3 +488,4 @@ U1318	1318	300	実装: 直近の学習の速度から待ち時間を推定する
 U1314	1314	300	実装: 人物像 100 件の資源を区分の判定に通し、期待の区分と一致することを試験で確かめる（user-personas.md「人物像の資源区分と既定の試験」）	docs/design/user-personas.md
 U1313	1313	300	実装: 取り込みの入口で check_import_capacity を呼び、収まらない時は取り込まず不足量と理由を返す。収まる時は従来どおり取り込む（user-personas.md「取り込みへの容量確認の配線」）	docs/design/user-personas.md
 U1319	1319	200	実装: serve_main の許可リストに一時停止と再開を足す。未知の名前は拒否する（user-personas.md「一時停止と再開の画面からの呼び出し」）	docs/design/user-personas.md
+U1320	1320	300	実装: oll の入口に一時停止と再開の副命令を足す。既存の副命令の作りに合わせる（user-personas.md「一時停止と再開の CLI 副命令」）	docs/design/user-personas.md	(U1324 に置き換え)
