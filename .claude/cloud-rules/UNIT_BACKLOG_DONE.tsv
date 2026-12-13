@@ -475,3 +475,4 @@ U1203	1203	350	実装: 設定（資源・時間枠・学習規則）を名前を
 U1204	1204	450	実装: 成果物の削除（確認を一度挟み、成果物フォルダ内だけを消し、監査記録に残す）と、持ち運びの書き出し（全ファイルと manifest を一つのフォルダに）・取り込み（sha256 を確かめてから置く）（O5・O6、user-operations.md）	docs/design/user-operations.md
 U1302	1302	400	実装: 監査記録（audit.jsonl）を期間・利用者・操作で絞って閲覧する。読むだけで書き換えない（user-personas.md「監査の閲覧」）	docs/design/user-personas.md
 U1303	1303	300	実装: 取り込み前に成果物の大きさと空きストレージを比べ、足りない時は取り込まず理由を示す（user-personas.md「取り込み前の容量確認」）	docs/design/user-personas.md
+U1304	1304	200	実装: 学習規則（試す・標準・慎重）の説明を一行ずつの日本語で出し、画面と CLI で同じ文言を使う。三つの規則に説明が一つずつあることを試験で確かめる（user-personas.md「学習規則の説明」）	docs/design/user-personas.md

@@ -1,6 +1,5 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U1301	1301	400	実装: 学習前の見積もり（収まるか・必要な RAM/VRAM/ストレージ・目安の時間）を出す。推定であることを明記する（user-personas.md「学習前の見積もり」）	docs/design/user-personas.md
-U1304	1304	200	実装: 学習規則（試す・標準・慎重）の説明を一行ずつの日本語で出し、画面と CLI で同じ文言を使う。三つの規則に説明が一つずつあることを試験で確かめる（user-personas.md「学習規則の説明」）	docs/design/user-personas.md
 U1305	1305	400	実装: 利用者ごとのトークンを一覧し、一つを失効させる。失効は監査記録に残す（user-personas.md「利用者のトークンの失効」）	docs/design/user-personas.md
 U1306	1306	400	実装: 共有 GPU の待ち行列を順番と見積もり待ち時間で一覧に示す（user-personas.md「共有 GPU の待ち行列の表示」）	docs/design/user-personas.md
 U1308	1308	400	実装: 学習の要求と資源の設定を一つのファイルに書き出し、同じ条件で再実行できるようにする（user-personas.md「実験の再現用の設定の書き出し」）	docs/design/user-personas.md
