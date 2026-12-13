@@ -44,3 +44,27 @@ def search_stage(kind, index_dir, query, k):
                                          "k": embed_search.MAX_K})["results"]
         found = [{"id": str(r["id"]), "score": r["score"]} for r in res]
     return {"results": _sort_results(found)[:k]}
+
+
+# {"責務":{"resolve_kind":"検索段の設定（spec）から方式（bm25 か embed）を選ぶ"},
+#  "引数":{"spec":"検索段の設定の辞書。省略（None）や kind 無しは既定の bm25"},
+#  "戻り値":"bm25 か embed",
+#  "エラー":"spec が辞書でない、kind が未知なら ValueError"}
+def resolve_kind(spec):
+    if spec is None:
+        return "bm25"
+    if not isinstance(spec, dict):
+        raise ValueError("検索段の設定は辞書にしてください")
+    kind = spec.get("kind", "bm25")
+    if kind not in KINDS:
+        raise ValueError("kind は bm25 か embed にしてください")
+    return kind
+
+
+# {"責務":{"search_stage_from_spec":"検索段の設定の kind（既定 bm25）を選んで search_stage を呼ぶ"},
+#  "引数":{"spec":"kind（任意）・index_dir・k（既定 5）を持つ辞書","query":"検索語"},
+#  "戻り値":"search_stage と同じ {results}",
+#  "エラー":"resolve_kind・search_stage と同じ（ValueError）"}
+def search_stage_from_spec(spec, query):
+    kind = resolve_kind(spec)
+    return search_stage(kind, spec.get("index_dir"), query, spec.get("k", 5))

@@ -25,7 +25,8 @@ class CompositeArtifactTest(unittest.TestCase):
         composite.save_composite(out_dir, spec)
         with open(os.path.join(out_dir, "pipeline.json"), encoding="utf-8") as f:
             self.assertEqual(json.load(f)["format_version"], composite.FORMAT_VERSION)
-        self.assertEqual(composite.load_composite(out_dir), spec)
+        loaded = composite.load_composite(out_dir)
+        self.assertEqual([st["kind"] for st in loaded["stages"]], [st["kind"] for st in spec["stages"]])
         direct = composite.run_composite(spec, "car engine")
         self.assertEqual(composite.composite_run({"model_dir": out_dir, "query": "car engine"}), direct)
 

@@ -4,9 +4,11 @@
 #  "補足":"成果物 pipeline.json の保存と読込み（U655）を含む。pipeline.py（op の連鎖実行）とは別の役割。"}
 import json
 import os
+import shutil
 
 import bm25
 import ranker
+import retrieval_stage
 import rule_recipe
 
 KINDS = ("rule", "bm25", "ranker", "template")
@@ -15,6 +17,7 @@ MAX_QUERY_CHARS = 1000
 FORMAT_VERSION = 1
 PIPELINE_FILE = "pipeline.json"
 # 部品のフォルダを指す設定キー（kind ごと）
+PARTS_DIR = "parts"
 PART_KEYS = {"rule": "model_dir", "bm25": "index_dir", "ranker": "model_dir"}
 
 
@@ -34,6 +37,8 @@ def _check_stages(spec):
             raise ValueError("stages[%d] の kind は rule・bm25・ranker・template のいずれかにしてください" % i)
         kind = st["kind"]
         if kind == "bm25":
+            # 検索段の方式は search_kind で選ぶ（無ければ bm25、未知は ValueError）
+            retrieval_stage.resolve_kind({"kind": st.get("search_kind", "bm25")})
             have_candidates = True
         elif kind == "ranker" and not have_candidates:
             raise ValueError("stages[%d] の ranker の前に候補を作る bm25 段が必要です" % i)
@@ -90,9 +95,15 @@ def run_composite(spec, query):
                 # 規則が一致したので、後の段は実行せず返す
                 return {"text": st["reply"], "candidates": candidates, "stopped_at": i}
         elif kind == "bm25":
-            res = bm25.bm25_search({"model_dir": st.get("index_dir", ""), "query": query,
-                                    "top_k": st.get("k", 5)})["results"]
-            candidates = [r["text"] for r in res]
+            if retrieval_stage.resolve_kind({"kind": st.get("search_kind", "bm25")}) == "embed":
+                # embed の候補は文書 id（文字列）になる
+                res = retrieval_stage.search_stage("embed", st.get("index_dir", ""), query,
+                                                   st.get("k", 5))["results"]
+                candidates = [r["id"] for r in res]
+            else:
+                res = bm25.bm25_search({"model_dir": st.get("index_dir", ""), "query": query,
+                                        "top_k": st.get("k", 5)})["results"]
+                candidates = [r["text"] for r in res]
         elif kind == "ranker":
             if candidates:
                 out = ranker.ranker_rank({"model_dir": st.get("model_dir", ""), "query": query,
@@ -107,8 +118,50 @@ def run_composite(spec, query):
     return {"text": text, "candidates": candidates, "stopped_at": None}
 
 
+# {"責務":{"_bundle_parts":"spec の部品フォルダを model_dir/parts/ へコピーし、パスを model_dir からの相対パスにした新しい spec を返す"},
+#  "引数":{"model_dir":"保存先フォルダ","spec":"検めた spec"},
+#  "戻り値":"相対パスにした spec の写し（元の spec は変えない）",
+#  "副作用":"model_dir/parts/<段番号>_<kind> にフォルダを複製する（既にあれば作り直す）"}
+def _bundle_parts(model_dir, spec):
+    out = json.loads(json.dumps(spec))
+    for i, st in enumerate(out["stages"]):
+        key = PART_KEYS.get(st["kind"])
+        if key is None or st.get(key) in (None, ""):
+            continue
+        rel = "%s/%d_%s" % (PARTS_DIR, i, st["kind"])
+        dest = os.path.join(model_dir, PARTS_DIR, "%d_%s" % (i, st["kind"]))
+        if os.path.isdir(dest):
+            shutil.rmtree(dest)
+        shutil.copytree(st[key], dest)
+        st[key] = rel
+    return out
+
+
+# {"責務":{"_resolve_parts":"読込んだ spec の部品パスを解く。相対パスは model_dir 基準の絶対パスにし、絶対パス（同梱前の成果物）はそのまま通す"},
+#  "引数":{"model_dir":"成果物のフォルダ","spec":"pipeline.json の spec"},
+#  "戻り値":"パスを解いた spec",
+#  "エラー":"相対パスが .. を含む、または解いた先が model_dir の外なら ValueError"}
+def _resolve_parts(model_dir, spec):
+    stages = spec.get("stages") if isinstance(spec, dict) else None
+    if not isinstance(stages, list):
+        return spec
+    root = os.path.realpath(model_dir)
+    for i, st in enumerate(stages):
+        key = PART_KEYS.get(st.get("kind")) if isinstance(st, dict) else None
+        path = st.get(key) if key else None
+        if not isinstance(path, str) or path == "" or os.path.isabs(path):
+            continue
+        if ".." in path.replace("\\", "/").split("/"):
+            raise ValueError("stages[%d] の %s に .. は使えません" % (i, key))
+        full = os.path.realpath(os.path.join(model_dir, path))
+        if full != root and not full.startswith(root + os.sep):
+            raise ValueError("stages[%d] の %s が成果物の外を指しています" % (i, key))
+        st[key] = full
+    return spec
+
+
 # {"責務":{"save_composite":"spec を検めて model_dir/pipeline.json に版つきで保存する"},
-#  "処理":["_check_artifact_spec で検める","model_dir を作り、format_version と spec を JSON で書く"],
+#  "処理":["_check_artifact_spec で検める","model_dir を作り、部品フォルダを parts/ へ同梱して相対パスに直す","format_version と spec を JSON で書く"],
 #  "引数":{"model_dir":"保存先フォルダ","spec":"stages を持つ辞書"},
 #  "戻り値":"書いた pipeline.json のパス",
 #  "エラー":"spec の誤り・model_dir が文字列でない場合は ValueError"}
@@ -117,9 +170,10 @@ def save_composite(model_dir, spec):
         raise ValueError("model_dir を入れてください")
     _check_artifact_spec(spec)
     os.makedirs(model_dir, exist_ok=True)
+    bundled = _bundle_parts(model_dir, spec)
     path = os.path.join(model_dir, PIPELINE_FILE)
     with open(path, "w", encoding="utf-8") as f:
-        json.dump({"format_version": FORMAT_VERSION, "spec": spec}, f, ensure_ascii=False, indent=2)
+        json.dump({"format_version": FORMAT_VERSION, "spec": bundled}, f, ensure_ascii=False, indent=2)
     return path
 
 
@@ -138,7 +192,7 @@ def load_composite(model_dir):
         raise ValueError("pipeline.json を読めません（JSON が壊れています）")
     if not isinstance(doc, dict) or doc.get("format_version") != FORMAT_VERSION:
         raise ValueError("pipeline.json の format_version が違います")
-    spec = doc.get("spec")
+    spec = _resolve_parts(model_dir, doc.get("spec"))
     _check_artifact_spec(spec)
     return spec
 
