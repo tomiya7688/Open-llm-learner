@@ -100,6 +100,7 @@ Weight Export / Runtime Export / AI Package
 
 ## 6. 代表ユースケース
 
+- [対象ユーザー別の利用フロー](target-user-workflows.md)
 - [用途特化モデルの例](specialized-model-examples.md)
 - [Code Model](code-models.md)
 - [ゲーム・アプリ組み込みModel](game-embedded-models.md)
