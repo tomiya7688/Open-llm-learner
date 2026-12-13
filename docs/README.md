@@ -86,7 +86,7 @@
 | GGUF量子化 | 配布段階で水準を選び、品質と容量を並べて確認する | [GGUF量子化の配布設定](design/gguf-quantization-distribution.md) | ドラフト | 2026-12-04 |
 | Strata連携 | Strataへ接続する導入機の範囲・権限・試験 | [Strata連携Runtime MOD（導入機）](design/strata-runtime-adapter.md) | 設計中 | 2026-12-04 |
 | アプリ純正Runtime | 学習済みモデルを読み込み生成・評価する純正Runtime | [アプリ純正の言語モデルRuntime](design/runtime-native.md) | ドラフト | 2026-12-09 |
-| OpenAI互換ローカルランタイム | 手元のOpenAI互換サーバーの通信部分（ループバックだけ） | [OpenAI互換ローカルランタイム](design/openai-compatible-runtime.md) | 実装済み（通信部分） | 2026-12-09 |
+| OpenAI互換ローカルランタイム | 手元のOpenAI互換サーバーの通信部分（ループバックだけ）と、配信のストリーム応答（SSE） | [OpenAI互換ローカルランタイム](design/openai-compatible-runtime.md) | 実装済み（通信部分・配信のSSE） | 2026-12-13 |
 | マルチモーダル入出力 | 画像から文章・文章から画像・判断モデルの入出力 | [マルチモーダル入出力](design/multimodal-tasks.md) | ドラフト | 2026-12-09 |
 | モデルパッケージ | 会話・画像生成・画像説明の成果物を一つにまとめ、種類ごとに実行する | [モデルパッケージ](design/model-package.md) | 実装中 | 2026-12-09 |
 | 評価 | 学習後の評価設計 | [Evaluation](design/evaluation.md) | 設計中 | 2026-12-04 |

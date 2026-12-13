@@ -131,7 +131,7 @@
    - エージェント（設計済み・実装済み）。`agent.py` と `gui/agent`（[エージェントの実行器](agent-runner.md)）。
    - Ollama（書き出しは設計済み・実装済み、取り込みは設計済み・未実装）。`runtime_export.py` が Modelfile と LM Studio の配置を作ります。取り込みは行いません（候補 M4）。設計は `docs/runtime-export-v1-draft.md` の「runtime.install」の節で、`docs/design/` の外にあります。
    - Strata（設計済み・実装済み）。`tools/strata_adapter/` が接続と導入を行います。設計は [Strata 連携 Runtime MOD](strata-runtime-adapter.md)（ドラフト）です。
-   - OpenAI 互換（設計なし。候補 N8）。`serve_openai.py` の非ストリームは実装済みですが、配信側の設計書がありません。
+   - OpenAI 互換（設計済み・実装済み。N8）。`serve_openai.py` の非ストリームと `stream: true`（SSE）は実装済みです（設計は [OpenAI 互換ローカルランタイム](openai-compatible-runtime.md) の 13 節）。
 
 ### 2. 企業
 
@@ -214,7 +214,7 @@
 - N5 企業: 社内 GPU の共有（順番と占有）の設計。候補: 目標は学習の待ち行列の設計。見積もり 3（約 300 行）。根拠: [利用者の類型](user-profiles.md) の優先順位（企業の行）。
 - N6 企業: 利用者ごとの容量と回数の上限の設計。実装（U945）: 上限は環境変数 `OLL_SERVE_QUOTA_FILE` の JSON（`{"version":1,"users":{名前:{"daily_runs":回数,"max_bytes":バイト,"artifact_dir":フォルダ}}}`。項目は省略できます）で定めます。1 日（UTC）の学習の開始回数（`/ops/train`。拒否された分は数えない）と、`artifact_dir` の中の合計バイトを、学習の開始の前に `user_quota.check_quota` で判定し、超えたら 429 と日本語の理由（上限と管理者への連絡）を返します。admin と上限の無い利用者は対象外で、上限が無い時は今と同じです。拒否の事実は監査に `/quota/train`・`失敗` の 1 行を足し、token は書きません。既存の成果物は消しません。上限の設定は配信の起動時に検査し、監査と利用者の認証が無い時は起動を拒否します。試験は `test_user_quota.py`。根拠: [利用者の類型](user-profiles.md) の「企業向けの認証と監査」。
 - N7 一般の人（類型 G）: 夜間にエージェントでコードレビューを回す設定の設計。候補: 目標は待機中の時間帯と、エージェントの既定の組の設計。見積もり 2（約 200 行）。根拠: [利用者の類型](user-profiles.md) の類型 G、[エージェントの実行器](agent-runner.md)。
-- N8 使う（OpenAI 互換）: 配信側の設計と、ストリーム応答の対応。候補: 目標は配信側の設計書の作成と、ストリームの設計。見積もり 2（約 200 行）。根拠: [OpenAI 互換ローカルランタイム](openai-compatible-runtime.md)（読込側だけ）。実装は `serve_openai.py`（非ストリームのみ）。
+- N8 使う（OpenAI 互換）: 配信側の設計と、ストリーム応答の対応。実装済み（U947）: 配信側の設計は [OpenAI 互換ローカルランタイム](openai-compatible-runtime.md) の 13 節、`stream: true` は SSE（`data:` の行、最後に `data: [DONE]`、途中の例外は error の行）で返します。見積もり 2（約 200 行）。根拠: [OpenAI 互換ローカルランタイム](openai-compatible-runtime.md)。実装は `serve_openai.py`。
 
 ### 設計済み・未実装（M）
 

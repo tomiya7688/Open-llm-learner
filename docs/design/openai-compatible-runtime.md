@@ -96,3 +96,44 @@
 ## 12. 配信口の実装状況（U715）
 
 `serve_main.py` の配信（ngram・neural・package のどれでも）は、`core/cmd/mods/train/serve_openai.py` により `GET /v1/models`（成果物のフォルダ名を OpenAI の list 形式で返す）と `POST /v1/chat/completions`（非ストリーム。`choices[0].message.role` は `assistant`）を受け付けます。生成は既存の `ngram.ngram_generate`・`trainer.generate`・`package.package_run` を呼び、新しい生成器は持ちません。トークン認証（`user_tokens`・`OLL_SERVE_TOKEN` 系）は `/v1/` の GET と POST の両方に適用し、認証なしは 401 です。不正な JSON・不正な `messages`・`stream: true` は 400、未知の `model` は 404 です（`stream` は未対応のため明示的に拒否します）。試験は `test_serve_openai.py`（7 件）です。外部の OpenAI 互換クライアントとの実機の接続は未確認です。
+
+## 13. 配信側のストリーム応答（U947）
+
+### 13.1 要約
+
+`serve_openai.py` の `POST /v1/chat/completions` は、`stream: true` の時に Server-Sent Events（SSE）で応答を返します。12 節で「非ストリームのみ」としていた部分を、この節で補います。非ストリームの応答と、`stream` が無い・`false` の時の応答は、今と同じです。
+
+### 13.2 目的と範囲
+
+- 目的: OpenAI 互換のクライアントが `stream: true` で送った時に、同じ形の SSE を受け取れるようにします。
+- 範囲: 配信側（`serve_openai.py`）の SSE だけです。認証（`with_auth`）・token の扱い・接続先の制限は変えません。
+- 範囲外: 逐次の生成（トークンが生成されるたびに送ること）、`usage` の送信、画像生成の配信、実際の外部クライアントとの接続の確認（この環境では行いません）。
+
+### 13.3 送る形（決定済みの規則）
+
+| 項目 | 内容 |
+| --- | --- |
+| 形式 | `Content-Type: text/event-stream`。各行は `data: ` で始まり、空行で区切ります |
+| 行の形 | `chat.completion.chunk`。`choices[0].delta.content` は必ず文字列です |
+| 並び | 1 行目は `role: assistant` と空の `content`。次に文字ごとの行。最後に `finish_reason`（`stop` または `length`）を持つ行。最後に `data: [DONE]` |
+| 途中の失敗 | 文字の並びの途中で例外が起きたら、`data:` の行で `{"error": {"message", "type": "server_error"}}` を一つ返し、`data: [DONE]` で終えます。`finish_reason` の行は作りません |
+| 生成の失敗 | 生成そのものが失敗した時は、ストリームを始める前に従来どおり JSON の 400 または 500 で返します |
+| 切断 | 相手が接続を閉じた時は、残りを書かずに止めます |
+
+### 13.4 処理の方法
+
+- 既存の生成（`ngram_generate`・`trainer.generate`・`package_run`）は、完成した応答を一度に返します。そのため、ストリームは完成した応答を一文字ずつ分けて送ります（`stream_pieces`）。最初の行が出るまでの時間は、生成の全体の時間と同じです。
+- 生成は、従来と同じく `serve_common.slot` の枠の中で行います。枠は生成の後に返し、SSE の送信は枠の外で行います。
+- `stream` は真偽値だけを受け付けます。真偽値でない値（例: 文字列の `"yes"`）は 400 です。
+- 関数: `sse_lines`（行の並びを作る。途中の例外を error の行にする）、`chunk_doc`（chunk の形）、`sse_data`（一行の SSE）、`stream_pieces`（一文字ずつ分ける）、`_oai_stream`（HTTP の応答として書く）。
+
+### 13.5 試験
+
+- `test_openai_stream.py`（8 件）: stream の無い・false の時の形、stream: true の SSE と `[DONE]`、連結した content が非ストリームの本文と同じこと（seed 固定）、各行が JSON の chunk であること、boolean 以外の 400、途中の例外の error 行と `[DONE]`、正常終了の行、行の形（`data: ` と空行）。
+- `test_serve_openai.py` の `test_stream_and_bad_messages_are_400` の stream 部分は、U947 で `stream: true` が有効になったため、真偽値でない値の 400 に変えました。
+
+### 13.6 未決定と限界
+
+- `usage` は SSE では返しません（非ストリームの `usage` は従来どおりです）。
+- 送り単位は文字です。トークン単位の逐次送信は、逐次の生成器を作る別の作業として扱います。
+- 外部の OpenAI 互換クライアントとの実機の接続は、この環境では確認していません。

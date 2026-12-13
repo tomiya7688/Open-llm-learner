@@ -87,7 +87,7 @@ class ServeOpenAITest(unittest.TestCase):
 
     def test_stream_and_bad_messages_are_400(self):
         msg = [{"role": "user", "content": "a"}]
-        self.assertEqual(self.call("POST", "/v1/chat/completions", {"messages": msg, "stream": True})[0], 400)
+        self.assertEqual(self.call("POST", "/v1/chat/completions", {"messages": msg, "stream": "yes"})[0], 400)
         self.assertEqual(self.call("POST", "/v1/chat/completions", {"messages": []})[0], 400)
         self.assertEqual(self.call("POST", "/v1/chat/completions", {"messages": msg, "max_tokens": 0})[0], 400)
 
