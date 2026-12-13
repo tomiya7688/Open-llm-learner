@@ -47,6 +47,7 @@ import split_check
 import txt2img
 import hybrid
 import llama_cpp_setup
+import llama_check  # llama.cpp が使えるかの確認（U941）
 import moe  # MoE（experts・top-k・router）の層（U545）
 import model_fetch
 import hybrid_label
@@ -3424,6 +3425,7 @@ OPS = {
     "hybrid_evaluate": hybrid.hybrid_evaluate,
     "hybrid_report": hybrid.hybrid_report,
     "llama_cpp_setup": llama_cpp_setup.llama_cpp_setup_op,  # llama.cpp の導入（U621）。計画は表示のみ、実行は confirm つき
+    "llama_cpp_check": llama_check.llama_cpp_check_op,  # llama.cpp が使えるかの確認（U941）。取得はしない
 }
 
 

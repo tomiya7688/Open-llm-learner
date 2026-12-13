@@ -98,6 +98,7 @@ func main() {
 		"quantize":                    handler("quantize"),
 		"judgment_image_report":       handler("judgment_image_report"),
 		"runtime_contract":            handler("runtime_contract"),
+		"llama_cpp_check":             handler("llama_cpp_check"),
 		"ngram_train":                 handler("ngram_train"),
 		"rule_build":                  handler("rule_build"),
 		"rule_run":                    handler("rule_run"),

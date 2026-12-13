@@ -208,7 +208,7 @@
 ### 設計なし（N）
 
 - N1 一般の人: アプリ本体のインストーラと導入手順を決める。候補: 目標は OS ごとの導入手順の設計。見積もり 3（約 300 行）。根拠: [ADR-0005](decisions/0005-self-contained-official-distribution.md)（方針のみ）。
-- N2 一般の人・企業・逸般人: llama.cpp の導入と確認の手順を設計する。候補: 目標は導入の設計と試験。見積もり 2（約 200 行）。根拠: [最初の言語モデル学習](first-language-model-training.md) の「llama.cpp との照合」（照合の設計のみ）。実装は `llama_cpp_setup.py`。
+- N2 一般の人・企業・逸般人: llama.cpp の導入と確認の手順を設計する。実装（U941）: 確認の op `llama_cpp_check`（`llama_check.py`）が、`LLAMA_CPP_BIN` か PATH の `llama-cli`（無ければ `main`）を `--version`（無ければ `--help`）で確かめ、`{available, path, version, hint}` を返します。見つからない時は導入の手順を hint に返し、取得はしません。試験は `test_llama_check.py`。導入そのものは `llama_cpp_setup.py`（U621）の役割です。根拠: [最初の言語モデル学習](first-language-model-training.md) の「llama.cpp との照合」（照合の設計のみ）。
 - N3 一般の人: 画面から token を一度だけ入力し、保存しない設計。実装（U942）: 取得の入口が token を引数で受け、保存せず、エラー文から伏せる。試験は `test_token_once.py`。候補として残るのは画面の入力欄だけです。根拠: [最初の言語モデル学習](first-language-model-training.md) の「トークンの入力（U218）」（端末のみ）。
 - N4 企業: 社内のミラーやプロキシ経由で元モデルを取得する設計。候補: 目標は取得元の切り替えの設計。見積もり 2（約 200 行）。根拠: [最初の言語モデル学習](first-language-model-training.md) の「オープンウェイトの取得（U208）」。
 - N5 企業: 社内 GPU の共有（順番と占有）の設計。候補: 目標は学習の待ち行列の設計。見積もり 3（約 300 行）。根拠: [利用者の類型](user-profiles.md) の優先順位（企業の行）。
