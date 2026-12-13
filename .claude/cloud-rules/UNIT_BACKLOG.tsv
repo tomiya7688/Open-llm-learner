@@ -1,1 +1,4 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
+U801	801	400	実装: embed_search に近似最近傍探索（ANN）の経路を足す。既定の全件走査と同じ上位 k 件の順位を、件数が多い時の近似で返す。近似の再現率を試験で示す（language-processing-method-catalog.md の未実装の項）	docs/design/language-processing-method-catalog.md
+U802	802	120	実装: embed.json に加えて npy 形式で埋め込みを保存・読み戻しする（language-processing-method-catalog.md の未実装の項。版と形状を検査し、不一致は拒否）	docs/design/language-processing-method-catalog.md
+U803	803	500	実装: tool_select の学習した選択器（道具の説明文の特徴による ranker での再順位付け）を足す。既定の n-gram 選択は変えない（language-processing-method-catalog.md の未実装の項）	docs/design/language-processing-method-catalog.md
