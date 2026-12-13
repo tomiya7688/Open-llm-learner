@@ -37,9 +37,15 @@ def pick(items, target):
     return chosen, total
 
 
+# {"責務":{"main":"引数の候補と目安を読み、選んだ候補と合計を表示する。目安が 1 未満なら止める"},
+#  "処理":["引数の既定を補う","目安が 1 未満なら SystemExit で拒否する（0 で割る前に止める）","候補を選び、結果を表示する"],
+#  "引数":{"argv":"sys.argv（候補のパス・目安）"},"戻り値":"なし（終了コードで結果を返す）",
+#  "エラー":{"SystemExit":"目安が 1 未満の時（理由を標準エラーへ書く）"}}
 def main():
     path = sys.argv[1] if len(sys.argv) > 1 else DEFAULT
     target = int(sys.argv[2]) if len(sys.argv) > 2 else 5000
+    if target < 1:
+        raise SystemExit("目安の行数は 1 以上にしてください")
     chosen, total = pick(load(path), target)
     for item in chosen:
         print(f"{item['id']}\t{item['lines']}\t{item['title']}\t{item['doc']}")

@@ -45,11 +45,14 @@ def _drop(area, name):
 #  "処理":["予約（最適化の状態・重み・勾配の見込み）と語彙の大きさの合計が上限を超えるなら書かずに拒否する","区間ごとに put する。途中で失敗したら書いた区間を消す"],
 #  "引数":{"area":"spill.SpillArea","tokens":"語彙の列（1 次元）","chunk":"区間の長さ（省略時は DEFAULT_CHUNK）","reserved_bytes":"先に予約済みのバイト数（最適化の状態などの分）"},
 #  "戻り値":{"store":"DataStore"},"副作用":{"ファイル":"区間ごとに data-N を書く"},
-#  "エラー":{"DataOffloadError":"退避先が SpillArea でない・上限や予約を超える・書き込みの失敗"}}
+#  "エラー":{"DataOffloadError":"退避先が SpillArea でない・区間の長さが負・上限や予約を超える・書き込みの失敗"}}
 def put_tokens(area, tokens, chunk=None, reserved_bytes=0):
     if not isinstance(area, spill.SpillArea):
         raise DataOffloadError("退避先が使えないため、学習データを退避できません（spill_dir と spill_limit_bytes を確かめてください）")
     chunk = chunk or DEFAULT_CHUNK
+    # 負の区間は range で何も作られず、書かれないまま成功になるため、先に拒否する（0 は既定の値として扱う）
+    if chunk < 0:
+        raise DataOffloadError("区間の長さは正の数にしてください（学習データを退避できません）")
     n = len(tokens)
     need = n * tokens.element_size()
     if reserved_bytes + need > area.limit:

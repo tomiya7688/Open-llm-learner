@@ -49,7 +49,10 @@ def sha256_file(path):
 def split_file(src, dst_dir, chunk_bytes=CHUNK_BYTES):
     # {"責務":{"split_file":"checkpoint.pt を chunk_bytes 以下の部分に分け、部分の情報の一覧を返す"},
     #  "引数":{"src":"元のファイル","dst_dir":"部分の置き場所","chunk_bytes":"一部分の大きさ（バイト）"},
-    #  "戻り値":"[{name, sha256, bytes}] の一覧","副作用":{"ファイル":"dst_dir に checkpoint.pt.partNNN を書く"}}
+    #  "戻り値":"[{name, sha256, bytes}] の一覧","副作用":{"ファイル":"dst_dir に checkpoint.pt.partNNN を書く"},
+#  "エラー":{"ValueError":"chunk_bytes が 1 未満（0 だと部分が一つも作られず、保存が復元できなくなるため）"}}
+    if chunk_bytes < 1:
+        raise ValueError("部分の大きさは 1 バイト以上にしてください")
     parts = []
     with open(src, "rb") as f:
         index = 0
