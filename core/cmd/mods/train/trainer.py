@@ -2973,6 +2973,21 @@ def prune_rounds_op(req):
     return prune.prune_rounds(req)
 
 
+# {"責務":{"recycle_cycle_op":"容量の再配分の周期（op: recycle_cycle）を、循環の読込みを避けて呼ぶ（U907）。入力の誤りは InputError にする"},"処理":["要求が辞書かを検査する","recycle.run_cycle を呼ぶ","ValueError（入力の誤り）を InputError に変えて投げ直す"],"引数":{"req":"recycle.run_cycle の入力（model_dir・out_dir・dataset など）"},"戻り値":{"result":"判定（verdict と reason）と損失の記録"},"エラー":{"InputError":"要求が辞書でない時、または run_cycle が入力の誤り（ValueError）を返した時"},"副作用":{"ファイル":"run_cycle と同じ（accept の時だけ out_dir に成果物を残す）"},"補足":["InputError は ValueError の派生なので、ValueError で受ける既存の呼出し元の扱いは変わらない"]}
+def recycle_cycle_op(req):
+    import recycle  # 循環の読込みを避けるため、使う時に読む
+    # 要求が辞書でなければ、run_cycle に渡す前に入力の誤りとして止める
+    if not isinstance(req, dict):
+        fail("recycle_cycle の要求は辞書で指定してください")
+    try:
+        return recycle.run_cycle(req)
+    except InputError:
+        raise
+    except ValueError as e:
+        # 入力の誤り（dataset の欠落・範囲外の値など）を InputError として返す
+        fail(str(e))
+
+
 # {"責務":{"distill_op":"蒸留（op: distill）を、循環の読込みを避けて呼ぶ"},"引数":{"req":"distill.distill の入力"},"戻り値":{"result":"教師と生徒の損失"}}
 def distill_op(req):
     import distill  # 循環の読込みを避けるため、使う時に読む
@@ -3143,6 +3158,7 @@ OPS = {
     "lr_search": lr_search_op,
     "prune": prune_op,
     "prune_rounds": prune_rounds_op,
+    "recycle_cycle": recycle_cycle_op,
     "regrowth": regrowth.regrow,
     "postprocess": postprocess.postprocess,
     "rules_build": rules_build_op,

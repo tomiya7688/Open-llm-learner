@@ -146,6 +146,7 @@ func main() {
 		"lr_search":                   handler("lr_search"),
 		"prune":                       handler("prune"),
 		"prune_rounds":                handler("prune_rounds"),
+		"recycle_cycle":               handler("recycle_cycle"),
 		"postprocess":                 handler("postprocess"),
 		"rules_build":                 handler("rules_build"),
 		"rules_evaluate":              handler("rules_evaluate"),
