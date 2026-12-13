@@ -147,6 +147,51 @@ def emit(name, data):
     print("EVENT: " + json.dumps({"name": name, "data": data}, ensure_ascii=False), flush=True)
 
 
+# 学習の進みを残すファイルの名前（成果物のフォルダ直下。一行ずつの JSON。U1322）
+PROGRESS_LOG_NAME = "progress.jsonl"
+
+
+# {"責務":{"append_progress_log":"学習の進み（progress）を成果物のフォルダの progress.jsonl へ一行の JSON として追記する（U1322）"},
+#  "処理":["{name: progress, data: 進みの中身} を、改行を含まない一行の JSON にする","out_dir/progress.jsonl の末尾に 1 行追記して閉じる","追記に失敗しても学習は止めず、標準エラーへ警告を出す（標準出力の EVENT は変えない）"],
+#  "引数":{"out_dir":"成果物のフォルダ","data":"progress イベントの中身（step・elapsed_seconds など）"},
+#  "戻り値":{"型":"なし"},
+#  "副作用":{"ファイル":"out_dir/progress.jsonl に 1 行追記する（無ければ作る）"},
+#  "エラー":"なし（書けない時は警告のみ。例外は出さない）",
+#  "補足":"追記は一行ずつ閉じるので、途中で止まっても前の行は残る。壊れた行は読み出し側（read_progress_log）が飛ばす"}
+def append_progress_log(out_dir, data):
+    line = json.dumps({"name": "progress", "data": data}, ensure_ascii=False)  # 改行は含まれない（文字列の中の改行は \n に直る）
+    try:
+        with open(os.path.join(out_dir, PROGRESS_LOG_NAME), "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    except OSError as e:
+        print(f"警告: 学習の進みを記録できませんでした: {e}", file=sys.stderr, flush=True)
+
+
+# {"責務":{"read_progress_log":"progress.jsonl から progress の data を古い順に読む。壊れた行・形の違う行は飛ばす（U1322）"},
+#  "処理":["ファイルが無ければ空の一覧を返す","各行を JSON として読み、失敗・辞書でない・name が progress でない行は飛ばす","data が辞書の行だけ順に集める"],
+#  "引数":{"out_dir":"成果物のフォルダ"},
+#  "戻り値":{"progress":"progress の data（辞書）の古い順の一覧。記録が無ければ []"},
+#  "副作用":"なし（読むだけ）",
+#  "エラー":"なし（読めない行は飛ばす。ファイルを開けない時は空の一覧）"}
+def read_progress_log(out_dir):
+    path = os.path.join(out_dir, PROGRESS_LOG_NAME)
+    progress = []
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            for raw in f:
+                try:
+                    rec = json.loads(raw)
+                except ValueError:
+                    continue  # 途中で切れた行や壊れた行は飛ばす
+                if not isinstance(rec, dict) or rec.get("name") != "progress":
+                    continue
+                if isinstance(rec.get("data"), dict):
+                    progress.append(rec["data"])
+    except OSError:
+        return []  # 無い・開けない時は記録が無いものとして扱う
+    return progress
+
+
 # 入力の誤り（利用者が直せる誤り）を表す。Go の MOD は InputError を INVALID_INPUT として返す。
 class InputError(ValueError):
     pass
@@ -1851,10 +1896,12 @@ def _train_body(req, stop_event):
             elapsed = time.monotonic() - started
             done_steps = step - start + 1
             tokens_done = done_steps * cfg["batch_size"] * cfg["grad_accum"] * cfg["context"]
-            emit("progress", {"step": step, "steps": cfg["steps"], "loss": round(loss.item(), 6),
-                              "elapsed_seconds": round(elapsed, 3),
-                              "tokens_per_second": round(tokens_done / max(elapsed, 1e-9), 1),
-                              "eta_seconds": eta_seconds(elapsed, done_steps, cfg["steps"] - start + 1)})
+            progress_data = {"step": step, "steps": cfg["steps"], "loss": round(loss.item(), 6),
+                             "elapsed_seconds": round(elapsed, 3),
+                             "tokens_per_second": round(tokens_done / max(elapsed, 1e-9), 1),
+                             "eta_seconds": eta_seconds(elapsed, done_steps, cfg["steps"] - start + 1)}
+            emit("progress", progress_data)
+            append_progress_log(out_dir, progress_data)  # 進みを成果物のフォルダに残す（U1322）。標準出力は変えない
         # 早期終了の判定を先に済ませてから保存する。保存時の状態に同じ反復の評価を含めるため（U298）
         if cfg["patience"] and step % cfg["eval_every"] == 0:
             now = evaluate_loss(model, valid_tokens, cfg["context"], cfg["batch_size"], device)

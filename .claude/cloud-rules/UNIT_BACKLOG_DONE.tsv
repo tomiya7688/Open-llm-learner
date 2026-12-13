@@ -493,3 +493,4 @@ U1317	1317	300	修正: 利用者が立てた一時停止の印を、常駐の id
 U1316	1316	300	実装: 学習の画面に、機密の判定の文言を表示する。外部へ送る設定が無い時は何も出さない（user-personas.md「機密の表示の画面への反映」）	docs/design/user-personas.md
 U1321	1321	300	実装: 人物像の表の四件（P071・P077・P081・P099）に VRAM の容量を書き、試験の除外を外す（user-personas.md「人物像の表に VRAM の容量を書き、除外の件を戻す」）	docs/design/user-personas.md
 U1315	1315	300	実装: 取り込みの設定に「文字単位」を足し、既定は従来どおりにする。文字単位を選んだ時だけ split_chars を使う（user-personas.md「文字単位の取り込みの既定化」）	docs/design/user-personas.md
+U1322	1322	300	実装: 学習の進みを成果物フォルダに一行ずつ追記し、直近の一反復の秒数を待ち時間の推定に渡せるようにする（user-personas.md「学習の進みを保存して速度の元にする」）	docs/design/user-personas.md
