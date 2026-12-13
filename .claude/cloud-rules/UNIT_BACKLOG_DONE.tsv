@@ -455,3 +455,4 @@ U947	947	200	設計・実装: OpenAI 互換の配信側の設計書の作成と�
 U944	944	300	設計・実装: 社内 GPU の順番と占有（学習の待ち行列）の設計と試験（候補 N5）	docs/design/target-user-workflows.md
 U940	940	300	設計・実装: 一般の人向けの導入手順（OS ごと）を決め、導入の手順書と試験を作る（候補 N1）	docs/design/target-user-workflows.md
 U930	930	300	実装: 時間枠の判定（time_split.decide_slice）を trainer.py の学習ループの枠の境界で呼び、枠の外になったら checkpoint を保存して停止し、次の枠で resume から再開する。既定は無効（時間枠の指定がある時だけ）。docs/design/user-profiles.md の「未接続: decide_slice を呼ぶ側」の項。	docs/design/user-profiles.md
+U931	931	250	実装: 利用者設定の parallel（並列数）を、学習の実行スレッド数（torch の threads・読込みのワーカー）へ反映する。既定は現行と同じ値。docs/design/user-profiles.md の「未接続: parallel」の項。	docs/design/user-profiles.md
