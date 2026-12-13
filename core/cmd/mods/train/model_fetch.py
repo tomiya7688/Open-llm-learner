@@ -260,8 +260,13 @@ def model_fetch_op(req):
     # 処理：要求に token があればそれを使い、無ければ HF_TOKEN の環境変数から読む。どちらも、この一回の要求の中だけで使い、保存しない
     repo = req.get("repo")
     out = req.get("out")
-    if not isinstance(repo, str) or not repo or not isinstance(out, str) or not out:
-        raise ValueError("repo と out を指定してください")
+    if not isinstance(repo, str) or not repo:
+        raise ValueError("repo を指定してください")
+    # out が無い時は、作業フォルダの fetched/<組織__名前> に保存する（画面からの取得の既定）
+    if out is None:
+        out = os.path.join("fetched", repo.replace("/", "__"))
+    if not isinstance(out, str) or not out:
+        raise ValueError("out は空でない文字列にしてください")
     revision = req.get("revision", "main")
     include = req.get("include")
     if include is not None and not (isinstance(include, list) and all(isinstance(p, str) for p in include)):
