@@ -277,7 +277,8 @@ class ExpiryAndSearchServeTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual([(r["user"], r["result"]) for r in doc["records"]], [("bob", "成功")])
         status, doc = self._post("/audit/search", "Bearer " + B, {"result": "期限切れ"})
-        self.assertEqual([r["user"] for r in doc["records"]], ["alice"])  # 期限切れの検索 1 回分
+        self.assertEqual(doc["records"], [])  # 表のトークンは user。alice の期限切れの記録は見えない（U832）
+        self.assertEqual(self._post("/audit/search", "Bearer " + B, {"user": "alice"})[0], 403)
         self.assertEqual(self._post("/audit/search", "Bearer " + B, {"result": "不明"})[0], 400)
         self.assertEqual(self._post("/audit/search", "Bearer " + B, {"password": "x"})[0], 400)
         self.assertEqual(self._post("/audit/search", "Bearer " + B, {"since": "2030-01-01"})[0], 400)

@@ -17,6 +17,9 @@ import tokens
 STORE_ENV = "OLL_SERVE_TOKEN_STORE"  # ハッシュの保存先ファイルのパス
 ACTIVE = "active"  # 有効
 REVOKED = "revoked"  # 失効
+ROLE_ADMIN = "admin"  # 全件の監査検索ができる（U832）
+ROLE_USER = "user"  # 自分の利用者名の記録だけ検索できる。role の無い既存のトークンもこれ（U832）
+ROLES = (ROLE_ADMIN, ROLE_USER)  # 利用者の role の値
 
 
 # {"責務":{"_now":"UTC の今を秒までの文字列にする"},"引数":{},"戻り値":{"time":"YYYY-MM-DDTHH:MM:SSZ"},"エラー":"なし"}
@@ -47,7 +50,8 @@ def load(path):
     for name, rec in users.items():
         digest = rec.get("sha256") if isinstance(rec, dict) else None
         if not tokens.NAME_RE.match(name) or rec.get("status") not in (ACTIVE, REVOKED) \
-                or not (isinstance(digest, str) and len(digest) == 64 and all(c in "0123456789abcdef" for c in digest)):
+                or not (isinstance(digest, str) and len(digest) == 64 and all(c in "0123456789abcdef" for c in digest)) \
+                or ("role" in rec and rec["role"] not in ROLES):  # role は無い既存の項目もある（U832）
             raise ValueError("トークンの保存先の項目が不正です")
     return users
 
@@ -60,12 +64,14 @@ def _save(path, users):
 
 # {"責務":{"issue":"利用者にトークンを発行し、ハッシュだけを保存する"},
 #  "処理":["名前の形を検査する","有効な同名の利用者がいれば拒否する（失効済みなら再発行できる）","32 バイトの乱数からトークンを作りハッシュを保存する"],
-#  "引数":{"path":"保存先","name":"利用者名","token":"指定する値（省略時は乱数。16 文字以上）"},
+#  "引数":{"path":"保存先","name":"利用者名","token":"指定する値（省略時は乱数。16 文字以上）","role":"admin か user（省略時は user。U832）"},
 #  "戻り値":{"token":"発行したトークンの値（保存されないので、ここで一度だけ渡す）"},"副作用":{"ファイル":"保存先を更新する"},
-#  "エラー":{"ValueError":"名前が不正・有効な同名がある・値が短い・他の利用者と同じ値"}}
-def issue(path, name, token=None):
+#  "エラー":{"ValueError":"名前が不正・有効な同名がある・値が短い・他の利用者と同じ値・role が不正"}}
+def issue(path, name, token=None, role=ROLE_USER):
     if not isinstance(name, str) or not tokens.NAME_RE.match(name):
         raise ValueError("利用者名は英数字・_・.・- の 1〜32 文字にしてください")
+    if role not in ROLES:
+        raise ValueError("role は admin か user にしてください")
     users = load(path)
     if name in users and users[name]["status"] == ACTIVE:
         raise ValueError(f"利用者 {name} は有効なトークンを持っています。先に失効してください")
@@ -75,7 +81,7 @@ def issue(path, name, token=None):
     digest = hash_token(token)
     if any(rec["sha256"] == digest for rec in users.values()):
         raise ValueError("そのトークンは他の利用者と同じです")
-    users[name] = {"sha256": digest, "status": ACTIVE, "issued": _now(), "revoked": None}
+    users[name] = {"sha256": digest, "status": ACTIVE, "issued": _now(), "revoked": None, "role": role}
     _save(path, users)
     return token
 
@@ -92,11 +98,11 @@ def revoke(path, name):
         _save(path, users)
 
 
-# {"責務":{"identify":"Bearer トークンのハッシュが有効な利用者に一致した時だけ、その名前を返す"},
-#  "処理":["Bearer で始まらなければ None","全利用者とハッシュを定数時間で比べ、一致した行が有効な時だけ名前を返す（失効・未登録は None）"],
-#  "引数":{"header":"Authorization ヘッダの値","path":"保存先（読めない・不正なら None＝拒否）"},"戻り値":{"name":"利用者名。通さない時は None"},
+# {"責務":{"identify_user":"Bearer トークンのハッシュが有効な利用者に一致した時だけ、その名前と role を返す（U832）"},
+#  "処理":["Bearer で始まらなければ None","全利用者とハッシュを定数時間で比べ、一致した行が有効な時だけ名前と role を返す（失効・未登録は None）","role の無い行は user とみなす"],
+#  "引数":{"header":"Authorization ヘッダの値","path":"保存先（読めない・不正なら None＝拒否）"},"戻り値":{"result":"(名前, role) の組。通さない時は None"},
 #  "副作用":{"ファイル":"読むだけ（毎回読むので、失効は直ちに効く）"},"エラー":"読めない時は例外にせず None（安全側）"}
-def identify(header, path):
+def identify_user(header, path):
     if not isinstance(header, str) or not header.startswith("Bearer "):
         return None
     try:
@@ -107,5 +113,14 @@ def identify(header, path):
     found = None
     for name, rec in users.items():
         if hmac.compare_digest(given, rec["sha256"].encode("ascii")) and rec["status"] == ACTIVE:
-            found = name
+            found = (name, rec.get("role", ROLE_USER))
     return found
+
+
+# {"責務":{"identify":"Bearer トークンのハッシュが有効な利用者に一致した時だけ、その名前を返す"},
+#  "処理":["identify_user の名前だけを返す"],
+#  "引数":{"header":"Authorization ヘッダの値","path":"保存先（読めない・不正なら None＝拒否）"},"戻り値":{"name":"利用者名。通さない時は None"},
+#  "副作用":{"ファイル":"読むだけ"},"エラー":"読めない時は例外にせず None（安全側）"}
+def identify(header, path):
+    found = identify_user(header, path)
+    return found[0] if found is not None else None

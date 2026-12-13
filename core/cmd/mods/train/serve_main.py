@@ -105,6 +105,22 @@ def audit_op_name(path):
     return head[:64] if head.replace("/", "").replace("_", "").replace("-", "").isalnum() else "/?"
 
 
+# {"責務":{"scope_search":"監査検索の条件を、認証された利用者の role に合わせて絞る（U832）"},
+#  "処理":["admin は条件をそのまま返す（全件）","user で user 条件が無い（None）なら、自分の名前を入れる","user で他の利用者の名前を指定したら PermissionError"],
+#  "引数":{"req":"本文の条件の辞書","caller":"認証された利用者名","role":"admin か user"},
+#  "戻り値":{"req":"絞った後の条件の辞書"},"副作用":"なし",
+#  "エラー":{"PermissionError":"user が他の利用者の名前を指定した（403 にする）"},
+#  "補足":["audit_log.search_records は変えず、呼び出し側でだけ絞る","role の無い既存のトークンは user として渡される"]}
+def scope_search(req, caller, role):
+    if role == user_tokens.ROLE_ADMIN:
+        return req
+    if req.get("user") is None:
+        return {**req, "user": caller}
+    if req["user"] != caller:
+        raise PermissionError("他の利用者の記録は検索できません")
+    return req
+
+
 # {"責務":{"with_auth":"既存の要求処理に、トークンの検査と（あれば）監査の記録を足した派生クラスを返す"},
 #  "処理":["token が文字列なら従来の 1 つの照合（利用者名は default）、辞書なら利用者ごとに照合する","不一致は 401 を返し、元の処理は呼ばない","audit があれば、実行前に 開始 を追記し、書けなければ 503 で実行しない","応答のヘッダを送る前（送らずに終わった時は実行後）に、応答の状態から 成功（400 未満）か 失敗 を追記する"],
 #  "引数":{"base":"既存の要求処理クラス","token":"設定のトークン（文字列）または {名前: トークン} の辞書（None なら token_store だけで認証）","token_store":"user_tokens のハッシュ保存先のパス（無ければ None。U700）","audit":"audit_log.AuditLog（無ければ None で記録しない）","expiry":"{名前: 期限（YYYY-MM-DDTHH:MM:SSZ）}（無ければ無期限。U560）"},"戻り値":"認証付きの要求処理クラス",
@@ -145,6 +161,10 @@ def with_auth(base, token, audit=None, expiry=None, token_store=None):
                     raise ValueError("辞書")
             except (ValueError, UnicodeDecodeError):
                 return self._auth_json(400, {"error": "本文は user・op・result・since・until・limit だけの JSON の辞書にしてください"})
+            try:
+                req = scope_search(req, self._auth_user, self._auth_role)  # user は自分の記録だけ（U832）
+            except PermissionError as exc:
+                return self._auth_json(403, {"error": str(exc)})
             try:
                 records = audit.search(**req)
             except audit_log.AuditError as exc:
@@ -187,8 +207,12 @@ def with_auth(base, token, audit=None, expiry=None, token_store=None):
         # {"責務":{"_authenticate":"Authorization を照合し、利用者名を返す。無い・違う・期限切れは 401 を送って None を返す"},"引数":{},"戻り値":"利用者名（失敗時は None）","副作用":{"通信":"失敗時に 401 を書く","ファイル":"期限切れは audit があれば記録する"}}
         def _authenticate(self):
             user = tokens.identify(self.headers.get("Authorization"), self.token_table)
+            role = user_tokens.ROLE_USER  # 表のトークン（OLL_SERVE_TOKENS）は role を持たず user とみなす（U832）
             if user is None and self.store_path:  # 従来の表に無ければ、有効なトークンのハッシュとの一致を見る（U700）
-                user = user_tokens.identify(self.headers.get("Authorization"), self.store_path)
+                found = user_tokens.identify_user(self.headers.get("Authorization"), self.store_path)
+                if found is not None:
+                    user, role = found
+            self._auth_user, self._auth_role = user, role  # 監査検索の絞り込みに使う（U832）
             if user is not None and tokens.is_expired(user, self.token_expiry):
                 if audit is not None:  # 期限切れは利用者が分かるので記録する。書けなくても 401 は変わらない
                     try:
