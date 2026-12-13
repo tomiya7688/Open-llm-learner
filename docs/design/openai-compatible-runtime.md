@@ -129,7 +129,7 @@
 
 ### 13.5 試験
 
-- `test_openai_stream.py`（8 件）: stream の無い・false の時の形、stream: true の SSE と `[DONE]`、連結した content が非ストリームの本文と同じこと（seed 固定）、各行が JSON の chunk であること、boolean 以外の 400、途中の例外の error 行と `[DONE]`、正常終了の行、行の形（`data: ` と空行）。
+- `test_openai_stream.py`（8 件）: stream の無い・false の時の形、stream: true の SSE と `[DONE]`、連結した content が非ストリームの本文と同じこと（seed 固定）、各行が JSON の chunk であること、boolean 以外の 400、途中の例外の error 行と `[DONE]`、正常終了の行、行の形（`data: ` と空行）。`test_openai_stream_edges.py`（5 件）は、stream を省いた時の既定が従来の JSON（chat.completion）であること、stream: true の最後の data 行が `[DONE]` で、その前が finish_reason の行であること、`[DONE]` が一度だけであることを固定します（U964）。
 - `test_serve_openai.py` の `test_stream_and_bad_messages_are_400` の stream 部分は、U947 で `stream: true` が有効になったため、真偽値でない値の 400 に変えました。
 
 ### 13.6 未決定と限界
