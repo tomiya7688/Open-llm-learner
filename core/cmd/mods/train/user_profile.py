@@ -364,6 +364,21 @@ def read_amd_vram_used(run=None):
     return sum(used) if used else None
 
 
+# {"責務":{"read_amd_vram_total":"rocm-smi の VRAM の総量の出力から、全 GPU の総量の合計（バイト）を読む。取れない時は None（安全側）"},
+#  "処理":["rocm-smi --showmeminfo vram を呼ぶ（無い・失敗は None）","「GPU[n] : VRAM Total Memory (B) : 数値」の行を全て拾う（Used の行とは別）","1 行も拾えなければ None","拾えた行の数値を合計する"],
+#  "引数":{"run":"外部コマンドを引数の並びで呼ぶ関数（試験で差し替える。省略時は _run_cmd）"},
+#  "戻り値":{"bytes":"全 GPU の VRAM の総量の合計（バイト）、または None"},
+#  "副作用":{"外部":"rocm-smi を 1 回呼ぶ（読むだけ）"},
+#  "補足":["空き VRAM は総量から使用量を引いて求める（hardware.detect が行う）"]}
+def read_amd_vram_total(run=None):
+    run = run or _run_cmd
+    out = run(["rocm-smi", "--showmeminfo", "vram"])
+    if not out:
+        return None
+    total = [int(m) for m in re.findall(r"GPU\[\d+\]\s*:\s*VRAM Total Memory \(B\)\s*:\s*(\d+)", str(out))]
+    return sum(total) if total else None
+
+
 # {"責務":{"detect_platform_resources":"AMD の GPU 使用量と、Windows・Apple の RAM の総量を読む。Linux の RAM は hardware.detect が読むので、ここでは扱わない"},
 #  "処理":["system が Windows なら _windows_ram_total、Darwin なら read_apple_ram_total で RAM の総量を読む","それ以外は RAM の総量を None にする（Linux の結果は変えない）","AMD の VRAM 使用量は、どの OS でも read_amd_vram_used で読む"],
 #  "引数":{"system":"OS の名前（省略時は platform.system()）","run":"外部コマンドの差し替え（read_apple_ram_total と read_amd_vram_used に渡す）","call":"Windows の API の差し替え（_windows_ram_total に渡す）"},

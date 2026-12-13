@@ -23,10 +23,45 @@ def _read_ram():
         return None
 
 
-# {"責務":{"detect":"RAM・コア数・VRAM に加え、storage_path のストレージの空き（U556）を読む"},
+# {"責務":{"_platform_resources":"OS ごとの資源（Windows・Apple の RAM 総量、AMD の VRAM 使用量）を user_profile から読む。失敗時は空の辞書"},
+#  "処理":["user_profile.detect_platform_resources を引数なしで呼ぶ","例外や None が返った時は空の辞書にする"],
+#  "戻り値":{"res":"detect_platform_resources の結果の辞書（ram_total_bytes・amd_vram_used_bytes）、または {}"},
+#  "エラー":{"なし":"例外はすべて捕まえ、取れなかったものとして扱う（学習の判定を止めない）"},
+#  "副作用":{"外部":"Windows の API・sysctl・rocm-smi を読むだけ"}}
+def _platform_resources():
+    try:
+        import user_profile
+        return user_profile.detect_platform_resources() or {}
+    except Exception:  # 読めない時は、OS 別の資源が無いものとして既定の経路に戻す
+        return {}
+
+
+# {"責務":{"_amd_vram_free":"AMD の空き VRAM（総量 − 使用量）をバイトで返す。総量か使用量が取れない時は None"},
+#  "処理":["res の amd_vram_used_bytes が None なら None","user_profile.read_amd_vram_total で総量を読む（取れない時は None）","総量から使用量を引き、0 未満は 0 にする"],
+#  "引数":{"res":"_platform_resources の結果の辞書"},
+#  "戻り値":{"bytes":"AMD の空き VRAM（バイト）、または None"},
+#  "エラー":{"なし":"例外は捕まえて None にする"},
+#  "副作用":{"外部":"rocm-smi を 1 回呼ぶ（読むだけ）"}}
+def _amd_vram_free(res):
+    used = res.get("amd_vram_used_bytes")
+    if used is None:
+        return None
+    try:
+        import user_profile
+        total = user_profile.read_amd_vram_total()
+    except Exception:  # 総量が読めない時は空きを出さない
+        return None
+    if total is None:
+        return None
+    return max(0, int(total) - int(used))
+
+
+# {"責務":{"detect":"RAM・コア数・VRAM に加え、storage_path のストレージの空き（U556）を読む。AMD・Apple・Windows の資源は取れた時だけ既定の値に入れる（U902）"},
+#  "処理":["torch で NVIDIA の空き VRAM を読む（取れない時は 0）","_platform_resources で OS 別の資源を読む","Windows・Apple の RAM 総量が取れた時は ram_bytes に入れる（Linux は従来どおり /proc/meminfo）","VRAM が 0 の時だけ、AMD の空き VRAM（取れた時）を入れる","storage_path の空きを読む"],
 #  "引数":{"storage_path":"空きを読む場所（空文字なら読まず、storage_free_bytes は None）"},
-#  "戻り値":{"ram_bytes":"利用可能な RAM（取れない時 None）","cores":"コア数（取れない時 None）","vram_bytes":"GPU の空き記憶（使えない時 0）","storage_free_bytes":"ストレージの空きバイト数（取れない・未指定の時 None。不明は未測定として扱う）"},
-#  "副作用":{"ファイル":"/proc/meminfo と storage_path の空き（disk_usage）を読むだけ"}}
+#  "戻り値":{"ram_bytes":"利用可能な RAM（取れない時 None）。Windows・Apple は RAM の総量（利用可能量ではない）","cores":"コア数（取れない時 None）","vram_bytes":"GPU の空き記憶（使えない時 0）","storage_free_bytes":"ストレージの空きバイト数（取れない・未指定の時 None。不明は未測定として扱う）"},
+#  "補足":["Windows・Apple の ram_bytes は総量で、空きより大きく出る（U822 の取得口が総量のみのため。未確定）","検出の結果の形（キー）は変えない"],
+#  "副作用":{"ファイル":"/proc/meminfo と storage_path の空き（disk_usage）を読むだけ","外部":"Windows の API・sysctl・rocm-smi を読むだけ"}}
 def detect(storage_path=""):
     vram = 0
     try:
@@ -35,10 +70,20 @@ def detect(storage_path=""):
             vram = int(torch.cuda.mem_get_info()[0])
     except Exception:  # GPU の状態が読めない時は、無いものとして扱う
         vram = 0
+    # OS 別の資源（U822）。取れない時は既定の経路（Linux の従来の読取り）に任せる
+    res = _platform_resources()
+    ram = _read_ram()
+    plat_ram = res.get("ram_total_bytes")
+    if plat_ram:  # Windows・Apple の RAM 総量が取れた時だけ入れる
+        ram = int(plat_ram)
+    if not vram:  # NVIDIA の空きが取れない時だけ、AMD の空きを入れる
+        amd_free = _amd_vram_free(res)
+        if amd_free:
+            vram = amd_free
     # 空きの読取りは user_profile の read_free_bytes を使う（U505）。取れない時は None
     import user_profile
     free = user_profile.read_free_bytes(storage_path)
-    return {"ram_bytes": _read_ram(), "cores": os.cpu_count(), "vram_bytes": vram,
+    return {"ram_bytes": ram, "cores": os.cpu_count(), "vram_bytes": vram,
             "storage_free_bytes": free}
 
 

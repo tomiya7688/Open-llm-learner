@@ -382,12 +382,24 @@
 - 試験: `test_resource_wiring.py`（呼び出しの順序・使用中の一時停止・設定が無い時の不変・誤った設定の拒否）。
 - 未確定: 検知の間隔（10 反復）の根拠は無く、`nvidia-smi` の呼び出しの負荷も未測定です。応答の同時処理中は、最初の応答の終了で `on_idle` が呼ばれます（`serve_common.slot` で同時は 429 にしているため、実害は小さい見込みです）。
 
+### 資源検出の接続（U822・U902）
+
+- 要約: AMD・Apple・Windows の資源を、`hardware.detect` の結果に接続しました。Linux の結果の形（キーと値の型）は変えません。実装は `hardware.py`（`detect`・`_platform_resources`・`_amd_vram_free`）と `user_profile.py`（`detect_platform_resources`・`read_amd_vram_total` ほか）です。
+- 読む資源: Windows は `GlobalMemoryStatusEx` の RAM 総量、Apple は `sysctl -n hw.memsize` の RAM 総量、AMD は `rocm-smi --showmeminfo vram` の VRAM の総量と使用量です。
+- 入れ方（取れた時だけ）:
+  - `ram_bytes`: Windows・Apple の RAM 総量が取れた時だけ、`/proc/meminfo` の値の代わりに入れます。
+  - `vram_bytes`: NVIDIA の空き（torch）が 0 で、AMD の総量と使用量の両方が取れた時だけ、「総量 − 使用量」（0 未満は 0）を入れます。
+  - どちらも取れない・例外になった時は、従来の既定の経路（Linux の `/proc/meminfo`、VRAM 0）に戻します。例外で `detect` を止めません。
+- 注意: Windows・Apple の `ram_bytes` は利用可能量ではなく総量なので、実際の空きより大きく出ます。空きの取得口は未実装です（未確定）。
+- 試験: `test_hardware_platforms.py` が `detect_platform_resources` と AMD の総量の読取りを差し替え、Linux の不変・AMD の VRAM・Apple と Windows の RAM・失敗時の既定への復帰を確かめます。実機の AMD・Apple・Windows では未確認です。
+- 未確定: 総量を使う判定の精度、AMD の `rocm-smi` が二度呼ばれる負荷（detect の中で総量と使用量を別々に読む）は未測定です。
+
 ### 未確定のこと
 
 - 既定値（`idle_nice` 10・`idle_threads` 1・`gpu_busy_min_mb` 256）は初期値で、実測の根拠はありません。
 - Linux の `setpriority` は呼んだスレッドだけに効きます。サーバーの全スレッドへ効かせる方法（別プロセスにするか、スレッドごとに適用するか）は未確定です。
 - 画面描画だけの GPU 使用は計算用プロセスに出ないため拾えません。
-- AMD・Apple・Windows の資源の検知は `user_profile.py` に実装しました（AMD は `rocm-smi` の VRAM 使用量、Windows は ctypes の `GlobalMemoryStatusEx` の RAM 総量、Apple は `sysctl hw.memsize` の RAM 総量。取れない時は None）。試験は外部コマンドと API を差し替えて行い、実機では未確認です。`hardware.detect` の結果は変えていません。
+- AMD・Apple・Windows の資源の検知は `user_profile.py` に実装しました（AMD は `rocm-smi` の VRAM 使用量、Windows は ctypes の `GlobalMemoryStatusEx` の RAM 総量、Apple は `sysctl hw.memsize` の RAM 総量。取れない時は None）。試験は外部コマンドと API を差し替えて行い、実機では未確認です。`hardware.detect` への接続は、下の「資源検出の接続（U822・U902）」に書きます（取れた時だけ値を入れ、取れない時は従来の既定に戻します）。
 - `poll_gpu` を呼ぶ周期は U450 で接続済みです。`serve` への接続（応答の開始と終了で `on_busy`・`on_idle` を呼ぶ位置）は接続済み（U600）で、`test_serve_busy_hooks.py` が前後の順序と例外時を確かめます。GUI の設定画面との対応（gui-chat の資源の設定）も未実装です。
 - 退避中に VRAM を実際に空ける（プロセスを残したまま解放する）方式は未確定です。
 
