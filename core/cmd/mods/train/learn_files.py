@@ -99,6 +99,22 @@ def delete_artifact(req):
     return {"deleted": name, "freed_bytes": freed}
 
 
+# {"責務":{"artifact_folder":"root 直下の成果物フォルダ（name）の実パスを、リンクと外への出口を拒否して返す（U1204）"},
+#  "処理":["root を検査し、name を root 直下の一つのフォルダ名として検査する","root/name がリンクでない実フォルダであることを確かめる","実パスの親が root と一致することを確かめる"],
+#  "引数":{"req":"{root, name}"},"戻り値":{"root":"root の実パス","folder":"成果物フォルダの実パス"},
+#  "エラー":{"LearnFilesError":"root・name の誤り、無い・リンク・外を指す時"}}
+def artifact_folder(req):
+    root = _root_of(req)
+    name = check_name(req.get("name"))
+    target = os.path.join(root, name)
+    if os.path.islink(target) or not os.path.isdir(target):
+        raise LearnFilesError("成果物フォルダが見つかりません（リンクは扱いません）")
+    folder = os.path.realpath(target)
+    if os.path.dirname(folder) != root:
+        raise LearnFilesError("root の外は扱いません")
+    return root, folder
+
+
 # {"責務":{"_wrap":"純粋な関数を op の入口にする。LearnFilesError は trainer.InputError（400）にする"},"引数":{"fn":"req を受ける関数"},"戻り値":{"op":"op の関数"}}
 def _wrap(fn):
     def op(req):
