@@ -441,3 +441,4 @@ U910	910	150	改良: 送った画像を会話の画面（#log）に表示する�
 U920	920	300	実装: 学習ループから再配分の周期（recycle.run_cycle）を呼ぶ。要求の任意キー recycle（every: 反復の間隔、budget: 再配分の上限）を明示した時だけ、その間隔で周期を一回まわす。既定は無効（従来の学習と同じ結果）。capacity-recycling.md の「未実装（別の単位）」の項	docs/design/capacity-recycling.md
 U921	921	300	設計と実装: 拡散モデルのテキスト（非自己回帰）の学習と生成を設計し、最小実装を入れる。設計書は llm-training.md に節を追加する（設計書が無いため、まず設計を書く）	docs/design/llm-training.md
 U922	922	250	設計と実装: llama 以外の構造（hybrid・gru など）の GGUF 書き出しの扱いを決める。llama.cpp で読める形に写せない構造は、読める範囲を明記して拒否する（gguf-quantization-distribution.md の未対応の項）	docs/design/gguf-quantization-distribution.md
+U923	923	250	実装: 拡散テキストを操作（OPS）と学習の arch に接続する。U921 の設計で範囲外と書いた項（train の arch としての接続と、学習・生成の操作の登録）。main.go の表と試験も合わせる	docs/design/llm-training.md
