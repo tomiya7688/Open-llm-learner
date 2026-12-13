@@ -480,3 +480,5 @@ U1310	1310	400	実装: 文字単位の取り込みを既定で使えるように
 U1311	1311	400	実装: ローカル限定の成果物と、外部へ送る設定の有無を学習の画面に明示する（user-personas.md「機密の文章の扱いの表示」）	docs/design/user-personas.md
 U1309	1309	400	実装: CLI に学習の一時停止と再開を足す。既存の中断・再開の仕組みを使う（user-personas.md「学習の一時停止と再開のコマンド」）	docs/design/user-personas.md
 U1306	1306	400	実装: 共有 GPU の待ち行列を順番と見積もり待ち時間で一覧に示す（user-personas.md「共有 GPU の待ち行列の表示」）	docs/design/user-personas.md
+U1312	1312	400	実装: 量子化の方式ごとの大きさと評価の結果を一覧にする。未評価は未評価と示す（user-personas.md「量子化の比較一覧」）	docs/design/user-personas.md
+U1308	1308	400	実装: 学習の要求と資源の設定を一つのファイルに書き出し、同じ条件で再実行できるようにする（user-personas.md「実験の再現用の設定の書き出し」）	docs/design/user-personas.md
