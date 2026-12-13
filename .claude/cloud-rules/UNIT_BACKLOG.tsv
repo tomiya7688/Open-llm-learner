@@ -2,3 +2,4 @@
 U1301	1301	400	実装: 学習前の見積もり（収まるか・必要な RAM/VRAM/ストレージ・目安の時間）を出す。推定であることを明記する（user-personas.md「学習前の見積もり」）	docs/design/user-personas.md
 U1302	1302	400	実装: 監査記録（audit.jsonl）を期間・利用者・操作で絞って閲覧する。読むだけで書き換えない（user-personas.md「監査の閲覧」）	docs/design/user-personas.md
 U1303	1303	300	実装: 取り込み前に成果物の大きさと空きストレージを比べ、足りない時は取り込まず理由を示す（user-personas.md「取り込み前の容量確認」）	docs/design/user-personas.md
+U1304	1304	200	実装: 学習規則（試す・標準・慎重）の説明を一行ずつの日本語で出し、画面と CLI で同じ文言を使う。三つの規則に説明が一つずつあることを試験で確かめる（user-personas.md「学習規則の説明」）	docs/design/user-personas.md
