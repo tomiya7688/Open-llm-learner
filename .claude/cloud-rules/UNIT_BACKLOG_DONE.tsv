@@ -465,3 +465,5 @@ U962	962	150	試験の拡充: 画面の元モデルの取得欄で、保存先�
 U963	963	200	試験の拡充: 学習の時間帯（time_split）の境界（月曜=0、日付をまたぐ時間帯、既定の時間帯の外）を、区間の端の値で固定する	docs/design/user-profiles.md
 U964	964	200	試験の拡充: 配信の応答（serve_openai）で、stream の既定の値（省いた時は従来と同じ応答）と、stream: true の SSE の終わりの行を両方確かめる。既存の試験は書き換えず、別の試験として足す	docs/design/openai-compatible-runtime.md
 U965	965	150	改良: 利用者の資源の区分（resource_modes）の既定の値が、画面の表示と同じ値を使うことを試験で固定する（表示と判定の食い違いを防ぐ）	docs/design/user-profiles.md
+U946	946	200	設計・実装: 夜間の時間帯とエージェントの既定の組（コードレビュー）の設定と試験（候補 N7）	docs/design/target-user-workflows.md
+U980	980	250	配線: 夜間コードレビューの組（night_review.expand_preset）を、学習の要求（preset: 夜間コードレビュー）と、エージェントの既定の目標に接続する。組を選んだ時だけ効く。試験で、組が要求に入ること・組が無い時は従来と同じことを確かめる（N7、docs/design/user-situations.md の S7）	docs/design/target-user-workflows.md
