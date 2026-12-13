@@ -141,7 +141,7 @@
 2. **用途の選択**: 一般の人と同じ用途プリセットと学習規則を使います（設計済み・実装済み）。
 3. **元モデルの取得**: `model_fetch.py` の取得は実装済みです。社内のミラーを経由する取得は実装済みです（N4・U943）。取得先は `endpoint`（https の基底 URL）か `HF_ENDPOINT` で指定し、無ければ既定の huggingface.co を使います。
 4. **データの準備**: フォルダの学習データと事前検査は実装済みです（一般の人と同じ）。学習の入力と出力は、監査の記録に残ります（`trainer.py` の学習系 op の入口）。
-5. **学習**: 学習本体（`trainer.py`）は実装済みです。複数の利用者で GPU サーバーを共有する時の順番と占有は設計なし（候補 N5）です。
+5. **学習**: 学習本体（`trainer.py`）は実装済みです。複数の利用者で GPU サーバーを共有する時の順番と占有は実装済みです（N5・U944）。利用者を指定した学習の開始は、待ち行列の先頭の人だけが取れ、同時に占有するのは 1 件だけです。
 6. **評価**: 一般の人と同じ（設計済み・実装済み）です。
 7. **配布**: 社内での配信（設計済み・実装済み）。`serve_main.py` の認証（`OLL_SERVE_TOKEN`、`OLL_SERVE_TOKENS`）と、`serve_package.py` の配信です。
 8. **使う**
@@ -211,7 +211,7 @@
 - N2 一般の人・企業・逸般人: llama.cpp の導入と確認の手順を設計する。実装（U941）: 確認の op `llama_cpp_check`（`llama_check.py`）が、`LLAMA_CPP_BIN` か PATH の `llama-cli`（無ければ `main`）を `--version`（無ければ `--help`）で確かめ、`{available, path, version, hint}` を返します。見つからない時は導入の手順を hint に返し、取得はしません。試験は `test_llama_check.py`。導入そのものは `llama_cpp_setup.py`（U621）の役割です。根拠: [最初の言語モデル学習](first-language-model-training.md) の「llama.cpp との照合」（照合の設計のみ）。
 - N3 一般の人: 画面から token を一度だけ入力し、保存しない設計。実装（U942）: 取得の入口が token を引数で受け、保存せず、エラー文から伏せる。試験は `test_token_once.py`。候補として残るのは画面の入力欄だけです。根拠: [最初の言語モデル学習](first-language-model-training.md) の「トークンの入力（U218）」（端末のみ）。
 - N4 企業: 社内のミラーやプロキシ経由で元モデルを取得する設計。実装（U943）: 取得先の基底 URL を `resolve_base`（`model_fetch.py`）で決めます。指定は要求の `endpoint`（`--endpoint`）か環境変数 `HF_ENDPOINT` で、無ければ既定の https://huggingface.co です。https 以外・空・空白や改行を含む値・認証情報（@）付きの値は拒否します。プロキシは既存の `HTTPS_PROXY` をそのまま使い、TLS の検証は無効にしません。token は U942 の規則のまま、その一回の要求の中だけで使います。試験は `test_fetch_endpoint.py`。根拠: [最初の言語モデル学習](first-language-model-training.md) の「オープンウェイトの取得（U208）」。
-- N5 企業: 社内 GPU の共有（順番と占有）の設計。候補: 目標は学習の待ち行列の設計。見積もり 3（約 300 行）。根拠: [利用者の類型](user-profiles.md) の優先順位（企業の行）。
+- N5 企業: 社内 GPU の共有（順番と占有）の設計。実装（U944）: 待ち行列は環境変数 `OLL_SERVE_QUEUE_FILE` の 1 つの JSON（`gpu_queue.py`）で管理し、先入れ先出しで並べます。占有は同じファイルの中の占有者 1 人の記録で、読み書きは `fcntl.flock` の排他で一続きにします（既存の監査と同じ錠の方式）。学習の開始（`/ops/train`）は、利用者を指定した時だけ、上限（N6）の判定の後に `try_acquire` を通します。取れなければ 429 と「順番待ち（位置 N）」・占有者の利用者名を返し、token は含めません。学習の終了で `release` します。占有者の記録は 6 時間で期限切れとし、異常終了の残骸を次の人が取れるようにします。待ちの要求は監査に `/queue/train`・`失敗` として残り、1 日の回数には数えません。利用者の指定が無い一般の人は待ち行列を使いません（今と同じ）。試験は `test_gpu_queue.py`。根拠: [利用者の類型](user-profiles.md) の優先順位（企業の行）。
 - N6 企業: 利用者ごとの容量と回数の上限の設計。実装（U945）: 上限は環境変数 `OLL_SERVE_QUOTA_FILE` の JSON（`{"version":1,"users":{名前:{"daily_runs":回数,"max_bytes":バイト,"artifact_dir":フォルダ}}}`。項目は省略できます）で定めます。1 日（UTC）の学習の開始回数（`/ops/train`。拒否された分は数えない）と、`artifact_dir` の中の合計バイトを、学習の開始の前に `user_quota.check_quota` で判定し、超えたら 429 と日本語の理由（上限と管理者への連絡）を返します。admin と上限の無い利用者は対象外で、上限が無い時は今と同じです。拒否の事実は監査に `/quota/train`・`失敗` の 1 行を足し、token は書きません。既存の成果物は消しません。上限の設定は配信の起動時に検査し、監査と利用者の認証が無い時は起動を拒否します。試験は `test_user_quota.py`。根拠: [利用者の類型](user-profiles.md) の「企業向けの認証と監査」。
 - N7 一般の人（類型 G）: 夜間にエージェントでコードレビューを回す設定の設計。候補: 目標は待機中の時間帯と、エージェントの既定の組の設計。見積もり 2（約 200 行）。根拠: [利用者の類型](user-profiles.md) の類型 G、[エージェントの実行器](agent-runner.md)。
 - N8 使う（OpenAI 互換）: 配信側の設計と、ストリーム応答の対応。実装済み（U947）: 配信側の設計は [OpenAI 互換ローカルランタイム](openai-compatible-runtime.md) の 13 節、`stream: true` は SSE（`data:` の行、最後に `data: [DONE]`、途中の例外は error の行）で返します。見積もり 2（約 200 行）。根拠: [OpenAI 互換ローカルランタイム](openai-compatible-runtime.md)。実装は `serve_openai.py`。

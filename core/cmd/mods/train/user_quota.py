@@ -11,6 +11,7 @@ import json
 import os
 
 import audit_log
+import gpu_queue
 import learn_files
 import tokens
 import user_tokens
@@ -62,7 +63,7 @@ def accepted_starts_today(audit_path, user, now=None):
     since = now.strftime("%Y-%m-%dT00:00:00Z")
     rows = [r for r in audit_log.read_records(audit_path) if r["user"] == user and r["time"] >= since]
     starts = sum(1 for r in rows if r["op"] == START_OP and r["result"] == "開始")
-    rejects = sum(1 for r in rows if r["op"] == REJECT_OP and r["result"] == "失敗")
+    rejects = sum(1 for r in rows if r["op"] in (REJECT_OP, gpu_queue.WAIT_OP) and r["result"] == "失敗")  # 順番待ちの行も回数に数えない（U944）
     return starts - rejects
 
 
