@@ -1,3 +1,2 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U903	903	60	文書: first-language-model-training.md の学習率の規則に linear と step を書き足し、trainer.lr_at の実装に合わせる	docs/design/first-language-model-training.md
 U904	904	100	試験の修正: test_gguf_q8 の非 32 倍数の拒否試験（既存の失敗）の原因を調べ、設計どおりに直す	docs/design/gguf-quantization-distribution.md
