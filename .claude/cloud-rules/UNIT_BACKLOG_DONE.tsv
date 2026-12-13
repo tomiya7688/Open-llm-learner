@@ -474,3 +474,4 @@ U1202	1202	350	実装: 成果物を選んで続きを学習する入口（finetu
 U1203	1203	350	実装: 設定（資源・時間枠・学習規則）を名前を付けて成果物フォルダの profile.json に保存・読込する op と画面。token は保存しない（O4、user-operations.md）	docs/design/user-operations.md
 U1204	1204	450	実装: 成果物の削除（確認を一度挟み、成果物フォルダ内だけを消し、監査記録に残す）と、持ち運びの書き出し（全ファイルと manifest を一つのフォルダに）・取り込み（sha256 を確かめてから置く）（O5・O6、user-operations.md）	docs/design/user-operations.md
 U1302	1302	400	実装: 監査記録（audit.jsonl）を期間・利用者・操作で絞って閲覧する。読むだけで書き換えない（user-personas.md「監査の閲覧」）	docs/design/user-personas.md
+U1303	1303	300	実装: 取り込み前に成果物の大きさと空きストレージを比べ、足りない時は取り込まず理由を示す（user-personas.md「取り込み前の容量確認」）	docs/design/user-personas.md
