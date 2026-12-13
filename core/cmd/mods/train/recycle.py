@@ -130,6 +130,30 @@ def consolidate(trainer, model, old_tr, new_tr, old_va, new_va, steps, ctx, size
             "new_loss": float(trainer.evaluate_loss(model, new_va, ctx, size, device)), "steps": steps}
 
 
+# {"責務":{"check_cycle_req":"run_cycle の周期の入力（focus_steps・consolidate_steps・dataset・seed・budget）を検査する。学習ループからの呼び出し（U920）が、学習の開始前に同じ検査を使うために切り出した"},
+#  "処理":["focus_steps・consolidate_steps が 0 以上 FOCUS_MAX_STEPS 以下の整数か見る","dataset が空でない文字列か見る","seed が整数か見る","budget が None か 0 以上の整数か見る"],
+#  "引数":{"req":"周期の入力（辞書）"},
+#  "戻り値":{"checked":"(focus_steps, consolidate_steps, dataset, seed) の組"},
+#  "エラー":{"ValueError":"入力が不正な時"},"副作用":{"なし":"検査だけでファイルは読まない"}}
+def check_cycle_req(req):
+    steps = req.get("focus_steps", 20)
+    if isinstance(steps, bool) or not isinstance(steps, int) or not 0 <= steps <= FOCUS_MAX_STEPS:
+        raise ValueError(f"focus_steps は 0 以上 {FOCUS_MAX_STEPS} 以下の整数で指定してください")
+    cons_steps = req.get("consolidate_steps", CONSOLIDATE_STEPS)
+    if isinstance(cons_steps, bool) or not isinstance(cons_steps, int) or not 0 <= cons_steps <= FOCUS_MAX_STEPS:
+        raise ValueError(f"consolidate_steps は 0 以上 {FOCUS_MAX_STEPS} 以下の整数で指定してください")
+    dataset = req.get("dataset")
+    if not isinstance(dataset, str) or not dataset:
+        raise ValueError("run_cycle には dataset（旧データ）が必要です")
+    seed = req.get("seed", 0)
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise ValueError("seed は整数で指定してください")
+    budget = req.get("budget")
+    if budget is not None and (isinstance(budget, bool) or not isinstance(budget, int) or budget < 0):
+        raise ValueError("budget は 0 以上の整数で指定してください")
+    return steps, cons_steps, dataset, seed
+
+
 # {"責務":{"run_cycle":"基本 Cycle を一回まわす（構造化の枝刈り、再配分、重点学習、統合学習、評価、accept か rollback）"},
 #  "処理":["入力（ratio・focus_steps・consolidate_steps・許容）を検査する","structured_prune で out_dir に派生を作る","importance.plan_allocation で予算（budget。既定は空きの全部）を層へ割り当てる","割り当てに従って空いたチャネルへ新しい重みを入れる","新データ（無ければ旧データ）で focus_steps だけ重点学習する","consolidate_steps が 1 以上なら consolidate で旧新を混ぜて学習し、その損失を判定に使う（0 なら重点学習後に直接測る）","decide で判定する","accept なら重みを out_dir に保存、rollback なら out_dir を消して正本を残す"],
 #  "引数":{"req":"model_dir・out_dir・dataset（旧データ）・任意で new_dataset・ratio（既定 0.3）・focus_steps（既定 20）・consolidate_steps（既定 4）・budget（再配分するチャネル数の上限。既定は空きの全部）・seed・device・max_regression・min_gain"},
@@ -140,19 +164,8 @@ def run_cycle(req):
     import torch
     import trainer
 
-    steps = req.get("focus_steps", 20)
-    if isinstance(steps, bool) or not isinstance(steps, int) or not 0 <= steps <= FOCUS_MAX_STEPS:
-        raise ValueError(f"focus_steps は 0 以上 {FOCUS_MAX_STEPS} 以下の整数で指定してください")
-    cons_steps = req.get("consolidate_steps", CONSOLIDATE_STEPS)
-    if isinstance(cons_steps, bool) or not isinstance(cons_steps, int) or not 0 <= cons_steps <= FOCUS_MAX_STEPS:
-        raise ValueError(f"consolidate_steps は 0 以上 {FOCUS_MAX_STEPS} 以下の整数で指定してください")
-    dataset = req.get("dataset")
-    if not isinstance(dataset, str) or not dataset:
-        raise ValueError("run_cycle には dataset（旧データ）が必要です")
+    steps, cons_steps, dataset, seed = check_cycle_req(req)
     new_set = req.get("new_dataset") or dataset
-    seed = req.get("seed", 0)
-    if isinstance(seed, bool) or not isinstance(seed, int):
-        raise ValueError("seed は整数で指定してください")
     src, dst = quantize._need(req, "model_dir"), quantize._need(req, "out_dir")
     device = trainer.pick_device(req.get("device", "cpu"))
 

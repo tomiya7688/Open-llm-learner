@@ -1537,12 +1537,83 @@ def headroom_options(req, cfg):
     return {"every": every, "cfg": hcfg}
 
 
+# {"責務":{"tokenizer_json_bytes":"統合の規則から tokenizer.json の中身を作る（成果物の保存と、再配分の周期（U920）の一時成果物で共有する）"},
+#  "引数":{"merges":"統合の規則"},"戻り値":{"data":"UTF-8 の JSON のバイト列"}}
+def tokenizer_json_bytes(merges):
+    return json.dumps({"format": "open-llm-learner.tokenizer", "format_version": 1,
+                       "type": "bpe" if merges else "byte", "pre": PRE_TOKENIZER if merges else "none",
+                       "merges": merges}, ensure_ascii=False, indent=2).encode("utf-8")
+
+
+# {"責務":{"recycle_options":"要求の recycle（再配分の周期を学習ループから呼ぶ設定。U920）を学習の開始前に検査して取り出す"},
+#  "処理":["recycle が無ければ None（従来と同じ動き）","辞書で、every・budget 以外のキーが無いか見る","every が 1 以上の整数か見る","周期の入力の雛形を作り、recycle_cycle 操作と同じ検査（recycle.check_cycle_req）にかける","LoRA の学習は重みの書き出しが違うので拒否する"],
+#  "引数":{"req":"学習の要求","cfg":"検査済みの学習設定（seed・lora_rank）"},
+#  "戻り値":{"opts":"every と cycle（周期の入力の雛形。model_dir・out_dir は呼ぶ時に入れる）を持つ辞書。無効なら None"},
+#  "エラー":{"InputError":"recycle の形・every・周期の入力が不正な時"},
+#  "補足":["署名（arch_signature）には含めない。recycle が有効な学習の再開では、保存済みの step の周期は再実行せず、続きの every の倍数の反復から呼ぶ"]}
+def recycle_options(req, cfg):
+    spec = req.get("recycle")
+    if spec is None:
+        return None
+    import recycle  # 循環の読込みを避けるため、使う時に読む
+    if not isinstance(spec, dict):
+        fail("recycle は every と budget を持つ辞書で指定してください")
+    unknown = sorted(set(spec) - {"every", "budget"})
+    if unknown:
+        fail(f"recycle に未知のキーがあります: {', '.join(unknown)}")
+    every = spec.get("every")
+    if not is_int(every) or every < 1:
+        fail("recycle.every は 1 以上の整数で指定してください")
+    if cfg["lora_rank"] > 0:
+        fail("recycle は LoRA の学習では使えません")
+    cycle = {"dataset": req.get("dataset"), "seed": cfg["seed"], "budget": spec.get("budget")}
+    if req.get("dataset_kinds") is not None:
+        cycle["dataset_kinds"] = req["dataset_kinds"]
+    try:
+        recycle.check_cycle_req(cycle)  # recycle_cycle 操作（run_cycle）と同じ検査
+    except InputError:
+        raise
+    except ValueError as e:
+        fail(str(e))
+    return {"every": every, "cycle": cycle}
+
+
+# {"責務":{"run_recycle_cycle":"学習の途中のモデルを一時の成果物に書き、recycle.run_cycle を一回まわす（U920）。学習の状態には触れず、失敗しても例外にせず記録の辞書にする"},
+#  "処理":["torch と random の乱数の状態を控える","out_dir の下の作業フォルダにモデルを config.json・model.pt・tokenizer.json として書く","run_cycle を呼ぶ","例外は握りつぶさず、型と理由を記録に入れる","作業フォルダを消し、乱数の状態を戻す"],
+#  "引数":{"opts":"recycle_options の戻り値","step":"今の反復","out_dir":"学習の out_dir","model":"学習中のモデル（読むだけ）","meta":"config.json に書く辞書","tok_bytes":"tokenizer.json の中身","device":"計算の装置"},
+#  "戻り値":{"record":"step と ok を持つ辞書。成功なら verdict・reason・reinit_channels、失敗なら error・reason"},
+#  "副作用":{"ファイル":"作業フォルダを作って必ず消す。accept の派生も残さない","乱数":"呼ぶ前後で torch・random の状態を同じにし、学習の結果を変えない"}}
+def run_recycle_cycle(opts, step, out_dir, model, meta, tok_bytes, device):
+    import recycle
+    import shutil
+    torch_state, py_state = torch.get_rng_state(), random.getstate()
+    work = os.path.join(out_dir, f"recycle_work_{step}")
+    record = {"step": step}
+    try:
+        src, dst = os.path.join(work, "src"), os.path.join(work, "dst")
+        os.makedirs(src, exist_ok=True)
+        weights = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+        atomic_io.atomic_save_model_pair(src, weights, meta, extra=[("tokenizer.json", tok_bytes)])
+        result = recycle.run_cycle({**opts["cycle"], "model_dir": src, "out_dir": dst, "device": str(device.type)})
+        record.update({"ok": True, "verdict": result["verdict"], "reason": result["reason"],
+                       "reinit_channels": result["reinit_channels"]})
+    except Exception as e:  # 周期の失敗は学習を止めない。握りつぶさず、理由を記録に残す
+        record.update({"ok": False, "error": type(e).__name__, "reason": str(e)})
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+        torch.set_rng_state(torch_state)
+        random.setstate(py_state)
+    return record
+
+
 # {"責務":{"_train_body":"学習の本体。毎反復の終わりに停止の印を確かめ、あれば直近のチェックポイントを保存して stopped: true で正常終了する"},
 #  "引数":{"req":"入力（dataset・out_dir と設定）","stop_event":"停止の印（threading.Event）"},"戻り値":{"result":"学習の結果"}}
 def _train_body(req, stop_event):
     started = time.monotonic()
     cfg = settings(req)
     hopts = headroom_options(req, cfg)  # 余力判定（U661）。無効（既定）なら None で、従来と同じ動き
+    ropts = recycle_options(req, cfg)  # 再配分の周期（U920）。明示した時だけ。不正は学習の開始前に InputError
+    recycle_log = []  # 周期ごとの記録。ropts が None の時は空のまま（成果物・結果は従来と同じ）
     limit_cfg = cfg
     if hopts is not None:
         limit_cfg = resources.apply_headroom_to_cfg(cfg, read_headroom_decision(hopts["cfg"]))  # 開始時に 1 回だけ重ねる（以降は走行中の判定が更新する）
@@ -1725,6 +1796,13 @@ def _train_body(req, stop_event):
             elif hnew.get("threads") and hnew["threads"] != limit_cfg.get("threads"):
                 resources.apply_limits(dict(hnew, nice=0))  # 優先度は開始時に適用済み。スレッド数だけ更新する
                 limit_cfg = hnew
+        if ropts is not None and step % ropts["every"] == 0 and step < cfg["steps"]:
+            # 再配分の周期（U920）。学習の状態は変えず、結果を記録に残すだけ。失敗しても学習は続ける
+            meta_r = {"format": "open-llm-learner.language-model", "format_version": "1",
+                      "tokenizer": "bpe" if merges else "byte", "vocab_size": VOCAB + len(merges), **cfg}
+            rec = run_recycle_cycle(ropts, step, out_dir, model, meta_r, tokenizer_json_bytes(merges), device)
+            recycle_log.append(rec)
+            emit("recycle", rec)
         if step < cfg["steps"] and stop_event.is_set():
             # 停止要求（U482）。直近の状態を保存して正常終了する（resume: true で続きから再開できる）
             save_checkpoint(ckpt_path, model, opt, step, curve, gen, sig,
@@ -1759,9 +1837,7 @@ def _train_body(req, stop_event):
     valid_ppl = safe_exp(valid_loss)  # 保存の前に確かめ、溢れる時は成果物を残さない
     if cfg["lora_rank"] > 0:
         model = merge_lora(model)  # 成果物は通常の重みにしてから書く（読み込み側を変えないため）
-    tok_bytes = json.dumps({"format": "open-llm-learner.tokenizer", "format_version": 1,
-                            "type": "bpe" if merges else "byte", "pre": PRE_TOKENIZER if merges else "none",
-                            "merges": merges}, ensure_ascii=False, indent=2).encode("utf-8")
+    tok_bytes = tokenizer_json_bytes(merges)
     meta = {"format": "open-llm-learner.language-model", "format_version": "1",
             "tokenizer": "bpe" if merges else "byte", "vocab_size": VOCAB + len(merges), **cfg,
             "recipe_catalog": catalog}
@@ -1778,14 +1854,19 @@ def _train_body(req, stop_event):
            "train_bytes": len(raw_train), "valid_bytes": len(raw_valid), "train_tokens": len(train_tokens),
            "parameters": n_params,
            "recipe_id": cfg.get("recipe_id"), "recipe_catalog": catalog}
+    if ropts is not None:
+        log["recycle"] = recycle_log  # 再配分の周期の記録（U920）。明示した時だけ残す
     with open(os.path.join(out_dir, "train_log.json"), "w", encoding="utf-8") as f:
         json.dump(log, f, ensure_ascii=False, indent=2)
     write_model_card(out_dir, meta, log)
-    return {"out_dir": out_dir, "arch": cfg["arch"], "parameters": n_params, "steps": cfg["steps"],
+    result = {"out_dir": out_dir, "arch": cfg["arch"], "parameters": n_params, "steps": cfg["steps"],
             "device": str(device), "final_train_loss": curve[-1]["loss"] if curve else None,
             "valid_loss": valid_loss, "valid_perplexity": valid_ppl, "torch": torch.__version__,
             "stopped_early": stopped_step is not None, "best_step": best_step, "stopped_step": stopped_step,
             "paused": False, "limits": limits, "checkpoint_warnings": ckpt_warnings}
+    if ropts is not None:
+        result["recycle"] = recycle_log
+    return result
 
 
 # {"責務":{"load_model":"成果物のフォルダから、設定と重みを読んで言語モデルを作る"},

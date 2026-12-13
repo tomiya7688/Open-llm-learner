@@ -101,7 +101,7 @@ Next Cycle
 - 比較: `compare_importance(before, after)` が二つの重みの層ごとの合計の差と、順位の入れ替わりを返します。
 - 接続済み（U586）: `run_cycle` は枝刈り後の重みに `plan_allocation(state, req["budget"])` を呼び、その割り当てで `reinit_freed` します（`budget` 省略時は空きの全部）。重点学習の後、`consolidate_steps`（既定 4、0 で省略）が 1 以上なら `consolidate` を判定の前に入れ、その旧・新の損失を `decide` に渡します。`test_recycle_cycle_wiring.py` で確かめます。
 - 操作としての接続（U907）: `recycle_cycle` を trainer の op 表（`OPS`）と Go の `main.go` の handler 表に登録しました。入力は `run_cycle` の形のままで、不正な入力（要求が辞書でない・dataset の欠落・範囲外の値）は `InputError` で拒否します。試験は `test_recycle_op.py` で確かめます。
-- 未実装（別の単位）: 学習ループ（`trainer.py` の学習の処理）からの呼び出しです。`recycle_cycle` は操作として呼べますが、学習の途中からはまだ呼ばれません。
+- 学習ループからの呼び出し（U920）: 学習の要求に `recycle: {"every": N, "budget": M}` を明示した時だけ、反復が N の倍数になるたび（最後の反復を除く）に、その時のモデルを一時の成果物へ書いて `run_cycle` を一回まわします。既定は無効で、省略した学習の損失・重み・署名は従来と同じです。周期の入力は `recycle_cycle` 操作と同じ検査（`recycle.check_cycle_req`）で学習の開始前に拒否し、不正な `every` も `InputError` です。周期は学習中のモデルへ反映せず（重みも乱数の状態も変えません）、判定と理由を `train_log.json` の `recycle` と結果に記録し、周期が失敗しても学習は止めず `ok: false` と理由を残します。署名には `recycle` を含めないため再開の検査は変わらず、recycle が有効な学習を再開した時は、保存済みの step までの周期は再実行せず、続きの N の倍数の反復から呼び、再開前の記録は引き継ぎません。試験は `test_recycle_loop.py` です。
 - 試験: `test_importance.py`（順位の決定性・再現性・不正入力の拒否・割り当ての上限）と、`test_recycle.py` の `mix_plan`・割り当て・統合学習の試験です。
 
 ## 学習の資源の設定（U400）
