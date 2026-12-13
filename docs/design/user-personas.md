@@ -271,3 +271,11 @@
 - 根拠: U1318 の報告で、待ち行列は各学習の反復数を持たず、推定は「件数 × 1 反復の秒数」の粗い目安になっている。
 - 機能: 待ち行列の登録に反復数の任意項目を足す。反復数があれば、見積もりは反復数の合計から求める。無ければ従来どおりの粗い目安を使い、注記を付ける。
 - 試験: 反復数がある時は合計から求まること、無い時は従来の目安と注記が出ること。
+
+## 一時停止と再開の CLI 副命令の方針（U1320 の決定）
+
+- 決定: oll の副命令は、mod の provides（公開する動作）に pause・resume を足し、host.Invoke を通して呼ぶ。Python の trainer.py を oll から直接起動しない（権限の仕組みを通らないため）。
+- 能力名: 既存の provides の名前の形（model.language.<動作>）に合わせ、model.language.pause・model.language.resume とする。
+- 範囲: mod.json の provides、core/cmd/mods/train/main.go の handler 表、core/internal/cli の副命令（pause.go）、core/cmd/oll/main.go の振り分けを足す。既存の副命令は変えない。
+- 試験: 引数の解析の表形式の試験、振り分けの判定の試験、既存の副命令の試験の再実行。core/cmd/oll には main_test.go が無いため、新規に作る。
+- 作業: U1324 として作業表に登録した。
