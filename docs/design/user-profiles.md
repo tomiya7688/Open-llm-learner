@@ -117,17 +117,17 @@
 
 類型は 2 段で決めます。まず資源（VRAM・RAM・ストレージ）から A・B・C・I のどれに近いかを決め、次に利用者の意図（学習と他の作業の両立、常駐、夜間、長時間）で D〜H を重ねます。意図は機器からは分からないので、利用者が選びます。選ばない時は資源の類型だけを使います。
 
-資源の量は、`detect()` の `vram_bytes`（空き）と `ram_bytes`（MemAvailable）を GB に直して比べます。ストレージの空きは `detect()` がまだ読まないため、追加が要ります。区切りの値は、類型の表（A は VRAM 16〜24 GB）と、既存の概算（下の「規模の上限」）から置いた初期値です。
+資源の量は、`detect()` の `vram_bytes`（空き）と `ram_bytes`（MemAvailable）を GB に直して比べます。ストレージの空きは `detect()` がまだ読まないため、追加が要ります。区切りの値は設計で確定しています。根拠は、一般の人の機器（12 GB 級の GPU、8 GB 級のノート PC）と、類型の表（A は VRAM 16〜24 GB）です。実機での検証は別の作業単位で行います。
 
 | 順 | 条件（VRAM の空き・RAM の空き・ストレージの空き） | 資源の類型 | 根拠 |
 | --- | --- | --- | --- |
-| 1 | VRAM が 12 GB 以上 | A | 類型の表の 16〜24 GB に近い下限。12 の値は未確定 |
+| 1 | VRAM が 12 GB 以上 | A | 類型の表の 16〜24 GB に近い下限。12 GB 級の GPU を持つ一般の機器を A に含めるため（確定） |
 | 2 | VRAM が 12 GB 未満で、RAM が 8 GB 以上 | 小さい GPU か CPU のみ。B の拡張として扱い、規模の上限だけ RAM から決める | 最も入る規模が RAM で決まるため |
 | 3 | VRAM が 0 で、RAM が 8 GB 未満 | B | 類型の表の「内蔵 GPU のみ・RAM 少」 |
-| 4 | RAM が 4 GB 未満で、ストレージの空きが 50 GB 以上 | C | 退避先に使える量。50 GB は未確定 |
+| 4 | RAM が 4 GB 未満で、ストレージの空きが 50 GB 以上 | C | 退避先に使える量。空きが 50 GB あれば退避先として十分とみなす（確定） |
 | 5 | 利用者が、機器の判定で入らない規模を指定 | I | 資源以上の規模を、遅さを許して作る類型 |
 
-「RAM が少ない」の境界（8 GB・4 GB）は、`size-large`（約 2500 万パラメータ）の概算が約 644 MiB（バッチ 16）であることから、数 GB で小〜中規模が入ることを根拠にした初期値です。実機での確認は未確定です。
+「RAM が少ない」の境界（8 GB・4 GB）は、`size-large`（約 2500 万パラメータ）の概算が約 644 MiB（バッチ 16）であることから、数 GB で小〜中規模が入ることに加え、8 GB 級のノート PC が一般的であることを根拠に確定した区切りです。実機での検証は別の作業単位で行います。
 
 意図による重ね方は次のとおりです。
 
@@ -192,7 +192,7 @@
 - 実装の注意: モジュール名を `profile.py` にすると標準ライブラリの `profile` を隠し、torch の import（`cProfile`）が壊れるため、`user_profile.py` にしました。
 - ストレージの空きは、`detect()` を変えず、op が `storage_path` から `shutil.disk_usage` で読みます。実装済み（U505）: `read_free_bytes`（`user_profile.py`）が読み、読めない時は None です。None の時、または空きが 50 GB 未満の時は、退避先の既定の提案（`spill_default`）を出しません。提案は自動では有効にせず、上限の目安は空きの 50% です（初期値・未確定）。結果に `spill`（`suggest`・`limit_bytes`・`reason`）を足しました。`detect()` への追加は未実装です。試験は `test_storage_free.py` です。
 - 退避の設定名は `spill_dir`・`spill_limit_bytes` に決まりました（U420）。有効にした時の遅さの実測は未確定です。
-- VRAM 12 GB・RAM 8 GB と 4 GB・ストレージ 50 GB の区切りは、実機での確認が未確定です。
+- VRAM 12 GB・RAM 8 GB と 4 GB・ストレージ 50 GB の区切りは設計で確定しています（根拠は 12 GB 級の GPU・8 GB 級のノート PC など一般の機器）。実機での検証は別の作業単位で行います。
 - スレッド数と RAM の割合、nice の値が、他の作業の体感を実際に守るかは未確定です。
 - 実装済み（U557）: 停止の印（`pause_file`）の既定の置き場所は `resources.default_pause_file()` です。`XDG_STATE_HOME`（無ければ `~/.local/state`）の下の `open-llm-learner/pause.flag` を返すだけで、印は作りません。`profile_defaults` は pause が有効な類型だけ、その既定を結果の `pause_file` に割り当てます（無効な類型は空文字）。`trainer.py` の `DEFAULTS` の `pause_file`（空文字）は変えていません。学習の既定を変えるには、`trainer.py` の 1 行の変更が別途要ります（未確定）。試験は `test_storage_free.py` の `test_default_pause_file_not_empty` と `test_profile_assigns_pause_file` です。
 - 実装状況（U583・U582・U585 のうち U583）: `trainer.DEFAULTS` の `pause_file` の既定を `resources.default_pause_file()` に揃えました。要求に `pause_file` が無い学習は、この場所の印を毎反復で確かめます（印は作らないので、印が無ければ従来と同じ動きです）。空文字を明示すれば従来どおり印を使いません。試験は `test_thick_validation.py` の `test_default_pause_file_matches_resources`。なお `config.json` の `pause_file` には、この既定のパスが入ります。

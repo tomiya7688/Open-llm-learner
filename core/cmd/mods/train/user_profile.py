@@ -11,10 +11,10 @@ import subprocess
 import resources
 
 GB = 2**30
-VRAM_A_GB = 12  # 類型 A の VRAM の下限。設計上の初期値で実機の確認は未確定
-RAM_LOW_GB = 8  # 「RAM が少ない」の境界。初期値（未確定）
-RAM_VERY_LOW_GB = 4  # 類型 C の RAM の境界。初期値（未確定）
-STORAGE_C_GB = 50  # 類型 C のストレージ空きの下限。初期値（未確定）
+VRAM_A_GB = 12  # 類型 A の VRAM の下限。設計で確定。根拠は docs/design/user-profiles.md。実機での検証は別項目
+RAM_LOW_GB = 8  # 「RAM が少ない」の境界。設計で確定。根拠は同じ設計書。実機での検証は別項目
+RAM_VERY_LOW_GB = 4  # 類型 C の RAM の境界。設計で確定。根拠は同じ設計書。実機での検証は別項目
+STORAGE_C_GB = 50  # 類型 C のストレージ空きの下限。設計で確定。根拠は同じ設計書。実機での検証は別項目
 INTENTS = ("none", "D", "E", "F", "G", "H")
 
 # 類型ごとの既定（スレッド割合・nice・RAM 割合・pause）。設計書「2. 類型ごとの既定の値」の表と同じ
