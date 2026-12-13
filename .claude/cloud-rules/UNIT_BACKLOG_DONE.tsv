@@ -413,3 +413,5 @@ U723	723	150	試験: 重み・勾配の退避（U722）とチェックポイン�
 U724	724	150	試験: make_weights_offloader の拒否理由（退避先が無い・有効なのに無い・上限超過）が WeightsOffloadError の文言で返ることを、旧 spill の拒否と区別して確かめる	docs/design/capacity-recycling.md
 U725	725	150	試験の補強: 既存の再開試験（test_resume_schedule.py の warmup_cosine と constant）は、完走で checkpoint.pt が消え、実際には再開していない。checkpoint_every を小さくして途中保存を残し、その保存から再開して通しの結果と一致することを確かめる（U723 と同じ作り方）	docs/design/first-language-model-training.md
 U803	803	500	実装: tool_select の学習した選択器（道具の説明文の特徴による ranker での再順位付け）を足す。既定の n-gram 選択は変えない（language-processing-method-catalog.md の未実装の項）	docs/design/language-processing-method-catalog.md
+U801	801	400	実装: embed_search に近似最近傍探索（ANN）の経路を足す。既定の全件走査と同じ上位 k 件の順位を、件数が多い時の近似で返す。近似の再現率を試験で示す（language-processing-method-catalog.md の未実装の項）	docs/design/language-processing-method-catalog.md
+U802	802	120	実装: embed.json に加えて npy 形式で埋め込みを保存・読み戻しする（language-processing-method-catalog.md の未実装の項。版と形状を検査し、不一致は拒否）	docs/design/language-processing-method-catalog.md
