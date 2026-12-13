@@ -483,3 +483,4 @@ U1306	1306	400	実装: 共有 GPU の待ち行列を順番と見積もり待ち�
 U1312	1312	400	実装: 量子化の方式ごとの大きさと評価の結果を一覧にする。未評価は未評価と示す（user-personas.md「量子化の比較一覧」）	docs/design/user-personas.md
 U1308	1308	400	実装: 学習の要求と資源の設定を一つのファイルに書き出し、同じ条件で再実行できるようにする（user-personas.md「実験の再現用の設定の書き出し」）	docs/design/user-personas.md
 U1305	1305	400	実装: 利用者ごとのトークンを一覧し、一つを失効させる。失効は監査記録に残す（user-personas.md「利用者のトークンの失効」）	docs/design/user-personas.md
+U1301	1301	400	実装: 学習前の見積もり（収まるか・必要な RAM/VRAM/ストレージ・目安の時間）を出す。推定であることを明記する（user-personas.md「学習前の見積もり」）	docs/design/user-personas.md

@@ -1,5 +1,4 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U1301	1301	400	実装: 学習前の見積もり（収まるか・必要な RAM/VRAM/ストレージ・目安の時間）を出す。推定であることを明記する（user-personas.md「学習前の見積もり」）	docs/design/user-personas.md
 U1313	1313	300	実装: 取り込みの入口で check_import_capacity を呼び、収まらない時は取り込まず不足量と理由を返す。収まる時は従来どおり取り込む（user-personas.md「取り込みへの容量確認の配線」）	docs/design/user-personas.md
 U1314	1314	300	実装: 人物像 100 件の資源を区分の判定に通し、期待の区分と一致することを試験で確かめる（user-personas.md「人物像の資源区分と既定の試験」）	docs/design/user-personas.md
 U1315	1315	300	実装: 取り込みの設定に「文字単位」を足し、既定は従来どおりにする。文字単位を選んだ時だけ split_chars を使う（user-personas.md「文字単位の取り込みの既定化」）	docs/design/user-personas.md
