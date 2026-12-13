@@ -12,6 +12,7 @@ import os
 import secrets
 
 import atomic_io
+import audit_log
 import tokens
 
 STORE_ENV = "OLL_SERVE_TOKEN_STORE"  # ハッシュの保存先ファイルのパス
@@ -96,6 +97,51 @@ def revoke(path, name):
         users[name]["status"] = REVOKED
         users[name]["revoked"] = _now()
         _save(path, users)
+
+
+# {"責務":{"list_tokens":"利用者ごとのトークンの識別子・発行日・失効の有無を一覧にする（値は返さない）（U1305）"},
+#  "処理":["保存先を load で読み、名前の順に並べる","ハッシュは返さず、名前・role・状態・発行日・失効の有無と失効時刻だけを作る"],
+#  "引数":{"path":"保存先のパス"},
+#  "戻り値":{"rows":"名前・role・status・issued・revoked（失効時刻。無ければ None）・is_revoked（真偽）の辞書のリスト"},
+#  "副作用":{"ファイル":"読むだけ"},"エラー":{"ValueError":"保存先が読めない・形が不正（load と同じ）"},
+#  "補足":["トークンの値もハッシュも返さない。識別子は利用者名（利用者ごとに有効なトークンは 1 つ）"]}
+def list_tokens(path):
+    users = load(path)
+    rows = []
+    for name in sorted(users):
+        rec = users[name]
+        rows.append({
+            "name": name,
+            "role": rec.get("role", ROLE_USER),
+            "status": rec["status"],
+            "issued": rec.get("issued"),
+            "revoked": rec.get("revoked"),
+            "is_revoked": rec["status"] == REVOKED,
+        })
+    return rows
+
+
+# {"責務":{"revoke_audited":"利用者のトークンを失効にし、その事実を監査記録へ 1 行追記する（U1305）"},
+#  "処理":["未登録の名前は 失敗 を記録してから ValueError にする（名前の形が不正なら記録せず ValueError）",
+#          "revoke で状態を失効にし、成功を記録する","監査記録の書込みに失敗したら AuditError を送出する（失効は済んでいる）"],
+#  "引数":{"path":"保存先","name":"失効させる利用者名（識別子）","log":"audit_log.AuditLog の記録先",
+#          "actor":"操作した管理者の利用者名（無ければ -）"},
+#  "戻り値":{"record":"書いた監査記録の辞書（失敗時は送出する）"},
+#  "副作用":{"ファイル":"保存先の状態を失効にし、監査記録へ 1 行追記する"},
+#  "エラー":{"ValueError":"未登録の利用者・名前の形が不正","AuditError":"監査記録を書けない"},
+#  "補足":["監査の op は /tokens/revoke/<利用者名>、user は操作者。トークンの値は記録しない"]}
+def revoke_audited(path, name, log, actor="-"):
+    if not isinstance(name, str) or not tokens.NAME_RE.match(name):
+        raise ValueError("利用者名の形が不正です")
+    # 操作者の形を失効の前に確かめる。記録だけ失敗して失効が済む状態を作らないため
+    if not isinstance(actor, str) or not (actor == "-" or tokens.NAME_RE.match(actor)):
+        raise ValueError("操作者の名前の形が不正です")
+    op = "/tokens/revoke/" + name
+    if name not in load(path):
+        log.append(actor, op, "失敗")
+        raise ValueError(f"利用者 {name} は登録されていません")
+    revoke(path, name)
+    return log.append(actor, op, "成功")
 
 
 # {"責務":{"identify_user":"Bearer トークンのハッシュが有効な利用者に一致した時だけ、その名前と role を返す（U832）"},
