@@ -451,3 +451,4 @@ U941	941	200	設計・実装: llama.cpp の導入と動作確認の手順を決�
 U943	943	200	設計・実装: 社内ミラー・プロキシ経由の元モデル取得（取得元の切り替え）と試験（候補 N4）	docs/design/target-user-workflows.md
 U945	945	200	設計・実装: 利用者ごとの容量と回数の上限と試験（候補 N6）	docs/design/target-user-workflows.md
 U952	952	300	実装: 拡散（テキスト）の画面からの入口（学習と生成）と検査（候補 M5）	docs/design/target-user-workflows.md
+U947	947	200	設計・実装: OpenAI 互換の配信側の設計書の作成と、ストリーム応答の対応と試験（候補 N8）	docs/design/target-user-workflows.md
