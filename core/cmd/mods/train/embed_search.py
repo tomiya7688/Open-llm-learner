@@ -25,6 +25,12 @@ MAX_K = 50
 NPY_FILE = "embed.npy"  # 埋め込み行列の npy ファイル名
 ANN_MIN_DOCS = 200  # 近似経路を使う最小の文書数（これ未満は全件走査）
 ANN_DEFAULT_SEED = 0
+MODEL_FORMAT = "open-llm-learner.embed-model"  # 学習済み射影の形式名
+MODEL_JSON = "embed_model.json"  # 学習済み射影の版・形状の記録
+MODEL_NPY = "embed_model.npy"  # 学習済み射影行列（dim x 256）の npy ファイル名
+MODEL_MAX_DIM = 512
+MODEL_MAX_PAIRS = 5000
+MODEL_MAX_EPOCHS = 1000
 
 
 # {"責務":{"embed_text":"文字列を、文字 n-gram の出現数をハッシュ空間に写した L2 正規化ベクトルにする"},
@@ -220,3 +226,117 @@ def embed_search(req):
     scores = {i: sum(a * b for a, b in zip(q, vectors[i])) for i in cand}
     order = sorted(scores, key=lambda i: (-scores[i], i))[:k]
     return {"results": [{"id": doc["ids"][i], "score": scores[i]} for i in order]}
+
+
+# {"責務":{"_pair_features":"対の列を検査し、質問と文書のハッシュ埋め込み行列（n x 256）にする"},
+#  "処理":["各要素が (質問, 文書) の 2 つの文字列か確かめる","embed_text（256 次元・種 0）で埋め込む"],
+#  "引数":{"pairs":"(質問, 正解の文書) の列"},
+#  "戻り値":"質問の行列と文書の行列（numpy の float64）",
+#  "エラー":"空・長さ超過・形式の不一致は ValueError"}
+def _pair_features(pairs):
+    if not isinstance(pairs, (list, tuple)) or not pairs or len(pairs) > MODEL_MAX_PAIRS:
+        raise ValueError("pairs は 1〜%d 件の列にしてください" % MODEL_MAX_PAIRS)
+    qs, ds = [], []
+    for p in pairs:
+        if not isinstance(p, (list, tuple)) or len(p) != 2 or not all(isinstance(t, str) for t in p):
+            raise ValueError("pairs の要素は (質問, 文書) の文字列の対にしてください")
+        if len(p[0]) > MAX_TEXT_CHARS or len(p[1]) > MAX_TEXT_CHARS:
+            raise ValueError("text が長すぎます")
+        qs.append(embed_text(p[0]))
+        ds.append(embed_text(p[1]))
+    return np.asarray(qs, dtype=np.float64), np.asarray(ds, dtype=np.float64)
+
+
+# {"責務":{"_unit_rows":"行ごとに L2 正規化した行列と元のノルムを返す"},
+#  "引数":{"z":"行列"},
+#  "戻り値":"正規化した行列とノルム（零ノルムは 1 として扱う）"}
+def _unit_rows(z):
+    norm = np.linalg.norm(z, axis=1, keepdims=True)
+    norm = np.where(norm > 1e-12, norm, 1.0)
+    return z / norm, norm
+
+
+# {"責務":{"project_embed":"ハッシュ埋め込みを射影行列で写して L2 正規化したベクトルにする"},
+#  "引数":{"weights":"射影行列（dim x 256）","text":"埋め込む文字列"},
+#  "戻り値":"長さ dim の numpy 配列"}
+def project_embed(weights, text):
+    u, _ = _unit_rows((weights @ np.asarray(embed_text(text))).reshape(1, -1))
+    return u[0]
+
+
+# {"責務":{"train_embed_model":"ハッシュ埋め込みを初期値とした射影行列を、InfoNCE 風の対照学習で勾配降下により調整する"},
+#  "処理":["入力を検査する","種つきの乱数で射影行列（dim x 256）を初期化する","質問→文書と文書→質問の両向きの交差エントロピー（温度つき）を全バッチで epochs 回、勾配降下で下げる"],
+#  "引数":{"pairs":"(質問, 正解の文書) の列","dim":"射影後の次元（1〜512）","seed":"初期化の種（整数）","epochs":"勾配降下の回数（1〜1000）"},
+#  "戻り値":"射影行列（numpy の float64、形状 dim x 256）。同じ入力と種なら同じ結果",
+#  "エラー":"pairs が空・形式の不一致、dim・epochs・seed が範囲外なら ValueError"}
+def train_embed_model(pairs, dim, seed=0, epochs=20, lr=0.5, temperature=0.1):
+    if isinstance(dim, bool) or not isinstance(dim, int) or not 1 <= dim <= MODEL_MAX_DIM:
+        raise ValueError("dim は 1〜%d の整数にしてください" % MODEL_MAX_DIM)
+    if isinstance(epochs, bool) or not isinstance(epochs, int) or not 1 <= epochs <= MODEL_MAX_EPOCHS:
+        raise ValueError("epochs は 1〜%d の整数にしてください" % MODEL_MAX_EPOCHS)
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise ValueError("seed は整数にしてください")
+    xq, xd = _pair_features(pairs)
+    n = len(xq)
+    rng = np.random.RandomState(seed % (2 ** 32))
+    w = rng.randn(dim, DEFAULT_DIM) / math.sqrt(dim)  # 初期の射影（ランダム射影）
+    eye = np.eye(n)
+    for _ in range(epochs):
+        uq, nq = _unit_rows(xq @ w.T)
+        ud, nd = _unit_rows(xd @ w.T)
+        logits = uq @ ud.T / temperature
+        # 行方向（質問→文書）と列方向（文書→質問）のソフトマックス
+        pr = np.exp(logits - logits.max(axis=1, keepdims=True))
+        pr /= pr.sum(axis=1, keepdims=True)
+        pc = np.exp(logits - logits.max(axis=0, keepdims=True))
+        pc /= pc.sum(axis=0, keepdims=True)
+        g = ((pr - eye) + (pc - eye)) / (2.0 * n * temperature)
+        gq = g @ ud  # 質問側の正規化後ベクトルへの勾配
+        gd = g.T @ uq
+        # 正規化の逆伝播: (g - u (g . u)) / |z|
+        gq = (gq - uq * (gq * uq).sum(axis=1, keepdims=True)) / nq
+        gd = (gd - ud * (gd * ud).sum(axis=1, keepdims=True)) / nd
+        w = w - lr * (gq.T @ xq + gd.T @ xd)
+    return w
+
+
+# {"責務":{"save_embed_model":"射影行列を npy と版つきの JSON で out_dir に保存する"},
+#  "引数":{"out_dir":"保存先フォルダ","weights":"射影行列（dim x 256）"},
+#  "戻り値":"embed_model.npy のパス",
+#  "副作用":{"ファイル":"embed_model.json と embed_model.npy を書く"},
+#  "エラー":"形状が dim x 256 でない・非有限値を含むなら ValueError"}
+def save_embed_model(out_dir, weights):
+    arr = np.asarray(weights, dtype=np.float64)
+    if arr.ndim != 2 or arr.shape[1] != DEFAULT_DIM or not 1 <= arr.shape[0] <= MODEL_MAX_DIM or not np.isfinite(arr).all():
+        raise ValueError("射影行列の形または値が不正です")
+    os.makedirs(out_dir, exist_ok=True)
+    path = os.path.join(out_dir, MODEL_NPY)
+    np.save(path, arr, allow_pickle=False)
+    with open(os.path.join(out_dir, MODEL_JSON), "w", encoding="utf-8") as f:
+        json.dump({"format": MODEL_FORMAT, "version": FORMAT_VERSION, "dim": int(arr.shape[0]), "in_dim": DEFAULT_DIM}, f)
+    return path
+
+
+# {"責務":{"load_embed_model":"保存した射影行列を、版と形状を照合して読み戻す"},
+#  "引数":{"model_dir":"embed_model.json と embed_model.npy のあるフォルダ"},
+#  "戻り値":"射影行列（numpy の float64、dim x 256）",
+#  "エラー":"ファイルが無い・壊れている・形式や版が違う・形状や dtype が合わない・非有限値を含むなら ValueError"}
+def load_embed_model(model_dir):
+    try:
+        with open(os.path.join(model_dir, MODEL_JSON), encoding="utf-8") as f:
+            meta = json.load(f)
+    except (OSError, ValueError):
+        raise ValueError("embed_model.json を読めません")
+    if not isinstance(meta, dict) or meta.get("format") != MODEL_FORMAT or meta.get("version") != FORMAT_VERSION:
+        raise ValueError("embed_model.json の形式または版が合いません")
+    try:
+        arr = np.load(os.path.join(model_dir, MODEL_NPY), allow_pickle=False)
+    except Exception:
+        raise ValueError("embed_model.npy を読めません")
+    if not isinstance(arr, np.ndarray) or arr.dtype != np.float64 or arr.ndim != 2:
+        raise ValueError("embed_model.npy の形式が不正です")
+    if arr.shape != (meta.get("dim"), meta.get("in_dim")) or arr.shape[1] != DEFAULT_DIM:
+        raise ValueError("embed_model.npy の形状が embed_model.json と合いません")
+    if not np.isfinite(arr).all():
+        raise ValueError("embed_model.npy に有限でない値があります")
+    return arr
