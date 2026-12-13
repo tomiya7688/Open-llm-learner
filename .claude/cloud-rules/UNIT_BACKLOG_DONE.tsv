@@ -436,3 +436,4 @@ U905	905	150	改良: Windows・Apple の空きメモリを取得する。現状�
 U906	906	50	改良: hardware.detect で rocm-smi を 1 回だけ呼ぶ（現状は空き VRAM の計算で 2 回呼ばれる。U902 の注意点）。結果の形は変えない	docs/design/user-profiles.md
 U907	907	300	実装: 再配分の周期（recycle.run_cycle）を学習の操作（OPS）から呼べるようにする。現状は関数だけで、学習の要求から呼ぶ経路が無い（capacity-recycling.md の「未実装（別の単位）」）。学習ループへの組み込みは別の項とし、この項は操作の接続と試験まで	docs/design/capacity-recycling.md
 U908	908	40	文書: gguf-quantization-distribution.md の「未接続: trainer.GGUF_DTYPES と write_gguf」の文が、後から接続（U585）された事実と食い違う。接続済みの文に直す	docs/design/gguf-quantization-distribution.md
+U909	909	400	試験: 内製チャットの画面（gui/chat）の自動試験。履歴・停止・再生成・画像の送信を、ブラウザ（pre-installed の Playwright）で確かめる。設計書に「自動試験は未整備（一時確認のみ）」とある項目を埋める	docs/design/gui-chat.md
