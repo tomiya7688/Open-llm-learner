@@ -1,1 +1,3 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
+U821	821	100	文書の更新: user-profiles.md の 5.x（U722 の段）と capacity-recycling.md の「未実装」の表記を、U722・U723・U724 の実装と試験の内容に合わせて直す（train への接続・退避の適用・再開・掃除は実装済み。未確定の項だけを残す）	docs/design/user-profiles.md
+U822	822	250	実装: AMD・Apple・Windows の資源の検知（GPU の使用量と RAM の総量）を user_profile の検知に足す。外部コマンドや読取りが無い時は安全側（取れない扱い）に倒す。試験は出力を差し替えて確かめる（user-profiles.md の検知の未対応の項）	docs/design/user-profiles.md
