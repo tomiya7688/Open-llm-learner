@@ -3,7 +3,10 @@
 #  "処理":["select_type: 機器・ストレージ・意図から類型を選ぶ","defaults_for: 類型の割合を threads・ram_limit_mb に直す","overlay_types: 利用者が選んだ L・M・N を厳しい側の値で重ねる（U464）","apply_overrides: 上書きを検査して警告を付ける","profile_defaults: 上をまとめる（op の本体）"],
 #  "副作用":{"ファイル":"profile_defaults の storage_path の空きを読むだけ"}}
 import math
+import platform
+import re
 import shutil
+import subprocess
 
 import resources
 
@@ -284,3 +287,94 @@ def profile_defaults(req, hw=None, storage_free_bytes=None, detected=None):
     pause_file = resources.default_pause_file() if eff.get("pause") else ""
     return dict(sel, type=type_name, reason=reason, defaults=merged, effective=eff, warnings=warnings, hardware=hw,
                spill=spill_default(storage_free_bytes), pause_file=pause_file)
+
+
+# {"責務":{"_run_cmd":"外部コマンドを引数の並びで 1 回呼び、成功（終了コード 0）した時だけ標準出力を返す。無い・失敗・時間切れは None"},
+#  "処理":["shutil.which で実行ファイルが無ければ None","subprocess.run を 5 秒で打ち切って呼ぶ","終了コードが 0 以外、または例外なら None"],
+#  "引数":{"args":"コマンドと引数の一覧（例: [\"sysctl\", \"-n\", \"hw.memsize\"]）"},
+#  "戻り値":{"out":"標準出力の文字列、または None"},
+#  "副作用":{"外部":"コマンドを 1 回呼ぶ（読むだけ）"}}
+def _run_cmd(args):
+    if not shutil.which(args[0]):
+        return None
+    try:
+        done = subprocess.run(args, capture_output=True, text=True, timeout=5, check=False)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    return done.stdout if done.returncode == 0 else None
+
+
+# {"責務":{"_windows_ram_total":"Windows の RAM の総量を GlobalMemoryStatusEx（標準ライブラリの ctypes）で読む。取れない時は None"},
+#  "処理":["MEMORYSTATUSEX の構造体を作り、dwLength に大きさを入れる","call で GlobalMemoryStatusEx を呼ぶ（既定は kernel32 の実体）","呼出しが失敗（0）、または ullTotalPhys が 0 なら None","成功なら ullTotalPhys をバイトで返す"],
+#  "引数":{"call":"構造体を受けて GlobalMemoryStatusEx を呼ぶ関数（試験で差し替える。省略時は kernel32 を使う。Windows 以外は例外になり None）"},
+#  "戻り値":{"bytes":"RAM の総量（バイト）、または None"},
+#  "副作用":{"外部":"Windows の API を 1 回呼ぶ（読むだけ）"}}
+def _windows_ram_total(call=None):
+    try:
+        import ctypes
+
+        class MEMORYSTATUSEX(ctypes.Structure):
+            # 構造体の並びは Win32 の MEMORYSTATUSEX と同じにする
+            _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                        ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                        ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                        ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                        ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+
+        st = MEMORYSTATUSEX()
+        st.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
+        if call is None:  # 実機の呼出し（Windows 以外では AttributeError になり、下で None にする）
+            def call(s):
+                return ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(s))
+        if not call(st):
+            return None
+        total = int(st.ullTotalPhys)
+        return total if total > 0 else None
+    except Exception:  # Windows 以外・API の失敗は、取れなかったものとして扱う
+        return None
+
+
+# {"責務":{"read_apple_ram_total":"Apple の RAM の総量を sysctl hw.memsize で読む。取れない時は None"},
+#  "処理":["_run_cmd で sysctl -n hw.memsize を呼ぶ","出力を整数にし、正の値ならバイトで返す","呼べない・読めない・0 以下は None"],
+#  "引数":{"run":"外部コマンドを引数の並びで呼ぶ関数（試験で差し替える。省略時は _run_cmd）"},
+#  "戻り値":{"bytes":"RAM の総量（バイト）、または None"},
+#  "副作用":{"外部":"sysctl を 1 回呼ぶ（読むだけ）"}}
+def read_apple_ram_total(run=None):
+    run = run or _run_cmd
+    out = run(["sysctl", "-n", "hw.memsize"])
+    try:
+        total = int(str(out).strip())
+    except ValueError:
+        return None
+    return total if total > 0 else None
+
+
+# {"責務":{"read_amd_vram_used":"rocm-smi の VRAM 使用量の出力から、全 GPU の使用量の合計（バイト）を読む。取れない時は None（安全側）"},
+#  "処理":["rocm-smi --showmeminfo vram を呼ぶ（無い・失敗は None）","「GPU[n] : VRAM Total Used Memory (B) : 数値」の行を全て拾う","1 行も拾えなければ None（GPU が無い扱いにはしない）","拾えた行の数値を合計する"],
+#  "引数":{"run":"外部コマンドを引数の並びで呼ぶ関数（試験で差し替える。省略時は _run_cmd）"},
+#  "戻り値":{"bytes":"全 GPU の VRAM 使用量の合計（バイト）、または None"},
+#  "副作用":{"外部":"rocm-smi を 1 回呼ぶ（読むだけ）"},
+#  "補足":["出力の形が変わって読めない時は None にする。NVIDIA の検知（resource_modes.detect_gpu_busy）とは別物"]}
+def read_amd_vram_used(run=None):
+    run = run or _run_cmd
+    out = run(["rocm-smi", "--showmeminfo", "vram"])
+    if not out:
+        return None
+    used = [int(m) for m in re.findall(r"GPU\[\d+\]\s*:\s*VRAM Total Used Memory \(B\)\s*:\s*(\d+)", str(out))]
+    return sum(used) if used else None
+
+
+# {"責務":{"detect_platform_resources":"AMD の GPU 使用量と、Windows・Apple の RAM の総量を読む。Linux の RAM は hardware.detect が読むので、ここでは扱わない"},
+#  "処理":["system が Windows なら _windows_ram_total、Darwin なら read_apple_ram_total で RAM の総量を読む","それ以外は RAM の総量を None にする（Linux の結果は変えない）","AMD の VRAM 使用量は、どの OS でも read_amd_vram_used で読む"],
+#  "引数":{"system":"OS の名前（省略時は platform.system()）","run":"外部コマンドの差し替え（read_apple_ram_total と read_amd_vram_used に渡す）","call":"Windows の API の差し替え（_windows_ram_total に渡す）"},
+#  "戻り値":{"result":"ram_total_bytes（Windows・Apple の RAM の総量、取れない・他の OS は None）と amd_vram_used_bytes（取れない時 None）を持つ辞書"},
+#  "副作用":{"外部":"Windows の API・sysctl・rocm-smi を読むだけ（run と call を渡せば呼ばない）"}}
+def detect_platform_resources(system=None, run=None, call=None):
+    system = system or platform.system()
+    if system == "Windows":
+        ram_total = _windows_ram_total(call)
+    elif system == "Darwin":
+        ram_total = read_apple_ram_total(run)
+    else:
+        ram_total = None  # Linux などは hardware.detect の結果をそのまま使う
+    return {"ram_total_bytes": ram_total, "amd_vram_used_bytes": read_amd_vram_used(run)}

@@ -386,7 +386,8 @@
 
 - 既定値（`idle_nice` 10・`idle_threads` 1・`gpu_busy_min_mb` 256）は初期値で、実測の根拠はありません。
 - Linux の `setpriority` は呼んだスレッドだけに効きます。サーバーの全スレッドへ効かせる方法（別プロセスにするか、スレッドごとに適用するか）は未確定です。
-- 画面描画だけの GPU 使用は計算用プロセスに出ないため拾えません。AMD・Apple・Windows の検知も未対応です。
+- 画面描画だけの GPU 使用は計算用プロセスに出ないため拾えません。
+- AMD・Apple・Windows の資源の検知は `user_profile.py` に実装しました（AMD は `rocm-smi` の VRAM 使用量、Windows は ctypes の `GlobalMemoryStatusEx` の RAM 総量、Apple は `sysctl hw.memsize` の RAM 総量。取れない時は None）。試験は外部コマンドと API を差し替えて行い、実機では未確認です。`hardware.detect` の結果は変えていません。
 - `poll_gpu` を呼ぶ周期は U450 で接続済みです。`serve` への接続（応答の開始と終了で `on_busy`・`on_idle` を呼ぶ位置）は接続済み（U600）で、`test_serve_busy_hooks.py` が前後の順序と例外時を確かめます。GUI の設定画面との対応（gui-chat の資源の設定）も未実装です。
 - 退避中に VRAM を実際に空ける（プロセスを残したまま解放する）方式は未確定です。
 
