@@ -459,3 +459,9 @@ U931	931	250	実装: 利用者設定の parallel（並列数）を、学習の�
 U951	951	300	実装: Ollama への取り込み（runtime.install）の手順と試験（候補 M4）	docs/design/target-user-workflows.md
 U932	932	200	試験の拡充: user_profile.classify の閾値の境界（VRAM 12 GB・RAM 8 GB・RAM 4 GB・ストレージ 50 GB の直前と直後、VRAM 0 と読めない時の None）を試験で固定する。値は変えない。docs/design/user-profiles.md の「5. 未確定のこと」の閾値の項。	docs/design/user-profiles.md
 U942	942	200	実装: token の入力欄の設計と、保存・記録しないことの試験（候補 N3）	docs/design/target-user-workflows.md
+U960	960	150	改良: user_profile.select_type で RAM_LOW_GB（8 GB）の境界を実際に使い、設計の類型 B の区切りを観測できるようにする。現状は定数だけで判定に効いていない（閾値の境界の試験を、この区切りに合わせて直す）	docs/design/user-profiles.md
+U961	961	250	試験の拡充: Go の入口の元モデル取得（model_fetch）で、要求の token が使われ、応答・エラー文・ログに出ないことを Go の試験で確かめる（Python 側の試験の対になる経路）	docs/design/target-user-workflows.md
+U962	962	150	試験の拡充: 画面の元モデルの取得欄で、保存先を省いた時の既定（fetched/組織__名前）が送られることを tools/gui の試験で確かめる	docs/design/target-user-workflows.md
+U963	963	200	試験の拡充: 学習の時間帯（time_split）の境界（月曜=0、日付をまたぐ時間帯、既定の時間帯の外）を、区間の端の値で固定する	docs/design/user-profiles.md
+U964	964	200	試験の拡充: 配信の応答（serve_openai）で、stream の既定の値（省いた時は従来と同じ応答）と、stream: true の SSE の終わりの行を両方確かめる。既存の試験は書き換えず、別の試験として足す	docs/design/openai-compatible-runtime.md
+U965	965	150	改良: 利用者の資源の区分（resource_modes）の既定の値が、画面の表示と同じ値を使うことを試験で固定する（表示と判定の食い違いを防ぐ）	docs/design/user-profiles.md
