@@ -1,3 +1,4 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U930	930	300	実装: 時間枠の判定（time_split.decide_slice）を trainer.py の学習ループの枠の境界で呼び、枠の外になったら checkpoint を保存して停止し、次の枠で resume から再開する。既定は無効（時間枠の指定がある時だけ）。docs/design/user-profiles.md の「未接続: decide_slice を呼ぶ側」の項。	docs/design/user-profiles.md
 U931	931	250	実装: 利用者設定の parallel（並列数）を、学習の実行スレッド数（torch の threads・読込みのワーカー）へ反映する。既定は現行と同じ値。docs/design/user-profiles.md の「未接続: parallel」の項。	docs/design/user-profiles.md
+U932	932	200	試験の拡充: user_profile.classify の閾値の境界（VRAM 12 GB・RAM 8 GB・RAM 4 GB・ストレージ 50 GB の直前と直後、VRAM 0 と読めない時の None）を試験で固定する。値は変えない。docs/design/user-profiles.md の「5. 未確定のこと」の閾値の項。	docs/design/user-profiles.md
