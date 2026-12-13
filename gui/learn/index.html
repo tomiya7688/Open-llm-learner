@@ -116,6 +116,19 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     </div>
     <p id="train-status" class="status" role="status" aria-live="polite"></p>
     <p id="train-hint" class="hint" role="status" aria-live="polite" hidden></p>
+    <div id="spill-offer" class="hint" role="region" aria-labelledby="spill-h" hidden>
+      <p id="spill-h"><strong>退避を提案します（自動では行いません）</strong></p>
+      <p id="spill-text"></p>
+      <label for="spill-dir">退避先のフォルダ</label>
+      <input id="spill-dir" type="text" placeholder="例: ./spill" autocomplete="off">
+      <div class="toolbar">
+        <button id="spill-check" type="button" class="secondary">提案を確かめる</button>
+        <button id="spill-yes" type="button" disabled>はい</button>
+        <button id="spill-no" type="button" class="secondary" disabled>いいえ</button>
+        <button id="spill-later" type="button" class="secondary" disabled>あとで</button>
+      </div>
+      <p id="spill-status" class="status" role="status" aria-live="polite"></p>
+    </div>
     <ul id="train-progress" class="progress" style="max-height:12em;overflow:auto;font-size:0.85em;padding-left:1.2em" aria-label="学習の進捗" aria-live="off"></ul>
   </section>
 

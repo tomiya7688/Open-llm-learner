@@ -3192,6 +3192,43 @@ def spill_check_op(req):
                     spill.SpillError, req)
 
 
+# {"責務":{"spill_offer_op":"資源の不足と退避先の空きから、退避の提案の有無と文言を返す。何も変えない（op: spill_offer・U949）"},
+#  "処理":["学習設定から、必要量の概算（overflow_bytes）を求める","spill_dir の空きを読み、spill_offer.offer に渡す"],
+#  "引数":{"req":"学習設定と spill_dir（省略可）"},"戻り値":{"result":"spill_offer.offer の結果"},
+#  "副作用":{"ファイル":"なし（空きを読むだけ）"},"エラー":{"InputError":"設定の誤り"}}
+def spill_offer_op(req):
+    import hardware
+    import spill
+    import spill_offer
+    import user_profile
+    cfg = settings(req)
+    spill_dir = req.get("spill_dir", "")
+    need = spill.overflow_bytes(cfg, hardware.detect())
+    return spill_offer.offer({"need_bytes": need}, spill_dir, user_profile.read_free_bytes(spill_dir))
+
+
+# {"責務":{"spill_choice_op":"利用者の選択（はい・いいえ・あとで）を記録し、はい の時だけ退避の設定を有効にする（op: spill_choice・U949）"},
+#  "処理":["choice と出力フォルダ（out_dir）を要求する","提案は要求から改めて求める（クライアントの値を信じない）","spill_offer.record_choice に渡す"],
+#  "引数":{"req":"学習設定・spill_dir（省略可）・choice（はい・いいえ・あとで）"},"戻り値":{"result":"spill_offer.record_choice の結果"},
+#  "副作用":{"ファイル":"out_dir の spill_offer.json を原子的に書く。はい の時は退避先に確認用のサブフォルダを作って消す"},
+#  "エラー":{"InputError":"選択・出力フォルダの誤り、提案が無い時、退避先が使えない時"}}
+def spill_choice_op(req):
+    import hardware
+    import spill
+    import spill_offer
+    import user_profile
+    need_str(req, "choice")
+    need_str(req, "out_dir")
+    cfg = settings(req)
+    spill_dir = req.get("spill_dir", "")
+    need = spill.overflow_bytes(cfg, hardware.detect())
+    offered = spill_offer.offer({"need_bytes": need}, spill_dir, user_profile.read_free_bytes(spill_dir))
+    try:
+        return spill_offer.record_choice(req["choice"], cfg["out_dir"], cfg, offered)
+    except (spill.SpillError, spill_offer.SpillOfferError) as e:
+        fail(str(e))
+
+
 # {"責務":{"idle_window_check_op":"時間帯と操作の検知から走らせてよいかを判定し、pause_file を操作する（op: idle_window_check）"},
 #  "引数":{"req":"enabled（必須・真偽値）と idle_window.idle_window_check の項目"},"戻り値":{"result":"run・reason・pause_action など"},
 #  "副作用":{"ファイル":"pause_file を指定した時だけ印を作る・消す"},"エラー":{"InputError":"enabled が無い・時刻の誤りなど"}}
@@ -3249,6 +3286,8 @@ OPS = {
     "train": train,
     "hardware_check": hardware_check_op,
     "spill_check": spill_check_op,
+    "spill_offer": spill_offer_op,
+    "spill_choice": spill_choice_op,
     "idle_window_check": idle_window_check_op,
     "profile_defaults": profile_defaults_op,
     "time_estimate": time_estimate_op,

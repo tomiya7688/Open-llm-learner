@@ -139,6 +139,8 @@ func main() {
 		"hardware_check":              handler("hardware_check"),
 		"time_estimate":               handler("time_estimate"),
 		"spill_check":                 handler("spill_check"),
+		"spill_offer":                 handler("spill_offer"),
+		"spill_choice":                handler("spill_choice"),
 		"idle_window_check":           handler("idle_window_check"),
 		"profile_defaults":            handler("profile_defaults"),
 		"preset_apply":                handler("preset_apply"),

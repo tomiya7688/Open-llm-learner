@@ -369,6 +369,59 @@
     });
   }
 
+  var spillReq = null; // 退避の提案の元になった学習の要求（メモリ不足で失敗した時だけ入る。U949）
+  var spillOn = null; // 利用者が「はい」を選んだ退避の設定（spill_dir と spill_limit_bytes）。次の学習の要求に入れる
+
+  // {"責務":"メモリ不足で学習が失敗した時、退避の提案の欄を出す。自動では退避しない（U949）","引数":{"req":"失敗した学習の要求"},"副作用":"表示と、選択ボタンの有効・無効だけ。通信はしない"}
+  function showSpillOffer(req) {
+    spillReq = req;
+    document.getElementById("spill-offer").hidden = false;
+    document.getElementById("spill-text").textContent = "";
+    document.getElementById("spill-status").textContent = "退避先のフォルダを入れて「提案を確かめる」を押してください。";
+    setSpillChoices(false);
+  }
+
+  // {"責務":"「はい・いいえ・あとで」の押せる状態を切り替える","引数":{"on":"真なら押せる"},"副作用":"ボタンの disabled を変える"}
+  function setSpillChoices(on) {
+    ["spill-yes", "spill-no", "spill-later"].forEach(function (id) { document.getElementById(id).disabled = !on; });
+  }
+
+  // {"責務":"退避先の空きから提案を op spill_offer で取り、提案があれば文言と選択を出す。何も有効にしない（U949）","引数":{},"副作用":"通信（spill_offer は何も書かない）・表示"}
+  function checkSpillOffer() {
+    if (!spillReq) { return; }
+    var dir = document.getElementById("spill-dir").value.trim();
+    var st = document.getElementById("spill-status");
+    setSpillChoices(false);
+    callOp("spill_offer", Object.assign({}, spillReq, { spill_dir: dir })).then(function (res) {
+      var r = res && res.result ? res.result : {};
+      if (r.offer === true) {
+        document.getElementById("spill-text").textContent = r.text;
+        st.textContent = "はい・いいえ・あとで のどれかを選んでください。";
+        setSpillChoices(true);
+      } else {
+        document.getElementById("spill-text").textContent = "";
+        st.textContent = "退避は提案できません: " + (r.reason || "");
+      }
+    }).catch(function (e) { st.textContent = String(e.message || e); });
+  }
+
+  // {"責務":"利用者の選択（はい・いいえ・あとで）を op spill_choice で記録する。はい の時だけ退避を有効にする（U949）","引数":{"choice":"はい・いいえ・あとで のどれか"},"副作用":"通信（記録の保存は成果物のフォルダへ）・表示"}
+  function chooseSpill(choice) {
+    if (!spillReq) { return; }
+    var dir = document.getElementById("spill-dir").value.trim();
+    var st = document.getElementById("spill-status");
+    callOp("spill_choice", Object.assign({}, spillReq, { spill_dir: dir, choice: choice })).then(function (res) {
+      var r = res && res.result ? res.result : {};
+      if (r.enabled === true) {
+        spillOn = { spill_dir: r.cfg.spill_dir, spill_limit_bytes: r.cfg.spill_limit_bytes };
+        st.textContent = "退避を有効にしました。次の学習の開始から使います。";
+      } else {
+        st.textContent = "選択を記録しました（退避は有効にしていません）。";
+      }
+      setSpillChoices(false);
+    }).catch(function (e) { st.textContent = String(e.message || e); });
+  }
+
   var TRAIN_MAP = { dataset: "t-dataset", out_dir: "t-out", arch: "t-arch", steps: "t-steps", batch_size: "t-batch", lr: "t-lr", seed: "t-seed", valid_fraction: "t-valid", d_model: "t-dmodel", n_layer: "t-layer", n_head: "t-head", context: "t-context", device: "t-device", precision: "t-precision", resume: "t-resume", lora_rank: "t-lora-rank", lora_target: "t-lora-target", checkpoint_every: "t-ckpt-every", checkpoint_keep_last: "t-ckpt-keep" };
   var ADV_KEYS = ["lora_rank", "lora_target", "checkpoint_every", "checkpoint_keep_last"]; // 詳細設定（U554）の項目。自動調整には送らない
   var EVAL_MAP = { model_dir: "e-model", dataset: "e-dataset", device: "e-device" };
@@ -382,6 +435,7 @@
     var chk = validate(readForm(map));
     showErrors(map, chk.errors, statusEl);
     if (!chk.ok) { openAdvancedOnError(chk.errors); return; } // 不正な値は送らない
+    if (op === "train" && spillOn) { chk.req.spill_dir = spillOn.spill_dir; chk.req.spill_limit_bytes = spillOn.spill_limit_bytes; } // 利用者が「はい」を選んだ退避の設定だけを足す（U949）
     runningOut = op === "train" ? chk.req.out_dir : null;
     var out = runningOut; // 切れた時に止める宛先（この実行の中で固定する）
     stopSentFor = null; // 新しい実行は、まだ停止を送っていない（U489）
@@ -394,6 +448,7 @@
       statusEl.textContent = String(e.message || e);
       statusEl.className = "status error";
       showHint(hintEl, e && e.hint);
+      if (op === "train" && e && e.code === "OUT_OF_MEMORY") { showSpillOffer(chk.req); } // メモリ不足の時だけ退避を提案する。自動では行わない（U949）
       if (e && e.disconnected && out !== null) { stopAfterDisconnect(out, statusEl); } // 学習の途中で切れた時だけ止める（U489）
     }).then(function () { runningOut = null; setBusy(false); });
   }
@@ -715,6 +770,10 @@
   document.getElementById("trial-form").addEventListener("submit", runTrial);
   document.getElementById("env-refresh").addEventListener("click", checkEnv);
   document.getElementById("idle-start").addEventListener("click", function () { toggleIdle("idle_start"); });
+  document.getElementById("spill-check").addEventListener("click", checkSpillOffer);
+  document.getElementById("spill-yes").addEventListener("click", function () { chooseSpill("はい"); });
+  document.getElementById("spill-no").addEventListener("click", function () { chooseSpill("いいえ"); });
+  document.getElementById("spill-later").addEventListener("click", function () { chooseSpill("あとで"); });
   document.getElementById("idle-stop").addEventListener("click", function () { toggleIdle("idle_stop"); });
   setInterval(pollIdle, 5000);
   checkEnv();
