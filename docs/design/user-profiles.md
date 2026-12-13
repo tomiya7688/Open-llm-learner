@@ -188,7 +188,7 @@
 ### 5. 未確定のこと
 
 - 実装済み（U422）: `core/cmd/mods/train/user_profile.py` と op `profile_defaults`（試験は `test_profile.py`）。入力は `intent`（必須。`none` か D〜H）・`oversize`・`overrides`（`threads`・`nice`・`ram_limit_mb`・`pause`）・`storage_path`。結果は `type`・`resource_type`・`reason`・`defaults`・`effective`・`warnings`・`hardware` です。
-- 実装で決めたこと: 規則 2（VRAM が 12 GB 未満で RAM が 8 GB 以上）と規則 3 は、どちらも類型 B として扱います。RAM が読めない時も B（安全側）です。規則 4（C）は VRAM が無い時だけです。C と I には意図（D〜H）を重ねません。範囲外の型・値と未知のキーは拒否し、範囲内の危ない値は `warnings` に残します。pause は真偽値で返し、`pause_file` のパスは割り当てません。
+- 実装で決めたこと: 規則 2（VRAM が 12 GB 未満で RAM が 8 GB 以上）と規則 3 は、どちらも類型 B として扱います。判定の分岐は `RAM_LOW_GB`（8 GB）で分け、理由の文（`reason`）で規則 2 と規則 3 を区別します（類型と資源の類型は変えません。U960）。RAM が読めない時も B（安全側）です。規則 4（C）は VRAM が無い時だけです。C と I には意図（D〜H）を重ねません。範囲外の型・値と未知のキーは拒否し、範囲内の危ない値は `warnings` に残します。pause は真偽値で返し、`pause_file` のパスは割り当てません。
 - 実装の注意: モジュール名を `profile.py` にすると標準ライブラリの `profile` を隠し、torch の import（`cProfile`）が壊れるため、`user_profile.py` にしました。
 - ストレージの空きは、`detect()` を変えず、op が `storage_path` から `shutil.disk_usage` で読みます。実装済み（U505）: `read_free_bytes`（`user_profile.py`）が読み、読めない時は None です。None の時、または空きが 50 GB 未満の時は、退避先の既定の提案（`spill_default`）を出しません。提案は自動では有効にせず、上限の目安は空きの 50% です（初期値・未確定）。結果に `spill`（`suggest`・`limit_bytes`・`reason`）を足しました。`detect()` への追加は未実装です。試験は `test_storage_free.py` です。
 - 退避の設定名は `spill_dir`・`spill_limit_bytes` に決まりました（U420）。有効にした時の遅さの実測は未確定です。

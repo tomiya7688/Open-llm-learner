@@ -43,7 +43,7 @@ class ProfileError(ValueError):
 
 
 # {"責務":{"select_type":"機器の判定から類型を選ぶ。資源の類型を決め、意図があれば D〜H で重ねる"},
-#  "処理":["oversize なら I","VRAM 12 GB 以上なら A","VRAM が無く RAM 4 GB 未満でストレージ 50 GB 以上なら C","それ以外は B（RAM が読めない時も安全側で B）","意図が none 以外ならその類型にする。ただし I と C は重ねない"],
+#  "処理":["oversize なら I","VRAM 12 GB 以上なら A","VRAM が無く RAM 4 GB 未満でストレージ 50 GB 以上なら C","VRAM 12 GB 未満で RAM が RAM_LOW_GB（8 GB）以上なら B（規則 2。理由の文で区別する）","それ以外は B（規則 3。RAM が読めない時も安全側で B）","意図が none 以外ならその類型にする。ただし I と C は重ねない"],
 #  "引数":{"hw":"detect の結果の形","storage_free_bytes":"ストレージの空き（取れない時 None）","intent":"none か D〜H","oversize":"機器に入らない規模を利用者が指定したか"},
 #  "戻り値":{"result":"type（最終）・resource_type（資源だけの類型）・reason を持つ辞書"},"エラー":{"ProfileError":"intent が不正"}}
 def select_type(hw, storage_free_bytes, intent="none", oversize=False):
@@ -56,8 +56,12 @@ def select_type(hw, storage_free_bytes, intent="none", oversize=False):
         base, why = "A", f"VRAM が {VRAM_A_GB} GB 以上"
     elif vram == 0 and ram is not None and ram < RAM_VERY_LOW_GB * GB and (storage_free_bytes or 0) >= STORAGE_C_GB * GB:
         base, why = "C", f"RAM が {RAM_VERY_LOW_GB} GB 未満でストレージの空きが {STORAGE_C_GB} GB 以上"
+    elif ram is not None and ram >= RAM_LOW_GB * GB:
+        # 規則 2: VRAM は 12 GB 未満だが RAM は 8 GB 以上（類型は B の拡張）
+        base, why = "B", f"VRAM が {VRAM_A_GB} GB 未満で RAM が {RAM_LOW_GB} GB 以上（規則 2）"
     else:
-        base, why = "B", "小さい GPU か CPU のみ（RAM が読めない時を含む）"
+        # 規則 3: RAM が 8 GB 未満、または RAM が読めない（安全側で B）
+        base, why = "B", f"RAM が {RAM_LOW_GB} GB 未満、または RAM が読めない（規則 3。安全側で B）"
     final = base if intent == "none" or base in ("C", "I") else intent
     return {"type": final, "resource_type": base, "reason": why + ("" if final == base else f"。意図 {intent} を重ねた")}
 
