@@ -1,5 +1,4 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U841	841	250	実装（決定済み）: データの退避。学習データ（トークン列）を、既存の spill 領域に書き、必要な時だけ読む。既定は退避しない。spill_data: true の時だけ、データを退避先へ書き、学習ループの反復ごとに必要な区間だけ読み戻す。退避先が無い時は WeightsOffloadError と同じ理由つきの拒否。順は最適化の状態・重み・勾配の後（capacity-recycling.md の順の 2 番目の項の扱いに従う）（capacity-recycling.md の未接続の項）	docs/design/capacity-recycling.md
 U901	901	250	改良: trainer.load_model が small_encoder（U816 の蒸留成果物）を読み込めるようにする。現状は make_model が未知の種類として拒否する。読込みの試験を足す（language-processing-method-catalog.md の蒸留の節）	docs/design/language-processing-method-catalog.md
 U902	902	150	改良: hardware.detect に U822 の検出（AMD・Apple・Windows）を接続する。Linux の結果の形は変えない（user-profiles.md の資源検出の節）	docs/design/user-profiles.md
 U903	903	60	文書: first-language-model-training.md の学習率の規則に linear と step を書き足し、trainer.lr_at の実装に合わせる	docs/design/first-language-model-training.md
