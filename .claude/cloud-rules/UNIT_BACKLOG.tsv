@@ -1,2 +1,3 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U946	946	200	設計・実装: 夜間の時間帯とエージェントの既定の組（コードレビュー）の設定と試験（候補 N7）	docs/design/target-user-workflows.md
+U980	980	250	配線: 夜間コードレビューの組（night_review.expand_preset）を、学習の要求（preset: 夜間コードレビュー）と、エージェントの既定の目標に接続する。組を選んだ時だけ効く。試験で、組が要求に入ること・組が無い時は従来と同じことを確かめる（N7、docs/design/user-situations.md の S7）	docs/design/target-user-workflows.md
