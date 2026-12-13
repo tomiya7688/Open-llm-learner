@@ -1,1 +1,4 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
+U1301	1301	400	実装: 学習前の見積もり（収まるか・必要な RAM/VRAM/ストレージ・目安の時間）を出す。推定であることを明記する（user-personas.md「学習前の見積もり」）	docs/design/user-personas.md
+U1302	1302	400	実装: 監査記録（audit.jsonl）を期間・利用者・操作で絞って閲覧する。読むだけで書き換えない（user-personas.md「監査の閲覧」）	docs/design/user-personas.md
+U1303	1303	300	実装: 取り込み前に成果物の大きさと空きストレージを比べ、足りない時は取り込まず理由を示す（user-personas.md「取り込み前の容量確認」）	docs/design/user-personas.md
