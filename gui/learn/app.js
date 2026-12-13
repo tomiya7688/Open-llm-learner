@@ -4,6 +4,7 @@
   "use strict";
 
   var LIST_KEY = "oll-learn-artifacts"; // 成果物の保存先の一覧（秘密は入れない）
+  var NIGHT_REVIEW_PRESET = "夜間コードレビュー"; // 夜間コードレビューの組の名前。core/cmd/mods/train/night_review.py の PRESET_NAME と同じ文字列にする（試験 tools/gui/test_night_preset_ui.js が一致を確かめる）
   var MAX_SEED = 4294967295; // trainer.MAX_SEED と同じ上限（32bit）
   var TRIAL_MAX_TOKENS = 64; // 試し打ちの続きの長さの上限（serve_main.TRIAL_MAX_TOKENS と同じ）
   var TRIAL_MAX_CHARS = 500; // 試し打ちの入力文字数の上限（serve_main.TRIAL_MAX_CHARS と同じ）
@@ -28,7 +29,7 @@
     return isFinite(n) ? n : null;
   }
 
-  // {"責務":"学習の入力（フォームの値）を trainer.settings の検査に合わせて確かめ、送る要求を作る","引数":{"v":"{dataset,out_dir,arch,steps,batch_size,lr,seed,valid_fraction,d_model,n_layer,n_head,context,device,precision} の文字列"},"戻り値":"{ok, req, errors}。errors は {項目名: 理由}。ok が偽なら req は空"}
+  // {"責務":"学習の入力（フォームの値）を trainer.settings の検査に合わせて確かめ、送る要求を作る。夜間コードレビューの組（review_preset）は選んだ時だけ入れる","引数":{"v":"{dataset,out_dir,arch,steps,batch_size,lr,seed,valid_fraction,d_model,n_layer,n_head,context,device,precision} の文字列"},"戻り値":"{ok, req, errors}。errors は {項目名: 理由}。ok が偽なら req は空"}
   function validateTrain(v) {
     var errors = {};
     var req = {};
@@ -56,6 +57,9 @@
       errors.d_model = "d_model は n_head で割り切れる値にしてください";
     }
     validateAdvanced(v, req, errors);
+    // 夜間コードレビューの組を選んだ時だけ review_preset を入れる。空（組を使わない）の時はキーを入れない（従来の要求と同じ）
+    if (v.review_preset === NIGHT_REVIEW_PRESET) { req.review_preset = NIGHT_REVIEW_PRESET; }
+    else if (v.review_preset !== undefined && v.review_preset !== "") { errors.review_preset = "組は「" + NIGHT_REVIEW_PRESET + "」か、使わない（空）にしてください"; }
     return Object.keys(errors).length ? { ok: false, req: {}, errors: errors } : { ok: true, req: req, errors: {} };
   }
 
@@ -422,7 +426,18 @@
     }).catch(function (e) { st.textContent = String(e.message || e); });
   }
 
-  var TRAIN_MAP = { dataset: "t-dataset", out_dir: "t-out", arch: "t-arch", steps: "t-steps", batch_size: "t-batch", lr: "t-lr", seed: "t-seed", valid_fraction: "t-valid", d_model: "t-dmodel", n_layer: "t-layer", n_head: "t-head", context: "t-context", device: "t-device", precision: "t-precision", resume: "t-resume", lora_rank: "t-lora-rank", lora_target: "t-lora-target", checkpoint_every: "t-ckpt-every", checkpoint_keep_last: "t-ckpt-keep" };
+  var TRAIN_MAP = { dataset: "t-dataset", out_dir: "t-out", arch: "t-arch", steps: "t-steps", batch_size: "t-batch", lr: "t-lr", seed: "t-seed", valid_fraction: "t-valid", d_model: "t-dmodel", n_layer: "t-layer", n_head: "t-head", context: "t-context", device: "t-device", precision: "t-precision", resume: "t-resume", lora_rank: "t-lora-rank", lora_target: "t-lora-target", checkpoint_every: "t-ckpt-every", checkpoint_keep_last: "t-ckpt-keep", review_preset: "t-night-preset" };
+
+  // {"責務":"夜間コードレビューの組の選択欄に、組の名前の選択肢を一つ足す（名前は NIGHT_REVIEW_PRESET の一か所だけに置く）","処理":["選択欄の要素を探す。無ければ何もしない","NIGHT_REVIEW_PRESET を値と表示にした option を末尾に足す"],"副作用":"選択欄の選択肢を一つ増やす"}
+  function addNightPresetOption() {
+    var sel = document.getElementById("t-night-preset");
+    if (!sel) { return; }
+    var opt = document.createElement("option");
+    opt.value = NIGHT_REVIEW_PRESET;
+    opt.textContent = NIGHT_REVIEW_PRESET;
+    sel.appendChild(opt);
+  }
+  addNightPresetOption();
   var ADV_KEYS = ["lora_rank", "lora_target", "checkpoint_every", "checkpoint_keep_last"]; // 詳細設定（U554）の項目。自動調整には送らない
   var EVAL_MAP = { model_dir: "e-model", dataset: "e-dataset", device: "e-device" };
 
@@ -561,6 +576,7 @@
   // ---- 学習率の自動調整（U570）: 「自動」を選ぶと、機器と時間枠から候補と試行の上限を決めて lr_search を呼ぶ ----
   var AUTO_MAP = Object.assign({ auto_minutes: "t-auto-min" }, TRAIN_MAP);
   ADV_KEYS.forEach(function (k) { delete AUTO_MAP[k]; }); // 自動調整は LoRA・チェックポイントを使わない
+  delete AUTO_MAP.review_preset; // 夜間コードレビューの組は学習（train）だけに送る。自動調整（auto_tune）には送らない
 
   // {"責務":"自動調整の入力を検査し、auto_tune に送る要求を作る（U570）。lr・resume は送らず、時間枠は分から秒にする","引数":{"v":"validateTrain の入力に auto_minutes（分）を足したもの"},"戻り値":"{ok, req, errors}。時間枠は 1/6 分（10 秒）から 1440 分"}
   function validateAuto(v) {

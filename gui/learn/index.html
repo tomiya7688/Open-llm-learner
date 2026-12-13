@@ -55,6 +55,11 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
         <label for="t-lr-mode">学習率の決め方</label>
         <select id="t-lr-mode"><option value="manual">手動（詳細設定の lr を使う）</option><option value="auto">自動（機器と時間枠から決める）</option></select>
       </div>
+      <div class="grid">
+        <label for="t-night-preset">夜間コードレビューの組</label>
+        <select id="t-night-preset"><option value="">使わない（既定）</option></select>
+      </div>
+      <p id="t-night-hint" class="hint">選ぶと、夜間の時間枠（22:00〜07:00）に、CPU は 25%・待機中だけ使って学習します。既定ではオフです。</p>
       <div id="auto-box" hidden>
         <div class="grid">
           <label for="t-auto-min">時間枠（分）</label>
