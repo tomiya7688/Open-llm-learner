@@ -3384,10 +3384,62 @@ def idle_status_op(req):
     return idle_daemon.status()
 
 
+# {"責務":{"_pause_file":"一時停止と再開の op が使う印のパスを決める（U1309）"},
+#  "処理":["要求に pause_file が無ければ学習の既定と同じ resources.default_pause_file() を使う","あれば空でない文字列かを確かめる"],
+#  "引数":{"req":"要求（辞書。pause_file は省略可）"},"戻り値":{"path":"印のパス（空文字にはしない）"},
+#  "エラー":{"InputError":"pause_file が空文字・文字列でない時"}}
+def _pause_file(req):
+    if "pause_file" not in req:
+        return resources.default_pause_file()
+    path = req["pause_file"]
+    if not isinstance(path, str) or not path:
+        fail("pause_file は空でない文字列で指定してください")
+    return path
+
+
+# {"責務":{"_set_pause":"既存の印の操作（idle_window.apply_pause）で印を立てる・外す（U1309）"},
+#  "処理":["run が偽なら印の置き場所のフォルダを作ってから印を立て、真なら外す。既に同じ状態なら何もしない","印を作れない時は IdleWindowError か OSError を InputError にする"],
+#  "引数":{"path":"印のパス","run":"走らせてよいか（偽で一時停止、真で再開）"},"戻り値":{"action":"created・removed・unchanged"},
+#  "エラー":{"InputError":"印を操作できない時"}}
+def _set_pause(path, run):
+    import idle_window
+    try:
+        if not run:
+            # 既定の印の置き場所（利用者のフォルダ）がまだ無ければ作る。再開のときは作らない
+            os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+        return idle_window.apply_pause(path, run)
+    except (idle_window.IdleWindowError, OSError) as e:
+        fail(str(e))
+
+
+# {"責務":{"pause_op":"学習の一時停止を要求する（op: pause）。印を立て、実行中の学習は次の反復の境目で保存して止まる"},
+#  "処理":["印のパスを決める（省略時は既定の印）","既存の印の操作で印を立てる。既にあれば作らない（何度呼んでも同じ結果）"],
+#  "引数":{"req":"要求（辞書。pause_file は省略可）"},
+#  "戻り値":{"result":"pause_file・action（created か unchanged）・paused（印が今あるか）"},
+#  "副作用":{"ファイル":"印を作る（既にある時は作らない）"},"エラー":{"InputError":"要求の形、または印を作れない時"}}
+def pause_op(req):
+    path = _pause_file(_idle_req(req))
+    action = _set_pause(path, False)
+    return {"pause_file": path, "action": action, "paused": resources.pause_requested(path)}
+
+
+# {"責務":{"resume_op":"一時停止を解いて再開を要求する（op: resume）。印を外すと、次の学習は既存の resume で停止点から続く"},
+#  "処理":["印のパスを決める（省略時は既定の印）","既存の印の操作で印を外す。印が無ければ何もせず成功にする"],
+#  "引数":{"req":"要求（辞書。pause_file は省略可）"},
+#  "戻り値":{"result":"pause_file・action（removed か unchanged）・paused（印が今あるか）"},
+#  "副作用":{"ファイル":"印を消す（無い時は何もしない）"},"エラー":{"InputError":"要求の形、または印を操作できない時"}}
+def resume_op(req):
+    path = _pause_file(_idle_req(req))
+    action = _set_pause(path, True)
+    return {"pause_file": path, "action": action, "paused": resources.pause_requested(path)}
+
+
 OPS = {
     "idle_start": idle_start_op,
     "idle_stop": idle_stop_op,
     "idle_status": idle_status_op,
+    "pause": pause_op,
+    "resume": resume_op,
     "train": train,
     "hardware_check": hardware_check_op,
     "spill_check": spill_check_op,
