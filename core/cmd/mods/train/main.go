@@ -43,6 +43,8 @@ func main() {
 		"generate":                    handler("generate"),
 		"evaluate":                    handler("evaluate"),
 		"export":                      handler("export"),
+		"pause":                       handler("pause"),
+		"resume":                      handler("resume"),
 		"export_gguf":                 handler("export_gguf"),
 		"export_manifest":             handler("export_manifest"),
 		"runtime_generate":            handler("runtime_generate"),

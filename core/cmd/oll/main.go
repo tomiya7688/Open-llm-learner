@@ -26,6 +26,8 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  oll task plan <projectフォルダ> <タスクID>   （実行せずに、同時に動く段階の波を表示）")
 	fmt.Fprintln(os.Stderr, "  oll task history <projectフォルダ> <タスクID>   （reset で移した前の保存を新しい順に）")
 	fmt.Fprintln(os.Stderr, "  oll task restore <projectフォルダ> <タスクID> <履歴のファイル名>   （履歴の保存を現在の保存へ戻す。現在の保存は履歴へ移す）")
+	fmt.Fprintln(os.Stderr, "  oll pause [--pause-file 印のパス] [--user-mods DIR] [--official-mods DIR] <projectフォルダ>   （実行中の学習を次の反復の境目で一時停止する）")
+	fmt.Fprintln(os.Stderr, "  oll resume [--pause-file 印のパス] [--user-mods DIR] [--official-mods DIR] <projectフォルダ>   （一時停止を解き、停止点から再開できるようにする）")
 	fmt.Fprintln(os.Stderr, "  oll task run [--input JSON | --resume] [--parallel N] [--user-mods DIR] [--official-mods DIR] <projectフォルダ> <タスクID>")
 	fmt.Fprintln(os.Stderr, "  oll task status <projectフォルダ> <タスクID>   （段階の保存をJSONで表示）")
 	fmt.Fprintln(os.Stderr, "  oll task reset <projectフォルダ> <タスクID>   （保存を消し、次の実行を新しく始める）")
@@ -72,6 +74,8 @@ func main() {
 		}
 	case "task":
 		runTaskCommand(os.Args[2:])
+	case "pause", "resume":
+		os.Exit(runControlCommand(os.Args[1], os.Args[2:]))
 	case "mcp":
 		if err := mcpserver.Serve(os.Stdin, os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, "エラー:", err)
@@ -205,4 +209,22 @@ func runTaskCommand(args []string) {
 		fmt.Fprintln(os.Stderr, "使い方: oll task run|status|reset|list|history|plan ...")
 		os.Exit(2)
 	}
+}
+
+// {"責務":{"runControlCommand":"oll pause・oll resume を解析して実行し、終了コードを返す"},
+//
+//	"処理":["引数を解析し、誤りなら誤りを表示して 2 を返す","実行し、失敗なら 1 を返す","成功なら 0 を返す"],
+//	"引数":{"name":"副命令の名前（pause または resume）","args":"副命令の後ろの引数"},
+//	"戻り値":{"code":"終了コード"}}
+func runControlCommand(name string, args []string) int {
+	opts, err := cli.ParseControlArgs(name, args, os.Stderr)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 2
+	}
+	if err := cli.RunControl(opts, os.Stdout); err != nil {
+		fmt.Fprintln(os.Stderr, "エラー:", err)
+		return 1
+	}
+	return 0
 }
