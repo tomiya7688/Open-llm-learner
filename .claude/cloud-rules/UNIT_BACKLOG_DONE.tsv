@@ -485,3 +485,4 @@ U1308	1308	400	実装: 学習の要求と資源の設定を一つのファイル
 U1305	1305	400	実装: 利用者ごとのトークンを一覧し、一つを失効させる。失効は監査記録に残す（user-personas.md「利用者のトークンの失効」）	docs/design/user-personas.md
 U1301	1301	400	実装: 学習前の見積もり（収まるか・必要な RAM/VRAM/ストレージ・目安の時間）を出す。推定であることを明記する（user-personas.md「学習前の見積もり」）	docs/design/user-personas.md
 U1318	1318	300	実装: 直近の学習の速度から待ち時間を推定する。速度の記録が無い時は「不明」のまま（user-personas.md「見積もり待ち時間の推定」）	docs/design/user-personas.md
+U1314	1314	300	実装: 人物像 100 件の資源を区分の判定に通し、期待の区分と一致することを試験で確かめる（user-personas.md「人物像の資源区分と既定の試験」）	docs/design/user-personas.md
