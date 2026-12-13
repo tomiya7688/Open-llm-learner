@@ -229,10 +229,13 @@
   }
 
   // {"責務":"一回分の要求を送り、返答を表示する","処理":["fresh なら利用者の発言を履歴に足す","AbortController つきで POST する","onDoc で返答を表示する。中止された時は理由を出す"],
-  //  "引数":{"body":"POST の本文","userText":"履歴に足す利用者の発言（fresh の時だけ）","kind":"履歴の kind（image・gen・null）","fresh":"新しい発言なら true（再生成は false）","onDoc":"応答の辞書を表示する関数"},
+  //  "引数":{"body":"POST の本文","userText":"履歴に足す利用者の発言（fresh の時だけ）","kind":"履歴の kind（image・gen・null）","fresh":"新しい発言なら true（再生成は false）","onDoc":"応答の辞書を表示する関数","previewUrl":"送った画像の表示用 URL（省略可。fresh の時だけ利用者の発言の下に img で出す）"},
   //  "副作用":"通信・履歴の保存・画面の更新"}
-  function exchange(body, userText, kind, fresh, onDoc) {
-    if (fresh) { add("user", userText, kind); }
+  function exchange(body, userText, kind, fresh, onDoc, previewUrl) {
+    if (fresh) {
+      var userEl = add("user", userText, kind);
+      if (previewUrl) { userEl.appendChild(sentImage(previewUrl)); log.scrollTop = log.scrollHeight; }
+    }
     setBusy(true);
     status.textContent = "送信中…（「停止」で止められます）";
     controller = new AbortController();
@@ -379,6 +382,14 @@
     return c;
   }
 
+  // {"責務":"送った画像を表示する img を作る","引数":{"url":"画像の URL（blob）"},"戻り値":"img 要素","補足":"大きさは CSS（.msg img）で画面幅に収める。画像は履歴に保存しない"}
+  function sentImage(url) {
+    var im = document.createElement("img");
+    im.src = url;
+    im.alt = "送った画像";
+    return im;
+  }
+
   // {"責務":"画像の説明（image_describe の応答）を表示する","引数":{"doc":"応答の辞書"},"副作用":"履歴と画面に説明を足す"}
   function showDescription(doc) {
     add("bot", "画像の説明: " + String(doc.text !== undefined ? doc.text : ""));
@@ -404,7 +415,7 @@
     }
     imagePixels(file, imageCaps.image_channels === 3 ? 3 : 1).then(function (pixels) {
       lastImageBody = { kind: "image_describe", pixels: pixels };
-      return exchange(lastImageBody, "（画像を送りました: " + file.name.slice(0, 60) + "）", "image", true, showDescription);
+      return exchange(lastImageBody, "（画像を送りました: " + file.name.slice(0, 60) + "）", "image", true, showDescription, URL.createObjectURL(file));
     }).catch(function () { status.textContent = "画像を読めませんでした。"; });
   });
 

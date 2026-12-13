@@ -130,7 +130,7 @@ test('U909: 再生成で最後の返答が出し直され、同じ発言が送�
   });
 });
 
-test('U909: 画像を送ると、送った旨の発言と画像の説明が出る（画像そのものは画面に出ない）', async () => {
+test('U909: 画像を送ると、送った旨の発言・送った画像（img）・画像の説明が出る（U910）', async () => {
   let sent = null;
   await run((req, res, body) => {
     if (body.kind === 'image_describe') { sent = body.pixels; sendJson(res, 200, { text: '白い点です' }); return; }
@@ -143,7 +143,12 @@ test('U909: 画像を送ると、送った旨の発言と画像の説明が出�
     assert.ok(Array.isArray(sent) && sent.length === 32, '32×32 の画素が送られる');
     assert.match(await page.textContent('.msg.user'), /画像を送りました: pic\.png/);
     assert.strictEqual(await page.textContent('.msg.bot'), '画像の説明: 白い点です');
-    assert.strictEqual(await page.locator('#log canvas, #log img').count(), 0, '送った画像は画面に表示されない（現状の動き）');
+    assert.ok(await page.locator('#log img').count() >= 1, '送った画像が img として表示される');
+    assert.strictEqual(await page.locator('.msg.user img').count(), 1, '画像は利用者の発言の中に出る');
+    assert.match(await page.getAttribute('.msg.user img', 'src'), /^blob:/, 'src は送った画像のファイルを指す');
+    const shown = await page.evaluate(() => { const i = document.querySelector('.msg.user img'); return { ok: i.complete && i.naturalWidth === 1 && i.naturalHeight === 1, fits: i.getBoundingClientRect().width <= document.getElementById('log').clientWidth }; });
+    assert.strictEqual(shown.ok, true, '送った 1×1 の画像として読み込まれる');
+    assert.strictEqual(shown.fits, true, '画像は会話の画面の幅に収まる');
   });
 });
 
