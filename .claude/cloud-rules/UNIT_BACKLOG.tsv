@@ -1,3 +1,4 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U831	831	250	実装（決定済み）: 学習の走行中に資源の上限を変えられるようにする。学習ループは checkpoint の間隔ごとに resource_modes の設定を読み直し、変わった上限（idle_nice・idle_threads・gpu_busy_min_mb）を次の区間から適用する。再開のたびに決め直す方式は使わない。変更は再起動なしで反映され、不正な値は ResourceModeError で拒否する（user-profiles.md の M の走行中の切り替え）	docs/design/user-profiles.md
 U832	832	250	実装（決定済み）: 監査検索の利用者別の権限。利用者トークンに role（admin か user、既定 user）を持たせる。admin は全件を検索できる。user は自分の利用者名の記録だけを検索でき、他の利用者の指定は 403 で拒否する。role の無い既存のトークンは user として扱う（user-profiles.md の利用者ごとの権限分けの未実装の項）	docs/design/user-profiles.md
+U841	841	250	実装（決定済み）: データの退避。学習データ（トークン列）を、既存の spill 領域に書き、必要な時だけ読む。既定は退避しない。spill_data: true の時だけ、データを退避先へ書き、学習ループの反復ごとに必要な区間だけ読み戻す。退避先が無い時は WeightsOffloadError と同じ理由つきの拒否。順は最適化の状態・重み・勾配の後（capacity-recycling.md の順の 2 番目の項の扱いに従う）（capacity-recycling.md の未接続の項）	docs/design/capacity-recycling.md
