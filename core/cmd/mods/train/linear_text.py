@@ -11,6 +11,7 @@ import os
 import random
 import datasets
 import import_capacity  # 取り込み前の容量確認（U1303・配線は U1313）
+import char_split  # 文字単位の分割（U1310・取り込みの設定 chars で使う・U1315）
 
 FORMAT = "open-llm-learner.linear-text"  # 成果物の形式名（linear.json の format）
 FORMAT_VERSION = "1"
@@ -51,10 +52,21 @@ def scores(weights, bias, feats):
     return out
 
 
-# {"責務":{"read_rows":"ラベル<TAB>文 の行を読み、(ラベル, 文) のリストを返す"},
-#  "引数":{"path":"データのパス"},"戻り値":"[(ラベル, 文)] のリスト",
-#  "エラー":"タブが無い行・空のファイル・読めない時は ValueError。容量が足りない時も ValueError（理由と不足量を含み、取り込みは行わない・U1313）"}
-def read_rows(path):
+# {"責務":{"read_rows":"ラベル<TAB>文 の行を読み、(ラベル, 文) のリストを返す。取り込みの設定 chars が true の時は文を1文字ずつの列にする"},
+#  "処理":["設定を検査する（chars は真偽値。無い時は false）","容量を確かめ、データを読んで行に分ける","chars が true の時だけ、文を char_split.split_chars で1文字ずつの列にする"],
+#  "引数":{"path":"データのパス","options":"取り込みの設定の辞書（省略可）。キー chars（既定 false）：true で文字単位"},
+#  "戻り値":"[(ラベル, 文)] のリスト（chars が true の時は 文 が1文字ずつの列）",
+#  "副作用":{"ファイル":"データを読むだけ"},
+#  "エラー":"タブが無い行・空のファイル・読めない時は ValueError。容量が足りない時も ValueError（理由と不足量を含み、取り込みは行わない・U1313）。options が辞書でない時・chars が真偽値でない時も ValueError（U1315）"}
+def read_rows(path, options=None):
+    # 設定は読み込みの前に検査する。省略と空の辞書は従来どおり（chars は既定で false）
+    if options is None:
+        options = {}
+    if not isinstance(options, dict):
+        raise ValueError("取り込みの設定は辞書で指定してください")
+    chars = options.get("chars", False)
+    if not isinstance(chars, bool):
+        raise ValueError("chars は true か false で指定してください")
     # 取り込みを始める直前に容量を確かめる（U1313）。保存先は取り込み元と同じフォルダとして空きを読む
     if isinstance(path, str) and path:
         cap = import_capacity.check_import_capacity(path, os.path.dirname(os.path.abspath(path)))
@@ -75,6 +87,9 @@ def read_rows(path):
         if not label:
             raise ValueError("ラベルが空の行があります")
         rows.append((label, text))
+    # 文字単位が選ばれた時だけ、文を1文字ずつの列に変える（既定の動きは変えない）
+    if chars:
+        rows = [(label, char_split.split_chars(text)) for label, text in rows]
     return rows
 
 
