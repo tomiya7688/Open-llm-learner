@@ -233,7 +233,7 @@
 
 - 接続先は `huggingface.co` の https だけです。テスト用にループバックの http だけ許します。
 - ファイル名は、絶対パスや `..` を含むものを拒否します。既存のファイルは上書きしません。
-- 各ファイルの sha256 と大きさを `manifest.json` に書きます。`HF_TOKEN` があれば認証に使いますが、保存はしません。
+- 各ファイルの sha256 と大きさを `manifest.json` に書きます。token は `fetch` の引数で受け、その要求の中だけで使い、保存しません（U942）。
 - 試験は `tools/test_model_fetch.py` の 7 件です（偽の HF をループバックで立てます）。
 
 ## 学習率の規則（U209）
@@ -251,7 +251,7 @@
 
 - 学習MODの op（U213）: `model_fetch` で、Go の入口から取得を呼べます。本体は `core/cmd/mods/train/model_fetch.py` にあり、`tools/model_fetch.py` は CLI の薄い入口です。試験は `test_model_fetch.py`（7 件）と、Go の空要求の拒否（`TestUntestedOpsRejectEmptyRequestOverGo`）です。
 
-- トークンの入力（U218）: `HF_TOKEN` があればそれを使い、無く端末で実行している時は一度だけ尋ねます（入力は表示せず、保存もしません）。Go の入口から呼ぶ時は端末が無いため、尋ねずに公開のファイルだけを取得します。試験は `test_model_fetch.py` の `TokenTest`（2 件）です。
+- トークンの入力（U218）: `HF_TOKEN` があればそれを使い、無く端末で実行している時は一度だけ尋ねます（入力は表示せず、保存もしません）。Go の入口から呼ぶ時は端末が無いため、トークンを受け取らず、公開のファイルだけを取得します（U942 で Go の入口は環境変数の `HF_TOKEN` を読まなくなりました）。試験は `test_model_fetch.py` の `TokenTest`（2 件）と、`test_token_once.py`（5 件・U942）です。
 
 ## フォルダの学習データ（U229）
 
