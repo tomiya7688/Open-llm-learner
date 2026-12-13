@@ -1609,6 +1609,11 @@ def _train_body(req, stop_event):
     except weights_offload.WeightsOffloadError as e:
         fail(str(e))
     sig = arch_signature(cfg, len(train_tokens))
+    import data_offload  # 学習データの退避（U841）。spill_data: true の時だけ使う（既定は退避しない）
+    try:
+        train_tokens = data_offload.make_data_store(bool(req.get("spill_data", False)), capacity_hook, train_tokens)
+    except data_offload.DataOffloadError as e:
+        fail(str(e))
     early_saved = None
     if not cfg["resume"] and os.path.exists(ckpt_path):
         # 新しく学習する時は、前の学習の途中の状態を残さない（後で再開した時に混ざらないように）
@@ -1650,7 +1655,13 @@ def _train_body(req, stop_event):
             group["lr"] = lr_at(cfg, step)
         opt.zero_grad(set_to_none=True)
         for _ in range(cfg["grad_accum"]):  # 小さなバッチを積んで、実効のバッチを大きくする
-            x, y = batch(train_tokens, cfg["context"], cfg["batch_size"], gen)
+            if isinstance(train_tokens, data_offload.DataStore):  # 退避した学習データは、必要な区間だけ読み戻す（U841）
+                try:
+                    x, y = data_offload.batch_from_store(train_tokens, cfg["context"], cfg["batch_size"], gen)
+                except data_offload.DataOffloadError as e:
+                    fail(str(e))
+            else:
+                x, y = batch(train_tokens, cfg["context"], cfg["batch_size"], gen)
             with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=cfg["precision"] == "bf16"):
                 logits = model(x.to(device))
             logits = logits.float()  # 損失は fp32 で計算し、bf16 の丸めで損失が狂うのを防ぐ

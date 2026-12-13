@@ -176,7 +176,7 @@ Next Cycle
 - 状態が空なら何も書かず、不正な入力（型・層名・管理外や重複の引数）は `OptimOffloadError`（`SpillError` の派生）で拒否します。
 - 試験は `test_optim_offload.py` です（一致・更新結果の一致・書き込み失敗・上限超過・読み戻し失敗・空・不正入力）。
 - 接続済み（U602）: 学習の実行中に `apply_order` の順で層ごとに退避する接続を `trainer.py` に足しました。設定 `optim_offload: true`（既定は無効）の時だけ、`optim_offload.make_offloader` が作った退避器を使い、反復の最後に `offload_by_order` が層ごとに `offload` を 1 回ずつ呼び、次の更新の前に `restore` します。保存（チェックポイント・停止・一時停止）は反復の途中で行うため、状態は常にメモリにあります。試験は `test_apply_order_wiring.py` です。
-- 未接続: データの退避は別の単位とします。重み・勾配の退避は下の「重み・勾配の退避の接続（U722）」です。
+- 接続済み（U841）: 設定 `spill_data: true`（既定は無効）の時だけ、`data_offload.make_data_store` が学習データ（トークン列）を `spill.SpillArea` へ区間ごとに書き、反復ごとに `batch_from_store` が必要な区間だけを読み戻します。`apply_order` で最適化の状態を予約した後の残りの上限へ書き、退避先が無い・収まらない時は理由付きの `DataOffloadError` で学習を始めません。試験は `test_data_offload.py`（有効と無効の結果の一致・拒否の文言・区間の読み戻し・途中失敗の後始末）です。
 
 ### 重み・勾配の退避の接続（U722）
 
