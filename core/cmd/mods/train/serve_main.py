@@ -26,6 +26,7 @@ import audit_log
 import cli_admin
 import tokens
 import user_tokens
+import user_quota
 
 HOST = "127.0.0.1"  # 既定の配信先はループバック
 TOKEN_ENV = "OLL_SERVE_TOKEN"  # トークンは環境変数（設定の値）から受け取る。保存もログ出力もしない
@@ -123,15 +124,42 @@ def scope_search(req, caller, role):
 
 # {"責務":{"with_auth":"既存の要求処理に、トークンの検査と（あれば）監査の記録を足した派生クラスを返す"},
 #  "処理":["token が文字列なら従来の 1 つの照合（利用者名は default）、辞書なら利用者ごとに照合する","不一致は 401 を返し、元の処理は呼ばない","audit があれば、実行前に 開始 を追記し、書けなければ 503 で実行しない","応答のヘッダを送る前（送らずに終わった時は実行後）に、応答の状態から 成功（400 未満）か 失敗 を追記する"],
-#  "引数":{"base":"既存の要求処理クラス","token":"設定のトークン（文字列）または {名前: トークン} の辞書（None なら token_store だけで認証）","token_store":"user_tokens のハッシュ保存先のパス（無ければ None。U700）","audit":"audit_log.AuditLog（無ければ None で記録しない）","expiry":"{名前: 期限（YYYY-MM-DDTHH:MM:SSZ）}（無ければ無期限。U560）"},"戻り値":"認証付きの要求処理クラス",
+#  "引数":{"base":"既存の要求処理クラス","token":"設定のトークン（文字列）または {名前: トークン} の辞書（None なら token_store だけで認証）","token_store":"user_tokens のハッシュ保存先のパス（無ければ None。U700）","audit":"audit_log.AuditLog（無ければ None で記録しない）","expiry":"{名前: 期限（YYYY-MM-DDTHH:MM:SSZ）}（無ければ無期限。U560）","quota_path":"利用者ごとの上限の設定ファイル（無ければ上限を使わない。U945）"},"戻り値":"認証付きの要求処理クラス",
 #  "副作用":{"ファイル":"audit があれば監査記録へ追記する"},
 #  "補足":["トークンが無い・違う時は 401 を返し、元の処理は呼ばない","最後の 成功・失敗 の追記が失敗しても、実行済みの操作は戻せないため標準エラーへ書くだけにする。開始の記録が先に残る","stream の操作は応答の先頭で 200 を送るため、始めた後の失敗は 成功 と記録される","期限を過ぎたトークンは 401 を返し、audit があれば 結果 期限切れ を 1 行だけ残す（U560）","POST /audit/search は認証後に監査記録を検索して返す（audit が無ければ 404。この読み出し自体は記録しない。U559）"]}
-def with_auth(base, token, audit=None, expiry=None, token_store=None):
+def with_auth(base, token, audit=None, expiry=None, token_store=None, quota_path=None):
     table = token if isinstance(token, dict) else ({tokens.DEFAULT_NAME: token} if token is not None else {})
 
     class AuthHandler(base):
         # 利用者の表。SIGHUP の読み直しでは、完成した新しい表をクラスの属性へ一度に入れ替える（U569）
         token_table = table
+
+        # {"責務":{"_quota_denied":"学習の開始の前に利用者の上限を調べ、超えていれば 拒否 の行を監査に残して 429 を返す（U945）"},
+        #  "処理":["上限の設定を読む（読めなければ安全側で拒否する）","admin と上限の無い利用者は通す","今日の受理回数と成果物の合計を求め、user_quota.check_quota で判定する","拒否の時は /quota/train の 失敗 を 1 行追記してから 429 の JSON を返す"],
+        #  "引数":{"user":"認証された利用者名"},"戻り値":{"denied":"拒否して応答を返した時 True"},
+        #  "副作用":{"ファイル":"拒否の時、監査に 1 行追記する","通信":"拒否の時 429（設定が読めない時も 503）を返す"},
+        #  "エラー":"監査が書けなくても拒否は変えない（標準エラーへ出す）",
+        #  "補足":["既存の成果物は消さない","要求の 開始 と 失敗 は呼び出し側の do_POST が既に扱う"]}
+        def _quota_denied(self, user):
+            try:
+                quotas = user_quota.load_quota(quota_path)
+            except ValueError:
+                self._auth_json(503, {"error": "上限の設定を読めないため、学習を始めません。管理者に連絡してください。"})
+                return True
+            if self._auth_role == user_tokens.ROLE_ADMIN or user not in quotas:
+                return False
+            rec = quotas[user]
+            starts = user_quota.accepted_starts_today(audit.path, user)
+            size = user_quota.artifact_bytes(rec)
+            allowed, reason = user_quota.check_quota(user, self._auth_role, starts, size, quotas)
+            if allowed:
+                return False
+            try:
+                audit.append(user, user_quota.REJECT_OP, "失敗")  # 拒否の事実だけを残す（token・本文は書かない）
+            except audit_log.AuditError as exc:
+                print(f"監査記録の追記に失敗しました: {exc}", file=sys.stderr)
+            self._auth_json(429, {"error": reason})
+            return True
         store_path = token_store  # ハッシュ保存先（U700）。None なら使わない。要求ごとに読むので失効は直ちに効く
         token_expiry = dict(expiry or {})  # 名前ごとの期限。読み直しでは表と同時に入れ替える（U560）
 
@@ -239,7 +267,7 @@ def with_auth(base, token, audit=None, expiry=None, token_store=None):
                 return
             return super().do_GET()
 
-        # {"責務":{"do_POST":"認証を確かめ、監査を記録してから元の do_POST へ渡す"},"引数":{},"戻り値":"なし","エラー":"認証の失敗は 401、監査を書けない時は 503"}
+        # {"責務":{"do_POST":"認証を確かめ、監査を記録してから、学習の開始の上限を調べ（U945）、元の do_POST へ渡す"},"引数":{},"戻り値":"なし","エラー":"認証の失敗は 401、監査を書けない時は 503、上限で拒否した時は 429"}
         def do_POST(self):
             user = self._authenticate()
             if user is None:
@@ -255,6 +283,8 @@ def with_auth(base, token, audit=None, expiry=None, token_store=None):
                 return self._audit_unavailable()
             self._audit_status = 0
             self._audit_pending = (user, op)
+            if quota_path and op == user_quota.START_OP and self._quota_denied(user):  # 学習の開始の上限（U945）。拒否なら元の処理へ渡さない
+                return self._audit_finish()
             try:
                 return super().do_POST()
             finally:
@@ -633,7 +663,7 @@ def with_resource_modes(base, modes):
 #  "処理":["check_bind で組み合わせを検査する","既存の start で成果物を読み込んだ一時サーバーから要求処理を取る","トークンがあれば認証を足し、指定のアドレスで HTTPServer を作る"],
 #  "引数":{"kind":"ngram・neural・package","model_dir":"成果物のフォルダ（package だけは一覧も可。名前＝フォルダ名で model から選ぶ。U475）","host":"待ち受けるアドレス","port":"ポート","allow_remote":"外部を許すか","token":"認証トークン（文字列、または利用者ごとの {名前: トークン}。無ければ None。U543）","modes":"ResourceModes（無ければ None で今と同じ動き。U450）","audit":"AuditLog（無ければ記録しない。U544）","expiry":"{名前: 期限}（無ければ無期限。U560）","token_store":"user_tokens の保存先（無ければ None。U700）"},
 #  "戻り値":{"server":"HTTPServer"},"副作用":{"通信":"ポートを開く"},"エラー":{"ValueError":"組み合わせ・成果物の誤り","OSError":"ポートを開けない"}}
-def build_server(kind, model_dir, host=HOST, port=0, allow_remote=False, token=None, modes=None, audit=None, expiry=None, token_store=None):
+def build_server(kind, model_dir, host=HOST, port=0, allow_remote=False, token=None, modes=None, audit=None, expiry=None, token_store=None, quota_path=None):
     check_bind(host, allow_remote, token, token_store)
     if token is not None and not isinstance(token, dict) and (not isinstance(token, str) or len(token) < MIN_TOKEN):
         raise ValueError(f"トークンは {MIN_TOKEN} 文字以上にしてください")
@@ -651,7 +681,7 @@ def build_server(kind, model_dir, host=HOST, port=0, allow_remote=False, token=N
         modes.on_idle()
         handler = with_resource_modes(handler, modes)
     if token is not None or token_store:
-        handler = with_auth(handler, token, audit, expiry, token_store)
+        handler = with_auth(handler, token, audit, expiry, token_store, quota_path)
     server = ThreadingHTTPServer((host, port), handler)  # 学習中も停止要求を受けるため並行で受ける（U482）
     server.daemon_threads = True
     reload_fn = getattr(tmp.RequestHandlerClass, "reload_packages", None)
@@ -753,7 +783,12 @@ def main(argv=None):
         store = os.environ.get(user_tokens.STORE_ENV) or None  # ハッシュだけを持つ保存先（U700）
         if audit is not None and not table and not store:
             raise ValueError(f"{AUDIT_ENV} を使うには利用者の特定のため {tokens.TOKENS_ENV} か {TOKEN_ENV} が必要です")
-        srv = build_server(args.kind, args.model_dir, host, args.port, allow_remote, table or None, modes, audit, expiry, store)
+        quota_path = os.environ.get(user_quota.QUOTA_ENV) or None  # 利用者ごとの上限（U945）。無ければ今と同じ
+        if quota_path:
+            user_quota.load_quota(quota_path)  # 形・値の誤りは起動時に拒否する
+            if audit is None or not (table or store):
+                raise ValueError(f"{user_quota.QUOTA_ENV} を使うには {AUDIT_ENV} と利用者の認証（トークン）が必要です")
+        srv = build_server(args.kind, args.model_dir, host, args.port, allow_remote, table or None, modes, audit, expiry, store, quota_path)
     except (ValueError, OSError, audit_log.AuditError) as exc:
         print(f"起動できません: {exc}", file=sys.stderr)
         return 2
