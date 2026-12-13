@@ -76,9 +76,17 @@ class GgufQ8Test(unittest.TestCase):
     def test_non_multiple_of_32_rejected(self):
         with tempfile.TemporaryDirectory() as d:
             out = Path(d) / "x.gguf"
+            # 2 次元以上は量子化の対象なので、要素数 33（32 の倍数でない）は拒否される
             with self.assertRaises(trainer.InputError):
-                trainer.write_gguf(str(out), {"w": torch.zeros(33)}, {}, dtype="q8_0")
+                trainer.write_gguf(str(out), {"w": torch.zeros(3, 11)}, {}, dtype="q8_0")
             self.assertFalse(out.exists())
+
+    def test_one_dim_not_quantized_so_not_rejected(self):
+        # 設計（U622）: 1 次元（正規化の重み）は量子化せず F32 で書くため、32 の倍数でなくても書ける
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "x.gguf"
+            trainer.write_gguf(str(out), {"w": torch.zeros(33)}, {}, dtype="q8_0")
+            self.assertTrue(out.exists())
 
     def test_reader_reads_q8_0(self):
         try:
