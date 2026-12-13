@@ -1,5 +1,1 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U813	813	250	実装: composite の部品フォルダ（規則・索引・ranker）を成果物内へ同梱し、pipeline.json のパスを相対にする（U655 の未実装の範囲）	docs/design/language-processing-method-catalog.md
-U814	814	150	実装: retrieval_stage の kind（bm25/embed）と composite の分類段・検索段の kind を、成果物の設定（spec）から選ぶ（U666・U655 の未実装の範囲）	docs/design/language-processing-method-catalog.md
-U815	815	400	実装: 重みを使う埋め込み Model（小さい学習済みの重み。n-gram のハッシュ埋め込みを初期値にし、対照学習の一段で調整する）。既定の埋め込み（embed_text）は変えない（U653 の未実装の項）	docs/design/language-processing-method-catalog.md
-U816	816	300	実装: 蒸留の生徒に small encoder を足す（既存の gru・lstm・ssm と同じ入出力の契約）。未知の種類は拒否のまま（U658 の未実装の範囲）	docs/design/language-processing-method-catalog.md
