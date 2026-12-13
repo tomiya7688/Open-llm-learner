@@ -602,6 +602,29 @@
       return "loss " + fmt(r.loss) + " / perplexity " + fmt(r.perplexity) + " / tokens " + r.tokens;
     });
   });
+  var FETCH_MAP = { repo: "f-repo", token: "f-token" }; // 元モデルの取得の入力欄の対応（U942 の補完）
+
+  // {"責務":"元モデルの取得の入力を検査する。repo は org/name の形にし、token は空なら送らない（HF_TOKEN の経路を使う）","引数":{"v":"readForm の値（repo・token）"},"戻り値":"{ok, req, errors}。req に token は、空でない時だけ入る"}
+  function validateFetch(v) {
+    var errors = {};
+    var req = {};
+    var repo = typeof v.repo === "string" ? v.repo.trim() : "";
+    if (!/^[^\/\s]+\/[^\/\s]+$/.test(repo)) { errors.repo = "org/name の形で入力してください"; } else { req.repo = repo; }
+    var tok = typeof v.token === "string" ? v.token.trim() : "";
+    if (tok) { req.token = tok; } // 空の時は token のキーを送らない（公開モデルは token 無しで取得できる）
+    return Object.keys(errors).length ? { ok: false, req: {}, errors: errors } : { ok: true, req: req, errors: {} };
+  }
+
+  document.getElementById("fetch-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var el = document.getElementById("f-token");
+    // 送信は run に任せる。入力の値は run の中で読まれるので、その後に空にする（保存しない）
+    run("model_fetch", validateFetch, FETCH_MAP, "fetch-status", function (res) {
+      return "取得しました（ファイル " + res.files + " 個）";
+    });
+    el.value = "";
+  });
+
   document.getElementById("token-box").addEventListener("submit", function (ev) {
     ev.preventDefault();
     var el = document.getElementById("token-input");

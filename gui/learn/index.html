@@ -236,6 +236,22 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     <p id="eval-hint" class="hint" role="status" aria-live="polite" hidden></p>
   </section>
 
+  <section aria-labelledby="fetch-h">
+    <h2 id="fetch-h">元モデルの取得</h2>
+    <form id="fetch-form" class="grid" novalidate>
+      <label for="f-repo">取得する元モデルの ID（例: org/name）</label>
+      <input id="f-repo" type="text" placeholder="例: org/name" autocomplete="off" spellcheck="false">
+      <label for="f-token">token（公開モデルは不要です）</label>
+      <input id="f-token" type="password" autocomplete="off" spellcheck="false" aria-describedby="f-token-note">
+      <p id="f-token-note" class="status">入力した token は保存されません。取得が終わるまでの間だけ使われます</p>
+    </form>
+    <div class="toolbar">
+      <button id="fetch-start" type="submit" form="fetch-form">取得を実行</button>
+    </div>
+    <p id="fetch-status" class="status" role="status" aria-live="polite"></p>
+    <p id="fetch-hint" class="hint" role="status" aria-live="polite" hidden></p>
+  </section>
+
   <section aria-labelledby="trial-h">
     <h2 id="trial-h">試し打ち</h2>
     <p class="status">学習した成果物に短い文を入れて、続きを数トークン作ります（文字は最大 500 文字、続きは最大 64 トークン）。</p>
