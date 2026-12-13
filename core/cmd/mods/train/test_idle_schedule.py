@@ -100,7 +100,7 @@ class TestResumeWait(unittest.TestCase):
             req = dict(self.CFG, enabled=True, now="12:00", idle_seconds=350, pause_file=pf)
             first = iw.idle_window_check(req)   # 印なし: 再開ではないので走る
             self.assertTrue(first["run"])
-            open(pf, "w").close()               # 停止中
+            iw.apply_pause(pf, False, origin="window")  # 停止中（窓が立てた印。U1317 で由来を書く）
             held = iw.idle_window_check(req)
             self.assertEqual(held["reason"], "resume_wait")
             self.assertTrue(os.path.exists(pf))

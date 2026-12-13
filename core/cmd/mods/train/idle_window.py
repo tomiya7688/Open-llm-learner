@@ -389,21 +389,57 @@ def decide(cfg, now_minutes, idle_seconds, locked=UNUSED, cpu_percent=UNUSED, we
     return {"run": False, "reason": "cpu_busy"} if cpu_percent >= cpu_limit else {"run": True, "reason": "idle"}
 
 
-# {"責務":{"apply_pause":"走らせない時は pause_file を立て、走らせる時は外す"},
-#  "引数":{"pause_file":"印のパス（空文字は使わない）","run":"走らせてよいか"},
-#  "戻り値":{"action":"created・removed・unchanged"},"副作用":{"ファイル":"印を atomic_write で作る、または消す"},
-#  "エラー":{"IdleWindowError":"パスが空、または書けない時"}}
-def apply_pause(pause_file, run):
+# 印の内容。利用者が立てた印は従来の内容（pause）のまま、窓が立てた印は由来を書き足す。
+#  存在だけを見る既存の判定（resources.pause_requested）は変えない。
+USER_MARK_BODY = b"pause\n"
+WINDOW_MARK_BODY = b"pause\norigin=idle_window\n"
+WINDOW_MARK_TAG = b"origin=idle_window"
+ORIGINS = ("user", "window")
+
+
+# {"責務":{"_mark_origin":"印の由来を返す。窓の由来が書かれていれば window、それ以外（利用者の印・古い印・読めない印）は user"},
+#  "処理":["印の内容を読む。読めなければ安全側に user を返す","窓の由来の印の目印があれば window、無ければ user を返す"],
+#  "引数":{"pause_file":"印のパス（存在する前提）"},
+#  "戻り値":{"origin":"user または window"},
+#  "補足":"読めない時に user とするのは、利用者の印を窓が外さないための安全側の既定"}
+def _mark_origin(pause_file):
+    try:
+        with open(pause_file, "rb") as f:
+            body = f.read()
+    except OSError:
+        return "user"  # 読めない印は利用者の印として扱い、窓は外さない
+    return "window" if WINDOW_MARK_TAG in body else "user"
+
+
+# {"責務":{"apply_pause":"走らせない時は pause_file を立て、走らせる時は外す。印の由来（origin）で外してよいかを決める"},
+#  "処理":["origin が user か window でなければ拒否する","印が無い時は、走らせない時だけ由来の内容で作る","印が有る時に走らせない場合: 利用者の要求で窓の印なら利用者の印に書き換える（利用者の停止を窓の印で失わせない）。それ以外は何もしない","印が有る時に走らせる場合: 利用者の要求なら外す。窓の要求は窓の印だけ外し、利用者の印は残す（kept）"],
+#  "引数":{"pause_file":"印のパス（空文字は使わない）","run":"走らせてよいか","origin":"要求元。user（利用者・既定）か window（idle 窓の判定）"},
+#  "戻り値":{"action":"created・removed・relabeled・kept・unchanged"},
+#  "副作用":{"ファイル":"印を atomic_write で作る、書き換える、または消す"},
+#  "エラー":{"IdleWindowError":"パスが空、origin が誤り、または書けない時"},
+#  "補足":"既定の user は従来どおり、走らせる時に印を何でも外す（利用者の再開）。窓は自分の印だけ外すので、利用者の印は窓の判定の後も残る"}
+def apply_pause(pause_file, run, origin="user"):
     if not isinstance(pause_file, str) or not pause_file:
         raise IdleWindowError("pause_file を指定してください")
+    if origin not in ORIGINS:
+        raise IdleWindowError("origin は user か window にしてください")
     present = resources.pause_requested(pause_file)
     try:
-        if run and present:
+        if run:
+            if not present:
+                return "unchanged"
+            # 窓は、利用者の印（利用者が立てた停止）を外さない
+            if origin == "window" and _mark_origin(pause_file) == "user":
+                return "kept"
             os.remove(pause_file)
             return "removed"
-        if not run and not present:
-            atomic_io.atomic_write(pause_file, b"pause\n")
+        if not present:
+            atomic_io.atomic_write(pause_file, WINDOW_MARK_BODY if origin == "window" else USER_MARK_BODY)
             return "created"
+        # 利用者の停止要求は、窓の印を利用者の印に書き換える（窓が後で外してしまわないように）
+        if origin == "user" and _mark_origin(pause_file) == "window":
+            atomic_io.atomic_write(pause_file, USER_MARK_BODY)
+            return "relabeled"
     except OSError as e:
         raise IdleWindowError(f"pause_file を操作できません: {e}")
     return "unchanged"
@@ -465,7 +501,8 @@ def idle_window_check(req, idle_reader=None, lock_reader=None, cpu_reader=None):
     weekday = req.get("weekday")
     out = decide(cfg, now_min, idle, locked, cpu, weekday, resuming)
     # 無効の時は印に触れない（利用者が手で立てた印を消さないため）
-    out["pause_action"] = apply_pause(pause_file, out["run"]) if pause_file and out["reason"] != "disabled" else "none"
+    # 窓の判定は自分が立てた印だけを外す（利用者の印は残す。U1317）
+    out["pause_action"] = apply_pause(pause_file, out["run"], origin="window") if pause_file and out["reason"] != "disabled" else "none"
     out["idle_seconds"], out["now"] = idle, "%02d:%02d" % divmod(now_min, 60)
     out["locked"] = None if locked is UNUSED else locked
     out["cpu_percent"] = None if cpu is UNUSED else cpu

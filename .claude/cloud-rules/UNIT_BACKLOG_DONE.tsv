@@ -489,3 +489,4 @@ U1314	1314	300	実装: 人物像 100 件の資源を区分の判定に通し、�
 U1313	1313	300	実装: 取り込みの入口で check_import_capacity を呼び、収まらない時は取り込まず不足量と理由を返す。収まる時は従来どおり取り込む（user-personas.md「取り込みへの容量確認の配線」）	docs/design/user-personas.md
 U1319	1319	200	実装: serve_main の許可リストに一時停止と再開を足す。未知の名前は拒否する（user-personas.md「一時停止と再開の画面からの呼び出し」）	docs/design/user-personas.md
 U1320	1320	300	実装: oll の入口に一時停止と再開の副命令を足す。既存の副命令の作りに合わせる（user-personas.md「一時停止と再開の CLI 副命令」）	docs/design/user-personas.md	(U1324 に置き換え)
+U1317	1317	300	修正: 利用者が立てた一時停止の印を、常駐の idle 窓の判定が外さないようにする（user-personas.md「一時停止の印が外される問題の修正」）	docs/design/user-personas.md
