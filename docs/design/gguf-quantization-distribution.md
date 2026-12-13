@@ -178,7 +178,7 @@ GGUF の量子化の型を q5_0（型番号 6）・q4_1（3）・q5_1（7）に�
 - 実装済み: `quantize.py` の `quantize_q5_0`・`quantize_q4_1`・`quantize_q5_1` と、対の `dequantize_*`、型名から（型番号, 量子化関数）を引く `GGUF_BLOCK_QUANTS`（q4_0 を含む 4 型）。大きさは Q5_0 が 22 バイト（f16 の scale + 上位ビット 4 + 4 ビット 16）、Q4_1 が 20 バイト（scale と min の f16 + 4 ビット 16）、Q5_1 が 24 バイトです。Q5 系の 5 ビット目は 32 ビット整数 qh の j 番目に詰めます。
 - 拒否: 要素数が 32 の倍数でない・空・NaN と無限大・テンソルでない入力、長さや形の合わないバイト列は ValueError です。未対応の型名は `GGUF_BLOCK_QUANTS` に無く拒否されます。
 - 試験: `test_quantize_q5.py` の 7 件（往復の誤差が scale 以内、5 ビットが 4 ビットより正確、ブロックの境界、全 0・定数のブロック、Q5_0 の並び、拒否、対応表）。
-- 未接続: `trainer.GGUF_DTYPES` と `write_gguf` への接続は、`trainer.py` を変えない制約のため、この単位では入れていません。接続は `GGUF_DTYPES` に 3 型を足し、`write_gguf` の q4_0 の分岐を `GGUF_BLOCK_QUANTS` を引く形に一般化する小さな変更で済みます（1 次元は F32 のままにします）。
+- 接続（U585 で接続済み）: `trainer.GGUF_DTYPES` と `write_gguf` への接続は、この単位では `trainer.py` を変えない制約のため入れませんでした。後の U585 で、`GGUF_DTYPES` に 3 型を足し、`write_gguf` の分岐を `GGUF_BLOCK_QUANTS` を引く形に一般化して接続済みです（下の「実装状況」を参照）。
 
 ### 実装状況（U583・U582・U585 のうち U585）
 
