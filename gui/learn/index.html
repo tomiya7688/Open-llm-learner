@@ -132,6 +132,62 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     <ul id="train-progress" class="progress" style="max-height:12em;overflow:auto;font-size:0.85em;padding-left:1.2em" aria-label="学習の進捗" aria-live="off"></ul>
   </section>
 
+  <section aria-labelledby="diff-h">
+    <h2 id="diff-h">拡散（テキスト）</h2>
+    <details id="diff-adv">
+      <summary>上級者向け: 拡散（テキスト）の学習と生成（ふだんは開かなくて大丈夫です）</summary>
+      <p class="status">伏せた語を当てて学習し、全体を少しずつ埋めて文を作る方式です。既定の用途（自己回帰）とは別の成果物になります。入力は語の番号（整数）で、語の番号への変換は行いません。</p>
+      <p class="hint">この拡散（テキスト）の学習と生成は CPU でだけ検証しています。GPU での動作は未確認です。</p>
+
+      <h3 id="diff-train-h">学習（diffusion_train）</h3>
+      <form id="diff-train-form" class="grid" novalidate>
+        <label for="d-out">成果物の保存先（out_dir）</label>
+        <input id="d-out" type="text" placeholder="例: ./models/diffusion-1" autocomplete="off">
+        <label for="d-tokens">語の番号の列（tokens）</label>
+        <textarea id="d-tokens" rows="3" placeholder="例: [[1,2,3,0],[2,0,1,3]]（同じ長さの列を二重の配列で）" autocomplete="off" spellcheck="false"></textarea>
+        <label for="d-vocab">語彙の大きさ（vocab）</label>
+        <input id="d-vocab" type="text" inputmode="numeric" placeholder="例: 4">
+        <label for="d-dmodel">d_model</label>
+        <input id="d-dmodel" type="text" inputmode="numeric" value="32">
+        <label for="d-layer">n_layer</label>
+        <input id="d-layer" type="text" inputmode="numeric" value="2">
+        <label for="d-head">n_head</label>
+        <input id="d-head" type="text" inputmode="numeric" value="2">
+        <label for="d-context">context</label>
+        <input id="d-context" type="text" inputmode="numeric" value="32">
+        <label for="d-steps">steps</label>
+        <input id="d-steps" type="text" inputmode="numeric" value="100">
+        <label for="d-seed">seed</label>
+        <input id="d-seed" type="text" inputmode="numeric" value="0">
+        <label for="d-lr">lr</label>
+        <input id="d-lr" type="text" inputmode="decimal" value="0.01">
+      </form>
+      <div class="toolbar">
+        <button id="diff-train-start" type="submit" form="diff-train-form">拡散の学習を開始</button>
+      </div>
+      <p id="diff-train-status" class="status" role="status" aria-live="polite"></p>
+      <p id="diff-train-hint" class="hint" role="status" aria-live="polite" hidden></p>
+
+      <h3 id="diff-gen-h">生成（diffusion_generate）</h3>
+      <form id="diff-gen-form" class="grid" novalidate>
+        <label for="d-model-dir">成果物の場所（model_dir）</label>
+        <input id="d-model-dir" type="text" placeholder="例: ./models/diffusion-1" autocomplete="off">
+        <label for="d-length">長さ（length）</label>
+        <input id="d-length" type="text" inputmode="numeric" value="8">
+        <label for="d-gsteps">steps（反復の回数）</label>
+        <input id="d-gsteps" type="text" inputmode="numeric" value="4">
+        <label for="d-gvocab">語彙の大きさ（vocab）</label>
+        <input id="d-gvocab" type="text" inputmode="numeric" placeholder="成果物と同じ値">
+      </form>
+      <div class="toolbar">
+        <button id="diff-gen-start" type="submit" form="diff-gen-form">拡散で生成</button>
+      </div>
+      <p id="diff-gen-status" class="status" role="status" aria-live="polite"></p>
+      <p id="diff-gen-hint" class="hint" role="status" aria-live="polite" hidden></p>
+      <pre id="diff-gen-out" aria-label="拡散の生成の結果" style="white-space:pre-wrap"></pre>
+    </details>
+  </section>
+
   <section aria-labelledby="task-h">
     <h2 id="task-h">Task を選んで学習</h2>
     <p class="status">学習の種類（Task）を選ぶと、その Task に必要な入力欄だけが出ます。上の学習とは別の成果物ができます。</p>

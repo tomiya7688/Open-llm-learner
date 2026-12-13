@@ -157,7 +157,7 @@
 2. **用途の選択**
    - 大きなモデル（設計済み・実装済み）。llama と hybrid の構造があり（`trainer.py` の `ARCHES`）、試験は `llama_test.go` と `hybrid_roundtrip_test.go` です。
    - MoE（設計済み・実装済み）。`moe.py` と `arch="moe"` があります（[LLM 学習](llm-training.md) の「9. MoE」の「実装状況（U545）」）。
-   - 拡散（設計済み・実装済み。CLI のみ）。テキストの拡散は `diffusion_text.py`（U921）と、`core/cmd/mods/train/main.go` の `diffusion_train`・`diffusion_generate` です（[LLM 学習](llm-training.md) の「13. 拡散（テキスト）」）。画面からの入口は設計済み・未実装です（候補 M5）。
+   - 拡散（設計済み・実装済み。CLI のみ）。テキストの拡散は `diffusion_text.py`（U921）と、`core/cmd/mods/train/main.go` の `diffusion_train`・`diffusion_generate` です（[LLM 学習](llm-training.md) の「13. 拡散（テキスト）」）。画面からの入口は実装済みです（候補 M5。学習画面の「拡散（テキスト）」の上級者向けの欄）。
 3. **元モデルの取得**: 一般の人と同じ `model_fetch.py` を使います。token は `HF_TOKEN` か端末の入力です（設計済み・実装済み）。1 ファイル 20 GiB を超えるモデルの扱いは未確定です。
 4. **データの準備**: 一般の人と同じです。
 5. **学習**: CLI の約 150 の op（`main.go`、入口の検査は `op_entry_reject_test.go`）（設計済み・実装済み）。大きいが遅いモデルは、退避（`weights_offload`、`optim_offload`）で作れます（設計済み・実装済み）。速さは未確定です。
@@ -222,12 +222,12 @@
 - M2 一般の人: 退避を提案する画面（自動では行わない）。実装済み（U949）。候補: 目標は提案の表示と、利用者の選択の記録。見積もり 2（約 200 行）。根拠: [利用者の類型](user-profiles.md) の「退避先（U410）」、[Capacity Recycling](capacity-recycling.md) の「退避の順の適用（U503）」。
 - M3 一般の人: メモリ不足と容量不足の日本語の対処文を画面に出す。実装済み（U950）: 学習画面は既存の対処文の欄、チャット画面は `chat-hint` 欄に、同じ表（`user_hints.py`）の文を出す。根拠: [GUI チャット](gui-chat.md) の「失敗の対処文（U542）」。
 - M4 使う（Ollama）: Ollama への取り込み（runtime.install）。候補: 目標は取り込みの手順と試験。見積もり 3（約 300 行）。根拠: `docs/runtime-export-v1-draft.md` の「runtime.install」。実装は書き出しまで（`runtime_export.py`）。
-- M5 逸般人: 拡散の画面からの入口（学習と生成）。候補: 目標は画面の入口と検査。見積もり 3（約 300 行）。根拠: [LLM 学習](llm-training.md) の「13. 拡散（テキスト）」。実装は `diffusion_text.py` と CLI の op。
+- M5 逸般人: 拡散の画面からの入口（学習と生成）。実装済み（画面の入口）。学習画面の「拡散（テキスト）」の上級者向けの欄から、既存の op の `diffusion_train`・`diffusion_generate` を呼びます。根拠: [LLM 学習](llm-training.md) の「13. 拡散（テキスト）」。実装は `diffusion_text.py` と CLI の op、画面の欄（U952）。
 
 ### まとめ
 
 - 設計なし: 8 項目（N1〜N8）。
-- 設計済み・未実装: 5 項目（M1〜M5）。
+- 設計済み・未実装: 4 項目（M1〜M4）。M5 は実装済み（画面の入口）。
 - 候補として書いた項目: 13 項目（N1〜N8、M1〜M5）。
 
 ## 検証

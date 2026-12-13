@@ -482,6 +482,82 @@
       return "学習が終わりました。保存先: " + req.out_dir + (r.perplexity !== undefined ? "（perplexity " + fmt(r.perplexity) + "）" : "");
     }, function (ev) { addProgress(eventLine(ev)); });
   });
+  // ---- 拡散（テキスト）の入口（U952）: 上級者向けの欄から diffusion_train・diffusion_generate を呼ぶ。送る値は既存の op の引数だけ ----
+  var DIFF_TRAIN_MAP = { out_dir: "d-out", tokens: "d-tokens", vocab: "d-vocab", d_model: "d-dmodel", n_layer: "d-layer", n_head: "d-head", context: "d-context", steps: "d-steps", seed: "d-seed", lr: "d-lr" };
+  var DIFF_GEN_MAP = { model_dir: "d-model-dir", length: "d-length", steps: "d-gsteps", vocab: "d-gvocab" };
+
+  // {"責務":"拡散（テキスト）の学習の入力を diffusion_text.train_run の検査に合わせて確かめ、送る要求を作る（tokens は語の番号の二重の配列の JSON）","引数":{"v":"{out_dir,tokens,vocab,d_model,n_layer,n_head,context,steps,seed,lr} の文字列"},"戻り値":"{ok, req, errors}。errors は {項目名: 理由}。ok が偽なら req は空"}
+  function validateDiffTrain(v) {
+    var errors = {};
+    var req = {};
+    if (typeof v.out_dir !== "string" || v.out_dir.trim() === "") { errors.out_dir = "out_dir は空でない文字列で指定してください"; } else { req.out_dir = v.out_dir.trim(); }
+    var limits = { vocab: [1, 1048576], d_model: [1, 1024], n_layer: [1, 8], n_head: [1, 16], context: [1, 1024], steps: [1, 10000], seed: [0, 2147483647] };
+    Object.keys(limits).forEach(function (k) {
+      var n = toInt(v[k]);
+      if (n === null || n < limits[k][0] || n > limits[k][1]) { errors[k] = k + " は " + limits[k][0] + " 以上 " + limits[k][1] + " 以下の整数で指定してください"; }
+      else { req[k] = n; }
+    });
+    var lr = toNum(v.lr);
+    if (lr === null || !(lr > 0 && lr <= 1)) { errors.lr = "lr は 0 より大きく 1 以下の数にしてください"; } else { req.lr = lr; }
+    if (req.d_model && req.n_head && req.d_model % req.n_head !== 0) { errors.d_model = "d_model は n_head で割り切れる値にしてください"; }
+    var tokens = parseTokens(v.tokens);
+    if (tokens === null) { errors.tokens = "tokens は同じ長さの整数の列の二重の配列（JSON）にしてください"; }
+    else if (req.context && tokens[0].length > req.context) { errors.tokens = "tokens の長さは context（" + req.context + "）以下にしてください"; }
+    else if (req.vocab && tokens.some(function (r) { return r.some(function (x) { return x < 0 || x >= req.vocab; }); })) { errors.tokens = "tokens の番号は 0 以上 vocab 未満にしてください"; }
+    else { req.tokens = tokens; }
+    return Object.keys(errors).length ? { ok: false, req: {}, errors: errors } : { ok: true, req: req, errors: {} };
+  }
+
+  // {"責務":"tokens の欄の文字列を、語の番号の二重の配列として読む（空でない・同じ長さ・整数だけ）","引数":{"s":"入力の文字列（JSON）"},"戻り値":"二重の配列。読めなければ null"}
+  function parseTokens(s) {
+    var raw;
+    try { raw = JSON.parse(String(s)); } catch (e) { return null; }
+    if (!Array.isArray(raw) || raw.length === 0) { return null; }
+    var n = null;
+    for (var i = 0; i < raw.length; i++) {
+      var row = raw[i];
+      if (!Array.isArray(row) || row.length === 0) { return null; }
+      if (n === null) { n = row.length; }
+      if (row.length !== n) { return null; }
+      for (var j = 0; j < row.length; j++) { if (!Number.isInteger(row[j])) { return null; } }
+    }
+    return raw;
+  }
+
+  // {"責務":"拡散（テキスト）の生成の入力を diffusion_text.generate_run の検査に合わせて確かめ、送る要求を作る。steps は 1 以上 length 以下","引数":{"v":"{model_dir,length,steps,vocab} の文字列"},"戻り値":"{ok, req, errors}"}
+  function validateDiffGen(v) {
+    var errors = {};
+    var req = {};
+    if (typeof v.model_dir !== "string" || v.model_dir.trim() === "") { errors.model_dir = "model_dir は空でない文字列で指定してください"; } else { req.model_dir = v.model_dir.trim(); }
+    var length = toInt(v.length);
+    if (length === null || length < 1 || length > 1024) { errors.length = "length は 1 以上 1024 以下の整数で指定してください"; } else { req.length = length; }
+    var steps = toInt(v.steps);
+    if (steps === null || steps < 1 || (req.length && steps > req.length)) { errors.steps = "steps は 1 以上で、length 以下の整数にしてください"; } else { req.steps = steps; }
+    var vocab = toInt(v.vocab);
+    if (vocab === null || vocab < 1 || vocab > 1048576) { errors.vocab = "vocab は 1 以上の整数で、成果物と同じ値にしてください"; } else { req.vocab = vocab; }
+    return Object.keys(errors).length ? { ok: false, req: {}, errors: errors } : { ok: true, req: req, errors: {} };
+  }
+
+  document.getElementById("diff-train-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    // 既存の送信の関数（run）を使い、op 名だけ diffusion_train にする
+    run("diffusion_train", validateDiffTrain, DIFF_TRAIN_MAP, "diff-train-status", function (res, req) {
+      var r = res.result || {};
+      return "拡散（テキスト）の学習が終わりました。保存先: " + req.out_dir + "（損失 " + fmt(r.first_loss) + " → " + fmt(r.last_loss) + "）";
+    });
+  });
+
+  document.getElementById("diff-gen-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    // 既存の送信の関数（run）を使い、op 名だけ diffusion_generate にする
+    run("diffusion_generate", validateDiffGen, DIFF_GEN_MAP, "diff-gen-status", function (res) {
+      var r = res.result || {};
+      var ids = Array.isArray(r.ids) ? r.ids : [];
+      document.getElementById("diff-gen-out").textContent = ids.join(" ");
+      return "生成が終わりました（長さ " + ids.length + "）";
+    });
+  });
+
   // ---- 学習率の自動調整（U570）: 「自動」を選ぶと、機器と時間枠から候補と試行の上限を決めて lr_search を呼ぶ ----
   var AUTO_MAP = Object.assign({ auto_minutes: "t-auto-min" }, TRAIN_MAP);
   ADV_KEYS.forEach(function (k) { delete AUTO_MAP[k]; }); // 自動調整は LoRA・チェックポイントを使わない
