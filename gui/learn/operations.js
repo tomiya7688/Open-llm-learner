@@ -1,0 +1,109 @@
+// 学習画面の操作の純粋な部品（U1201・U1202）。比較の要求、損失の推移の点と折れ線、経過時間の表示、追加学習の要求を作る。
+// 画面（app.js）と試験（tools/gui/test_operations_ui.js）の両方から使う。通信や画面の要素には触れない。
+// 追加学習は既存の train op の init_model_dir を使う（finetune という op は無い）。学習の仕組みは変えない。
+(function (root) {
+  "use strict";
+
+  var COMPARE_OP = "evaluate"; // 比較は既存の評価の op を二回呼ぶ（render_eval_table と同じ列の結果を使う）
+  var CONTINUE_OP = "train"; // 追加学習は既存の学習の op を呼ぶ（init_model_dir で元の成果物の重みから始める）
+  var DEVICES = ["auto", "cpu", "cuda"];
+
+  // {"責務":"文字列が空でないか調べ、前後の空白を除いて返す","引数":{"s":"入力の値"},"戻り値":"空でない文字列。空や文字列でない時は null"}
+  function nonEmpty(s) {
+    return typeof s === "string" && s.trim() !== "" ? s.trim() : null;
+  }
+
+  // {"責務":"二つの成果物を同じ評価集合で比べる要求を作る（検査を通ったものだけ）","処理":["a と b の保存先は空でない文字列、かつ互いに違うこと","dataset は空でない文字列、device は auto・cpu・cuda のどれか","検査が通れば、a と b の評価の要求を a・b の順に作る（同じ dataset と device）"],"引数":{"v":"{a, b, dataset, device}"},"戻り値":"{ok, reqs, labels, errors}。reqs は evaluate の要求の配列（二つ）。errors は項目名から理由への辞書"}
+  function validateCompare(v) {
+    var errors = {};
+    var a = nonEmpty(v.a);
+    var b = nonEmpty(v.b);
+    var dataset = nonEmpty(v.dataset);
+    if (!a) { errors.a = "比べる成果物 A の保存先を入力してください"; }
+    if (!b) { errors.b = "比べる成果物 B の保存先を入力してください"; }
+    if (a && b && a === b) { errors.b = "A と B には違う成果物を指定してください"; }
+    if (!dataset) { errors.dataset = "評価に使うデータの場所を入力してください"; }
+    if (DEVICES.indexOf(v.device) < 0) { errors.device = "device は auto、cpu、cuda のどれかにしてください"; }
+    if (Object.keys(errors).length) { return { ok: false, reqs: [], labels: [], errors: errors }; }
+    return {
+      ok: true,
+      reqs: [
+        { model_dir: a, dataset: dataset, device: v.device },
+        { model_dir: b, dataset: dataset, device: v.device }
+      ],
+      labels: [a, b],
+      errors: {}
+    };
+  }
+
+  // {"責務":"二つの評価の結果から、表示用の一行の判定を作る（損失が小さい方がよい）","引数":{"la":"A の名前","ra":"A の評価の結果","lb":"B の名前","rb":"B の評価の結果"},"戻り値":"判定の文字列。損失が数でなければ「比べられません」"}
+  function compareSummary(la, ra, lb, rb) {
+    var x = ra && typeof ra.loss === "number" ? ra.loss : null;
+    var y = rb && typeof rb.loss === "number" ? rb.loss : null;
+    if (x === null || y === null) { return "損失が無いため比べられません"; }
+    if (x === y) { return "損失は同じです"; }
+    return "損失が小さいのは " + (x < y ? la : lb) + " です";
+  }
+
+  // {"責務":"EVENT 行の列から、損失の推移の点を取り出す（損失が数の行だけ。行の数と点の数は一致する）","処理":["各行の data.loss が有限の数の行だけ残す","step は data.step が数ならそれを、無ければ残った行の順番（1 から）を使う"],"引数":{"events":"{name, data} の配列"},"戻り値":"[{step, loss}] の配列"}
+  function lossPoints(events) {
+    var out = [];
+    (Array.isArray(events) ? events : []).forEach(function (ev) {
+      var d = ev && ev.data;
+      if (!d || typeof d.loss !== "number" || !isFinite(d.loss)) { return; }
+      var step = typeof d.step === "number" && isFinite(d.step) ? d.step : out.length + 1;
+      out.push({ step: step, loss: d.loss });
+    });
+    return out;
+  }
+
+  // {"責務":"損失の点を SVG の polyline の points の文字列にする（横は点の順番、縦は損失の最小と最大の範囲）","処理":["点が無ければ空文字","最大と最小が同じ時は中央に描く","余白 pad を四辺に取る"],"引数":{"points":"[{step, loss}]","width":"描く幅","height":"描く高さ","pad":"余白"},"戻り値":"\"x,y x,y ...\" の文字列"}
+  function lossPolyline(points, width, height, pad) {
+    if (!Array.isArray(points) || points.length === 0) { return ""; }
+    var lows = points.map(function (p) { return p.loss; });
+    var lo = Math.min.apply(null, lows);
+    var hi = Math.max.apply(null, lows);
+    var innerW = width - 2 * pad;
+    var innerH = height - 2 * pad;
+    return points.map(function (p, i) {
+      var x = points.length === 1 ? pad + innerW / 2 : pad + (innerW * i) / (points.length - 1);
+      var y = hi === lo ? pad + innerH / 2 : pad + innerH * (1 - (p.loss - lo) / (hi - lo));
+      return round1(x) + "," + round1(y);
+    }).join(" ");
+  }
+
+  // {"責務":"小数を一桁に丸める（描画の座標の表示を短くする）","引数":{"x":"数"},"戻り値":"丸めた数"}
+  function round1(x) { return Math.round(x * 10) / 10; }
+
+  // {"責務":"経過時間の秒を、分と秒の表示にする（秒を分と秒に直す）","処理":["数でない・負・有限でない時は「不明」","60 秒未満は「N秒」","60 秒以上は「M分S秒」（秒は小数を切り捨てる）"],"引数":{"sec":"経過時間の秒"},"戻り値":"例: 45秒、2分5秒、60分0秒、不明"}
+  function formatElapsed(sec) {
+    if (typeof sec !== "number" || !isFinite(sec) || sec < 0) { return "不明"; }
+    var whole = Math.floor(sec);
+    if (whole < 60) { return whole + "秒"; }
+    return Math.floor(whole / 60) + "分" + (whole % 60) + "秒";
+  }
+
+  // {"責務":"追加学習の要求を作る。学習の設定は変えず、init_model_dir だけを足す（既存の train op をそのまま使う）","処理":["base（元の成果物の保存先）が空でなければ検査を通す","出力先（out_dir）が元の成果物と同じなら拒否する（元を上書きしない）","検査が通れば、trainReq の全ての項目をそのまま写し、init_model_dir を足す"],"引数":{"trainReq":"検査を通った学習の要求（validateTrain の req）","base":"元の成果物の保存先"},"戻り値":"{ok, op, req, errors}。op は train"}
+  function buildContinueRequest(trainReq, base) {
+    var errors = {};
+    var b = nonEmpty(base);
+    if (!b) { errors.base = "続きを学習する成果物を一覧から選んでください"; }
+    if (b && nonEmpty(trainReq.out_dir) === b) { errors.out_dir = "出力先には元の成果物と違うフォルダを指定してください（元を上書きしないため）"; }
+    if (Object.keys(errors).length) { return { ok: false, op: CONTINUE_OP, req: {}, errors: errors }; }
+    var req = Object.assign({}, trainReq, { init_model_dir: b });
+    return { ok: true, op: CONTINUE_OP, req: req, errors: {} };
+  }
+
+  var api = {
+    COMPARE_OP: COMPARE_OP,
+    CONTINUE_OP: CONTINUE_OP,
+    validateCompare: validateCompare,
+    compareSummary: compareSummary,
+    lossPoints: lossPoints,
+    lossPolyline: lossPolyline,
+    formatElapsed: formatElapsed,
+    buildContinueRequest: buildContinueRequest
+  };
+  if (typeof module !== "undefined" && module.exports) { module.exports = api; }
+  else { root.OllLearnOps = api; }
+})(typeof self !== "undefined" ? self : this);

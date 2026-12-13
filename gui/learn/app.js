@@ -12,6 +12,8 @@
   var busy = false;
   var runningOut = null; // 実行中の学習の保存先（停止ボタンが宛先に使う。U482）
   var stopSentFor = null; // 今の学習で停止を送った保存先。同じ学習に二度送らないため（U489）
+  var trainEvents = []; // 今の学習の EVENT 行の列。経過時間と損失の推移の表示に使う（U1202）
+  var continueBase = null; // 続きを学習する元の成果物の保存先（一覧の「続きを学習の元にする」で選ぶ。U1202）
 
   // {"責務":"文字列が整数を表すか調べて数にする（安全な整数の範囲だけ。桁が多すぎる値は Infinity や丸めにせず拒否する。U491）","処理":["整数の書式（符号と数字だけ）でなければ null","Number.isSafeInteger でなければ null（Infinity や 2 の 53 乗を超える丸めを送らない）"],"引数":{"s":"入力の文字列"},"戻り値":"整数。整数でなければ null"}
   function toInt(s) {
@@ -303,6 +305,15 @@
       var use = document.createElement("button");
       use.type = "button"; use.className = "secondary small"; use.textContent = "評価に使う";
       use.addEventListener("click", function () { document.getElementById("e-model").value = p; });
+      var cmpA = document.createElement("button"); // 比較の A の欄へ入れる（U1201）
+      cmpA.type = "button"; cmpA.className = "secondary small"; cmpA.textContent = "比較の A に";
+      cmpA.addEventListener("click", function () { document.getElementById("c-a").value = p; });
+      var cmpB = document.createElement("button"); // 比較の B の欄へ入れる（U1201）
+      cmpB.type = "button"; cmpB.className = "secondary small"; cmpB.textContent = "比較の B に";
+      cmpB.addEventListener("click", function () { document.getElementById("c-b").value = p; });
+      var cont = document.createElement("button"); // 追加学習の元にする（U1202）
+      cont.type = "button"; cont.className = "secondary small"; cont.textContent = "続きを学習の元にする";
+      cont.addEventListener("click", function () { chooseContinueBase(p); });
       var del = document.createElement("button");
       del.type = "button"; del.className = "secondary small"; del.textContent = "一覧から外す";
       del.addEventListener("click", function () { saveList(loadList().filter(function (x) { return x !== p; })); renderArtifacts(); });
@@ -316,9 +327,14 @@
           info.textContent = describeSummary(res.result);
         }).catch(function (e) { info.textContent = "調べられません: " + String(e.message || e); });
       });
-      li.appendChild(span); li.appendChild(use); li.appendChild(desc); li.appendChild(del); li.appendChild(info);
+      li.appendChild(span); li.appendChild(use); li.appendChild(cmpA); li.appendChild(cmpB); li.appendChild(cont); li.appendChild(desc); li.appendChild(del); li.appendChild(info);
       ul.appendChild(li);
     });
+    if (continueBase !== null && list.indexOf(continueBase) < 0) { // 一覧から外した元は選び直す（U1202）
+      continueBase = null;
+      document.getElementById("continue-text").textContent = "続きを学習する成果物は、下の一覧の「続きを学習の元にする」で選びます。学習の設定は上の欄の値のまま使います。";
+    }
+    setBusy(busy);
     renderTrial();
   }
 
@@ -328,6 +344,8 @@
     document.getElementById("train-start").disabled = on;
     document.getElementById("eval-start").disabled = on;
     document.getElementById("auto-start").disabled = on;
+    document.getElementById("compare-start").disabled = on;
+    document.getElementById("continue-start").disabled = on || continueBase === null; // 元の成果物を選ぶまでは押せない（U1202）
     document.getElementById("train-stop").disabled = !on || runningOut === null;
   }
 
@@ -486,7 +504,7 @@
   document.getElementById("train-form").addEventListener("submit", function (ev) {
     ev.preventDefault();
     var progress = document.getElementById("train-progress");
-    if (!busy) { progress.textContent = ""; }
+    if (!busy) { progress.textContent = ""; trainEvents = []; renderMetrics(); }
     run("train", validateTrain, TRAIN_MAP, "train-status", function (res, req) {
       var r = res.result || {};
       if (r.stopped) { return "学習を停止しました（step " + r.stopped_at_step + "）。「チェックポイントから再開」を選んで開始すると続きから学習します。保存先: " + req.out_dir; } // 完走していないので一覧には入れない
@@ -495,7 +513,7 @@
       saveList(list);
       renderArtifacts();
       return "学習が終わりました。保存先: " + req.out_dir + (r.perplexity !== undefined ? "（perplexity " + fmt(r.perplexity) + "）" : "");
-    }, function (ev) { addProgress(eventLine(ev)); });
+    }, function (ev) { addProgress(eventLine(ev)); trainEvents.push(ev); renderMetrics(); });
   });
   // ---- 拡散（テキスト）の入口（U952）: 上級者向けの欄から diffusion_train・diffusion_generate を呼ぶ。送る値は既存の op の引数だけ ----
   var DIFF_TRAIN_MAP = { out_dir: "d-out", tokens: "d-tokens", vocab: "d-vocab", d_model: "d-dmodel", n_layer: "d-layer", n_head: "d-head", context: "d-context", steps: "d-steps", seed: "d-seed", lr: "d-lr" };
@@ -618,6 +636,109 @@
       return "loss " + fmt(r.loss) + " / perplexity " + fmt(r.perplexity) + " / tokens " + r.tokens;
     });
   });
+  // ---- 比較（U1201）: 二つの成果物を同じ評価データで evaluate し、並べて出す。評価の仕組みは変えない ----
+  var CMP_MAP = { a: "c-a", b: "c-b", dataset: "c-dataset", device: "c-device" }; // 比較の入力欄の対応
+
+  // {"責務":"比較の検査を通った要求を、既存の評価の op（evaluate）へ A・B の順に送り、並べた表と判定を出す","処理":["検査が通らなければ誤りを出して送らない","A・B を一件ずつ順に送る（同時に送らない）","結果を表とまとめの一行にする"],"副作用":"通信・表示。busy の間は他の操作を止める"}
+  function runCompare() {
+    var statusEl = document.getElementById("compare-status");
+    if (busy) { return; }
+    var chk = OllLearnOps.validateCompare(readForm(CMP_MAP));
+    showErrors(CMP_MAP, chk.errors, statusEl);
+    if (!chk.ok) { return; }
+    setBusy(true);
+    statusEl.textContent = "実行中です…";
+    statusEl.className = "status";
+    var results = [];
+    chk.reqs.reduce(function (p, req) {
+      return p.then(function () {
+        return callOp(OllLearnOps.COMPARE_OP, req).then(function (res) { results.push(res.result || {}); });
+      });
+    }, Promise.resolve()).then(function () {
+      renderCompare(chk.labels, results);
+      statusEl.textContent = "比べました。";
+    }).catch(function (e) {
+      statusEl.textContent = String(e.message || e);
+      statusEl.className = "status error";
+    }).then(function () { setBusy(false); });
+  }
+
+  // {"責務":"比較の結果を表（成果物・loss・perplexity・tokens）と判定の一行にする（文字は textContent で入れる）","引数":{"labels":"[A の名前, B の名前]","results":"[A の評価の結果, B の評価の結果]"},"副作用":"表とまとめの欄を書き換える"}
+  function renderCompare(labels, results) {
+    var tbody = document.querySelector("#compare-out tbody");
+    tbody.textContent = "";
+    labels.forEach(function (label, i) {
+      var r = results[i] || {};
+      var tr = document.createElement("tr");
+      [label, orDash(r.loss), orDash(r.perplexity), orDash(r.tokens)].forEach(function (text) {
+        var td = document.createElement("td");
+        td.textContent = String(text);
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    document.getElementById("compare-summary").textContent = OllLearnOps.compareSummary(labels[0], results[0], labels[1], results[1]);
+  }
+
+  // {"責務":"値を表示用にする（無い値は「-」）","引数":{"x":"値"},"戻り値":"文字列"}
+  function orDash(x) { return x === undefined || x === null ? "-" : fmt(x); }
+
+  document.getElementById("compare-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    runCompare();
+  });
+
+  // ---- 進捗と経過時間（U1202・O7）: EVENT 行の progress から、経過・残り・損失と損失の推移の折れ線を出す ----
+
+  // {"責務":"今の学習の EVENT 行（trainEvents）から、経過時間・残り・損失・step の一行と、損失の推移の折れ線を描く","処理":["最後の progress の数値だけを一行にする（無ければ空）","損失の推移は OllLearnOps.lossPoints の点を polyline に入れる"],"副作用":"train-elapsed の表示と loss-line の points を書き換える"}
+  function renderMetrics() {
+    var last = null;
+    trainEvents.forEach(function (ev) { if (ev && ev.name === "progress" && ev.data) { last = ev.data; } });
+    var el = document.getElementById("train-elapsed");
+    if (!last) { el.textContent = ""; }
+    else {
+      var parts = ["経過 " + OllLearnOps.formatElapsed(last.elapsed_seconds)];
+      if (typeof last.eta_seconds === "number") { parts.push("残り約 " + OllLearnOps.formatElapsed(last.eta_seconds)); }
+      if (typeof last.loss === "number") { parts.push("損失 " + fmt(last.loss)); }
+      if (typeof last.step === "number" && typeof last.steps === "number") { parts.push("step " + last.step + " / " + last.steps); }
+      el.textContent = parts.join(" / ");
+    }
+    var line = document.getElementById("loss-line");
+    if (line) { line.setAttribute("points", OllLearnOps.lossPolyline(OllLearnOps.lossPoints(trainEvents), 300, 120, 8)); }
+  }
+
+  // ---- 追加学習（U1202・O3）: 一覧で選んだ成果物を元に、既存の train op を init_model_dir 付きで呼ぶ。学習の設定は上の欄のまま ----
+
+  // {"責務":"追加学習の検査: 上の学習の欄の値を validateTrain で検査し、元の成果物を加えた要求を作る","引数":{"v":"readForm(TRAIN_MAP) の値"},"戻り値":"{ok, req, errors}（OllLearnOps.buildContinueRequest の結果）"}
+  function validateContinue(v) {
+    var chk = validateTrain(v);
+    if (!chk.ok) { return chk; }
+    return OllLearnOps.buildContinueRequest(chk.req, continueBase);
+  }
+
+  document.getElementById("continue-start").addEventListener("click", function () {
+    if (busy) { return; }
+    document.getElementById("train-progress").textContent = "";
+    trainEvents = [];
+    renderMetrics();
+    run(OllLearnOps.CONTINUE_OP, validateContinue, TRAIN_MAP, "continue-status", function (res, req) {
+      var r = res.result || {};
+      if (r.stopped) { return "続きの学習を停止しました（step " + r.stopped_at_step + "）。保存先: " + req.out_dir; }
+      var list = loadList().filter(function (x) { return x !== req.out_dir; });
+      list.unshift(req.out_dir);
+      saveList(list);
+      renderArtifacts();
+      return "続きの学習が終わりました。元: " + req.init_model_dir + " / 保存先: " + req.out_dir + (r.perplexity !== undefined ? "（perplexity " + fmt(r.perplexity) + "）" : "");
+    }, function (ev) { addProgress(eventLine(ev)); trainEvents.push(ev); renderMetrics(); });
+  });
+
+  // {"責務":"続きを学習する元の成果物を選ぶ（一覧の操作から呼ぶ）","引数":{"p":"成果物の保存先"},"副作用":"continueBase と continue-text を書き換え、ボタンの可否を直す"}
+  function chooseContinueBase(p) {
+    continueBase = p;
+    document.getElementById("continue-text").textContent = "続きを学習する元: " + p + "（学習の設定は上の欄の値のまま。出力先は元と違うフォルダにします）";
+    setBusy(busy);
+  }
+
   var FETCH_MAP = { repo: "f-repo", token: "f-token" }; // 元モデルの取得の入力欄の対応（U942 の補完）
 
   // {"責務":"元モデルの取得の入力を検査する。repo は org/name の形にし、token は空なら送らない（HF_TOKEN の経路を使う）","引数":{"v":"readForm の値（repo・token）"},"戻り値":"{ok, req, errors}。req に token は、空でない時だけ入る"}

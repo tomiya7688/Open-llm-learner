@@ -136,6 +136,19 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
       <p id="spill-status" class="status" role="status" aria-live="polite"></p>
     </div>
     <ul id="train-progress" class="progress" style="max-height:12em;overflow:auto;font-size:0.85em;padding-left:1.2em" aria-label="学習の進捗" aria-live="off"></ul>
+    <p id="train-elapsed" class="status" role="status" aria-live="polite"></p>
+    <svg id="loss-chart" viewBox="0 0 300 120" width="300" height="120" role="img" aria-label="損失の推移" style="max-width:100%;color:var(--color-text)">
+      <rect x="0" y="0" width="300" height="120" fill="none" stroke="var(--color-line)"></rect>
+      <polyline id="loss-line" fill="none" stroke="currentColor" stroke-width="2" points=""></polyline>
+    </svg>
+    <div id="continue-box" class="hint">
+      <p id="continue-text" class="status">続きを学習する成果物は、下の一覧の「続きを学習の元にする」で選びます。学習の設定は上の欄の値のまま使います。</p>
+      <div class="toolbar">
+        <button id="continue-start" type="button" class="secondary" disabled>この成果物の続きを学習</button>
+      </div>
+      <p id="continue-status" class="status" role="status" aria-live="polite"></p>
+      <p id="continue-hint" class="hint" role="status" aria-live="polite" hidden></p>
+    </div>
   </section>
 
   <section aria-labelledby="diff-h">
@@ -241,6 +254,29 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     <p id="eval-hint" class="hint" role="status" aria-live="polite" hidden></p>
   </section>
 
+  <section aria-labelledby="cmp-h">
+    <h2 id="cmp-h">比較（二つの成果物を同じ評価データで比べる）</h2>
+    <form id="compare-form" class="grid" novalidate>
+      <label for="c-a">成果物 A の場所</label>
+      <input id="c-a" type="text" placeholder="例: ./models/a" autocomplete="off">
+      <label for="c-b">成果物 B の場所</label>
+      <input id="c-b" type="text" placeholder="例: ./models/b" autocomplete="off">
+      <label for="c-dataset">評価データ（A と B で同じものを使います）</label>
+      <input id="c-dataset" type="text" placeholder="例: ./data/valid.txt" autocomplete="off">
+      <label for="c-device">device</label>
+      <select id="c-device"><option>auto</option><option>cpu</option><option>cuda</option></select>
+    </form>
+    <div class="toolbar">
+      <button id="compare-start" type="submit" form="compare-form">比較を実行</button>
+    </div>
+    <p id="compare-status" class="status" role="status" aria-live="polite"></p>
+    <table id="compare-out" aria-label="比較の結果">
+      <thead><tr><th scope="col">成果物</th><th scope="col">loss</th><th scope="col">perplexity</th><th scope="col">tokens</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p id="compare-summary" class="status"></p>
+  </section>
+
   <section aria-labelledby="fetch-h">
     <h2 id="fetch-h">元モデルの取得</h2>
     <form id="fetch-form" class="grid" novalidate>
@@ -312,6 +348,7 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     <p id="artifacts-empty" class="status">まだありません。</p>
   </section>
 </main>
+<script src="/learn/static/operations.js"></script>
 <script src="/learn/static/app.js"></script>
 <script src="/learn/static/tasks.js"></script>
 </body>
