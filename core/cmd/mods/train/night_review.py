@@ -47,12 +47,12 @@ def check_window(window):
 #  "エラー":{"NightReviewError":"preset の名前が未知、または時間枠の形式が誤り、または資源の区分の値が誤り"},
 #  "補足":"time_window・resource_modes の検査は既存の関数（trainer.window_options・resource_modes.validate_modes）をそのまま使う"}
 def expand_preset(req, hw=None):
-    name = req.get("preset")
+    name = req.get("review_preset")
     if name is None:  # 組を選ばない時は何も入れない（既定の挙動のまま）
         return dict(req)
     if name != PRESET_NAME:
         raise NightReviewError(f"未知の組の名前です: {name!r}（使えるのは「{PRESET_NAME}」だけです）")
-    out = {k: v for k, v in req.items() if k != "preset"}
+    out = {k: v for k, v in req.items() if k != "review_preset"}
     window = req.get("time_window")
     out["time_window"] = check_window(DEFAULT_WINDOW if window is None else window)
     if out.get("resource_modes") is None:
@@ -77,12 +77,12 @@ def expand_preset(req, hw=None):
 #  "副作用":{"ファイル":"書かない","外部":"なし"}}
 def expand_agent_config(cfg):
     # 組の名前が無い時は何も入れず、同じ辞書をそのまま返す（従来の挙動）
-    if cfg.get("preset") is None:
+    if cfg.get("review_preset") is None:
         return cfg
-    name = cfg.get("preset")
+    name = cfg.get("review_preset")
     if name != PRESET_NAME:
         raise NightReviewError(f"未知の組の名前です: {name!r}（使えるのは「{PRESET_NAME}」だけです）")
-    out = {k: v for k, v in cfg.items() if k != "preset"}  # 元の辞書は変えない
+    out = {k: v for k, v in cfg.items() if k != "review_preset"}  # 元の辞書は変えない
     if out.get("goal") is None:  # 利用者の目標があれば優先する
         out["goal"] = AGENT_GOAL
     return out

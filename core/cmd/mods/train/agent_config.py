@@ -19,7 +19,7 @@ def load_config(path):
         cfg = json.load(f)
     if not isinstance(cfg, dict):
         raise ValueError("設定は JSON のオブジェクトにしてください")
-    if cfg.get("preset") is not None:  # 夜間コードレビューの組（U980）。組を選んだ時だけ目標の既定を入れる
+    if cfg.get("review_preset") is not None:  # 夜間コードレビューの組（U980）。組を選んだ時だけ目標の既定を入れる
         import night_review  # 組を選んだ時だけ読む（学習側の依存を既定では読まない）
         cfg = night_review.expand_agent_config(cfg)
     unknown = set(cfg) - set(CONFIG_KEYS)

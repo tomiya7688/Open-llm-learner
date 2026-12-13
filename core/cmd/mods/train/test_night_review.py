@@ -20,7 +20,7 @@ class NightReviewTest(unittest.TestCase):
     #  "処理":["preset を付けて展開する","time_window が既定の 22:00〜07:00 になることを確かめる","resource_modes が類型 G の値（threads 2・待機中の既定）になることを確かめる","goal が既定の目標になり、preset が残らないことを確かめる"],
     #  "引数":[],"戻り値":[],"エラー":{"AssertionError":"既定の値と違う時"}}
     def test_preset_adds_window_and_modes(self):
-        req = dict(REQ, preset=night_review.PRESET_NAME)
+        req = dict(REQ, review_preset=night_review.PRESET_NAME)
         out = night_review.expand_preset(req, hw=HW)
         self.assertEqual(out["time_window"], {"start": "22:00", "end": "07:00"})
         self.assertNotIn("weekdays", out["time_window"])
@@ -29,8 +29,8 @@ class NightReviewTest(unittest.TestCase):
         self.assertEqual(rm["busy_threads"], 2)
         self.assertEqual(rm["idle_nice"], 10)  # DEFAULTS のまま（類型 G の nice は既存の仕組みに無いため未反映）
         self.assertEqual(out["goal"], REQ["goal"])  # 利用者の目標を優先する
-        self.assertNotIn("preset", out)
-        self.assertEqual(req["preset"], night_review.PRESET_NAME)  # 元の要求は変えない
+        self.assertNotIn("review_preset", out)
+        self.assertEqual(req["review_preset"], night_review.PRESET_NAME)  # 元の要求は変えない
 
     # {"責務":{"test_preset_uses_user_values":"利用者が時間枠・資源の区分・目標を指定した時は、その値を優先することを確かめる"},
     #  "処理":["時間枠・資源・目標を指定して展開する","指定した値がそのまま残ることを確かめる"],
@@ -38,7 +38,7 @@ class NightReviewTest(unittest.TestCase):
     def test_preset_uses_user_values(self):
         win = {"start": "23:00", "end": "06:00", "weekdays": [0, 1]}
         rm = {"idle_threads": 1, "busy_threads": 1}
-        req = dict(REQ, preset=night_review.PRESET_NAME, time_window=win, resource_modes=rm)
+        req = dict(REQ, review_preset=night_review.PRESET_NAME, time_window=win, resource_modes=rm)
         out = night_review.expand_preset(req, hw=HW)
         self.assertEqual(out["time_window"], win)
         self.assertEqual(out["resource_modes"], rm)
@@ -67,7 +67,7 @@ class NightReviewTest(unittest.TestCase):
         ]
         for win in bad_windows:
             with self.subTest(win=win):
-                req = dict(REQ, preset=night_review.PRESET_NAME, time_window=win)
+                req = dict(REQ, review_preset=night_review.PRESET_NAME, time_window=win)
                 with self.assertRaises(night_review.NightReviewError):
                     night_review.expand_preset(req, hw=HW)
 
@@ -78,7 +78,7 @@ class NightReviewTest(unittest.TestCase):
         for name in ("未知の組", "", 1):
             with self.subTest(name=name):
                 with self.assertRaises(night_review.NightReviewError):
-                    night_review.expand_preset(dict(REQ, preset=name), hw=HW)
+                    night_review.expand_preset(dict(REQ, review_preset=name), hw=HW)
 
 
 if __name__ == "__main__":

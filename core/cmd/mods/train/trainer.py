@@ -1478,7 +1478,7 @@ def check_dataset_manifest(req):
 #  "エラー":{"InputError":"組の名前が未知、または時間枠・資源の区分の値が誤り"},
 #  "副作用":{"ファイル":"書かない","外部":"resource_modes を省いた時だけ hardware.detect を呼ぶ"}}
 def expand_night_preset(req):
-    if not isinstance(req, dict) or req.get("preset") is None:
+    if not isinstance(req, dict) or req.get("review_preset") is None:
         return req
     import night_review  # 循環の読込みを避けるため、組を選んだ時だけ読む
     try:

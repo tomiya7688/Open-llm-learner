@@ -43,11 +43,11 @@ class NightReviewWiringTest(unittest.TestCase):
     #  "処理":["preset を付けた要求を展開する","time_window が既定の値になり、preset が残らないことを確かめる"],
     #  "引数":[],"戻り値":[],"エラー":{"AssertionError":"既定の時間枠が入らない時"}}
     def test_preset_adds_default_window(self):
-        req = dict(REQ, preset=night_review.PRESET_NAME)
+        req = dict(REQ, review_preset=night_review.PRESET_NAME)
         out = trainer.expand_night_preset(req)
         self.assertEqual(out["time_window"], {"start": "22:00", "end": "07:00"})
-        self.assertNotIn("preset", out)
-        self.assertEqual(req["preset"], night_review.PRESET_NAME)  # 元の要求は変えない
+        self.assertNotIn("review_preset", out)
+        self.assertEqual(req["review_preset"], night_review.PRESET_NAME)  # 元の要求は変えない
 
     # {"責務":{"test_explicit_values_win":"利用者が時間枠と資源の区分を指定した時は、その値を上書きしないことを確かめる"},
     #  "処理":["時間枠と資源の区分を指定して展開する","指定した値がそのまま残ることを確かめる"],
@@ -55,7 +55,7 @@ class NightReviewWiringTest(unittest.TestCase):
     def test_explicit_values_win(self):
         win = {"start": "23:00", "end": "06:00", "weekdays": [0, 1]}
         rm = {"idle_threads": 1, "busy_threads": 1}
-        req = dict(REQ, preset=night_review.PRESET_NAME, time_window=win, resource_modes=rm)
+        req = dict(REQ, review_preset=night_review.PRESET_NAME, time_window=win, resource_modes=rm)
         out = trainer.expand_night_preset(req)
         self.assertEqual(out["time_window"], win)
         self.assertEqual(out["resource_modes"], rm)
@@ -64,7 +64,7 @@ class NightReviewWiringTest(unittest.TestCase):
     #  "処理":["preset の無い要求と preset が null の要求を展開する","同じ辞書が返り、内容が変わらないことを確かめる","time_window が増えていないことを確かめる"],
     #  "引数":[],"戻り値":[],"エラー":{"AssertionError":"従来の要求が変わった時"}}
     def test_without_preset_is_unchanged(self):
-        for req in (dict(REQ), dict(REQ, preset=None)):
+        for req in (dict(REQ), dict(REQ, review_preset=None)):
             with self.subTest(req=req):
                 before = copy.deepcopy(req)
                 out = trainer.expand_night_preset(req)
@@ -78,7 +78,7 @@ class NightReviewWiringTest(unittest.TestCase):
     def test_unknown_preset_is_rejected_before_training(self):
         for name in ("未知の組", "", 1):
             with self.subTest(name=name):
-                req = dict(REQ, preset=name)
+                req = dict(REQ, review_preset=name)
                 with self.assertRaises(trainer.InputError):
                     trainer.expand_night_preset(req)
                 with self.assertRaises(trainer.InputError):
@@ -89,10 +89,10 @@ class NightReviewWiringTest(unittest.TestCase):
     #  "引数":[],"戻り値":[],"エラー":{"AssertionError":"既定の目標が入らない・上書きされた時"}}
     def test_agent_default_goal_only_when_missing(self):
         base = {"model_dir": "m"}
-        req = agent_config.load_config(self._write_cfg(dict(base, preset=night_review.PRESET_NAME)))
+        req = agent_config.load_config(self._write_cfg(dict(base, review_preset=night_review.PRESET_NAME)))
         self.assertEqual(req["goal"], night_review.AGENT_GOAL)
-        self.assertNotIn("preset", req)
-        req = agent_config.load_config(self._write_cfg(dict(base, goal="利用者の目標", preset=night_review.PRESET_NAME)))
+        self.assertNotIn("review_preset", req)
+        req = agent_config.load_config(self._write_cfg(dict(base, goal="利用者の目標", review_preset=night_review.PRESET_NAME)))
         self.assertEqual(req["goal"], "利用者の目標")
 
     # {"責務":{"test_agent_without_preset_is_unchanged":"組の無いエージェントの設定は従来どおり、目標が無いと拒否されることを確かめる"},
@@ -110,7 +110,7 @@ class NightReviewWiringTest(unittest.TestCase):
     #  "引数":[],"戻り値":[],"エラー":{"AssertionError":"未知の組が通った時"}}
     def test_agent_unknown_preset_is_rejected(self):
         with self.assertRaises(ValueError):
-            agent_config.load_config(self._write_cfg({"model_dir": "m", "preset": "未知の組"}))
+            agent_config.load_config(self._write_cfg({"model_dir": "m", "review_preset": "未知の組"}))
 
 
 if __name__ == "__main__":
