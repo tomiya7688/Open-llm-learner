@@ -349,42 +349,48 @@ def read_apple_ram_total(run=None):
     return total if total > 0 else None
 
 
+# {"責務":{"read_amd_vram":"rocm-smi の 1 回の出力から、全 GPU の VRAM の使用量と総量の合計（バイト）を同時に読む。rocm-smi は 1 回だけ呼ぶ（U906）"},
+#  "処理":["rocm-smi --showmeminfo vram を 1 回呼ぶ（無い・失敗・空は (None, None)）","「GPU[n] : VRAM Total Used Memory (B) : 数値」の行を全て拾い、合計を使用量とする","「GPU[n] : VRAM Total Memory (B) : 数値」の行を全て拾い、合計を総量とする（Used の行とは別）","拾えなかった方は None にする（GPU が無い扱いにはしない）"],
+#  "引数":{"run":"外部コマンドを引数の並びで呼ぶ関数（試験で差し替える。省略時は _run_cmd）"},
+#  "戻り値":{"used":"全 GPU の VRAM 使用量の合計（バイト）、または None","total":"全 GPU の VRAM 総量の合計（バイト）、または None"},
+#  "副作用":{"外部":"rocm-smi を 1 回呼ぶ（読むだけ）"},
+#  "補足":["出力の形が変わって読めない時は None にする。NVIDIA の検知（resource_modes.detect_gpu_busy）とは別物"]}
+def read_amd_vram(run=None):
+    run = run or _run_cmd
+    out = run(["rocm-smi", "--showmeminfo", "vram"])
+    if not out:
+        return None, None
+    text = str(out)
+    used = [int(m) for m in re.findall(r"GPU\[\d+\]\s*:\s*VRAM Total Used Memory \(B\)\s*:\s*(\d+)", text)]
+    total = [int(m) for m in re.findall(r"GPU\[\d+\]\s*:\s*VRAM Total Memory \(B\)\s*:\s*(\d+)", text)]
+    return (sum(used) if used else None), (sum(total) if total else None)
+
+
 # {"責務":{"read_amd_vram_used":"rocm-smi の VRAM 使用量の出力から、全 GPU の使用量の合計（バイト）を読む。取れない時は None（安全側）"},
-#  "処理":["rocm-smi --showmeminfo vram を呼ぶ（無い・失敗は None）","「GPU[n] : VRAM Total Used Memory (B) : 数値」の行を全て拾う","1 行も拾えなければ None（GPU が無い扱いにはしない）","拾えた行の数値を合計する"],
 #  "引数":{"run":"外部コマンドを引数の並びで呼ぶ関数（試験で差し替える。省略時は _run_cmd）"},
 #  "戻り値":{"bytes":"全 GPU の VRAM 使用量の合計（バイト）、または None"},
 #  "副作用":{"外部":"rocm-smi を 1 回呼ぶ（読むだけ）"},
-#  "補足":["出力の形が変わって読めない時は None にする。NVIDIA の検知（resource_modes.detect_gpu_busy）とは別物"]}
+#  "補足":["read_amd_vram の使用量だけを返す薄いラッパー"]}
 def read_amd_vram_used(run=None):
-    run = run or _run_cmd
-    out = run(["rocm-smi", "--showmeminfo", "vram"])
-    if not out:
-        return None
-    used = [int(m) for m in re.findall(r"GPU\[\d+\]\s*:\s*VRAM Total Used Memory \(B\)\s*:\s*(\d+)", str(out))]
-    return sum(used) if used else None
+    return read_amd_vram(run)[0]
 
 
 # {"責務":{"read_amd_vram_total":"rocm-smi の VRAM の総量の出力から、全 GPU の総量の合計（バイト）を読む。取れない時は None（安全側）"},
-#  "処理":["rocm-smi --showmeminfo vram を呼ぶ（無い・失敗は None）","「GPU[n] : VRAM Total Memory (B) : 数値」の行を全て拾う（Used の行とは別）","1 行も拾えなければ None","拾えた行の数値を合計する"],
 #  "引数":{"run":"外部コマンドを引数の並びで呼ぶ関数（試験で差し替える。省略時は _run_cmd）"},
 #  "戻り値":{"bytes":"全 GPU の VRAM の総量の合計（バイト）、または None"},
 #  "副作用":{"外部":"rocm-smi を 1 回呼ぶ（読むだけ）"},
-#  "補足":["空き VRAM は総量から使用量を引いて求める（hardware.detect が行う）"]}
+#  "補足":["空き VRAM は総量から使用量を引いて求める（hardware.detect が行う）","read_amd_vram の総量だけを返す薄いラッパー"]}
 def read_amd_vram_total(run=None):
-    run = run or _run_cmd
-    out = run(["rocm-smi", "--showmeminfo", "vram"])
-    if not out:
-        return None
-    total = [int(m) for m in re.findall(r"GPU\[\d+\]\s*:\s*VRAM Total Memory \(B\)\s*:\s*(\d+)", str(out))]
-    return sum(total) if total else None
+    return read_amd_vram(run)[1]
 
 
 # {"責務":{"detect_platform_resources":"AMD の GPU 使用量と、Windows・Apple の RAM の総量を読む。Linux の RAM は hardware.detect が読むので、ここでは扱わない"},
-#  "処理":["system が Windows なら _windows_ram_total、Darwin なら read_apple_ram_total で RAM の総量を読む","それ以外は RAM の総量を None にする（Linux の結果は変えない）","AMD の VRAM 使用量は、どの OS でも read_amd_vram_used で読む"],
-#  "引数":{"system":"OS の名前（省略時は platform.system()）","run":"外部コマンドの差し替え（read_apple_ram_total と read_amd_vram_used に渡す）","call":"Windows の API の差し替え（_windows_ram_total に渡す）"},
+#  "処理":["system が Windows なら _windows_ram_total、Darwin なら read_apple_ram_total で RAM の総量を読む","それ以外は RAM の総量を None にする（Linux の結果は変えない）","AMD の VRAM は read_amd_vram で 1 回だけ読み、使用量を戻り値に入れる（U906）","extra_out が渡された時だけ、同じ読取りの AMD の総量を extra_out に入れる（戻り値の形は変えない）"],
+#  "引数":{"system":"OS の名前（省略時は platform.system()）","run":"外部コマンドの差し替え（read_apple_ram_total と read_amd_vram に渡す）","call":"Windows の API の差し替え（_windows_ram_total に渡す）","extra_out":"省略可。渡すと amd_vram_total_bytes（AMD の VRAM 総量、取れない時 None）を入れる辞書"},
 #  "戻り値":{"result":"ram_total_bytes（Windows・Apple の RAM の総量、取れない・他の OS は None）と amd_vram_used_bytes（取れない時 None）を持つ辞書"},
-#  "副作用":{"外部":"Windows の API・sysctl・rocm-smi を読むだけ（run と call を渡せば呼ばない）"}}
-def detect_platform_resources(system=None, run=None, call=None):
+#  "副作用":{"外部":"Windows の API・sysctl・rocm-smi を読むだけ（run と call を渡せば呼ばない）","引数":"extra_out を渡した時は、その辞書に amd_vram_total_bytes を入れる"},
+#  "補足":["rocm-smi は 1 回だけ呼ぶ（U906。以前は使用量と総量で 2 回呼ばれていた）"]}
+def detect_platform_resources(system=None, run=None, call=None, extra_out=None):
     system = system or platform.system()
     if system == "Windows":
         ram_total = _windows_ram_total(call)
@@ -392,4 +398,8 @@ def detect_platform_resources(system=None, run=None, call=None):
         ram_total = read_apple_ram_total(run)
     else:
         ram_total = None  # Linux などは hardware.detect の結果をそのまま使う
-    return {"ram_total_bytes": ram_total, "amd_vram_used_bytes": read_amd_vram_used(run)}
+    # rocm-smi は 1 回だけ呼び、使用量と総量の両方を同じ出力から取る
+    used, total = read_amd_vram(run)
+    if extra_out is not None:  # 呼び出し側が総量を求めた時だけ入れる（既存の戻り値の形は変えない）
+        extra_out["amd_vram_total_bytes"] = total
+    return {"ram_total_bytes": ram_total, "amd_vram_used_bytes": used}

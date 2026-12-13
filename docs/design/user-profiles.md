@@ -392,7 +392,8 @@
   - どちらも取れない・例外になった時は、従来の既定の経路（Linux の `/proc/meminfo`、VRAM 0）に戻します。例外で `detect` を止めません。
 - 注意: Windows・Apple の `ram_bytes` は利用可能量ではなく総量なので、実際の空きより大きく出ます。空きの取得口は未実装です（未確定）。
 - 試験: `test_hardware_platforms.py` が `detect_platform_resources` と AMD の総量の読取りを差し替え、Linux の不変・AMD の VRAM・Apple と Windows の RAM・失敗時の既定への復帰を確かめます。実機の AMD・Apple・Windows では未確認です。
-- 未確定: 総量を使う判定の精度、AMD の `rocm-smi` が二度呼ばれる負荷（detect の中で総量と使用量を別々に読む）は未測定です。
+- rocm-smi の回数（U906）: `detect` は `rocm-smi --showmeminfo vram` を 1 回だけ呼びます。使用量と総量は同じ出力から `read_amd_vram` が取り、総量は `extra_out`（`detect_platform_resources` の任意引数）経由で `hardware` に渡します。結果の形（キーと値の型）は変えません。試験は `test_detect_rocm_once.py` です。
+- 未確定: 総量を使う判定の精度は未測定です。
 
 ### 未確定のこと
 
