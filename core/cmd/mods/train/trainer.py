@@ -2869,17 +2869,33 @@ GGUF_UNSUPPORTED_ARCH = {
 }
 
 
+# {"責務":{"_load_sparse_dense":"疎な保存（sparse.pt）を読み、密な重みの辞書に戻す（U925）"},
+#  "処理":["sparse_store.load で読み戻す（load_model と同じ読込みの経路）","読めない・形式が違う時は理由付きの InputError にする"],
+#  "引数":{"path":"sparse.pt のパス"},"戻り値":{"state":"名前からテンソルへの辞書（fp32 の密な重み）"},
+#  "エラー":{"InputError":"ファイルが壊れている・形式が違う時"},
+#  "補足":["展開の結果を保存する疎な形は作らない（展開して量子化するだけ）"]}
+def _load_sparse_dense(path):
+    # 疎な保存を密な重みに戻す。壊れた入力は、例外の種類によらず入力の誤りとして返す
+    import sparse_store
+    try:
+        return sparse_store.load(path)
+    except Exception as e:  # torch.load の失敗や形式違いを、入力の誤り（INVALID_INPUT）に直すため広く受ける
+        fail(f"疎な保存（sparse.pt）を読めません: {e}")
+
+
 # {"責務":{"export_gguf":"llama の成果物を、llama.cpp が読める GGUF（版 3・llama の構造・GPT-2 形式の BPE の語彙）へ書く"},
-#  "処理":["成果物の config.json・model.pt・tokenizer.json を読む","構造の項目（文脈・次元・層・頭・RoPE・正規化）と語彙（トークン・統合の規則）を入れる","重みを llama の名前で書く"],
+#  "処理":["成果物の config.json・model.pt（無ければ疎な保存の sparse.pt を展開）・tokenizer.json を読む","構造の項目（文脈・次元・層・頭・RoPE・正規化）と語彙（トークン・統合の規則）を入れる","重みを llama の名前で書く（疎な保存も密な重みに戻してから、dtype の量子化へ渡す）"],
 #  "引数":{"req":"model_dir と out_path を持つ辞書。dtype（\"f32\" 既定・\"f16\"・\"q8_0\"・\"q4_0\"・\"q5_0\"・\"q4_1\"・\"q5_1\"）を任意で足せる"},"戻り値":{"result":"書いた先・テンソルの数・パラメータ数・バイト数"},
-#  "エラー":{"InputError":"成果物が無い時・書き出し先が無い時・構造が llama でない時（理由つき。U721）・dtype が GGUF_DTYPES に無い時"}}
+#  "エラー":{"InputError":"成果物が無い時・書き出し先が無い時・構造が llama でない時（理由つき。U721）・dtype が GGUF_DTYPES に無い時・sparse.pt が壊れている時（U925）"}}
 def export_gguf(req):
     dtype = req.get("dtype", "f32")
     if dtype not in GGUF_DTYPES:
         fail(f"GGUF の重みの型は {'・'.join(GGUF_DTYPES)} のどれかです（指定: {dtype!r}）")
     model_dir, out_path = need_str(req, "model_dir"), need_str(req, "out_path")
-    if not (os.path.isfile(os.path.join(model_dir, "config.json")) and os.path.isfile(os.path.join(model_dir, "model.pt"))):
-        fail("成果物のフォルダに config.json と model.pt がありません（train で作った out_dir を指定してください）")
+    weights_path = os.path.join(model_dir, "model.pt")
+    sparse_path = os.path.join(model_dir, "sparse.pt")  # 疎な保存（U280）。密な model.pt が無い時だけ使う（U925）
+    if not (os.path.isfile(os.path.join(model_dir, "config.json")) and (os.path.isfile(weights_path) or os.path.isfile(sparse_path))):
+        fail("成果物のフォルダに config.json と model.pt（または疎な保存の sparse.pt）がありません（train で作った out_dir を指定してください）")
     parent = os.path.dirname(os.path.abspath(out_path))
     if not os.path.isdir(parent):
         fail("書き出し先のフォルダがありません")
@@ -2888,7 +2904,10 @@ def export_gguf(req):
     if cfg.get("arch") != "llama":
         why = GGUF_UNSUPPORTED_ARCH.get(cfg.get("arch"), "llama.cpp に対応する構造が分からない")
         fail(f"GGUF の書き出しは arch が llama の成果物だけです（arch: {cfg.get('arch')!r}。{why}）")
-    state = torch.load(os.path.join(model_dir, "model.pt"), map_location="cpu", weights_only=True)
+    if os.path.isfile(weights_path):
+        state = torch.load(weights_path, map_location="cpu", weights_only=True)
+    else:
+        state = _load_sparse_dense(sparse_path)  # 疎な保存は密な重みに戻してから、下の量子化（dtype）へ渡す（U925）
     merges = load_merges(model_dir, cfg)
     if cfg.get("pre_tokenizer", "none") != "gpt2":
         fail("GGUF の書き出しは GPT-2 形式の区切りで学習した成果物だけです（llama.cpp の既定と合わせるため）")
