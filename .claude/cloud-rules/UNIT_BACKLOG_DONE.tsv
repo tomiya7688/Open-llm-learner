@@ -467,3 +467,5 @@ U964	964	200	試験の拡充: 配信の応答（serve_openai）で、stream の�
 U965	965	150	改良: 利用者の資源の区分（resource_modes）の既定の値が、画面の表示と同じ値を使うことを試験で固定する（表示と判定の食い違いを防ぐ）	docs/design/user-profiles.md
 U946	946	200	設計・実装: 夜間の時間帯とエージェントの既定の組（コードレビュー）の設定と試験（候補 N7）	docs/design/target-user-workflows.md
 U980	980	250	配線: 夜間コードレビューの組（night_review.expand_preset）を、学習の要求（preset: 夜間コードレビュー）と、エージェントの既定の目標に接続する。組を選んだ時だけ効く。試験で、組が要求に入ること・組が無い時は従来と同じことを確かめる（N7、docs/design/user-situations.md の S7）	docs/design/target-user-workflows.md
+U1001	1001	300	実装: 学習の画面に「夜間コードレビュー」の組の選択欄を足す。選んだ時だけ review_preset を要求に入れる（組を選ばない時は従来と同じ）。tools/gui の試験で確かめる（N7 の残り、user-situations.md の S7）	docs/design/user-situations.md
+U1010	1010	800	洗い出しと修正: 既存の部分の不具合を、試験の穴と静的な見落としから探し、小さく直す。各修正に再現の試験を一つずつ足す（WORKFLOW §14.5）	docs/design/user-situations.md

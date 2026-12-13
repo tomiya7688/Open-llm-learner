@@ -1,3 +1,1 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U1001	1001	300	実装: 学習の画面に「夜間コードレビュー」の組の選択欄を足す。選んだ時だけ review_preset を要求に入れる（組を選ばない時は従来と同じ）。tools/gui の試験で確かめる（N7 の残り、user-situations.md の S7）	docs/design/user-situations.md
-U1010	1010	800	洗い出しと修正: 既存の部分の不具合を、試験の穴と静的な見落としから探し、小さく直す。各修正に再現の試験を一つずつ足す（WORKFLOW §14.5）	docs/design/user-situations.md
