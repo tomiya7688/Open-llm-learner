@@ -432,3 +432,5 @@ U901	901	250	改良: trainer.load_model が small_encoder（U816 の蒸留成果
 U902	902	150	改良: hardware.detect に U822 の検出（AMD・Apple・Windows）を接続する。Linux の結果の形は変えない（user-profiles.md の資源検出の節）	docs/design/user-profiles.md
 U903	903	60	文書: first-language-model-training.md の学習率の規則に linear と step を書き足し、trainer.lr_at の実装に合わせる	docs/design/first-language-model-training.md
 U904	904	100	試験の修正: test_gguf_q8 の非 32 倍数の拒否試験（既存の失敗）の原因を調べ、設計どおりに直す	docs/design/gguf-quantization-distribution.md
+U905	905	150	改良: Windows・Apple の空きメモリを取得する。現状の ram_bytes は総量で、空きは取れない（U902 の注意点。user-profiles.md の資源検出の節）	docs/design/user-profiles.md
+U906	906	50	改良: hardware.detect で rocm-smi を 1 回だけ呼ぶ（現状は空き VRAM の計算で 2 回呼ばれる。U902 の注意点）。結果の形は変えない	docs/design/user-profiles.md

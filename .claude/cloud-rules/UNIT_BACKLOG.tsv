@@ -1,3 +1,1 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U905	905	150	改良: Windows・Apple の空きメモリを取得する。現状の ram_bytes は総量で、空きは取れない（U902 の注意点。user-profiles.md の資源検出の節）	docs/design/user-profiles.md
-U906	906	50	改良: hardware.detect で rocm-smi を 1 回だけ呼ぶ（現状は空き VRAM の計算で 2 回呼ばれる。U902 の注意点）。結果の形は変えない	docs/design/user-profiles.md
