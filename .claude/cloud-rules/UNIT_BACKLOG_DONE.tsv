@@ -453,3 +453,4 @@ U945	945	200	設計・実装: 利用者ごとの容量と回数の上限と試�
 U952	952	300	実装: 拡散（テキスト）の画面からの入口（学習と生成）と検査（候補 M5）	docs/design/target-user-workflows.md
 U947	947	200	設計・実装: OpenAI 互換の配信側の設計書の作成と、ストリーム応答の対応と試験（候補 N8）	docs/design/target-user-workflows.md
 U944	944	300	設計・実装: 社内 GPU の順番と占有（学習の待ち行列）の設計と試験（候補 N5）	docs/design/target-user-workflows.md
+U940	940	300	設計・実装: 一般の人向けの導入手順（OS ごと）を決め、導入の手順書と試験を作る（候補 N1）	docs/design/target-user-workflows.md
