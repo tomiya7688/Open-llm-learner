@@ -439,3 +439,5 @@ U908	908	40	文書: gguf-quantization-distribution.md の「未接続: trainer.G
 U909	909	400	試験: 内製チャットの画面（gui/chat）の自動試験。履歴・停止・再生成・画像の送信を、ブラウザ（pre-installed の Playwright）で確かめる。設計書に「自動試験は未整備（一時確認のみ）」とある項目を埋める	docs/design/gui-chat.md
 U910	910	150	改良: 送った画像を会話の画面（#log）に表示する。現状は「（画像を送りました: ファイル名）」の文だけで画像が出ない。利用者が求めた「画像を送る」を普通のチャット機能として満たすため（gui-chat.md の画像の節）。U909 の試験が固定した「画像が 0 個」の期待を、表示する動きに直す	docs/design/gui-chat.md
 U920	920	300	実装: 学習ループから再配分の周期（recycle.run_cycle）を呼ぶ。要求の任意キー recycle（every: 反復の間隔、budget: 再配分の上限）を明示した時だけ、その間隔で周期を一回まわす。既定は無効（従来の学習と同じ結果）。capacity-recycling.md の「未実装（別の単位）」の項	docs/design/capacity-recycling.md
+U921	921	300	設計と実装: 拡散モデルのテキスト（非自己回帰）の学習と生成を設計し、最小実装を入れる。設計書は llm-training.md に節を追加する（設計書が無いため、まず設計を書く）	docs/design/llm-training.md
+U922	922	250	設計と実装: llama 以外の構造（hybrid・gru など）の GGUF 書き出しの扱いを決める。llama.cpp で読める形に写せない構造は、読める範囲を明記して拒否する（gguf-quantization-distribution.md の未対応の項）	docs/design/gguf-quantization-distribution.md
