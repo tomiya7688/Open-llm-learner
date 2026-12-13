@@ -318,7 +318,7 @@
 - 拒否: `slice_seconds`・`seconds_per_step` が 0・負・真偽値・無限大、`total_steps` が 1 未満、`margin_seconds` が負の時は `ValueError`。開始と終了が同じ窓（長さ 0）は既存の `IdleWindowError`。
 - 保存の余裕 `DEFAULT_MARGIN_SECONDS`（60 秒）は初期値で実測の根拠は無い（未確定）。
 - 接続済み（U930）: 要求の `time_window`（`start`・`end`・任意の `weekdays`（0=月曜））を指定した時だけ、`trainer._train_body` が `checkpoint_every` の境界で `decide_slice` を呼びます。`wait`（枠の外）と `save_and_stop`（枠の終わりの手前）は、既存の停止の経路と同じく `save_checkpoint` で保存して止め、結果に `paused_by_window: true` を入れて返します（失敗としては扱いません）。次の枠で `resume: true` を渡すと、既存の resume の経路で続きから進みます。時間枠が無い時は従来と同じです。`time_window` を使う時は `checkpoint_every` を 1 以上にしてください。試験は `test_window_loop.py` です。Go の MOD からの指定と、枠の外での退避（`evict`・`spill.py`）は、まだ接続していません。
-- 試験: `test_time_split.py` の 9 件（枠の内外・無効時の無制限・曜日の繰り上がり・終わりでの停止・次の枠での再開・完了・`slice_seconds` の上限・0 や負の拒否・余裕の誤り）。
+- 試験: `test_time_split.py` の 9 件（枠の内外・無効時の無制限・曜日の繰り上がり・終わりでの停止・次の枠での再開・完了・`slice_seconds` の上限・0 や負の拒否・余裕の誤り）。`test_time_split_edges.py` は、枠の端（22:00 は含み、06:00 は含まない）・日付をまたぐ残り・月曜=0 の繰り上がり・余裕ちょうどの保存を端の値で固定します（U963）。
 
 ### 5. 利用者への見せ方
 
