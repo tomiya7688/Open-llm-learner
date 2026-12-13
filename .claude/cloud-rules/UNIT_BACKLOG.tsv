@@ -11,6 +11,5 @@ U945	945	200	設計・実装: 利用者ごとの容量と回数の上限と試�
 U946	946	200	設計・実装: 夜間の時間帯とエージェントの既定の組（コードレビュー）の設定と試験（候補 N7）	docs/design/target-user-workflows.md
 U947	947	200	設計・実装: OpenAI 互換の配信側の設計書の作成と、ストリーム応答の対応と試験（候補 N8）	docs/design/target-user-workflows.md
 U949	949	200	実装: 退避を提案する表示と、利用者の選択の記録（自動では行わない）（候補 M2）	docs/design/target-user-workflows.md
-U950	950	200	実装: メモリ不足・容量不足の符号ごとの日本語の対処文を画面に出す（候補 M3）	docs/design/target-user-workflows.md
 U951	951	300	実装: Ollama への取り込み（runtime.install）の手順と試験（候補 M4）	docs/design/target-user-workflows.md
 U952	952	300	実装: 拡散（テキスト）の画面からの入口（学習と生成）と検査（候補 M5）	docs/design/target-user-workflows.md
