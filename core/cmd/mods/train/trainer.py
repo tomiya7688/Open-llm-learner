@@ -1471,11 +1471,28 @@ def check_dataset_manifest(req):
         fail("dataset が manifest と一致しないため、学習を始めません: " + detail)
 
 
+# {"責務":{"expand_night_preset":"学習の要求の preset が「夜間コードレビュー」の組なら、night_review.expand_preset で要求に展開する（U980）"},
+#  "処理":["preset が無い（None）なら要求をそのまま返す（従来どおり）","night_review を読み、expand_preset で展開する","night_review.NightReviewError は入力の誤り（InputError）にする"],
+#  "引数":{"req":"学習の要求（preset・time_window・resource_modes・goal を読む）"},
+#  "戻り値":{"req":"展開後の要求（preset が無い時は req そのもの）"},
+#  "エラー":{"InputError":"組の名前が未知、または時間枠・資源の区分の値が誤り"},
+#  "副作用":{"ファイル":"書かない","外部":"resource_modes を省いた時だけ hardware.detect を呼ぶ"}}
+def expand_night_preset(req):
+    if not isinstance(req, dict) or req.get("preset") is None:
+        return req
+    import night_review  # 循環の読込みを避けるため、組を選んだ時だけ読む
+    try:
+        return night_review.expand_preset(req)
+    except night_review.NightReviewError as e:
+        fail(str(e))
+
+
 # {"責務":{"train":"テキストから言語モデルを学習し、成果物のフォルダ（設定・重み・学習の記録）を作る。停止要求（U482）を受けられるよう、実行中の登録を前後に行う"},
 #  "処理":["out_dir を実行中として登録する（同じ out_dir が実行中なら入力の誤り）","本体 _train_body を呼ぶ","終わったら（失敗でも）登録を外す"],
 #  "引数":{"req":"入力（dataset・out_dir と設定）"},"戻り値":{"result":"学習の結果（検証の損失と複雑さを含む）。停止した時は stopped: true"},
 #  "エラー":{"InputError":"dataset_manifest が指定され、入力が一致しない時（U558）"}}
 def train(req):
+    req = expand_night_preset(req)  # 夜間コードレビューの組（U980）。preset が無ければ要求はそのまま
     check_dataset_manifest(req)  # 学習の前に manifest を検証する（U558）。不一致なら登録も学習もしない
     key = stop_key(req.get("out_dir")) if isinstance(req, dict) else None
     ev = threading.Event()

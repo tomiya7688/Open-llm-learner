@@ -67,3 +67,22 @@ def expand_preset(req, hw=None):
     if out.get("goal") is None:
         out["goal"] = AGENT_GOAL
     return out
+
+
+# {"責務":{"expand_agent_config":"エージェントの設定（config の辞書）に組の名前があれば、目標の既定を入れた新しい辞書を返す（U980）"},
+#  "処理":["preset が無い（None）なら、設定をそのまま返す","preset が「夜間コードレビュー」以外なら拒否する","preset は取り除き、goal が無い時だけ AGENT_GOAL を入れる（既存の goal は上書きしない）"],
+#  "引数":{"cfg":"エージェントの設定の辞書（goal・preset を読む）"},
+#  "戻り値":{"out":"展開後の設定の辞書（preset が無い時は cfg そのもの）"},
+#  "エラー":{"NightReviewError":"preset の名前が未知の時"},
+#  "副作用":{"ファイル":"書かない","外部":"なし"}}
+def expand_agent_config(cfg):
+    # 組の名前が無い時は何も入れず、同じ辞書をそのまま返す（従来の挙動）
+    if cfg.get("preset") is None:
+        return cfg
+    name = cfg.get("preset")
+    if name != PRESET_NAME:
+        raise NightReviewError(f"未知の組の名前です: {name!r}（使えるのは「{PRESET_NAME}」だけです）")
+    out = {k: v for k, v in cfg.items() if k != "preset"}  # 元の辞書は変えない
+    if out.get("goal") is None:  # 利用者の目標があれば優先する
+        out["goal"] = AGENT_GOAL
+    return out
