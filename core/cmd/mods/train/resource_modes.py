@@ -8,6 +8,7 @@ import subprocess
 
 import idle_window
 import resources
+import user_profile
 
 SERVE_MODES = ("limited", "full")
 DEFAULTS = {"serve_mode": "limited", "idle_nice": 10, "busy_nice": 0, "idle_threads": 1,
@@ -44,6 +45,21 @@ def validate_modes(cfg):
     _int_in("gpu_busy_min_mb", m["gpu_busy_min_mb"], 1, 1 << 20)
     if not isinstance(m["yield_when_gpu_busy"], bool):
         raise ResourceModeError("yield_when_gpu_busy は真偽値で指定してください")
+    return m
+
+
+# {"責務":{"defaults_from_profile":"類型の既定の CPU スレッド数（論理コア数の割合）を、資源の設定の既定へ接続する（U948・候補 M1）"},
+#  "処理":["user_profile.defaults_for で類型の threads を求める","threads が 1 以上（コア数が取れた）時だけ idle_threads と busy_threads に入れる","取れない（0）時は DEFAULTS の値を残す","nice・serve_mode など他の項目は DEFAULTS のまま"],
+#  "引数":{"ptype":"類型 A〜I（一般の人は B・C・F）","hw":"detect の形の機器情報（cores を読む）"},
+#  "戻り値":{"result":"DEFAULTS を複製し、threads の項目を類型の既定に合わせた辞書"},
+#  "補足":"DEFAULTS 自体は変えない。既存の試験と呼び出しの既定の値を保つため"}
+def defaults_from_profile(ptype, hw):
+    # 類型の既定のスレッド数を求め、取れた時だけ待機と応答の両方に入れる
+    m = dict(DEFAULTS)
+    threads = user_profile.defaults_for(ptype, hw)["threads"]
+    if threads >= 1:
+        m["idle_threads"] = threads
+        m["busy_threads"] = threads
     return m
 
 
