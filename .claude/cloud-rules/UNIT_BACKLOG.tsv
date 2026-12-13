@@ -1,5 +1,4 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U1313	1313	300	実装: 取り込みの入口で check_import_capacity を呼び、収まらない時は取り込まず不足量と理由を返す。収まる時は従来どおり取り込む（user-personas.md「取り込みへの容量確認の配線」）	docs/design/user-personas.md
 U1315	1315	300	実装: 取り込みの設定に「文字単位」を足し、既定は従来どおりにする。文字単位を選んだ時だけ split_chars を使う（user-personas.md「文字単位の取り込みの既定化」）	docs/design/user-personas.md
 U1316	1316	300	実装: 学習の画面に、機密の判定の文言を表示する。外部へ送る設定が無い時は何も出さない（user-personas.md「機密の表示の画面への反映」）	docs/design/user-personas.md
 U1317	1317	300	修正: 利用者が立てた一時停止の印を、常駐の idle 窓の判定が外さないようにする（user-personas.md「一時停止の印が外される問題の修正」）	docs/design/user-personas.md

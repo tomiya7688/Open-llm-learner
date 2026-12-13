@@ -10,6 +10,7 @@ import math
 import os
 import random
 import datasets
+import import_capacity  # 取り込み前の容量確認（U1303・配線は U1313）
 
 FORMAT = "open-llm-learner.linear-text"  # 成果物の形式名（linear.json の format）
 FORMAT_VERSION = "1"
@@ -52,8 +53,13 @@ def scores(weights, bias, feats):
 
 # {"責務":{"read_rows":"ラベル<TAB>文 の行を読み、(ラベル, 文) のリストを返す"},
 #  "引数":{"path":"データのパス"},"戻り値":"[(ラベル, 文)] のリスト",
-#  "エラー":"タブが無い行・空のファイル・読めない時は ValueError"}
+#  "エラー":"タブが無い行・空のファイル・読めない時は ValueError。容量が足りない時も ValueError（理由と不足量を含み、取り込みは行わない・U1313）"}
 def read_rows(path):
+    # 取り込みを始める直前に容量を確かめる（U1313）。保存先は取り込み元と同じフォルダとして空きを読む
+    if isinstance(path, str) and path:
+        cap = import_capacity.check_import_capacity(path, os.path.dirname(os.path.abspath(path)))
+        if not cap["fits"]:
+            raise ValueError(f"取り込みを止めました: {cap['reason']}（不足 {cap['shortfall_bytes']} バイト）")
     try:
         with datasets.open_dataset(path) as f:
             lines = [ln.rstrip("\n") for ln in f if ln.strip()]
