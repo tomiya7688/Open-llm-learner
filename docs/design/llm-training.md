@@ -187,7 +187,7 @@ Safetensors等のCanonical Weightを保持し、GGUF/AirLLM等は派生Runtime A
 
 ## 13. 拡散（テキスト）
 
-要約: 文章を左から 1 語ずつ作る自己回帰とは別に、全ての位置を同時に直しながら作る「マスク拡散」を、小さい最小実装として加えます。学習は「伏せた語を当てる」だけで、生成は全部を伏せた列から数回の反復で埋めます。今回は純粋な関数（`core/cmd/mods/train/diffusion_text.py`）までで、操作（OPS）への登録は設計の範囲外です。
+要約: 文章を左から 1 語ずつ作る自己回帰とは別に、全ての位置を同時に直しながら作る「マスク拡散」を、小さい最小実装として加えます。学習は「伏せた語を当てる」だけで、生成は全部を伏せた列から数回の反復で埋めます。純粋な関数（`core/cmd/mods/train/diffusion_text.py`）に加え、操作（OPS）の `diffusion_train`・`diffusion_generate` に接続しました（U923。train の arch としての接続は範囲外です）。
 
 ### 13.1 学習の目的
 
@@ -224,5 +224,6 @@ Safetensors等のCanonical Weightを保持し、GGUF/AirLLM等は派生Runtime A
 
 ### 13.6 範囲外と未解決
 
-- 操作（OPS）への登録、train の arch としての接続、チェックポイント・評価・GGUF の書き出しは、今回の範囲外です（llama.cpp の GGUF は因果の言語モデルだけで、拡散は写せません。gguf-quantization-distribution.md の U922 を参照）。
+- 接続した事実（U923）: テキストの拡散は、操作（OPS）の `diffusion_train`（学習）と `diffusion_generate`（生成）に登録しました。学習の結果は out_dir に `model.pt` と `config.json`（arch は diffusion）として保存し、生成は保存された成果物を読み込んで行います。不正な入力は InputError で拒否します。
+- 今回も範囲外のままのもの: train の arch としての接続（既存の学習の arch の表には入れません）、チェックポイント・評価。GGUF の書き出しは対象外のまま拒否します（llama.cpp の GGUF は因果の言語モデルだけで、拡散は写せません。gguf-quantization-distribution.md の U922 を参照）。
 - 未解決: 確信度以外の確定の順序（ランダム・再マスク）、長さの可変、実際のデータでの品質の測定。

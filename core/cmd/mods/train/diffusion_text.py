@@ -1,9 +1,19 @@
 #!/usr/bin/env python3
-# テキストの拡散（マスク拡散）の最小実装（U921）。学習 1 step と生成の純粋な関数。操作（OPS）には未登録。
+# テキストの拡散（マスク拡散）の最小実装（U921）。学習 1 step と生成の純粋な関数。
+# 操作（OPS）の diffusion_train・diffusion_generate への接続は U923（保存・読込みと入力の検査を含む）。
+import json
+import os
+
 import torch
 import torch.nn.functional as F
 
+from atomic_io import atomic_write
+
 T_MIN = 1e-3  # 伏せる割合の下限（1/t の重みの発散を防ぐ）
+ARCH = "diffusion"  # config.json の arch（学習の arch の表には入れず、専用の操作から使う）
+CONFIG_NAME = "config.json"  # 成果物の設定ファイル名
+WEIGHTS_NAME = "model.pt"  # 成果物の重みファイル名
+MAX_STEPS = 10000  # 学習の step 数の上限（誤って大きい値を渡して止まらないようにする）
 
 
 # {"責務":{"TinyDenoiser":"伏せた列から全位置の語の確率を出す、双方向の小さな Transformer 符号化器"},
@@ -96,3 +106,130 @@ def generate(model, length, steps, vocab):
             idx = conf.topk(need).indices
             x[0, idx] = pred[idx]
     return x[0].tolist()
+
+
+# {"責務":{"_int_field":"要求の整数の項目を読む（bool と小数は拒否し、範囲外も拒否する）"},
+#  "引数":{"req":"要求の辞書","key":"項目名","default":"省略時の値","lo":"下限","hi":"上限"},
+#  "戻り値":{"value":"範囲内の整数"},"エラー":{"ValueError":"整数でない、または範囲外の時"}}
+def _int_field(req, key, default, lo, hi):
+    v = req.get(key, default)
+    if isinstance(v, bool) or not isinstance(v, int) or not (lo <= v <= hi):
+        raise ValueError(f"{key} は {lo} 以上 {hi} 以下の整数にしてください")
+    return v
+
+
+# {"責務":{"_read_tokens":"学習の要求の tokens（二重の list）を (B, L) の整数テンソルにする"},
+#  "処理":["二重の空でない list か見る","列の長さが全て同じで、文脈長以下か見る","整数だけか見て、テンソルにする","既存の _check_tokens で範囲を見る"],
+#  "引数":{"raw":"整数の list の list","context":"最大の長さ","vocab":"語彙の大きさ"},
+#  "戻り値":{"tokens":"(B, L) の int64 テンソル"},
+#  "エラー":{"ValueError":"二重の list でない・空・長さが揃わない・文脈長を超える・整数でない・範囲外の時"}}
+def _read_tokens(raw, context, vocab):
+    if not isinstance(raw, list) or not raw or not all(isinstance(r, list) and r for r in raw):
+        raise ValueError("tokens は空でない列の list（二重の list）にしてください")
+    n = len(raw[0])
+    if any(len(r) != n for r in raw):
+        raise ValueError("tokens の列の長さは全て同じにしてください")
+    if n > context:
+        raise ValueError(f"tokens の長さは文脈長 {context} 以下にしてください")
+    if not all(isinstance(v, int) and not isinstance(v, bool) for r in raw for v in r):
+        raise ValueError("tokens は整数にしてください")
+    tokens = torch.tensor(raw, dtype=torch.long)
+    _check_tokens(tokens, vocab)  # 範囲外の id は既存の検査で拒否する
+    return tokens
+
+
+# {"責務":{"save_artifact":"拡散の成果物（model.pt と config.json）を out_dir に原子的に保存する"},
+#  "処理":["out_dir が無ければ作る","重みを model.pt に書く","設定を config.json に書く"],
+#  "引数":{"out_dir":"保存先のフォルダ","model":"TinyDenoiser","cfg":"config.json に書く辞書（arch を含む）"},
+#  "副作用":{"ファイル":"out_dir に model.pt と config.json を置き換えて書く"},
+#  "補足":["model.pt を先に書き、config.json を後に書く（設定だけ新しく重みが古い状態を残さない）"]}
+def save_artifact(out_dir, model, cfg):
+    os.makedirs(out_dir, exist_ok=True)
+    state = model.state_dict()
+    atomic_write(os.path.join(out_dir, WEIGHTS_NAME), lambda f: torch.save(state, f))
+    atomic_write(os.path.join(out_dir, CONFIG_NAME), json.dumps(cfg, ensure_ascii=False, indent=2).encode("utf-8"))
+
+
+# {"責務":{"load_artifact":"save_artifact の成果物を読み、TinyDenoiser と設定を返す"},
+#  "処理":["config.json と model.pt が両方あるか見る","config.json の arch が diffusion か見る","設定から TinyDenoiser の形を作り、重みを weights_only で読んで評価の状態にする"],
+#  "引数":{"model_dir":"成果物のフォルダ"},
+#  "戻り値":{"model":"重みを読んだ TinyDenoiser（評価の状態）","cfg":"config.json の辞書"},
+#  "エラー":{"ValueError":"ファイルが無い・arch が diffusion でない・設定の項目が足りない時"}}
+def load_artifact(model_dir):
+    cfg_path = os.path.join(model_dir, CONFIG_NAME)
+    weights_path = os.path.join(model_dir, WEIGHTS_NAME)
+    if not (os.path.isfile(cfg_path) and os.path.isfile(weights_path)):
+        raise ValueError("成果物のフォルダに config.json と model.pt がありません（diffusion_train で作った out_dir を指定してください）")
+    with open(cfg_path, encoding="utf-8") as f:
+        cfg = json.load(f)
+    arch = cfg.get("arch") if isinstance(cfg, dict) else None
+    if arch != ARCH:
+        raise ValueError(f"拡散の生成は arch が diffusion の成果物だけです（arch: {arch!r}）")
+    try:
+        model = TinyDenoiser(cfg["vocab"], d_model=cfg["d_model"], n_layer=cfg["n_layer"], n_head=cfg["n_head"], context=cfg["context"])
+    except (KeyError, TypeError) as e:
+        raise ValueError("config.json の構造の項目が足りません") from e
+    state = torch.load(weights_path, map_location="cpu", weights_only=True)
+    model.load_state_dict(state)
+    model.eval()
+    return model, cfg
+
+
+# {"責務":{"train_run":"拡散の学習を要求どおりに行い、成果物を out_dir に保存する（op: diffusion_train の本体）"},
+#  "処理":["out_dir・語彙・構造・steps・seed・lr を検査する","tokens を検査してテンソルにする","TinyDenoiser と Adam を作り、train_step を steps 回回す","成果物を save_artifact で out_dir に保存する"],
+#  "引数":{"req":"out_dir（文字列）・tokens（整数の二重の list）・vocab（必須）・d_model・n_layer・n_head・context・steps・seed・lr（省略可）"},
+#  "戻り値":{"result":"out_dir・arch・steps・first_loss・last_loss の辞書"},
+#  "副作用":{"ファイル":"out_dir に model.pt と config.json を書く"},
+#  "エラー":{"ValueError":"入力が不正な時（InputError への変換は trainer 側で行う）"},
+#  "補足":["GGUF の書き出しは対象外（arch が diffusion の成果物は export_gguf が拒否する）","学習は CPU で行う（重みの書き出しと乱数は CPU のまま）"]}
+def train_run(req):
+    out_dir = req.get("out_dir")
+    if not isinstance(out_dir, str) or not out_dir:
+        raise ValueError("out_dir は空でない文字列にしてください")
+    vocab = _int_field(req, "vocab", None, 1, 1 << 20)
+    d_model = _int_field(req, "d_model", 32, 1, 1024)
+    n_layer = _int_field(req, "n_layer", 2, 1, 8)
+    n_head = _int_field(req, "n_head", 2, 1, 16)
+    context = _int_field(req, "context", 32, 1, 1024)
+    steps = _int_field(req, "steps", 100, 1, MAX_STEPS)
+    seed = _int_field(req, "seed", 0, 0, 2**31 - 1)
+    lr = req.get("lr", 1e-2)
+    if isinstance(lr, bool) or not isinstance(lr, (int, float)) or not (0 < lr <= 1):
+        raise ValueError("lr は 0 より大きく 1 以下の数にしてください")
+    if d_model % n_head != 0:
+        raise ValueError("d_model は n_head で割り切れるようにしてください")
+    tokens = _read_tokens(req.get("tokens"), context, vocab)
+
+    torch.manual_seed(seed)
+    model = TinyDenoiser(vocab, d_model=d_model, n_layer=n_layer, n_head=n_head, context=context)
+    opt = torch.optim.Adam(model.parameters(), lr=float(lr))
+    gen = torch.Generator().manual_seed(seed)
+    first = last = None
+    for _ in range(steps):
+        last = train_step(model, opt, tokens, vocab, gen)  # 損失が有限でなければ train_step が ValueError を出す
+        if first is None:
+            first = last
+    cfg = {"arch": ARCH, "vocab": vocab, "d_model": d_model, "n_layer": n_layer, "n_head": n_head,
+           "context": context, "steps": steps, "seed": seed}
+    save_artifact(out_dir, model, cfg)
+    return {"out_dir": out_dir, "arch": ARCH, "steps": steps, "first_loss": first, "last_loss": last}
+
+
+# {"責務":{"generate_run":"保存された拡散の成果物から、長さ length の列を生成する（op: diffusion_generate の本体）"},
+#  "処理":["model_dir を検査し、load_artifact で成果物を読む","length が文脈長以下か、vocab が成果物と同じかを見る","generate で列を作る"],
+#  "引数":{"req":"model_dir（文字列）・length・steps・vocab（整数）"},
+#  "戻り値":{"result":"ids（長さ length の整数のリスト）と length の辞書"},
+#  "副作用":"なし（成果物は読むだけ）",
+#  "エラー":{"ValueError":"model_dir が不正・成果物が無い・arch が違う・vocab が成果物と違う・length が文脈長を超える時"}}
+def generate_run(req):
+    model_dir = req.get("model_dir")
+    if not isinstance(model_dir, str) or not model_dir:
+        raise ValueError("model_dir は空でない文字列にしてください")
+    model, cfg = load_artifact(model_dir)
+    length, steps, vocab = req.get("length"), req.get("steps"), req.get("vocab")
+    if isinstance(length, bool) or not isinstance(length, int) or not (1 <= length <= cfg["context"]):
+        raise ValueError(f"length は 1 以上 {cfg['context']} 以下の整数にしてください（文脈長）")
+    if isinstance(vocab, bool) or vocab != cfg["vocab"]:
+        raise ValueError(f"vocab は成果物と同じ {cfg['vocab']} にしてください")
+    ids = generate(model, length, steps, vocab)  # steps の検査は generate が行う
+    return {"ids": ids, "length": length}

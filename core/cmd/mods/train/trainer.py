@@ -2865,6 +2865,7 @@ GGUF_UNSUPPORTED_ARCH = {
     "moe": "専門家（expert）の重みの並びと router の名前が llama.cpp の MoE と未照合",
     "ssm": "状態空間の層（a_raw・B・C）は llama.cpp の mamba の名前と形に一致せず、写せない（U922）",
     "small_encoder": "双方向の符号化器で、因果の言語モデルではない。llama.cpp の対象外（U922）",
+    "diffusion": "テキストの拡散（マスク拡散）の双方向の符号化器で、因果の言語モデルではない。llama.cpp の対象外（U923）",
 }
 
 
@@ -3071,6 +3072,36 @@ def recycle_cycle_op(req):
         fail(str(e))
 
 
+# {"責務":{"diffusion_train_op":"拡散の学習（op: diffusion_train）を呼ぶ。入力の誤りは InputError にする（U923）"},"処理":["要求が辞書かを検査する","diffusion_text.train_run を呼ぶ","ValueError（入力の誤り）を InputError に変えて投げ直す"],"引数":{"req":"diffusion_text.train_run の入力（out_dir・tokens・vocab など）"},"戻り値":{"result":"out_dir・arch・steps・損失の記録"},"エラー":{"InputError":"要求が辞書でない時、または train_run が入力の誤り（ValueError）を返した時"},"副作用":{"ファイル":"out_dir に model.pt と config.json を残す"},"補足":["InputError は ValueError の派生なので、ValueError で受ける既存の呼出し元の扱いは変わらない"]}
+def diffusion_train_op(req):
+    import diffusion_text  # 循環の読込みを避けるため、使う時に読む
+    # 要求が辞書でなければ、train_run に渡す前に入力の誤りとして止める
+    if not isinstance(req, dict):
+        fail("diffusion_train の要求は辞書で指定してください")
+    try:
+        return diffusion_text.train_run(req)
+    except InputError:
+        raise
+    except ValueError as e:
+        # 入力の誤り（tokens の範囲外・構造の不整合など）を InputError として返す
+        fail(str(e))
+
+
+# {"責務":{"diffusion_generate_op":"保存された拡散の成果物からの生成（op: diffusion_generate）を呼ぶ。入力の誤りは InputError にする（U923）"},"処理":["要求が辞書かを検査する","diffusion_text.generate_run を呼ぶ","ValueError（入力の誤り）を InputError に変えて投げ直す"],"引数":{"req":"diffusion_text.generate_run の入力（model_dir・length・steps・vocab）"},"戻り値":{"result":"ids（長さ length の整数のリスト）と length"},"エラー":{"InputError":"要求が辞書でない時、または generate_run が入力の誤り（ValueError）を返した時"},"副作用":"なし（成果物は読むだけ）"}
+def diffusion_generate_op(req):
+    import diffusion_text  # 循環の読込みを避けるため、使う時に読む
+    # 要求が辞書でなければ、generate_run に渡す前に入力の誤りとして止める
+    if not isinstance(req, dict):
+        fail("diffusion_generate の要求は辞書で指定してください")
+    try:
+        return diffusion_text.generate_run(req)
+    except InputError:
+        raise
+    except ValueError as e:
+        # 入力の誤り（成果物の欠落・arch の違い・長さの超過など）を InputError として返す
+        fail(str(e))
+
+
 # {"責務":{"distill_op":"蒸留（op: distill）を、循環の読込みを避けて呼ぶ"},"引数":{"req":"distill.distill の入力"},"戻り値":{"result":"教師と生徒の損失"}}
 def distill_op(req):
     import distill  # 循環の読込みを避けるため、使う時に読む
@@ -3242,6 +3273,8 @@ OPS = {
     "prune": prune_op,
     "prune_rounds": prune_rounds_op,
     "recycle_cycle": recycle_cycle_op,
+    "diffusion_train": diffusion_train_op,  # テキストの拡散の学習（U923）
+    "diffusion_generate": diffusion_generate_op,  # 保存した拡散の成果物からの生成（U923）
     "regrowth": regrowth.regrow,
     "postprocess": postprocess.postprocess,
     "rules_build": rules_build_op,
