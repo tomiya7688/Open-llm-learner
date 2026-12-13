@@ -250,7 +250,7 @@
 - 実装で決めたこと: 専用サブフォルダ `spill-<id>` と目印ファイルを作り、書き込みは `atomic_write` です。ファイル名は英数字・`_`・`.`・`-` だけで、先頭のドットと区切りは拒否します。合計が上限を超える `put` は、書かずに `SpillError` で失敗します。掃除は目印のあるサブフォルダの、自分が書いたファイルだけを消し、見知らぬファイルが残れば消しません。退避先が無い・書けない・上限 0 の時は、退避を無効にして警告を返します。上限が空きを超える時は拒否します。`spill_check` は `check_fits` と同じ式で、入らない分の概算（`need_bytes`）を上限と比べます。
 - 試験との対応: 既定の無効・警告・上限・掃除・原子的な置き換え・op の拒否は `test_spill.py` で確かめています。
 - 実装済み: `train` への接続（退避の実際の使用）、退避の順の適用（最適化の状態・重み・勾配。`apply_order` と U602・U722 の接続）、退避からの再開（U723）、異常終了後の掃除（`spill.cleanup_stale`）。試験は `test_recycle_weights.py`・`test_recycle_weights_resume.py`・`test_recycle_weights_reject.py` です。実機（GPU・実際の VRAM と RAM）での効果は未確認です。
-- 未実装: データの退避（順の 2 番目）は別の単位で、まだ接続していません。
+- 実装済み（U841）: データの退避（順の 2 番目）は `core/cmd/mods/train/data_offload.py` で、`trainer.py` の反復が、退避した学習データを必要な区間だけ読み戻します。既定は退避しない（`spill_data: true` の時だけ使う）です。試験は `test_data_offload.py` です。
 - 未確定: 遅さの倍率、読み書き速度の測り方、成果物フォルダの内側でないことの確認。
 
 ## 夜間・アイドル時と余った資源（U411）
@@ -317,7 +317,7 @@
 - `decide_slice` の動作: `done`（完了）、`wait`（枠の外。メモリに載せず退避する `evict` 真）、`save_and_stop`（枠の終わりの手前でチェックポイントを保存して止め、退避する）、`start`（最初の枠）、`resume`（チェックポイントがあり進捗が 1 以上の次の枠）、`run`（走行中の続行）。
 - 拒否: `slice_seconds`・`seconds_per_step` が 0・負・真偽値・無限大、`total_steps` が 1 未満、`margin_seconds` が負の時は `ValueError`。開始と終了が同じ窓（長さ 0）は既存の `IdleWindowError`。
 - 保存の余裕 `DEFAULT_MARGIN_SECONDS`（60 秒）は初期値で実測の根拠は無い（未確定）。
-- 未接続（別の単位）: `trainer.py` の `save_checkpoint`・resume・`spill.py` の退避への接続と、枠の境界での停止要求（`stop_key`）は含めません。この判定を呼ぶ側の設計は次の単位で行います。
+- 未接続: `decide_slice` を呼ぶ側は、まだありません（`trainer.py`・Go の MOD のどちらからも呼んでいません。試験は `test_time_split.py` の純粋関数だけを確かめています）。そのため、`trainer.py` の `save_checkpoint`・resume と、枠の境界での停止要求（`stop_key`）、枠の外での退避（`evict`）は、まだ接続していません。判定を呼ぶ側（資源の判定の呼出し）の設計は未確定です。
 - 試験: `test_time_split.py` の 9 件（枠の内外・無効時の無制限・曜日の繰り上がり・終わりでの停止・次の枠での再開・完了・`slice_seconds` の上限・0 や負の拒否・余裕の誤り）。
 
 ### 5. 利用者への見せ方
