@@ -484,3 +484,4 @@ U1312	1312	400	実装: 量子化の方式ごとの大きさと評価の結果を
 U1308	1308	400	実装: 学習の要求と資源の設定を一つのファイルに書き出し、同じ条件で再実行できるようにする（user-personas.md「実験の再現用の設定の書き出し」）	docs/design/user-personas.md
 U1305	1305	400	実装: 利用者ごとのトークンを一覧し、一つを失効させる。失効は監査記録に残す（user-personas.md「利用者のトークンの失効」）	docs/design/user-personas.md
 U1301	1301	400	実装: 学習前の見積もり（収まるか・必要な RAM/VRAM/ストレージ・目安の時間）を出す。推定であることを明記する（user-personas.md「学習前の見積もり」）	docs/design/user-personas.md
+U1318	1318	300	実装: 直近の学習の速度から待ち時間を推定する。速度の記録が無い時は「不明」のまま（user-personas.md「見積もり待ち時間の推定」）	docs/design/user-personas.md
