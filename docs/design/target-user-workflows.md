@@ -95,7 +95,7 @@
 目標: 一画面で導入と学習を終え、PC を重くしない。日本語の画面で迷わない。
 
 1. **導入**
-   - アプリ本体のインストーラ（設計なし）。方針だけが [ADR-0005](decisions/0005-self-contained-official-distribution.md) にあり、配布物の形と導入の手順は未設計です。
+   - アプリ本体の導入手順（実装済み: 文書と画面の案内）。一般の人向けの手順を [一般の人向けの導入手順](../guides/install-general-users.md) に書き、学習画面の「1. 環境の確認」欄から辿れます。配布物の名前・インストーラの実体・起動の方法は未確定です（[ADR-0005](decisions/0005-self-contained-official-distribution.md) は方針のみを定めています）。
    - PyTorch の導入（設計済み・実装済み）。学習画面（`gui/learn/index.html`）の「環境の導入（PyTorch）」欄で計画を確かめてから実行します。実行は `env_setup.py` の `env_setup_op` が `tools/setup_train_env.sh` を呼びます。試験は `tools/gui/test_learn_env.js` です。
    - 一画面の流れ（設計済み・実装済み）。[GUI チャット](gui-chat.md) の「一画面の導入・常駐監視・失敗の対処文（U540〜U542）」に、環境の確認・用途の選択・データと開始の 3 段を書きます。実装は `gui/learn/app.js` です。
 2. **用途の選択**
@@ -207,7 +207,7 @@
 
 ### 設計なし（N）
 
-- N1 一般の人: アプリ本体のインストーラと導入手順を決める。候補: 目標は OS ごとの導入手順の設計。見積もり 3（約 300 行）。根拠: [ADR-0005](decisions/0005-self-contained-official-distribution.md)（方針のみ）。
+- N1 一般の人: アプリ本体のインストーラと導入手順を決める。実装済み（文書と画面の案内）: [一般の人向けの導入手順](../guides/install-general-users.md) を作り、学習画面の「1. 環境の確認」欄から辿れるようにしました。試験は `tools/gui/test_install_guide_link.js`。インストーラの実体・配布の場所・起動の方法は未確定です。根拠: [ADR-0005](decisions/0005-self-contained-official-distribution.md)（方針のみ）。
 - N2 一般の人・企業・逸般人: llama.cpp の導入と確認の手順を設計する。実装（U941）: 確認の op `llama_cpp_check`（`llama_check.py`）が、`LLAMA_CPP_BIN` か PATH の `llama-cli`（無ければ `main`）を `--version`（無ければ `--help`）で確かめ、`{available, path, version, hint}` を返します。見つからない時は導入の手順を hint に返し、取得はしません。試験は `test_llama_check.py`。導入そのものは `llama_cpp_setup.py`（U621）の役割です。根拠: [最初の言語モデル学習](first-language-model-training.md) の「llama.cpp との照合」（照合の設計のみ）。
 - N3 一般の人: 画面から token を一度だけ入力し、保存しない設計。実装（U942）: 取得の入口が token を引数で受け、保存せず、エラー文から伏せる。試験は `test_token_once.py`。候補として残るのは画面の入力欄だけです。根拠: [最初の言語モデル学習](first-language-model-training.md) の「トークンの入力（U218）」（端末のみ）。
 - N4 企業: 社内のミラーやプロキシ経由で元モデルを取得する設計。実装（U943）: 取得先の基底 URL を `resolve_base`（`model_fetch.py`）で決めます。指定は要求の `endpoint`（`--endpoint`）か環境変数 `HF_ENDPOINT` で、無ければ既定の https://huggingface.co です。https 以外・空・空白や改行を含む値・認証情報（@）付きの値は拒否します。プロキシは既存の `HTTPS_PROXY` をそのまま使い、TLS の検証は無効にしません。token は U942 の規則のまま、その一回の要求の中だけで使います。試験は `test_fetch_endpoint.py`。根拠: [最初の言語モデル学習](first-language-model-training.md) の「オープンウェイトの取得（U208）」。
@@ -226,7 +226,7 @@
 
 ### まとめ
 
-- 設計なし: 8 項目（N1〜N8）。
+- 設計なし: 7 項目（N2〜N8）。N1 は実装済み（文書と画面の案内。U940）に変わりました。
 - 設計済み・未実装: 4 項目（M1〜M4）。M5 は実装済み（画面の入口）。
 - 候補として書いた項目: 13 項目（N1〜N8、M1〜M5）。
 
