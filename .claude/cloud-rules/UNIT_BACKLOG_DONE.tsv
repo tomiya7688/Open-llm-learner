@@ -479,3 +479,4 @@ U1304	1304	200	実装: 学習規則（試す・標準・慎重）の説明を一
 U1310	1310	400	実装: 文字単位の取り込みを既定で使えるようにし、文字の種類を一覧で示す（user-personas.md「少数言語の文章の取り込み」）	docs/design/user-personas.md
 U1311	1311	400	実装: ローカル限定の成果物と、外部へ送る設定の有無を学習の画面に明示する（user-personas.md「機密の文章の扱いの表示」）	docs/design/user-personas.md
 U1309	1309	400	実装: CLI に学習の一時停止と再開を足す。既存の中断・再開の仕組みを使う（user-personas.md「学習の一時停止と再開のコマンド」）	docs/design/user-personas.md
+U1306	1306	400	実装: 共有 GPU の待ち行列を順番と見積もり待ち時間で一覧に示す（user-personas.md「共有 GPU の待ち行列の表示」）	docs/design/user-personas.md

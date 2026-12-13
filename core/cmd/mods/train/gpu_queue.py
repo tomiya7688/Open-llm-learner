@@ -248,3 +248,29 @@ def status(path, now=None):
     waiting = [{"position": i + 1, "user": u} for i, u in enumerate(state["waiting"])]
     return {"holder": _holder_name(state), "acquired_at": acquired_at, "expires_at": expires_at,
             "waiting": waiting, "waiting_count": len(waiting)}
+
+
+UNKNOWN_WAIT = "不明"  # 見積もり待ち時間が無い時の表示（推定の値が無いことを示す）
+
+
+# {"責務":{"_format_estimate":"見積もり待ち時間の表示文字列を作る。値が無ければ「不明」、あれば推定と明記した分数を返す"},
+#  "引数":{"seconds":"見積もりの秒数（無ければ None）"},"戻り値":{"label":"表示文字列（無い時は「不明」、ある時は「約N分（推定）」）"},
+#  "エラー":"なし"}
+def _format_estimate(seconds):
+    if seconds is None:
+        return UNKNOWN_WAIT
+    minutes = max(1, round(seconds / 60))  # 1 分未満も 1 分として表す（0 分と誤解させない）
+    return f"約{minutes}分（推定）"
+
+
+# {"責務":{"waiting_list_view":"待ち行列の順番（登録順）と、各学習の識別子・見積もり待ち時間の一覧を返す。読むだけ"},
+#  "処理":["status で待ちの一覧を読む（期限切れの書き換えはしない）","待ちの順に 1 始まりの位置をつけて並べる","識別子は利用者名（待ち行列は学習の番号を持たないため）","見積もりの値は待ち行列に無いので None とし、「不明」と表示する"],
+#  "引数":{"path":"状態ファイルのパス（無ければ待ちは無いものとして扱う）","now":"基準の時刻（省略時は今）"},
+#  "戻り値":{"rows":"[{position, identifier, estimated_wait}] の一覧。待ちが無ければ空の一覧。estimated_wait は「不明」または「約N分（推定）」"},
+#  "副作用":{"ファイル":"読むだけ（作らない・書き換えない）"},
+#  "エラー":{"GpuQueueError":"状態が壊れている・読めない（status と同じ）"}}
+def waiting_list_view(path, now=None):
+    waiting = status(path, now=now)["waiting"]
+    return [{"position": row["position"], "identifier": row["user"],
+             "estimated_wait": _format_estimate(None)}
+            for row in waiting]
