@@ -15,6 +15,28 @@
   var trainEvents = []; // 今の学習の EVENT 行の列。経過時間と損失の推移の表示に使う（U1202）
   var continueBase = null; // 続きを学習する元の成果物の保存先（一覧の「続きを学習の元にする」で選ぶ。U1202）
 
+  var LOCALITY_WARNING = "外部へ送る設定が有効です。学習に使う文章が外部へ送られる可能性があります。"; // core/cmd/mods/train/data_locality.py の LOCALITY_WARNING と同じ文字列にする（試験 tools/gui/test_learn_locality.js が一致を確かめる）
+  var EXTERNAL_SEND_SETTINGS = []; // data_locality.py の EXTERNAL_SEND_SETTINGS と同じ（現行は空）。試験が一致を確かめる。新しい経路は作らない
+
+  // {"責務":"外部へ送る設定の有無から、画面に出す警告の文言を返す（data_locality.external_send_warning と同じ判定）","処理":["引数が無ければ既定の一覧（EXTERNAL_SEND_SETTINGS）を使う","一覧が空なら空文字を返す","一覧が一つでもあれば警告の文言を返す"],"引数":{"settings":"有効な外部送信の設定の名前の配列。省略時は既定の一覧"},"戻り値":"文字列。外部へ送る設定が無ければ空文字","副作用":{"画面":"なし"},"エラー":"なし"}
+  function localityWarning(settings) {
+    // 引数が無ければ既定の一覧で判定する
+    var list = settings || EXTERNAL_SEND_SETTINGS;
+    // 一つでも有効な設定があれば警告を返す
+    return list.length > 0 ? LOCALITY_WARNING : "";
+  }
+
+  // {"責務":"学習の画面の機密の表示の行（locality-note）に警告を出す。警告が空なら行を隠す（何も出さない）","処理":["警告の文言を求める","文言を行に入れる","文言が空なら行を隠す"],"引数":{"settings":"有効な外部送信の設定の名前の配列。省略時は既定の一覧"},"戻り値":"表示した文言（空なら何も出していない）","副作用":{"画面":"locality-note の文言と表示を変える"},"エラー":"行が無ければ何もしない"}
+  function renderLocality(settings) {
+    var el = document.getElementById("locality-note");
+    var text = localityWarning(settings);
+    // 行が無い画面では何もしない
+    if (!el) { return text; }
+    el.textContent = text;
+    el.hidden = text === "";
+    return text;
+  }
+
   // {"責務":"文字列が整数を表すか調べて数にする（安全な整数の範囲だけ。桁が多すぎる値は Infinity や丸めにせず拒否する。U491）","処理":["整数の書式（符号と数字だけ）でなければ null","Number.isSafeInteger でなければ null（Infinity や 2 の 53 乗を超える丸めを送らない）"],"引数":{"s":"入力の文字列"},"戻り値":"整数。整数でなければ null"}
   function toInt(s) {
     var t = String(s).trim();
@@ -1013,7 +1035,8 @@
   document.getElementById("idle-stop").addEventListener("click", function () { toggleIdle("idle_stop"); });
   setInterval(pollIdle, 5000);
   checkEnv();
+  renderLocality();
 
-  window.LearnApp = { envSummary: envSummary, idleLabel: idleLabel, validateTrain: validateTrain, validateEval: validateEval, eventLine: eventLine, formatBytes: formatBytes, describeSummary: describeSummary, validateTrial: validateTrial, validateFilesList: validateFilesList, validateFilesDelete: validateFilesDelete, validateEnvSetup: validateEnvSetup };
+  window.LearnApp = { envSummary: envSummary, idleLabel: idleLabel, validateTrain: validateTrain, validateEval: validateEval, eventLine: eventLine, formatBytes: formatBytes, describeSummary: describeSummary, validateTrial: validateTrial, validateFilesList: validateFilesList, validateFilesDelete: validateFilesDelete, validateEnvSetup: validateEnvSetup, localityWarning: localityWarning, renderLocality: renderLocality };
   renderArtifacts();
 })();
