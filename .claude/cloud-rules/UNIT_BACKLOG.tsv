@@ -8,4 +8,3 @@ U944	944	300	設計・実装: 社内 GPU の順番と占有（学習の待ち行
 U946	946	200	設計・実装: 夜間の時間帯とエージェントの既定の組（コードレビュー）の設定と試験（候補 N7）	docs/design/target-user-workflows.md
 U947	947	200	設計・実装: OpenAI 互換の配信側の設計書の作成と、ストリーム応答の対応と試験（候補 N8）	docs/design/target-user-workflows.md
 U951	951	300	実装: Ollama への取り込み（runtime.install）の手順と試験（候補 M4）	docs/design/target-user-workflows.md
-U952	952	300	実装: 拡散（テキスト）の画面からの入口（学習と生成）と検査（候補 M5）	docs/design/target-user-workflows.md

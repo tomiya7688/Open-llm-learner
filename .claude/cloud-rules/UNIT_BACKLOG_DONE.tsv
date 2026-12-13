@@ -450,3 +450,4 @@ U949	949	200	実装: 退避を提案する表示と、利用者の選択の記�
 U941	941	200	設計・実装: llama.cpp の導入と動作確認の手順を決め、確認の op と試験を作る（候補 N2）	docs/design/target-user-workflows.md
 U943	943	200	設計・実装: 社内ミラー・プロキシ経由の元モデル取得（取得元の切り替え）と試験（候補 N4）	docs/design/target-user-workflows.md
 U945	945	200	設計・実装: 利用者ごとの容量と回数の上限と試験（候補 N6）	docs/design/target-user-workflows.md
+U952	952	300	実装: 拡散（テキスト）の画面からの入口（学習と生成）と検査（候補 M5）	docs/design/target-user-workflows.md
