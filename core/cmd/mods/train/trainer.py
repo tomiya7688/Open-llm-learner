@@ -27,6 +27,8 @@ import hardware
 import atomic_io
 import resources
 import headroom  # 余力判定（U572・U661）
+import idle_window  # 時間枠の形式の検査（U930）
+import time_split  # 時間枠ごとの判定（U573・U930）
 import resource_modes
 import checkpoint_retention
 import timing
@@ -1538,6 +1540,47 @@ def headroom_options(req, cfg):
     return {"every": every, "cfg": hcfg}
 
 
+# {"責務":{"read_window_clock":"時間枠の判定に使う今の時刻（0 時からの分と曜日）を返す（U930）"},
+#  "処理":["time.localtime で今の時刻を読む","0 時からの分と曜日（0=月曜）を返す"],
+#  "戻り値":{"now_minutes":"0 時からの分","weekday":"曜日（0=月曜）"},
+#  "補足":"試験では差し替えて、枠の中と外を固定する"}
+def read_window_clock():
+    now = time.localtime()
+    return now.tm_hour * 60 + now.tm_min, now.tm_wday
+
+
+# {"責務":{"window_options":"要求の time_window から、時間枠の判定に使う設定を作る（U930）"},
+#  "処理":["time_window が無ければ None（従来どおり何もしない）","start・end は HH:MM の文字列で必須","weekdays（任意）は 0（月曜）〜 6（日曜）の整数の空でない配列。あれば idle_schedule（曜日ごとの枠）、無ければ idle_window_start・end を使う","形式を headroom.window_state で検査し、誤りは InputError にする","checkpoint_every が 1 以上でなければ InputError（枠の境界で保存して止めるため）"],
+#  "引数":{"req":"学習の要求（time_window を読む）","cfg":"学習設定（checkpoint_every を読む）"},
+#  "戻り値":{"opts":"判定用の idle_* を持つ cfg を入れた辞書。無ければ None"},
+#  "エラー":{"InputError":"time_window の形式の誤り、または checkpoint_every が 1 未満の時"},
+#  "補足":"判定の規則は time_split.decide_slice のまま。曜日は idle_schedule と同じく 0=月曜"}
+def window_options(req, cfg):
+    tw = req.get("time_window")
+    if tw is None:
+        return None
+    if not isinstance(tw, dict):
+        fail("time_window は {start, end, weekdays} の辞書で指定してください")
+    start, end = tw.get("start"), tw.get("end")
+    if not isinstance(start, str) or not isinstance(end, str):
+        fail("time_window の start・end は HH:MM の文字列で指定してください")
+    wcfg = {"idle_enabled": True}
+    weekdays = tw.get("weekdays")
+    if weekdays is None:
+        wcfg.update(idle_window_start=start, idle_window_end=end)
+    else:
+        if not isinstance(weekdays, list) or not weekdays or any(not is_int(d) or not 0 <= d <= 6 for d in weekdays):
+            fail("time_window の weekdays は 0（月曜）〜 6（日曜）の整数の空でない配列で指定してください")
+        wcfg["idle_schedule"] = [{"days": list(weekdays), "start": start, "end": end}]
+    try:
+        headroom.window_state(wcfg, 0, 0)  # 形式の検査（HH:MM の誤りなどは IdleWindowError）
+    except idle_window.IdleWindowError as e:
+        fail(f"time_window が正しくありません: {e}")
+    if not is_int(cfg["checkpoint_every"]) or cfg["checkpoint_every"] < 1:
+        fail("time_window を使う時は checkpoint_every を 1 以上にしてください（枠の境界で保存して止めるため）")
+    return {"cfg": wcfg}
+
+
 # {"責務":{"tokenizer_json_bytes":"統合の規則から tokenizer.json の中身を作る（成果物の保存と、再配分の周期（U920）の一時成果物で共有する）"},
 #  "引数":{"merges":"統合の規則"},"戻り値":{"data":"UTF-8 の JSON のバイト列"}}
 def tokenizer_json_bytes(merges):
@@ -1613,6 +1656,7 @@ def _train_body(req, stop_event):
     started = time.monotonic()
     cfg = settings(req)
     hopts = headroom_options(req, cfg)  # 余力判定（U661）。無効（既定）なら None で、従来と同じ動き
+    wopts = window_options(req, cfg)  # 時間枠（U930）。time_window が無ければ None で、従来と同じ動き
     ropts = recycle_options(req, cfg)  # 再配分の周期（U920）。明示した時だけ。不正は学習の開始前に InputError
     recycle_log = []  # 周期ごとの記録。ropts が None の時は空のまま（成果物・結果は従来と同じ）
     limit_cfg = cfg
@@ -1720,6 +1764,7 @@ def _train_body(req, stop_event):
         best_state = early_saved["best_state"]
     modes = make_resource_modes(req, cfg)  # 資源の設定（U450）。req に resource_modes が無ければ None（今と同じ動き）
     live_seen = resource_modes.live_version()  # 学習の開始前に発行された値は読まない（U831）
+    loop_started = time.monotonic()  # 1 ステップの秒の見積もり（時間枠の判定、U930）に使う
     for step in range(start, cfg["steps"] + 1):
         if w_offloader is not None:
             try:
@@ -1775,6 +1820,19 @@ def _train_body(req, stop_event):
                 if bad >= cfg["patience"]:
                     stopped_step = step
                     break
+        if wopts is not None and cfg["checkpoint_every"] and step % cfg["checkpoint_every"] == 0 and step < cfg["steps"]:
+            # 時間枠の境界（U930）。枠の外、または枠の終わりの手前なら保存して止める（失敗ではなく paused_by_window）。枠の中なら続ける
+            now_min, wday = read_window_clock()
+            sps = max((time.monotonic() - loop_started) / (step - start + 1), 1e-6)  # 走行の実測から 1 ステップの秒を見積もる
+            wdec = time_split.decide_slice(wopts["cfg"], now_min, wday, steps_done=step, total_steps=cfg["steps"],
+                                           has_checkpoint=True, running=True, seconds_per_step=sps)
+            if wdec["action"] in ("wait", "save_and_stop"):
+                save_checkpoint(ckpt_path, model, opt, step, curve, gen, sig,
+                                early={"best_loss": best_loss, "best_step": best_step, "bad": bad,
+                                       "best_state": best_state})
+                emit("paused_by_window", {"step": step, "steps": cfg["steps"], "reason": wdec["reason"]})
+                return {"out_dir": out_dir, "arch": cfg["arch"], "steps": cfg["steps"], "paused": True,
+                        "paused_by_window": True, "paused_step": step, "checkpoint": ckpt_path, "limits": limits}
         if cfg["checkpoint_every"] and step % cfg["checkpoint_every"] == 0 and step < cfg["steps"]:
             # 定期保存の最良は検証の損失で決める（U548）。patience で今の反復を測った時は再利用し、無い時だけ測る
             ckpt_valid = now if (cfg["patience"] and step % cfg["eval_every"] == 0) else evaluate_loss(
