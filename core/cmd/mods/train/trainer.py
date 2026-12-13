@@ -1156,6 +1156,22 @@ def make_resource_modes(req, cfg):
     return modes
 
 
+# {"責務":{"reread_live_modes":"checkpoint の区間の境目で、走行中に変わった上限を読み直して次の区間から適用する（U831）"},
+#  "処理":["発行された上限の版が前回から変わっていなければ何もしない","変わっていれば発行された設定を ResourceModes.reload に渡す","誤りの時は警告を出し、今の上限のまま学習を続ける"],
+#  "引数":{"modes":"学習が持つ ResourceModes","seen":"前回読み直した時の版"},
+#  "戻り値":{"version":"今読んだ版（次の読み直しの比較に使う）"},
+#  "副作用":{"プロセス":"上限が変わった時だけ優先度・スレッド数を変えることがある","出力":"誤りの時は warning を出す"}}
+def reread_live_modes(modes, seen):
+    ver = resource_modes.live_version()
+    if ver == seen:
+        return seen  # 変わっていなければ、今までと同じ動き
+    try:
+        modes.reload(resource_modes.live_settings())
+    except resource_modes.ResourceModeError as e:
+        emit("warning", {"message": f"走行中の資源の設定は反映しませんでした: {e}"})
+    return ver
+
+
 # {"責務":{"save_checkpoint":"学習の途中の状態を一時ファイル経由で保存する（途中で壊れないように置き換える）"},
 #  "引数":{"path":"保存先","model":"モデル","opt":"オプティマイザ","step":"完了した step","curve":"損失の推移",
 #    "gen":"データの乱数の生成器","sig":"構造の要約"}}
@@ -1623,6 +1639,7 @@ def _train_body(req, stop_event):
         best_loss, best_step, bad = early_saved["best_loss"], early_saved["best_step"], early_saved["bad"]
         best_state = early_saved["best_state"]
     modes = make_resource_modes(req, cfg)  # 資源の設定（U450）。req に resource_modes が無ければ None（今と同じ動き）
+    live_seen = resource_modes.live_version()  # 学習の開始前に発行された値は読まない（U831）
     for step in range(start, cfg["steps"] + 1):
         if w_offloader is not None:
             try:
@@ -1680,6 +1697,8 @@ def _train_body(req, stop_event):
                                      {"best_loss": best_loss, "best_step": best_step, "bad": bad, "best_state": best_state},
                                      hook=capacity_hook, valid_loss=ckpt_valid, thick=thick_hook,
                                      thick_best=req.get("thick_best") is True)
+            if modes is not None:
+                live_seen = reread_live_modes(modes, live_seen)  # 走行中の上限を、次の区間から適用する（U831）
         if modes is not None and step % GPU_POLL_EVERY == 0 and step < cfg["steps"]:
             modes.poll_gpu()  # 他の作業が GPU を使う間は pause_file を立てる。直後の判定が既存の一時停止へ流す
         if hopts is not None and step % hopts["every"] == 0 and step < cfg["steps"]:

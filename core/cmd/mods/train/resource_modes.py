@@ -73,6 +73,31 @@ def detect_gpu_busy(min_mb, own_pid=None):
         return None
 
 
+# 走行中に変えられる上限の項目（U831）。学習は checkpoint の間隔ごとにこの項目だけを読み直す
+LIVE_KEYS = ("idle_nice", "idle_threads", "gpu_busy_min_mb")
+_LIVE = {"version": 0, "settings": None}  # 同じプロセス内で変えた上限の発行版（update が書き、学習が読む）
+
+
+# {"責務":{"publish_live":"走行中に変えた上限を、学習が読める場所へ発行する（版を 1 つ進める）"},
+#  "引数":{"settings":"LIVE_KEYS の項目だけの辞書"},
+#  "副作用":{"プロセス":"モジュールの発行欄（version・settings）を書き換える"}}
+def publish_live(settings):
+    # 発行欄の版を進め、設定の写しを残す。読む側は版の変化で新しい設定があるかを知る
+    _LIVE["version"] += 1
+    _LIVE["settings"] = {k: settings[k] for k in LIVE_KEYS}
+
+
+# {"責務":{"live_version":"発行された上限の版を返す（発行が無ければ 0）"},"戻り値":{"version":"整数"}}
+def live_version():
+    return _LIVE["version"]
+
+
+# {"責務":{"live_settings":"最後に発行された上限の写しを返す（発行が無ければ None）"},
+#  "戻り値":{"settings":"LIVE_KEYS の項目の辞書、または None"}}
+def live_settings():
+    return None if _LIVE["settings"] is None else dict(_LIVE["settings"])
+
+
 # {"責務":{"ResourceModes":"応答の開始・終了で nice と threads を切り替え、GPU 使用中は pause_file で学習を止める"},
 #  "フィールド":{"modes":"検査済みの設定","base_nice":"開始時の優先度（戻す先の基準）","pause_file":"退避に使う印（空は退避しない）","yield_enabled":"退避が有効に動けるか","yielded":"この制御が印を立てたか","warnings":"適用できなかった内容"}}
 class ResourceModes:
@@ -124,7 +149,34 @@ class ResourceModes:
             self.yielded = False
             idle_window.apply_pause(self.pause_file, True)  # 自分が立てた印は、退避をやめた時に外す
         applied = self.on_busy() if self.busy else self.on_idle()
+        publish_live(self.modes)  # 走行中の学習が次の checkpoint の区間で読み直せるように発行する（U831）
         return {"modes": dict(self.modes), "applied": applied, "warnings": list(self.warnings)}
+
+    # {"責務":{"reload":"学習の checkpoint の区間ごとに、上限（LIVE_KEYS）の変更だけを読み直して次の区間から適用する（U831）"},
+    #  "処理":["cfg の LIVE_KEYS のうち今と違う項目だけを集める。無ければ何もせず [] を返す（OS の呼び出しも無い）","今の設定に変更を重ねて validate_modes で検査する（誤りなら例外で、今の設定は変えない）","設定を差し替え、gpu_busy_min_mb が変わった時は退避の可否を決め直す","退避を無効にした時、自分が立てた印があれば外す","応答中でなく idle_nice か idle_threads が変わった時だけ on_idle で優先度とスレッド数を合わせる"],
+    #  "引数":{"cfg":"読み直した設定の辞書（LIVE_KEYS 以外の項目は読まない）"},
+    #  "戻り値":{"changed":"変わった項目の名前の一覧（変更が無ければ空）"},
+    #  "副作用":{"プロセス":"優先度とスレッド数を変えることがある","ファイル":"退避を無効にした時に自分が立てた pause_file の印を外すことがある"},
+    #  "エラー":{"ResourceModeError":"cfg が辞書でない、または値の誤り（この時は何も変えない）"}}
+    def reload(self, cfg):
+        if not isinstance(cfg, dict):
+            raise ResourceModeError("読み直す設定は辞書で指定してください")
+        given = {k: cfg[k] for k in LIVE_KEYS if k in cfg}
+        merged = dict(self.modes)
+        merged.update(given)
+        new = validate_modes(merged)  # 変更の有無に関わらず検査する（True は 1 と等しいので比べると漏れる）。誤りの時は今の設定を変えない
+        changes = [k for k in given if new[k] != self.modes[k]]
+        if not changes:
+            return []  # 変更が無い時は、今までと同じ動き（OS の呼び出しも無い）
+        self.modes = new
+        if "gpu_busy_min_mb" in changes:
+            self._refresh_yield()
+            if not self.yield_enabled and self.yielded:
+                self.yielded = False
+                idle_window.apply_pause(self.pause_file, True)  # 自分が立てた印は、退避をやめた時に外す
+        if not self.busy and ("idle_nice" in changes or "idle_threads" in changes):
+            self.on_idle()  # 応答中の時は busy 側の値を使うので、待機側の値は次の待機で反映する
+        return sorted(changes)
 
     # {"責務":{"_current_nice":"現在のプロセスの優先度を返す（取れない環境は 0）"},"戻り値":{"nice":"整数"}}
     def _current_nice(self):

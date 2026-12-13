@@ -451,7 +451,7 @@ A〜I が前提にする軸は、資源の量（VRAM・RAM・ストレージの�
 - 電源・共有・取り外せるデバイスの判定は、Linux 以外（Windows・macOS）の取り方が未確定です。`detect()` に足すか、別の関数にするかも未確定です。
 - J の他の利用者の使用の検知と、K の電池の閾値、N の取得の仕組みは、実測と実装の確認が要ります。
 - M の走行中の切り替えは、U411 の「走行中の上限の動的な変更」が決まるまで、再開のたびに決め直す方式にとどめます。
-- 15 種類のうち、重ねる実装は L・M・N（U464）と、検知の関数は J・K・O（U465）です。J・K・O を `profile_defaults` の既定へ重ねる接続は U504 で実装しました（5.4）。M の走行中の切り替えは未実装です。
+- 15 種類のうち、重ねる実装は L・M・N（U464）と、検知の関数は J・K・O（U465）です。J・K・O を `profile_defaults` の既定へ重ねる接続は U504 で実装しました（5.4）。M の走行中の切り替えは、U831 で実装しました。学習は checkpoint の間隔（`checkpoint_every`）の境目ごとに、`ResourceModes` が発行した上限（`idle_nice`・`idle_threads`・`gpu_busy_min_mb`）の版を読み、変わった時だけ次の区間から適用します（`reread_live_modes`・`ResourceModes.reload`、試験は `test_resource_modes_live.py`）。不正な値は `ResourceModeError` で拒否し、今の上限のまま続けます。
 
 ### 5. 実装（U464・U465）
 
