@@ -7,6 +7,7 @@ import os
 import shutil
 
 import torch
+import torch.nn as nn
 import torch.nn.functional as F
 
 import ssm
@@ -15,11 +16,34 @@ import trainer
 MAX_STEPS = 500
 MAX_T = 10.0
 # 生徒の種類（U658）。transformer・llama は従来どおり、gru・lstm は小さな RNN、ssm は対角の線形再帰
-STUDENT_KINDS = ("transformer", "llama", "gru", "lstm", "ssm")
+# small_encoder は小さな双方向の Transformer 符号化器（U816）
+STUDENT_KINDS = ("transformer", "llama", "gru", "lstm", "ssm", "small_encoder")
+
+
+# {"責務":{"SmallEncoder":"1 層の小さな双方向 Transformer 符号化器の生徒（因果マスクなし。U816）"},
+#  "処理":["埋め込みと位置の埋め込みを足す","1 層の符号化器で全位置を見て符号化する","語彙の大きさの出力へ線形に写す"],
+#  "引数":{"vocab":"語彙の大きさ","d_model":"隠れ次元","n_head":"注意の頭数（d_model を割り切れない時は 1）","context":"位置の埋め込みの最大長"},
+#  "戻り値":{"forward":"batch×長さ×語彙 のロジット（既存の生徒と同じ形）"}}
+class SmallEncoder(nn.Module):
+    def __init__(self, vocab, d_model, n_head, context):
+        super().__init__()
+        if n_head < 1 or d_model % n_head != 0:
+            n_head = 1  # 割り切れない頭数は 1 に落とす
+        self.emb = nn.Embedding(vocab, d_model)
+        self.pos = nn.Embedding(context, d_model)
+        layer = nn.TransformerEncoderLayer(d_model, n_head, dim_feedforward=d_model * 2,
+                                           dropout=0.0, batch_first=True)
+        self.enc = nn.TransformerEncoder(layer, num_layers=1, enable_nested_tensor=False)
+        self.out = nn.Linear(d_model, vocab)
+
+    def forward(self, x):
+        pos = torch.arange(x.size(1), device=x.device)
+        h = self.emb(x) + self.pos(pos)[None]
+        return self.out(self.enc(h))
 
 
 # {"責務":{"_make_student":"生徒の種類から生徒のモデルを作る"},
-#  "処理":["未知の種類を拒否する","ssm は ssm.SSM を、それ以外は trainer.make_model を使う"],
+#  "処理":["未知の種類を拒否する","ssm は ssm.SSM を、small_encoder は SmallEncoder を、それ以外は trainer.make_model を使う"],
 #  "引数":{"cfg":"arch・d_model・n_layer・n_head・context・vocab_merges を持つ設定"},
 #  "戻り値":{"model":"nn.Module（出力は batch×長さ×語彙）"},
 #  "エラー":{"ValueError":"生徒の種類が STUDENT_KINDS に無い時"}}
@@ -29,6 +53,8 @@ def _make_student(cfg):
         raise ValueError(f"生徒の種類は {', '.join(STUDENT_KINDS)} のいずれかにしてください: {kind!r}")
     if kind == "ssm":
         return ssm.SSM(trainer.VOCAB + cfg["vocab_merges"], cfg["d_model"])
+    if kind == "small_encoder":
+        return SmallEncoder(trainer.VOCAB + cfg["vocab_merges"], cfg["d_model"], cfg["n_head"], cfg["context"])
     return trainer.make_model(cfg)
 
 
@@ -72,7 +98,7 @@ def distill(req):
            "vocab_merges": tcfg["vocab_merges"], "pre_tokenizer": tcfg.get("pre_tokenizer", "none"),
            "batch_size": tcfg["batch_size"]}
     if cfg["arch"] not in STUDENT_KINDS:
-        raise trainer.InputError("生徒の構造は transformer・llama・gru・lstm・ssm のいずれかにしてください（蒸留の出力は語彙の全体を使うため）")
+        raise trainer.InputError("生徒の構造は transformer・llama・gru・lstm・ssm・small_encoder のいずれかにしてください（蒸留の出力は語彙の全体を使うため）")
     seed = req.get("seed", 0)
     torch.manual_seed(seed)
     student = _make_student(cfg).to(device)
