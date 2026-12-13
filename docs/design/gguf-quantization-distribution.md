@@ -187,3 +187,24 @@ GGUF の量子化の型を q5_0（型番号 6）・q4_1（3）・q5_1（7）に�
 
 
 **U620・U622 の結論（調査で閉じる）**: 同じ f32 の重みを llama.cpp 自身の llama-quantize で q4_0・q8_0 にしても、既定の経路は約 66、`--no-repack` は約 51.2 になります。つまり、ずれは我々の書き出しではなく、llama.cpp の既定の repack 経路（この機の AVX2・AVX512 の gemm、小さい行列）の挙動です（証明: 同一ファイルの経路の差。原因の逐行の特定は未了で、上流の既知の差として扱います）。GGUF の変更は不要です。判定（`check_llama_cpp.py`）は `--no-repack` で照らし、既定の経路は参考として表示します。実モデル（大きい d_model）で既定の経路がどうなるかは未確認です。
+## llama 以外の構造の GGUF 書き出し（U922）
+
+要約: GGUF に書けるのは arch が `llama` の成果物だけです。それ以外（transformer・lstm・gru・hybrid・moe・ssm・small_encoder）は、理由を付けて `InputError` で拒否します。変換して近似的に書く案は採りません。
+
+決定: 拒否を基本とします。`export_gguf` は config.json の arch を最初に見て、`llama` でなければ `GGUF_UNSUPPORTED_ARCH` の理由つきで拒否し、model.pt を読まず、ファイルも作りません（未知の arch も拒否します）。
+
+判断の理由（実際のテンソル名と形で確かめました。`test_gguf_arch_reject.py` が自動で見ます）:
+
+- llama: `blocks.N.q/k/v/o/gate/up/down.weight` と `attn_norm`・`ffn_norm`・`tok`・`norm`・`head` が `llama_tensor_names` の表に 1 対 1 で写ります。読める範囲はここだけです。
+- transformer: `qkv` が 1 本に束ねられ、`pos.weight`（学習した位置埋め込み）と各層の bias（`ln1.bias`・`proj.bias` など）を持ちます。llama.cpp の llama 構造には位置埋め込みも bias も無く、gpt2 構造へは束ねた qkv の並びと GELU の近似が未照合です。
+- lstm・gru: `rnn.weight_ih_l0` など PyTorch の再帰の重みで、llama.cpp に対応する構造がありません。
+- hybrid: 線形状態の層（`decay_raw`・`inp`・`gate`・`out`）が混ざり、llama.cpp の構造に無い層です。注意の層だけを llama の名前に写すと、状態の層が落ちて別のモデルになります。
+- moe: `ffn.router` と `ffn.experts.K.*` が、llama.cpp の MoE（expert を 1 本に束ねたテンソル）と並びが違い、未照合です。
+- ssm: `a_raw`・`B`・`C` の 3 つだけの小さな状態空間で、llama.cpp の mamba（conv・x_proj・dt_proj などを持つ）とは名前も形も違います。
+- small_encoder: 双方向の符号化器で、因果の言語モデルではありません。
+
+却下した案: (1) 近い構造へ重みを詰め替えて書く。llama.cpp は読めても出力がこの MOD と一致せず、黙って誤った GGUF になるため。(2) 自前の arch 名で書く。llama.cpp が読めず、GGUF にする目的に合わないため。
+
+再検討の条件: llama.cpp 側に同じ計算の構造ができ、名前・形・数値（`check_llama_cpp.py` の対数尤度）を照合できた時に、arch ごとに対応を足します。その時は `GGUF_UNSUPPORTED_ARCH` から外し、書き出しの試験を足します。他の形式（safetensors）の書き出しはどの arch でも使えます。
+
+試験: `test_gguf_arch_reject.py` の 4 件（llama 以外の重みの名前が llama の表を満たさない・llama は満たす・全 arch が理由つきで拒否されファイルを作らず model.pt を読む前に止まる・arch が無い config の拒否）。既存の `test_gguf_arch.py` は変更していません。

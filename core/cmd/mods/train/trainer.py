@@ -2863,6 +2863,8 @@ GGUF_UNSUPPORTED_ARCH = {
     "gru": "再帰の構造は llama.cpp に対応する構造が無い",
     "hybrid": "線形状態の層は llama.cpp の構造に無い",
     "moe": "専門家（expert）の重みの並びと router の名前が llama.cpp の MoE と未照合",
+    "ssm": "状態空間の層（a_raw・B・C）は llama.cpp の mamba の名前と形に一致せず、写せない（U922）",
+    "small_encoder": "双方向の符号化器で、因果の言語モデルではない。llama.cpp の対象外（U922）",
 }
 
 
