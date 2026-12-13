@@ -224,8 +224,9 @@ def model_fetch_op(req):
     # {"責務":{"model_fetch_op":"Go の入口（op: model_fetch）から、オープンウェイトを取得する"},
     #  "引数":{"req":"repo・out・revision（既定 main）・include（任意）・base（任意、ループバックのみ）"},
     #  "戻り値":{"out":"保存先","files":"取得したファイル数"},
-    #  "エラー":"接続先や名前が不正、または保存先に既存のファイルがあれば ValueError"}
-    # 処理：Go の入口は端末が無いため、トークンは受け取らず公開のファイルだけを取得する
+    #  "副作用":{"環境変数":"HF_TOKEN を読むだけ（書かない・保存しない）","通信":"接続先への HTTPS"},
+    #  "エラー":"接続先や名前が不正、または保存先に既存のファイルがあれば ValueError（トークンは伏せる）"}
+    # 処理：Go の入口は端末が無いため、トークンは HF_TOKEN の環境変数からだけ読む（対話はしない）。この一回の要求の中だけで使い、保存しない
     repo = req.get("repo")
     out = req.get("out")
     if not isinstance(repo, str) or not repo or not isinstance(out, str) or not out:
@@ -235,7 +236,9 @@ def model_fetch_op(req):
     if include is not None and not (isinstance(include, list) and all(isinstance(p, str) for p in include)):
         raise ValueError("include は文字列の配列にしてください")
     base = req.get("base", DEFAULT_BASE)
-    manifest = fetch(repo, out, revision=revision, include=include, base=base, token=None)
+    # 環境変数の値はこの変数だけに持ち、取得が終われば関数の終わりで参照が捨てられる（ファイル・ログ・応答には残さない）
+    token = os.environ.get("HF_TOKEN") or None
+    manifest = fetch(repo, out, revision=revision, include=include, base=base, token=token)
     return {"out": out, "files": len(manifest["files"])}
 
 
