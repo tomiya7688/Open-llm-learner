@@ -242,9 +242,12 @@
 
 - `constant`（既定）: 学習率は `lr` のまま変えません。従来と同じです。
 - `warmup_cosine`: `warmup_steps` まで直線に上げ、その後は `steps` の終わりまでコサインで `lr` の 10% まで下げます。`warmup_steps` は 0 から `steps` の整数です。
+- `linear`: `warmup_steps` まで直線に上げ、`warmup_steps` の後は直線に下げ、最後の step（`steps`）で 0 にします。`warmup_steps` が 0 なら 1 step 目から下げます。
+- `step`: `step_size` ごとに `lr` へ `gamma` を掛けます。`step_size` が省略（既定）なら `steps` の 1/3（1 未満にはしません）です。減衰は 1 step 目から数え、`(step - 1) // step_size` 回だけ `gamma` を掛けます。`step_size` は 1 以上の整数、`gamma` は 0 より大きく 1 以下の数で、既定は 0.5 です。`warmup_steps` とは無関係に 1 step 目から減衰するため、ウォームアップの直後に段差が出ることがあります。
+- `warmup_steps` の直線の上げ方は、`constant` 以外の規則で共通です。
 
-注意: 学習率の規則は、チェックポイントの構造（signature）には入れていません。途中で規則を変えて再開すると、学習率の続きは変わりますが、構造の検査では拒否されません。
-試験は `test_lr_schedule.py` の 4 件です。
+注意: 学習率の規則（`lr_schedule`・`warmup_steps`）と、減衰を含む規則の全体の反復数（`schedule_steps`）は、チェックポイントの構造の要約（signature）に入れています（U301・U302）。途中で規則や反復数を変えて再開すると、構造の検査で拒否されます。
+試験は `test_lr_schedule.py` の 4 件（`warmup_cosine`）と、`test_lr_schedule_rules.py` の 8 件（`linear`・`step` と入力の検査）です。
 
 - 学習MODの op（U213）: `model_fetch` で、Go の入口から取得を呼べます。本体は `core/cmd/mods/train/model_fetch.py` にあり、`tools/model_fetch.py` は CLI の薄い入口です。試験は `test_model_fetch.py`（7 件）と、Go の空要求の拒否（`TestUntestedOpsRejectEmptyRequestOverGo`）です。
 
