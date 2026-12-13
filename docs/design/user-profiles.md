@@ -390,8 +390,9 @@
   - `ram_bytes`: Windows・Apple の RAM 総量が取れた時だけ、`/proc/meminfo` の値の代わりに入れます。
   - `vram_bytes`: NVIDIA の空き（torch）が 0 で、AMD の総量と使用量の両方が取れた時だけ、「総量 − 使用量」（0 未満は 0）を入れます。
   - どちらも取れない・例外になった時は、従来の既定の経路（Linux の `/proc/meminfo`、VRAM 0）に戻します。例外で `detect` を止めません。
-- 注意: Windows・Apple の `ram_bytes` は利用可能量ではなく総量なので、実際の空きより大きく出ます。空きの取得口は未実装です（未確定）。
-- 試験: `test_hardware_platforms.py` が `detect_platform_resources` と AMD の総量の読取りを差し替え、Linux の不変・AMD の VRAM・Apple と Windows の RAM・失敗時の既定への復帰を確かめます。実機の AMD・Apple・Windows では未確認です。
+- 空きの取得（U905）: Windows は `GlobalMemoryStatusEx` の `ullAvailPhys`（総量と同じ呼出しで取る）、Apple は `sysctl` の `vm.page_free_count` と `hw.pagesize` の積を読みます。`ram_bytes` は、空きが取れた時は空き（総量を上限にする）、取れない時は総量のままです（既定への後退）。Linux は従来どおり `/proc/meminfo` の MemAvailable です。
+- 注意: Apple の空きは空きページだけを数えるので、解放できるキャッシュは含まず控えめに出ます。Windows の `ullAvailPhys` はキャッシュ分を含みます。どちらも実機では未確認です（未確定）。
+- 試験: `test_hardware_platforms.py` が `detect_platform_resources` と AMD の総量の読取りを差し替え、Linux の不変・AMD の VRAM・Apple と Windows の RAM・失敗時の既定への復帰を確かめます。`test_free_memory_platforms.py` は Windows の空き（1 回の呼出し・総量を上限）、Apple の空き（取れない時は総量へ戻す）、extra_out を渡さない既存の呼出しの不変、Linux の不変を確かめます。実機の AMD・Apple・Windows では未確認です。
 - rocm-smi の回数（U906）: `detect` は `rocm-smi --showmeminfo vram` を 1 回だけ呼びます。使用量と総量は同じ出力から `read_amd_vram` が取り、総量は `extra_out`（`detect_platform_resources` の任意引数）経由で `hardware` に渡します。結果の形（キーと値の型）は変えません。試験は `test_detect_rocm_once.py` です。
 - 未確定: 総量を使う判定の精度は未測定です。
 

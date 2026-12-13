@@ -304,12 +304,13 @@ def _run_cmd(args):
     return done.stdout if done.returncode == 0 else None
 
 
-# {"責務":{"_windows_ram_total":"Windows の RAM の総量を GlobalMemoryStatusEx（標準ライブラリの ctypes）で読む。取れない時は None"},
-#  "処理":["MEMORYSTATUSEX の構造体を作り、dwLength に大きさを入れる","call で GlobalMemoryStatusEx を呼ぶ（既定は kernel32 の実体）","呼出しが失敗（0）、または ullTotalPhys が 0 なら None","成功なら ullTotalPhys をバイトで返す"],
-#  "引数":{"call":"構造体を受けて GlobalMemoryStatusEx を呼ぶ関数（試験で差し替える。省略時は kernel32 を使う。Windows 以外は例外になり None）"},
-#  "戻り値":{"bytes":"RAM の総量（バイト）、または None"},
-#  "副作用":{"外部":"Windows の API を 1 回呼ぶ（読むだけ）"}}
-def _windows_ram_total(call=None):
+# {"責務":{"_windows_memory":"Windows の RAM の総量と空き（利用可能）量を、GlobalMemoryStatusEx（標準ライブラリの ctypes）を 1 回呼んで読む。取れない時は (None, None)（U905）"},
+#  "処理":["MEMORYSTATUSEX の構造体を作り、dwLength に大きさを入れる","call で GlobalMemoryStatusEx を 1 回呼ぶ（既定は kernel32 の実体）","呼出しが失敗（0）なら (None, None)","ullTotalPhys が 0 以下なら総量を None、ullAvailPhys が 0 以下なら空きを None にする","取れたものをバイトで返す"],
+#  "引数":{"call":"構造体を受けて GlobalMemoryStatusEx を呼ぶ関数（試験で差し替える。省略時は kernel32 を使う。Windows 以外は例外になり (None, None)）"},
+#  "戻り値":{"total":"RAM の総量（バイト）、または None","free":"RAM の空き（利用可能）量（バイト）、または None"},
+#  "副作用":{"外部":"Windows の API を 1 回呼ぶ（読むだけ）"},
+#  "補足":["ullAvailPhys は Windows が利用可能と見なす物理メモリ（キャッシュ分を含む）で、空きの目安"]}
+def _windows_memory(call=None):
     try:
         import ctypes
 
@@ -323,15 +324,25 @@ def _windows_ram_total(call=None):
 
         st = MEMORYSTATUSEX()
         st.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
-        if call is None:  # 実機の呼出し（Windows 以外では AttributeError になり、下で None にする）
+        if call is None:  # 実機の呼出し（Windows 以外では AttributeError になり、下で (None, None) にする）
             def call(s):
                 return ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(s))
         if not call(st):
-            return None
+            return None, None
+        # 総量と空きは同じ呼出しの結果。0 以下は取れなかったものとして None にする
         total = int(st.ullTotalPhys)
-        return total if total > 0 else None
+        avail = int(st.ullAvailPhys)
+        return (total if total > 0 else None), (avail if avail > 0 else None)
     except Exception:  # Windows 以外・API の失敗は、取れなかったものとして扱う
-        return None
+        return None, None
+
+
+# {"責務":{"_windows_ram_total":"Windows の RAM の総量を読む（_windows_memory の総量の側）。取れない時は None"},
+#  "引数":{"call":"_windows_memory に渡す GlobalMemoryStatusEx の差し替え（省略時は kernel32）"},
+#  "戻り値":{"bytes":"RAM の総量（バイト）、または None"},
+#  "副作用":{"外部":"Windows の API を 1 回呼ぶ（読むだけ）"}}
+def _windows_ram_total(call=None):
+    return _windows_memory(call)[0]
 
 
 # {"責務":{"read_apple_ram_total":"Apple の RAM の総量を sysctl hw.memsize で読む。取れない時は None"},
@@ -347,6 +358,29 @@ def read_apple_ram_total(run=None):
     except ValueError:
         return None
     return total if total > 0 else None
+
+
+# {"責務":{"read_apple_ram_free":"Apple の RAM の空きを、sysctl の空きページ数（vm.page_free_count）とページサイズ（hw.pagesize）の積で読む（U905）。取れない時は None"},
+#  "処理":["sysctl -n vm.page_free_count と hw.pagesize を _run_cmd で呼ぶ","どちらかが呼べない・読めない・0 以下なら None","両方取れたら空きページ数 × ページサイズをバイトで返す"],
+#  "引数":{"run":"外部コマンドを引数の並びで呼ぶ関数（試験で差し替える。省略時は _run_cmd）"},
+#  "戻り値":{"bytes":"RAM の空き（バイト）、または None"},
+#  "副作用":{"外部":"sysctl を 2 回呼ぶ（読むだけ）"},
+#  "補足":["空きページだけを数えるので、解放可能なキャッシュ（inactive）は含まない。空きは控えめに出る（未確定）"]}
+def read_apple_ram_free(run=None):
+    run = run or _run_cmd
+
+    def _positive_int(out):
+        try:
+            v = int(str(out).strip())
+        except ValueError:
+            return None
+        return v if v > 0 else None
+
+    pages = _positive_int(run(["sysctl", "-n", "vm.page_free_count"]))
+    size = _positive_int(run(["sysctl", "-n", "hw.pagesize"]))
+    if pages is None or size is None:
+        return None
+    return pages * size
 
 
 # {"責務":{"read_amd_vram":"rocm-smi の 1 回の出力から、全 GPU の VRAM の使用量と総量の合計（バイト）を同時に読む。rocm-smi は 1 回だけ呼ぶ（U906）"},
@@ -384,22 +418,27 @@ def read_amd_vram_total(run=None):
     return read_amd_vram(run)[1]
 
 
-# {"責務":{"detect_platform_resources":"AMD の GPU 使用量と、Windows・Apple の RAM の総量を読む。Linux の RAM は hardware.detect が読むので、ここでは扱わない"},
-#  "処理":["system が Windows なら _windows_ram_total、Darwin なら read_apple_ram_total で RAM の総量を読む","それ以外は RAM の総量を None にする（Linux の結果は変えない）","AMD の VRAM は read_amd_vram で 1 回だけ読み、使用量を戻り値に入れる（U906）","extra_out が渡された時だけ、同じ読取りの AMD の総量を extra_out に入れる（戻り値の形は変えない）"],
-#  "引数":{"system":"OS の名前（省略時は platform.system()）","run":"外部コマンドの差し替え（read_apple_ram_total と read_amd_vram に渡す）","call":"Windows の API の差し替え（_windows_ram_total に渡す）","extra_out":"省略可。渡すと amd_vram_total_bytes（AMD の VRAM 総量、取れない時 None）を入れる辞書"},
+# {"責務":{"detect_platform_resources":"AMD の GPU 使用量と、Windows・Apple の RAM の総量を読む。extra_out を渡した時は空きも読む（U905）。Linux の RAM は hardware.detect が読むので、ここでは扱わない"},
+#  "処理":["system が Windows なら _windows_memory で RAM の総量（と extra_out の時は空き）を 1 回で読む","Darwin なら read_apple_ram_total で総量を読み、extra_out の時は read_apple_ram_free で空きを読む","それ以外は RAM の総量・空きを None にする（Linux の結果は変えない）","AMD の VRAM は read_amd_vram で 1 回だけ読み、使用量を戻り値に入れる（U906）","extra_out が渡された時だけ、AMD の総量と RAM の空きを extra_out に入れる（戻り値の形は変えない）"],
+#  "引数":{"system":"OS の名前（省略時は platform.system()）","run":"外部コマンドの差し替え（read_apple_ram_total・read_apple_ram_free・read_amd_vram に渡す）","call":"Windows の API の差し替え（_windows_memory に渡す）","extra_out":"省略可。渡すと amd_vram_total_bytes（AMD の VRAM 総量、取れない時 None）と ram_free_bytes（RAM の空き、取れない時 None）を入れる辞書"},
 #  "戻り値":{"result":"ram_total_bytes（Windows・Apple の RAM の総量、取れない・他の OS は None）と amd_vram_used_bytes（取れない時 None）を持つ辞書"},
-#  "副作用":{"外部":"Windows の API・sysctl・rocm-smi を読むだけ（run と call を渡せば呼ばない）","引数":"extra_out を渡した時は、その辞書に amd_vram_total_bytes を入れる"},
-#  "補足":["rocm-smi は 1 回だけ呼ぶ（U906。以前は使用量と総量で 2 回呼ばれていた）"]}
+#  "副作用":{"外部":"Windows の API・sysctl・rocm-smi を読むだけ（run と call を渡せば呼ばない）","引数":"extra_out を渡した時は、その辞書に amd_vram_total_bytes と ram_free_bytes を入れる"},
+#  "補足":["rocm-smi は 1 回だけ呼ぶ（U906。以前は使用量と総量で 2 回呼ばれていた）","空きは extra_out を渡した時だけ読む（渡さない既存の呼出しは従来どおり）"]}
 def detect_platform_resources(system=None, run=None, call=None, extra_out=None):
     system = system or platform.system()
+    ram_free = None
     if system == "Windows":
-        ram_total = _windows_ram_total(call)
+        # 総量と空きは同じ API の 1 回の呼出しで取る（U905）
+        ram_total, ram_free = _windows_memory(call)
     elif system == "Darwin":
         ram_total = read_apple_ram_total(run)
+        if extra_out is not None:  # 空きは要る時だけ sysctl を呼ぶ
+            ram_free = read_apple_ram_free(run)
     else:
         ram_total = None  # Linux などは hardware.detect の結果をそのまま使う
     # rocm-smi は 1 回だけ呼び、使用量と総量の両方を同じ出力から取る
     used, total = read_amd_vram(run)
-    if extra_out is not None:  # 呼び出し側が総量を求めた時だけ入れる（既存の戻り値の形は変えない）
+    if extra_out is not None:  # 呼び出し側が求めた時だけ入れる（既存の戻り値の形は変えない）
         extra_out["amd_vram_total_bytes"] = total
+        extra_out["ram_free_bytes"] = ram_free if ram_total is not None else None
     return {"ram_total_bytes": ram_total, "amd_vram_used_bytes": used}
