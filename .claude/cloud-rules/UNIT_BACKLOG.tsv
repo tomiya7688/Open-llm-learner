@@ -1,6 +1,5 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U1315	1315	300	実装: 取り込みの設定に「文字単位」を足し、既定は従来どおりにする。文字単位を選んだ時だけ split_chars を使う（user-personas.md「文字単位の取り込みの既定化」）	docs/design/user-personas.md
-U1321	1321	300	実装: 人物像の表の四件（P071・P077・P081・P099）に VRAM の容量を書き、試験の除外を外す（user-personas.md「人物像の表に VRAM の容量を書き、除外の件を戻す」）	docs/design/user-personas.md
 U1322	1322	300	実装: 学習の進みを成果物フォルダに一行ずつ追記し、直近の一反復の秒数を待ち時間の推定に渡せるようにする（user-personas.md「学習の進みを保存して速度の元にする」）	docs/design/user-personas.md
 U1323	1323	200	実装: 待ち行列の登録に反復数の任意項目を足し、見積もりは反復数の合計から求める。無い時は粗い目安と注記（user-personas.md「待ち行列の見積もりに反復数を渡す」）	docs/design/user-personas.md
 U1324	1324	300	実装: 一時停止と再開を oll の副命令にする。mod.json の provides に model.language.pause・resume を足し、train の handler 表に登録し、core/internal/cli に副命令を作る（user-personas.md「一時停止と再開の CLI 副命令の方針」）	docs/design/user-personas.md

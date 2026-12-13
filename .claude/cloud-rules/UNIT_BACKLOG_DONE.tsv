@@ -491,3 +491,4 @@ U1319	1319	200	実装: serve_main の許可リストに一時停止と再開を�
 U1320	1320	300	実装: oll の入口に一時停止と再開の副命令を足す。既存の副命令の作りに合わせる（user-personas.md「一時停止と再開の CLI 副命令」）	docs/design/user-personas.md	(U1324 に置き換え)
 U1317	1317	300	修正: 利用者が立てた一時停止の印を、常駐の idle 窓の判定が外さないようにする（user-personas.md「一時停止の印が外される問題の修正」）	docs/design/user-personas.md
 U1316	1316	300	実装: 学習の画面に、機密の判定の文言を表示する。外部へ送る設定が無い時は何も出さない（user-personas.md「機密の表示の画面への反映」）	docs/design/user-personas.md
+U1321	1321	300	実装: 人物像の表の四件（P071・P077・P081・P099）に VRAM の容量を書き、試験の除外を外す（user-personas.md「人物像の表に VRAM の容量を書き、除外の件を戻す」）	docs/design/user-personas.md
