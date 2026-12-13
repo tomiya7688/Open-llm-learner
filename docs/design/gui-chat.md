@@ -380,6 +380,7 @@
 - 文言は固定の表（符号 → 文）で、`core/cmd/mods/train/learn_hints.py` の `HINTS` に置きます。符号は MOD の符号表（`TestStderrToCodeTable` の INVALID_INPUT・PYTHON_UNAVAILABLE・TRAIN_FAILED）と同じ名前に、配信側で TRAIN_FAILED をさらに分けた OUT_OF_MEMORY・DISK_FULL を足したものです（Go 側の符号表は変えません）。
 - `/ops/<名前>` の失敗の応答（400・500・NDJSON の error の行）に `code` と `hint` を足します。分類 `classify` は、入力の誤りなら INVALID_INPUT、「out of memory」などなら OUT_OF_MEMORY、「No space left」などなら DISK_FULL、「No module named 'torch'」なら PYTHON_UNAVAILABLE、他は TRAIN_FAILED です。
 - メモリ不足は「小さい用途を選ぶか、退避先を指定する」、容量不足は「空きのある保存先か退避先を指定する」を案内します。画面は `hint` を学習の状態の下（`#train-hint`）に出し、次の開始で消します。
+- チャット画面（U950）: `POST /package` の記憶・容量・書込みの失敗を 500 にして、`code` と `hint`（`user_hints.error_fields`）を付けます。チャットは欄 `#chat-hint` に出し、次の送信で消します。表に無い符号は `user_hints.display_hint` の一般的な案内（「もう一度試してください」）にします。
 
 実装状況（U710・U711）: 常駐監視の開始・停止・状態は、CLI の op `idle_start`・`idle_stop`・`idle_status`（`trainer.OPS`）と `/ops/idle_*` が同じ `idle_daemon` の関数を呼びます。既定は停止で、学習画面のボタンを押した時だけ動き、開始に失敗した時は理由と対処文を詳細欄に出します（`test_idle_ops.py`・`tools/gui/test_learn_flow.js`）。対処文の表は `core/cmd/mods/train/user_hints.py` で、`learn_hints.py` の符号に `OUT_OF_VRAM`（GPU の記憶の不足）・`GPU_UNAVAILABLE`（GPU が使えない）・`PERMISSION_DENIED`（書き込めない）を足し、符号ごとに「何が起きたか」と「何をすればよいか」を持ちます。配信（`serve_main.py`）の失敗の応答は `user_hints.error_fields` を使い、学習画面は学習・評価の失敗で対処文を出します（評価の欄 `#eval-hint` を追加）。試験は `test_user_hints.py` です。
 

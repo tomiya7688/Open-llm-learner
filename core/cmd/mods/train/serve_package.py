@@ -15,6 +15,7 @@ import hf_tokenizer
 import img2txt
 import package
 import serve_common
+import user_hints
 
 LOOPBACK = {"127.0.0.1"}
 IMAGE_SIZE_MAX = 256  # 画面が画像を縮小する一辺の上限（画素）。画面の canvas の大きさに合わせる
@@ -88,6 +89,9 @@ def make_package_handler(package_dirs):
                     return self._error(429, "別の要求を処理中です。あとで送ってください")
                 return self._handle_post()
 
+        # {"責務":{"_handle_post":"POST /package の本文を検査して成果物を動かし、結果か誤りの応答を返す"},
+        #  "処理":["経路と本文を検査し、誤りは 400","成果物を選んで生成する","記憶・容量・書込みの失敗は 500 に符号（code）と対処文（hint）を付ける（U950）"],
+        #  "引数":{},"戻り値":"なし","副作用":"応答を書く","エラー":"入力の誤りは 400、記憶・容量・書込みの失敗は 500"}
         def _handle_post(self):
             if self.path != "/package":
                 return self._error(404, "POST /package だけを受け付けます")
@@ -118,6 +122,9 @@ def make_package_handler(package_dirs):
                 res = _run(package_dir, body)
             except ValueError as exc:
                 return self._error(400, str(exc))
+            except (MemoryError, OSError) as exc:  # 記憶・容量・書込みの失敗は符号と対処文を付ける（U950）
+                msg = "%s: %s" % (type(exc).__name__, exc)
+                return self._json(500, dict({"error": msg}, **user_hints.error_fields(msg)))
             self._json(200, res)
 
         # {"責務":{"_stream"():"会話の返答を段階的に NDJSON で返す。クライアントが切れたら生成を止める（U530）"},

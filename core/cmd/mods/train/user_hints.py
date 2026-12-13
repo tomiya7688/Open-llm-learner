@@ -12,7 +12,7 @@ PERMISSION_DENIED = "PERMISSION_DENIED"
 TABLE = {
     learn_hints.INVALID_INPUT: ("入力の値に誤りがあります。", "赤く示された項目を直して、もう一度開始してください。"),
     learn_hints.PYTHON_UNAVAILABLE: ("学習に必要な部品（torch）が見つかりません。", "学習用の環境を入れてから、もう一度開始してください。"),
-    learn_hints.OUT_OF_MEMORY: ("メモリ（RAM）が足りません。", "上の「用途」でより小さいものを選ぶか、詳細設定で退避先を指定して、もう一度開始してください。他のアプリを閉じるのも有効です。"),
+    learn_hints.OUT_OF_MEMORY: ("メモリ（RAM）が足りません。", "学習の規模を下げるため、上の「用途」でより小さいものを選ぶか、詳細設定で退避先を指定して、もう一度開始してください。他のアプリを閉じるのも有効です。"),
     OUT_OF_VRAM: ("GPU の記憶（VRAM）が足りません。", "用途を小さくするか、バッチの大きさを下げて、もう一度開始してください。GPU を使う他のアプリを閉じるのも有効です。"),
     GPU_UNAVAILABLE: ("GPU が見つからないか、使えません。", "GPU のドライバと学習用の環境を確かめてください。急ぐ必要がなければ、CPU のまま小さい用途で開始できます。"),
     learn_hints.DISK_FULL: ("保存先の空き容量が足りません。", "別の保存先か退避先に空きのある場所を指定するか、不要なファイルを消してから、もう一度開始してください。"),
@@ -46,6 +46,18 @@ def classify(message, is_input_error=False):
 def describe(code):
     what, todo = TABLE.get(code, TABLE[learn_hints.TRAIN_FAILED])
     return {"what": what, "todo": todo, "hint": what + todo}
+
+
+# 表に無い符号に出す一般的な案内（U950）。学習画面とチャット画面の両方が、対処文が無い時に使う。
+GENERIC_HINT = "うまくいきませんでした。少し待ってから、もう一度試してください。繰り返す時は、用途を小さくするか、別の保存先を指定してください。"
+
+
+# {"責務":{"display_hint":"画面に出す対処文を符号から引く（表に無い符号は一般的な案内）"},
+#  "引数":{"code":"符号（表に無い文字列でもよい）"},"戻り値":{"hint":"表の hint。表に無ければ GENERIC_HINT"},"副作用":"なし","エラー":"なし"}
+def display_hint(code):
+    if code in TABLE:
+        return describe(code)["hint"]
+    return GENERIC_HINT
 
 
 # {"責務":{"error_fields":"失敗の応答（error に足す）code と hint の辞書を作る"},

@@ -178,7 +178,11 @@
       return res.json().then(function (doc) { return { ok: res.ok, status: res.status, doc: doc }; });
     }).then(function (r) {
       if (r.status === 401) { askToken(); throw new Error("認証が必要です。トークンを入力してください"); }
-      if (!r.ok) { throw new Error(r.doc.error || "エラーです"); }
+      if (!r.ok) {
+        var failure = new Error(r.doc.error || "エラーです");
+        if (typeof r.doc.hint === "string") { failure.hint = r.doc.hint; } // 符号ごとの対処文（U950）
+        throw failure;
+      }
       authNeeded = false;
       tokenBox.hidden = true;
       return r.doc;
@@ -237,6 +241,7 @@
       if (previewUrl) { userEl.appendChild(sentImage(previewUrl)); log.scrollTop = log.scrollHeight; }
     }
     setBusy(true);
+    showFailureHint(null);
     status.textContent = "送信中…（「停止」で止められます）";
     controller = new AbortController();
     if (!modelSwitch.hidden && modelSelect.value) { body.model = modelSelect.value; } // models が 2 件以上の時、選んだ model を付ける（U452）
@@ -245,11 +250,20 @@
       refreshResources();
     }).catch(function (err) {
       status.textContent = err && err.name === "AbortError" ? "停止しました。" : "失敗しました: " + err.message;
+      showFailureHint(err && err.hint); // 失敗の対処文（U950）
     }).then(function () {
       controller = null;
       setBusy(false);
       input.focus();
     });
+  }
+
+  // {"責務":"失敗の対処文を欄に出す・隠す（U950）。学習画面の showHint（U542）と同じ規則","引数":{"text":"対処文。文字列でなければ空として隠す"},"戻り値":"なし","副作用":"chat-hint 欄の表示を変える（textContent で入れる）"}
+  function showFailureHint(text) {
+    var el = document.getElementById("chat-hint");
+    if (!el) { return; }
+    el.textContent = typeof text === "string" ? text : "";
+    el.hidden = !el.textContent;
   }
 
   // {"責務":"会話の返答（text）を表示し、速さを状態欄に出す","引数":{"doc":"応答の辞書"},"副作用":"履歴と画面に返答を足す"}
