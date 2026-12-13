@@ -112,7 +112,7 @@ text
 
 Taskによっては生成Model不要です。
 
-実装状況（U653）：最小実装として `embed_build` と `embed_search`（`core/cmd/mods/train/embed_search.py`）があります。2〜3文字の文字n-gramをハッシュ空間（既定256次元、種つき）に写してL2正規化した決定的な埋め込みを作り、`embed.json` に保存して、質問との内積（コサイン類似度）で上位k件（既定5、上限50）の `{id, score}` を返します。空の文書集合・id重複・textが文字列でない行・kの範囲外・形式や版の違いは拒否します。重みを使う埋め込みModel、近似最近傍探索（ANN）、npy形式の保存は未実装です。
+実装状況（U653）：最小実装として `embed_build` と `embed_search`（`core/cmd/mods/train/embed_search.py`）があります。2〜3文字の文字n-gramをハッシュ空間（既定256次元、種つき）に写してL2正規化した決定的な埋め込みを作り、`embed.json` に保存して、質問との内積（コサイン類似度）で上位k件（既定5、上限50）の `{id, score}` を返します。空の文書集合・id重複・textが文字列でない行・kの範囲外・形式や版の違いは拒否します。U801・U802で次を追加しました。(1) npy形式の保存：`embed_build` に `npy` を指定すると `embed.json` に加えて `embed.npy`（float64の2次元配列、`np.save`）を書きます。`load_npy` は `np.load`（`allow_pickle=False`）で読み、`embed.json` の行数・次元・版と照合して、形状違い・dtype違い・非有限値・pickle・壊れた/切れたファイル・版違いを `ValueError` で拒否します。検索は `source: "npy"` で npy から読めます。既存の `embed.json` の経路は変えていません。(2) 近似最近傍探索（ANN）：`ann: true` を指定すると、乱択（種 `ann_seed`）で選んだ約√n個の代表で文書を分割し、質問に近い分割（`ann_nprobe`、既定は分割数の約1/3）の文書だけを候補にして正確な内積で採点します。依存は増やしていません。文書数が200未満なら全件走査のままで、既定（`ann` 未指定）も全件走査です。試験（`test_embed_search_ann.py`・`test_embed_search_npy.py`）では、1000件・60問で上位5件の再現率が0.98（基準0.9以上、種固定）でした。重みを使う埋め込みModelは未実装です。
 
 ## 15. Ranker / Reranker
 
