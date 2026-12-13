@@ -469,3 +469,7 @@ U946	946	200	設計・実装: 夜間の時間帯とエージェントの既定�
 U980	980	250	配線: 夜間コードレビューの組（night_review.expand_preset）を、学習の要求（preset: 夜間コードレビュー）と、エージェントの既定の目標に接続する。組を選んだ時だけ効く。試験で、組が要求に入ること・組が無い時は従来と同じことを確かめる（N7、docs/design/user-situations.md の S7）	docs/design/target-user-workflows.md
 U1001	1001	300	実装: 学習の画面に「夜間コードレビュー」の組の選択欄を足す。選んだ時だけ review_preset を要求に入れる（組を選ばない時は従来と同じ）。tools/gui の試験で確かめる（N7 の残り、user-situations.md の S7）	docs/design/user-situations.md
 U1010	1010	800	洗い出しと修正: 既存の部分の不具合を、試験の穴と静的な見落としから探し、小さく直す。各修正に再現の試験を一つずつ足す（WORKFLOW §14.5）	docs/design/user-situations.md
+U1201	1201	400	実装: 学習画面に、二つの成果物を同じ評価集合で比べる「比較」の欄（既存の評価表の処理を呼ぶ）と、EVENT 行の損失の推移を小さな折れ線（SVG）で表示する。試験は tools/gui（O1・O2、user-operations.md）	docs/design/user-operations.md
+U1202	1202	350	実装: 成果物を選んで続きを学習する入口（finetune の要求を作る。学習の仕組みは変えない）と、経過時間と損失の数値の表示（O3・O7、user-operations.md）	docs/design/user-operations.md
+U1203	1203	350	実装: 設定（資源・時間枠・学習規則）を名前を付けて成果物フォルダの profile.json に保存・読込する op と画面。token は保存しない（O4、user-operations.md）	docs/design/user-operations.md
+U1204	1204	450	実装: 成果物の削除（確認を一度挟み、成果物フォルダ内だけを消し、監査記録に残す）と、持ち運びの書き出し（全ファイルと manifest を一つのフォルダに）・取り込み（sha256 を確かめてから置く）（O5・O6、user-operations.md）	docs/design/user-operations.md
