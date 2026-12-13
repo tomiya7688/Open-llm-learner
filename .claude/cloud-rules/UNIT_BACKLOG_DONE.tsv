@@ -447,3 +447,4 @@ U926	926	20	文書: user-profiles.md の「データの退避は別の単位で�
 U948	948	100	実装: CPU の既定 25〜50%（スレッド数の割合 0.25〜0.5）を資源の設定へ接続し試験する（候補 M1）	docs/design/target-user-workflows.md
 U950	950	200	実装: メモリ不足・容量不足の符号ごとの日本語の対処文を画面に出す（候補 M3）	docs/design/target-user-workflows.md
 U949	949	200	実装: 退避を提案する表示と、利用者の選択の記録（自動では行わない）（候補 M2）	docs/design/target-user-workflows.md
+U941	941	200	設計・実装: llama.cpp の導入と動作確認の手順を決め、確認の op と試験を作る（候補 N2）	docs/design/target-user-workflows.md

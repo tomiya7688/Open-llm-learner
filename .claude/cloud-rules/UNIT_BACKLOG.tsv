@@ -3,7 +3,6 @@ U930	930	300	実装: 時間枠の判定（time_split.decide_slice）を trainer.
 U931	931	250	実装: 利用者設定の parallel（並列数）を、学習の実行スレッド数（torch の threads・読込みのワーカー）へ反映する。既定は現行と同じ値。docs/design/user-profiles.md の「未接続: parallel」の項。	docs/design/user-profiles.md
 U932	932	200	試験の拡充: user_profile.classify の閾値の境界（VRAM 12 GB・RAM 8 GB・RAM 4 GB・ストレージ 50 GB の直前と直後、VRAM 0 と読めない時の None）を試験で固定する。値は変えない。docs/design/user-profiles.md の「5. 未確定のこと」の閾値の項。	docs/design/user-profiles.md
 U940	940	300	設計・実装: 一般の人向けの導入手順（OS ごと）を決め、導入の手順書と試験を作る（候補 N1）	docs/design/target-user-workflows.md
-U941	941	200	設計・実装: llama.cpp の導入と動作確認の手順を決め、確認の op と試験を作る（候補 N2）	docs/design/target-user-workflows.md
 U942	942	200	実装: token の入力欄の設計と、保存・記録しないことの試験（候補 N3）	docs/design/target-user-workflows.md
 U943	943	200	設計・実装: 社内ミラー・プロキシ経由の元モデル取得（取得元の切り替え）と試験（候補 N4）	docs/design/target-user-workflows.md
 U944	944	300	設計・実装: 社内 GPU の順番と占有（学習の待ち行列）の設計と試験（候補 N5）	docs/design/target-user-workflows.md
