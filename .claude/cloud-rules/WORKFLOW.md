@@ -159,9 +159,10 @@ Claude-Session: https://claude.ai/code/session_01XBdQULposv2Hr6r71FdjC8
 
 ## 15. サブエージェントのモデル（必須）
 
-- 既定は `model: haiku`。仕様・関数名・試験の内容が設計書で決まっている実装（既存手法の追加、試験の追加、既存の経路への接続）は、すべて haiku で行う。
-- `sonnet` は、設計の判断（どの手法を使うか、仕様を決める、複数の設計書にまたがる整合）が要る作業だけに使う。
-- `opus` は、特に難しい設計・監査だけに使う。
+- 既定は `model: haiku`。設計書もコードも、仕様・関数名・試験の内容が決まっているものは、設計を含めてすべて haiku で行う（既存手法の追加、試験の追加、既存の経路への接続、ただの設計）。
+- `sonnet` は、複雑な設計や判断（新しい手法の設計、複数の設計書にまたがる整合、どの手法を使うかの選択）だけに使う。haiku が同じ作業で 2 回失敗した場合も sonnet に上げてよい。
+- `opus` は、特に専門的な作業や特に複雑な設計にだけ使う。
+- 呼び出し回数の目安（このプロジェクトの基準）: haiku を多く、sonnet を少なく、opus は原則 0。
 - 実装の trailer は `Implemented-By: subagent model=<haiku|sonnet|opus>` の形で書き、tools/cloud/check_subagent.py で確かめる。
 
 ## 16. trainer.py などの変更（確認を求めない）
