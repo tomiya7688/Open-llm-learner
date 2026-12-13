@@ -27,15 +27,42 @@ RETRIES = 2  # 一時的な失敗の再試行回数
 RETRY_WAIT = 1.0  # 再試行の待ち時間（秒、回数に比例）
 
 
-# {"責務":{"check_base":"接続先が許された https（HF）か、テスト用のループバック http かを検査する"},
+# {"責務":{"resolve_base":"取得先の基底 URL を決めて検査し、正規化して返す。指定が無ければ HF_ENDPOINT、それも無ければ既定の huggingface.co を使う"},
+#  "処理":["endpoint が None なら HF_ENDPOINT（空なら無視）、それも無ければ既定を使う","文字列であることと、空・空白・制御文字（改行など）を含まないことを確かめる","https で、ホスト名があり、認証情報（@）・クエリ・フラグメントが無いことを確かめる","末尾の / を除いて返す"],
+#  "引数":{"endpoint":"取得先の基底 URL（例: https://mirror.example.internal）。無ければ None"},
+#  "戻り値":"正規化した基底 URL（https のみ）",
+#  "副作用":"環境変数 HF_ENDPOINT を読むだけ（書かない）",
+#  "エラー":"http・空・認証情報付き・改行や空白を含む値などは ValueError（入力エラー）"}
+def resolve_base(endpoint=None):
+    # 処理：指定が無い時だけ環境変数を見る。指定があれば環境変数より優先する
+    if endpoint is None:
+        endpoint = os.environ.get("HF_ENDPOINT") or None
+    if endpoint is None:
+        return DEFAULT_BASE
+    if not isinstance(endpoint, str) or not endpoint:
+        raise ValueError("取得先の URL は空にできません")
+    # 空白・制御文字（改行など）を含む値は、URL の一部として解釈させない
+    if any(ch.isspace() or ord(ch) < 0x20 or ord(ch) == 0x7F for ch in endpoint):
+        raise ValueError("取得先の URL に空白や改行を含めないでください")
+    u = urllib.parse.urlparse(endpoint)
+    if u.scheme != "https":
+        raise ValueError("取得先は https の URL にしてください")
+    if not u.hostname:
+        raise ValueError("取得先の URL にホスト名がありません")
+    if "@" in u.netloc or u.username is not None or u.password is not None:
+        raise ValueError("取得先の URL に認証情報（@）を含めないでください")
+    if u.query or u.fragment:
+        raise ValueError("取得先の URL に ? や # を含めないでください")
+    return endpoint.rstrip("/")
+
+
+# {"責務":{"check_base":"接続先が許された https か、テスト用のループバック http かを検査する"},
 #  "引数":{"base":"接続先のURL"},"戻り値":"末尾の / を除いた接続先","エラー":"許されない接続先は ValueError"}
 def check_base(base):
     u = urllib.parse.urlparse(base)
-    if u.scheme == "https" and u.hostname in ALLOWED_HOSTS:
-        return base.rstrip("/")
     if u.scheme == "http" and u.hostname in LOOPBACK:
         return base.rstrip("/")
-    raise ValueError("接続先は huggingface.co の https だけにしてください")
+    return resolve_base(base)
 
 
 # {"責務":{"safe_name":"取得するファイル名が、保存先の外へ出ないことを確かめる"},"引数":{"name":"ファイル名"},
@@ -163,7 +190,7 @@ def _remove_partial(dest):
 #  "引数":{"repo":"モデル名","out":"保存先","revision":"版","include":"パターンの一覧（空なら全部）","base":"接続先","token":"認証に使うトークン（無ければ None。空文字は拒否）"},
 #  "戻り値":{"manifest":"書いた manifest の内容（トークンは含まない）"},"副作用":{"ファイル":"out にファイルと manifest.json を書く（トークンは書かない）"},
 #  "エラー":"接続・パス・既存ファイルの誤りは ValueError。トークンが空・文字列でない時も ValueError。エラー文のトークンは伏せる"}
-def fetch(repo, out, revision="main", include=None, base=DEFAULT_BASE, token=None):
+def fetch(repo, out, revision="main", include=None, base=None, token=None):
     # 処理：トークンを検査し、取得を行う。例外の文字列は伏せてから投げ直す。関数を抜けると token の参照は捨てられる
     if token is not None and (not isinstance(token, str) or not token.strip()):
         raise ValueError("token は空にできません（使わない時は指定しないでください）")
@@ -178,7 +205,8 @@ def fetch(repo, out, revision="main", include=None, base=DEFAULT_BASE, token=Non
 #  "戻り値":{"manifest":"書いた manifest の内容"},"副作用":{"ファイル":"out にファイルと manifest.json を書く"},
 #  "エラー":"接続・パス・既存ファイルの誤りは ValueError（伏せる前の文字列）"}
 def _fetch(repo, out, revision, include, base, token):
-    base = check_base(base)
+    # 処理：接続先が指定されていれば検査し、無ければ resolve_base（HF_ENDPOINT か既定）で決める
+    base = resolve_base() if base is None else check_base(base)
     if not repo or "/" not in repo or repo.startswith("/") or ".." in repo:
         raise ValueError("repo は org/name の形にしてください")
     os.makedirs(out, exist_ok=True)
@@ -202,12 +230,15 @@ def main(argv=None):
     p.add_argument("--out", required=True)
     p.add_argument("--revision", default="main")
     p.add_argument("--include", action="append", default=[])
-    p.add_argument("--base-url", default=DEFAULT_BASE, help="テスト用（ループバックの http だけ可）")
+    p.add_argument("--base-url", default=None, help="テスト用（ループバックの http だけ可）。無ければ HF_ENDPOINT か既定")
+    p.add_argument("--endpoint", default=None, help="社内のミラーの https の基底 URL（無ければ HF_ENDPOINT か既定）")
     args = p.parse_args(argv)
     token = None
     try:
         token = _token()
-        res = fetch(args.repo, args.out, args.revision, args.include, args.base_url, token)
+        # --endpoint は https だけ許す。--base-url（テスト用）より優先し、両方無ければ HF_ENDPOINT か既定
+        base = resolve_base(args.endpoint) if args.endpoint is not None else args.base_url
+        res = fetch(args.repo, args.out, args.revision, args.include, base, token)
     except ValueError as exc:
         print(f"取得できません: {_redact(str(exc), token)}", file=sys.stderr)
         return 2
@@ -235,7 +266,11 @@ def model_fetch_op(req):
     include = req.get("include")
     if include is not None and not (isinstance(include, list) and all(isinstance(p, str) for p in include)):
         raise ValueError("include は文字列の配列にしてください")
-    base = req.get("base", DEFAULT_BASE)
+    # endpoint（任意）は https だけ許す。無ければ base（テスト用）、それも無ければ HF_ENDPOINT か既定
+    if req.get("endpoint") is not None:
+        base = resolve_base(req["endpoint"])
+    else:
+        base = req.get("base")
     # 環境変数の値はこの変数だけに持ち、取得が終われば関数の終わりで参照が捨てられる（ファイル・ログ・応答には残さない）
     token = os.environ.get("HF_TOKEN") or None
     manifest = fetch(repo, out, revision=revision, include=include, base=base, token=token)
