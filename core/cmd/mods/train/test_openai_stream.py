@@ -1,6 +1,6 @@
 # OpenAI 互換の配信口のストリーム応答の試験（U947）。
-# {"責務":{"test_openai_stream":"stream なし・stream: false の形、stream: true の SSE、途中の例外の error 行、各行の JSON を確かめる"},
-#  "処理":["ngram の成果物を一時フォルダに作り、トークン付きの配信を立てる","非ストリームと同じ内容の SSE を比べ、最後が [DONE] であることを確かめる","途中で失敗する生成器を sse_lines に渡し、error の行と [DONE] を確かめる"],
+# {"責務":{"test_openai_stream":"stream なし・stream: false の形、stream: true の SSE、途中の例外では error の行を出さず [DONE] で終えること、各行の JSON を確かめる"},
+#  "処理":["ngram の成果物を一時フォルダに作り、トークン付きの配信を立てる","非ストリームと同じ内容の SSE を比べ、最後が [DONE] であることを確かめる","途中で失敗する生成器を sse_lines に渡し、error の行が無く [DONE] で終わることを確かめる（U2502）"],
 #  "引数":{},"戻り値":"なし（失敗時は unittest の失敗）","副作用":"一時フォルダとループバックのポートを使う"}
 import json
 import os
@@ -110,18 +110,18 @@ class MidStreamFailureTest(unittest.TestCase):
         yield "b"
         raise RuntimeError("途中で壊れた")
 
-    def test_error_line_then_done(self):
+    def test_cut_short_without_error_or_reason_then_done(self):
+        # U2502: 途中で失敗したら error の行も理由も出さず、その時点までの本文と [DONE] で終える
         gen = {"text": "ab", "tokens": 2, "stopped": True}
         lines = list(serve_openai.sse_lines("mymodel", gen, pieces=self.failing_pieces()))
         texts = [ln.decode("utf-8") for ln in lines]
         self.assertEqual(texts[-1], "data: [DONE]\n\n")
-        self.assertEqual(texts[-2].count("data: "), 1)
-        err = json.loads(texts[-2][len("data: "):].strip())
-        self.assertIn("error", err)
-        self.assertIn("途中で壊れた", err["error"]["message"])
-        # error の前までは chunk の行
-        for ln in texts[:-2]:
-            self.assertEqual(json.loads(ln[len("data: "):].strip())["object"], "chat.completion.chunk")
+        self.assertNotIn("error", "".join(texts))
+        # 最後の行の前まで全部が chunk で、finish_reason の行は無い（受け取る側は incomplete になる）
+        chunks = [json.loads(ln[len("data: "):].strip()) for ln in texts[:-1]]
+        self.assertTrue(all(c["object"] == "chat.completion.chunk" for c in chunks))
+        self.assertTrue(all(c["choices"][0]["finish_reason"] is None for c in chunks))
+        self.assertEqual("".join(c["choices"][0]["delta"]["content"] for c in chunks), "ab")
 
     def test_normal_end_has_finish_reason_then_done(self):
         gen = {"text": "xy", "tokens": 2, "stopped": False}

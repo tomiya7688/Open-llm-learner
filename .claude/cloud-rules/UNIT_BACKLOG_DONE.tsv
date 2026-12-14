@@ -593,3 +593,5 @@ U2404	2404	350	実装: 作業時間と燃料の量（fuel_tools.py）	docs/desig
 U2405	2405	350	実装: 無圧縮音声の時間・バイト数・区切り位置（audio_time_tools.py）	docs/design/user-utilities-4.md
 U2406	2406	350	実装: 星の等級差と明るさの比（star_tools.py）	docs/design/user-utilities-4.md
 U2407	2407	120	実装: calc_tools と weight_length_tools の境界値・不正入力の試験を拡充（既存仕様は変えない）	docs/design/user-utilities-4.md
+U2501	2501	500	実装: 学習画面に設定の保存・呼び出しの画面を置く（M1・O4、既存の profile op を使う）	docs/design/user-gaps-m.md
+U2502	2502	600	実装: OpenAI 互換の stream: true を SSE で返す（M10、stream false は変えない）	docs/design/user-gaps-m.md

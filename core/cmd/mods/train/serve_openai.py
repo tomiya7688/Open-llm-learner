@@ -135,10 +135,10 @@ def chunk_doc(cid, created, model, content, finish_reason=None, role=False):
 
 
 # {"責務":{"sse_lines":"ストリームの全行を順に作る（最初は role だけの行、次に文字ごとの行、最後に終了の理由と [DONE]）"},
-#  "処理":["最初の行は role と空の content を送る","pieces の各文字を content の行にする","途中で例外が起きたら error の行を一つ返し、[DONE] で終える","最後まで行けば finish_reason の行と [DONE] を返す"],
+#  "処理":["最初の行は role と空の content を送る","pieces の各文字を content の行にする","途中で例外が起きたら、終了の理由の行を送らずに [DONE] で終える（error の行は出さない・U2502）","最後まで行けば finish_reason の行と [DONE] を返す"],
 #  "引数":{"model":"モデル名","gen":"generate_text の結果（text・stopped を使う）","pieces":"送る文字の iterable（省略時は stream_pieces(gen の text)）"},
-#  "戻り値":"SSE の一行（bytes）の generator","エラー":"途中の例外は error の行にして返す（generator は外へ投げない）",
-#  "補足":"書き込みの失敗（切断）は GeneratorExit や OSError として呼び手へ伝わる。ここでは握りつぶさない"}
+#  "戻り値":"SSE の一行（bytes）の generator","エラー":"途中の例外は外へ投げない（その時点までの本文で [DONE] を返す）",
+#  "補足":["途中で終えた応答は finish_reason の行が無いため、受け取る側（openai_client）では incomplete になる（既存の規則と合わせる）","書き込みの失敗（切断）は GeneratorExit や OSError として呼び手へ伝わる。ここでは握りつぶさない"]}
 def sse_lines(model, gen, pieces=None):
     cid = "chatcmpl-" + os.urandom(6).hex()
     created = int(time.time())
@@ -148,8 +148,7 @@ def sse_lines(model, gen, pieces=None):
     try:
         for piece in pieces:
             yield sse_data(chunk_doc(cid, created, model, piece))
-    except Exception as exc:  # noqa: BLE001 途中の失敗は error の行で知らせ、[DONE] で終える
-        yield sse_data({"error": {"message": "生成の途中で失敗しました: " + str(exc)[:200], "type": "server_error"}})
+    except Exception:  # noqa: BLE001 途中の失敗は理由を含めず、その時点までの本文で終える（U2502）
         yield b"data: [DONE]\n\n"
         return
     reason = "stop" if gen["stopped"] else "length"
