@@ -107,6 +107,7 @@ Weight Export / Runtime Export / AI Package
 - [想定する利用者 P201〜P300（三周目）](user-personas-3.md)
 - [想定する利用者 P301〜P400（四周目）](user-personas-4.md)
 - [想定する利用者 P401〜P500](user-personas-5.md)
+- [文章の補助機能（単位換算・和暦・表記の統一）](user-utilities.md)
 - [想定する利用者 100 人](user-personas.md)
 - [利用者ごとのやりたいこと（100 人）](user-wants.md)
 - [用途特化モデルの例](specialized-model-examples.md)
