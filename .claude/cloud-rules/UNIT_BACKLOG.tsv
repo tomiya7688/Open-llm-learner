@@ -1,4 +1,1 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U2801	2801	250	実装: 話者ごとの区間の結合（speaker_turns.py）。音声からの話者判定は含めない。根拠: 想定利用者の議事録・取材の話者分け（M19）	docs/design/user-gaps-m.md
-U2802	2802	200	実装: 利き手に応じた操作の並び（one_hand_layout.py）。画面の描画は含めない。根拠: 片手での操作（M22）	docs/design/user-gaps-m.md
-U2803	2803	250	実装: 注釈の枠の重ならない配置（annotation_layout.py）。描画は含めない。根拠: 画面の注釈（M24）	docs/design/user-gaps-m.md
