@@ -100,3 +100,5 @@ Presetが前提にする基底モデルは、`base_model` に次を書きます�
 
 - `preset_list` の応答の規則の各項目に、`description`（learn_rule_text の一文）を入れる。知らない規則名は空の文字列になる。
 - 学習画面では、`gui/learn/app.js` が `rule-desc` へ説明を出す。ただし、規則（試す・標準・慎重）を選ぶ欄は、まだ画面に無い。現状の `t-lr-mode` は学習率の決め方（manual・auto）で、規則の id とは別物のため、説明は出ない。規則の選択欄は、作業表の U1410 で足す。
+
+学習画面に学習規則（試す・標準・慎重）の選択欄（t-rule）を足しました（U1410）。選択肢は preset_list の rules から作り、選んだ規則の id は rule の鍵で学習の要求に入れます。説明は選んだ時に rule-desc へ出します。学習率の決め方（t-lr-mode）とは別の欄です。

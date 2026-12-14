@@ -491,6 +491,7 @@
     showErrors(map, chk.errors, statusEl);
     if (!chk.ok) { openAdvancedOnError(chk.errors); return; } // 不正な値は送らない
     if (op === "train" && spillOn) { chk.req.spill_dir = spillOn.spill_dir; chk.req.spill_limit_bytes = spillOn.spill_limit_bytes; } // 利用者が「はい」を選んだ退避の設定だけを足す（U949）
+    if (op === "train") { Object.assign(chk.req, ruleKeyFromForm(envState.rules)); } // 学習規則の欄の値を rule の鍵で足す。欄が空・一覧に無い時は何も足さない（U1410）
     runningOut = op === "train" ? chk.req.out_dir : null;
     var out = runningOut; // 切れた時に止める宛先（この実行の中で固定する）
     stopSentFor = null; // 新しい実行は、まだ停止を送っていない（U489）
@@ -645,8 +646,33 @@
     document.getElementById("rule-desc").textContent = OllLearnOps.ruleDescription(envState.rules, name);
   }
 
+  // {"責務":"学習規則の選択肢（t-rule）を、preset_list の rules から作る（U1410）。既定は標準（preset_apply の既定と同じ）","処理":["欄を空にする","規則ごとに option を作る（値は id、表示は purpose。規則に名前が無いため）","rule-standard があれば既定で選ぶ","選びに合わせて規則の説明を出す"],"引数":{"rules":"preset_list の rules"},"副作用":"t-rule の選択肢と選びを変え、rule-desc を更新する。規則が無ければ選択肢は空"}
+  function renderRuleOptions(rules) {
+    var sel = document.getElementById("t-rule");
+    if (!sel) { return; }
+    var list = Array.isArray(rules) ? rules : [];
+    sel.textContent = "";
+    list.forEach(function (r) {
+      if (!r || typeof r.id !== "string") { return; }
+      var opt = document.createElement("option");
+      opt.value = r.id;
+      opt.textContent = typeof r.purpose === "string" && r.purpose !== "" ? r.purpose : r.id;
+      sel.appendChild(opt);
+    });
+    if (list.some(function (r) { return r && r.id === "rule-standard"; })) { sel.value = "rule-standard"; }
+    showRuleDesc(sel.value);
+  }
+
+  // {"責務":"学習規則の欄（t-rule）の値から、学習の要求に入れる規則の鍵を作る（U1410）。鍵は presets.py の preset_apply が読む rule","引数":{"rules":"preset_list の rules"},"戻り値":"{rule: id} または空の辞書（欄が空・一覧に無い時は鍵を入れない）"}
+  function ruleKeyFromForm(rules) {
+    var sel = document.getElementById("t-rule");
+    return OllLearnOps.ruleRequestKey(rules, sel ? sel.value : "");
+  }
+
   document.getElementById("t-lr-mode").addEventListener("change", function () {
     document.getElementById("auto-box").hidden = this.value !== "auto";
+  });
+  document.getElementById("t-rule").addEventListener("change", function () {
     showRuleDesc(this.value);
   });
   document.getElementById("auto-start").addEventListener("click", function () {
@@ -874,6 +900,7 @@
       envState.recommended = res && Array.isArray(res.alternatives) ? res.alternatives.map(function (a) { return a && a.id; }) : [];
       envState.presets = presets && presets.presets ? presets.presets : [];
       envState.rules = presets && Array.isArray(presets.rules) ? presets.rules : [];
+      renderRuleOptions(envState.rules);
       renderPresets(envState.presets, envState.recommended);
       renderIdle(res && res.idle_monitor);
     });

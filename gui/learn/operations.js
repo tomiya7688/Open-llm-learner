@@ -185,6 +185,17 @@
     return { ok: true, req: { root: r, name: n, bundle: b } };
   }
 
+  // {"責務":"学習規則の欄の値から、学習の要求に入れる規則の鍵（rule）の辞書を作る（U1410）。鍵の名前は presets.py の preset_apply が読む rule と同じ","処理":["id が空・空白だけ・文字列でない時は空の辞書","rules の中に同じ id の規則が無い時は空の辞書（未知の規則は送らない）","一覧にある id なら {rule: id} を返す（前後の空白は除く）"],"引数":{"rules":"preset_list の rules（id の項目の配列）","id":"学習規則の欄の値"},"戻り値":"{rule: id} または空の辞書","副作用":"なし"}
+  function ruleRequestKey(rules, id) {
+    var key = nonEmpty(id);
+    if (!key) { return {}; }
+    var list = Array.isArray(rules) ? rules : [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && list[i].id === key) { return { rule: key }; }
+    }
+    return {};
+  }
+
   var AUDIT_VIEW_OP = "audit_view"; // 監査記録の閲覧の op（読むだけ。U1404）
   var AUDIT_DEFAULT_LIMIT = 100; // 件数の指定が無い・不正な時の既定
   var AUDIT_MAX_LIMIT = 500; // 画面から一度に求める件数の上限（サーバーの上限 1000 より小さく保つ）
@@ -221,6 +232,7 @@
     lossPolyline: lossPolyline,
     formatElapsed: formatElapsed,
     ruleDescription: ruleDescription,
+    ruleRequestKey: ruleRequestKey,
     buildContinueRequest: buildContinueRequest,
     PROFILE_SAVE_OP: PROFILE_SAVE_OP,
     PROFILE_LOAD_OP: PROFILE_LOAD_OP,

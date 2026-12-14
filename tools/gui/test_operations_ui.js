@@ -164,3 +164,25 @@ test('(e) 学習規則の説明は、選んだ規則の description を返し、
   assert.strictEqual(ops.ruleDescription(undefined, 'rule-quick'), '');
   assert.strictEqual(ops.ruleDescription(null, 'rule-quick'), '');
 });
+
+test('(f) 学習規則の鍵は、正しい id のときだけ rule として入る（空・一覧に無い時は入れない）', () => {
+  // 規則の一覧（preset_list の rules）に無い id や空の欄の値は、要求に鍵を入れない（U1410）
+  const rules = [
+    { id: 'rule-quick' },
+    { id: 'rule-standard' },
+    { id: 'rule-careful' },
+  ];
+  // 正しい id は、presets.py の preset_apply が読む鍵 rule で入る
+  assert.deepStrictEqual(ops.ruleRequestKey(rules, 'rule-careful'), { rule: 'rule-careful' });
+  assert.deepStrictEqual(ops.ruleRequestKey(rules, ' rule-quick '), { rule: 'rule-quick' });
+  // 空・空白だけ・未設定の欄は鍵を入れない
+  assert.deepStrictEqual(ops.ruleRequestKey(rules, ''), {});
+  assert.deepStrictEqual(ops.ruleRequestKey(rules, '   '), {});
+  assert.deepStrictEqual(ops.ruleRequestKey(rules, undefined), {});
+  // 一覧に無い id は送らない（未知の規則を要求に入れない）
+  assert.deepStrictEqual(ops.ruleRequestKey(rules, 'rule-none'), {});
+  assert.deepStrictEqual(ops.ruleRequestKey(rules, 'manual'), {});
+  // 一覧が無い・配列でない時も鍵を入れない
+  assert.deepStrictEqual(ops.ruleRequestKey([], 'rule-standard'), {});
+  assert.deepStrictEqual(ops.ruleRequestKey(undefined, 'rule-standard'), {});
+});
