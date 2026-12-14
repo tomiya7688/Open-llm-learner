@@ -1,12 +1,3 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U1901	1901	500	実装: 単位換算の部品（unit_convert.py）と試験。仕様は user-utilities.md の U1901	docs/design/user-utilities.md
-U1902	1902	450	実装: 和暦・元号の変換（wareki.py）と試験。仕様は user-utilities.md の U1902	docs/design/user-utilities.md
-U1903	1903	500	実装: 表記の統一の検査（term_check.py）と試験。仕様は user-utilities.md の U1903	docs/design/user-utilities.md
-U1904	1904	400	実装: 個人情報の伏せ字（redact.py）と試験。仕様は user-utilities.md の U1904	docs/design/user-utilities.md
-U1905	1905	350	実装: 文書の比較（doc_diff.py）と試験。仕様は user-utilities.md の U1905	docs/design/user-utilities.md
-U1906	1906	400	実装: 写真の位置情報の削除（exif_strip.py）と試験。仕様は user-utilities.md の U1906	docs/design/user-utilities.md
-U1907	1907	400	実装: 年表の抽出と並べ替え（timeline.py）と試験。仕様は user-utilities.md の U1907	docs/design/user-utilities.md
-U1908	1908	350	実装: 地図データの要約（geojson_summary.py）と試験。仕様は user-utilities.md の U1908	docs/design/user-utilities.md
-U1909	1909	300	実装: STL（ASCII）の要約（stl_summary.py）と試験。仕様は user-utilities.md の U1909	docs/design/user-utilities.md
 U1910	1910	800	実装: チャット画面に補助の欄（単位換算・和暦・伏せ字・表記の検査）を置く。仕様は user-utilities.md の U1910	docs/design/user-utilities.md
 U1911	1911	500	実装: 補助機能の部品（U1901〜U1909）を要求の op として配線し、許可一覧と試験を足す。仕様は user-utilities.md の U1911	docs/design/user-utilities.md

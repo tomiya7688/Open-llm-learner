@@ -518,3 +518,12 @@ U1701	1701	250	実装: 学習フォルダの .docx を、標準ライブラリ�
 U1702	1702	40	実装: 学習フォルダの .sgf と .musicxml を、中身を変えずに text として読む（textinput.KINDS に追加）。	docs/design/user-operations.md
 U1703	1703	120	実装: 見やすさの欄に縦書きの切り替え（既定は横書き。localStorage の oll.vertical.v1）。学習の結果の文とチャットの発言に writing-mode を当てる。	docs/design/user-operations.md
 U1801	1801	250	実装: チャット画面に定型文の欄を足す。入力中の文を名前を付けて保存し、名前で入力欄へ入れる、削除する。保存は localStorage（oll.snippets.v1）、一覧は最大 50 件、本文は最大 4000 文字、壊れた保存値は空として扱う。	docs/design/user-operations.md
+U1901	1901	500	実装: 単位換算の部品（unit_convert.py）と試験。仕様は user-utilities.md の U1901	docs/design/user-utilities.md
+U1902	1902	450	実装: 和暦・元号の変換（wareki.py）と試験。仕様は user-utilities.md の U1902	docs/design/user-utilities.md
+U1903	1903	500	実装: 表記の統一の検査（term_check.py）と試験。仕様は user-utilities.md の U1903	docs/design/user-utilities.md
+U1904	1904	400	実装: 個人情報の伏せ字（redact.py）と試験。仕様は user-utilities.md の U1904	docs/design/user-utilities.md
+U1905	1905	350	実装: 文書の比較（doc_diff.py）と試験。仕様は user-utilities.md の U1905	docs/design/user-utilities.md
+U1906	1906	400	実装: 写真の位置情報の削除（exif_strip.py）と試験。仕様は user-utilities.md の U1906	docs/design/user-utilities.md
+U1907	1907	400	実装: 年表の抽出と並べ替え（timeline.py）と試験。仕様は user-utilities.md の U1907	docs/design/user-utilities.md
+U1908	1908	350	実装: 地図データの要約（geojson_summary.py）と試験。仕様は user-utilities.md の U1908	docs/design/user-utilities.md
+U1909	1909	300	実装: STL（ASCII）の要約（stl_summary.py）と試験。仕様は user-utilities.md の U1909	docs/design/user-utilities.md
