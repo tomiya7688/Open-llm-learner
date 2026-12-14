@@ -108,6 +108,7 @@ Weight Export / Runtime Export / AI Package
 - [想定する利用者 P301〜P400（四周目）](user-personas-4.md)
 - [想定する利用者 P401〜P500](user-personas-5.md)
 - [想定する利用者 P501〜P600](user-personas-6.md)
+- [想定する利用者 P601〜P700](user-personas-7.md)
 - [利用者の補助機能（第二弾）](user-utilities-2.md)
 - [文章の補助機能（単位換算・和暦・表記の統一）](user-utilities.md)
 - [想定する利用者 100 人](user-personas.md)
