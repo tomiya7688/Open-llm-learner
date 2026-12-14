@@ -6,7 +6,7 @@
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
   --radius: 8px; --radius-sm: 6px;
   --font-body: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
-  --font-size: 16px; --font-size-sm: 14px; --font-size-title: 20px; --line-height: 1.6;
+  --font-size: calc(16px * var(--text-scale, 1)); --font-size-sm: calc(14px * var(--text-scale, 1)); --font-size-title: calc(20px * var(--text-scale, 1)); --line-height: 1.6;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--color-bg); color: var(--color-text); font-family: var(--font-body); font-size: var(--font-size); line-height: var(--line-height); }

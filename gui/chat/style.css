@@ -18,9 +18,9 @@
   --radius-sm: 6px;
   --font-body: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  --font-size: 16px;
-  --font-size-sm: 14px;
-  --font-size-title: 20px;
+  --font-size: calc(16px * var(--text-scale, 1));
+  --font-size-sm: calc(14px * var(--text-scale, 1));
+  --font-size-title: calc(20px * var(--text-scale, 1));
   --line-height: 1.6;
 }
 * { box-sizing: border-box; }

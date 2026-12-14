@@ -490,6 +490,10 @@
     var chk = validate(readForm(map));
     showErrors(map, chk.errors, statusEl);
     if (!chk.ok) { openAdvancedOnError(chk.errors); return; } // 不正な値は送らない
+    if (op === "train" || op === "diffusion_train") { // 保護がオンの時だけ、学習の開始を確認する（U1409）
+      var askText = OllLearnOps.startConfirmText(protectOn(), op === "train" ? "学習" : "拡散の学習");
+      if (askText !== null && !window.confirm(askText)) { statusEl.textContent = "開始を取り消しました。"; statusEl.className = "status"; return; }
+    }
     if (op === "train" && spillOn) { chk.req.spill_dir = spillOn.spill_dir; chk.req.spill_limit_bytes = spillOn.spill_limit_bytes; } // 利用者が「はい」を選んだ退避の設定だけを足す（U949）
     if (op === "train") { Object.assign(chk.req, ruleKeyFromForm(envState.rules)); } // 学習規則の欄の値を rule の鍵で足す。欄が空・一覧に無い時は何も足さない（U1410）
     runningOut = op === "train" ? chk.req.out_dir : null;
@@ -523,6 +527,44 @@
 
   // {"責務":"数値を表示用に丸める","引数":{"x":"数"},"戻り値":"文字列"}
   function fmt(x) { return typeof x === "number" ? String(Math.round(x * 10000) / 10000) : String(x); }
+
+  // {"責務":"保護の欄がオンかを返す（U1409）","処理":["保護の欄（protect-on）の状態を読む。欄が無ければオフ"],"戻り値":"真偽値（真なら保護がオン）","副作用":"なし"}
+  function protectOn() {
+    var box = document.getElementById("protect-on");
+    return !!(box && box.checked);
+  }
+
+  // {"責務":"端末に保存された文字の大きさと保護の値で欄を初期化し、欄を変えた時に保存する（U1409）","処理":["文字の大きさは decideTextSize で検査し、欄と文書のルートの --text-scale に入れる（不正・無しは標準）","保護はオフが既定。保存値が on の時だけ欄をオンにする","欄が変わったら localStorage に保存する（保存できなくても動かす）"],"副作用":"localStorage を読み書きし、欄の値と文書のルートの CSS 変数を変える"}
+  function initViewOptions() {
+    var sizeSel = document.getElementById("text-size");
+    var protectBox = document.getElementById("protect-on");
+    if (!sizeSel || !protectBox) { return; }
+    var storage = null;
+    try { storage = window.localStorage; } catch (e) { storage = null; } // 使えない端末では保存せず既定で動かす
+    var size = OllLearnOps.decideTextSize(readStored(storage, OllLearnOps.TEXT_SIZE_KEY));
+    sizeSel.value = size.key;
+    document.documentElement.style.setProperty("--text-scale", String(size.scale));
+    protectBox.checked = OllLearnOps.protectFromStored(readStored(storage, OllLearnOps.PROTECT_KEY));
+    sizeSel.addEventListener("change", function () {
+      var s = OllLearnOps.decideTextSize(sizeSel.value);
+      document.documentElement.style.setProperty("--text-scale", String(s.scale));
+      writeStored(storage, OllLearnOps.TEXT_SIZE_KEY, s.key);
+    });
+    protectBox.addEventListener("change", function () {
+      writeStored(storage, OllLearnOps.PROTECT_KEY, protectBox.checked ? "on" : "off");
+    });
+  }
+
+  // {"責務":"端末の保存領域から値を一つ読む（U1409）","引数":{"storage":"localStorage（使えなければ null）","key":"保存のキー"},"戻り値":"保存された文字列。無い・読めない時は null","副作用":"なし"}
+  function readStored(storage, key) {
+    try { return storage ? storage.getItem(key) : null; } catch (e) { return null; }
+  }
+
+  // {"責務":"端末の保存領域へ値を一つ書く（U1409）","引数":{"storage":"localStorage（使えなければ null）","key":"保存のキー","value":"保存する文字列"},"副作用":"localStorage に書く（書けなくても動かす）"}
+  function writeStored(storage, key, value) {
+    try { if (storage) { storage.setItem(key, value); } } catch (e) { /* 保存できなくても動かす */ }
+  }
+  initViewOptions();
 
   document.getElementById("train-form").addEventListener("submit", function (ev) {
     ev.preventDefault();

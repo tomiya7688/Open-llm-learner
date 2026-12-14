@@ -9,6 +9,14 @@
 <body>
 <main class="chat">
   <h1>チャット</h1>
+  <div class="toolbar">
+    <label for="text-size">文字の大きさ</label>
+    <select id="text-size">
+      <option value="standard">標準</option>
+      <option value="large">大</option>
+      <option value="xlarge">特大</option>
+    </select>
+  </div>
   <label for="model">モデルの場所（任意）</label>
   <input id="model" type="text" value="" placeholder="例: ./models/my-package" autocomplete="off">
   <div id="model-switch" class="toolbar" hidden>

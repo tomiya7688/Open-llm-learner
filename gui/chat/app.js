@@ -16,6 +16,32 @@
   var tokenBox = document.getElementById("token-box"); // トークンの入力欄（401 の時だけ出す）
   var tokenInput = document.getElementById("token-input");
   var token = ""; // 認証に使うトークン。メモリだけに持ち、保存しない（localStorage にも入れない）
+
+  // ---- 文字の大きさ（U1409）。学習画面と同じキー・同じ倍率。学習の部品を読み込まないので、ここに同じ値を置く ----
+  var TEXT_SIZE_KEY = "oll.textsize.v1"; // 保存先（端末の localStorage。段階の名前だけを入れる）
+  var TEXT_SCALES = { standard: 1, large: 1.25, xlarge: 1.5 }; // 三段階と倍率。既定は standard
+  var textSizeSel = document.getElementById("text-size");
+
+  // {"責務":"文字の大きさの段階を決め、文書のルートの --text-scale に倍率を入れる（U1409）","処理":["値が三段階の名前と一致する時だけ、その段階を使う（不正・無しは標準に戻す）","倍率を documentElement の --text-scale に入れる"],"引数":{"raw":"localStorage から読んだ値（無ければ null）"},"戻り値":"採用した段階の名前","副作用":"文書のルートの CSS 変数を書き換える"}
+  function applyTextSize(raw) {
+    var known = typeof raw === "string" && Object.prototype.hasOwnProperty.call(TEXT_SCALES, raw);
+    var key = known ? raw : "standard";
+    document.documentElement.style.setProperty("--text-scale", String(TEXT_SCALES[key]));
+    return key;
+  }
+
+  // {"責務":"端末に保存された文字の大きさで欄を初期化し、欄を変えた時に保存する（U1409）","処理":["localStorage から段階を読み、applyTextSize で適用して欄に入れる","欄が変わったら適用して localStorage に保存する（保存できなくても動かす）"],"副作用":"localStorage の読み書き・欄の値・文書のルートの CSS 変数"}
+  function initTextSize() {
+    if (!textSizeSel) { return; }
+    var raw = null;
+    try { raw = window.localStorage.getItem(TEXT_SIZE_KEY); } catch (e) { raw = null; } // 使えない端末では既定で動かす
+    textSizeSel.value = applyTextSize(raw);
+    textSizeSel.addEventListener("change", function () {
+      var key = applyTextSize(textSizeSel.value);
+      try { window.localStorage.setItem(TEXT_SIZE_KEY, key); } catch (e) { /* 保存できなくても動かす */ }
+    });
+  }
+  initTextSize();
   var authNeeded = false; // 直近の要求が 401 だったか（画像の機能の理由の文に使う）
 
   var HISTORY_KEY = "oll.chat.history.v1";

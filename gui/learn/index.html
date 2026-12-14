@@ -20,6 +20,17 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
 <main class="learn">
   <h1>学習・評価・成果物</h1>
   <p class="status">CLI と同じ操作・同じ保存形式です。値は学習の既定と検査に従い、不正な値は送りません。</p>
+  <section aria-labelledby="view-h" class="view-opts">
+    <h2 id="view-h">見やすさと保護</h2>
+    <label for="text-size">文字の大きさ</label>
+    <select id="text-size">
+      <option value="standard">標準</option>
+      <option value="large">大</option>
+      <option value="xlarge">特大</option>
+    </select>
+    <label><input id="protect-on" type="checkbox"> 保護（学習を開始する前に確認します。既定はオフ）</label>
+    <p class="status">この端末だけに保存されます。成果物・トークン・秘密は保存しません。</p>
+  </section>
   <form id="token-box" class="toolbar" hidden>
     <label for="token-input">トークン</label>
     <input id="token-input" type="password" autocomplete="off" spellcheck="false">

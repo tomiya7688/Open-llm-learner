@@ -277,7 +277,39 @@
     return { ok: true, a: list[0], b: list[1], error: "" };
   }
 
+  // 文字の大きさ（U1409）。端末の localStorage に段階の名前だけを保存する。倍率は文書のルートの --text-scale に入れる。
+  var TEXT_SIZE_KEY = "oll.textsize.v1";
+  var TEXT_SIZES = { standard: 1, large: 1.25, xlarge: 1.5 }; // 三段階と倍率。既定は standard（倍率 1）
+  var TEXT_SIZE_DEFAULT = "standard";
+  // 保護（U1409）。子どもが使う時のための確認の切り替え。既定はオフで、保存の値は "on" のときだけオン。
+  var PROTECT_KEY = "oll.protect.v1";
+
+  // {"責務":"保存された文字の大きさの値を検査し、段階と倍率を決める。不正な値は既定（標準）に戻す","処理":["値が三段階の名前のどれかと一致する時だけ、その段階を使う（継承された名前も含め、自分の鍵だけを見る）","それ以外（null・数・未知の文字列）は既定の標準に戻す"],"引数":{"raw":"localStorage から読んだ値（無ければ null）"},"戻り値":"{key, scale}。key は三段階のどれか、scale はその倍率（標準は 1）","副作用":"なし"}
+  function decideTextSize(raw) {
+    var known = typeof raw === "string" && Object.prototype.hasOwnProperty.call(TEXT_SIZES, raw);
+    var key = known ? raw : TEXT_SIZE_DEFAULT;
+    return { key: key, scale: TEXT_SIZES[key] };
+  }
+
+  // {"責務":"保存された保護の値から、保護をオンにするかを決める。オフが既定で、オンと保存された時だけ真にする","引数":{"raw":"localStorage から読んだ値（無ければ null）"},"戻り値":"真偽値（真なら保護がオン）","副作用":"なし"}
+  function protectFromStored(raw) {
+    return raw === "on";
+  }
+
+  // {"責務":"学習の開始の前に出す確認文を作る。保護がオフなら確認は要らない","処理":["保護がオフ（真以外）なら null を返す","オンなら、開始する作業の名前を入れた確認文を返す（名前が空なら「学習」）"],"引数":{"protectOn":"保護がオンか（真偽値）","what":"開始する作業の名前（例: 学習）"},"戻り値":"確認文の文字列。確認が要らない時は null","副作用":"なし"}
+  function startConfirmText(protectOn, what) {
+    if (protectOn !== true) { return null; }
+    var name = nonEmpty(what) || "学習";
+    return "保護がオンです。" + name + "を開始します。よろしいですか？";
+  }
+
   var api = {
+    TEXT_SIZE_KEY: TEXT_SIZE_KEY,
+    PROTECT_KEY: PROTECT_KEY,
+    TEXT_SIZES: TEXT_SIZES,
+    decideTextSize: decideTextSize,
+    protectFromStored: protectFromStored,
+    startConfirmText: startConfirmText,
     EVAL_HISTORY_OP: EVAL_HISTORY_OP,
     artifactPath: artifactPath,
     buildEvalHistoryRequest: buildEvalHistoryRequest,

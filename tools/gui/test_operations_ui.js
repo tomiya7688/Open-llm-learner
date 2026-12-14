@@ -250,3 +250,31 @@ test('(l) 設定の書き出しと取り込みの要求は前後の空白を除�
   assert.strictEqual(ops.PROFILE_EXPORT_OP, 'profile_export');
   assert.strictEqual(ops.PROFILE_IMPORT_OP, 'profile_import');
 });
+
+test('(g) 文字の大きさの倍率は三段階の名前から決まり、既定は標準（倍率 1）（U1409）', () => {
+  assert.strictEqual(ops.TEXT_SIZE_KEY, 'oll.textsize.v1');
+  assert.deepStrictEqual(ops.decideTextSize('standard'), { key: 'standard', scale: 1 });
+  assert.deepStrictEqual(ops.decideTextSize('large'), { key: 'large', scale: 1.25 });
+  assert.deepStrictEqual(ops.decideTextSize('xlarge'), { key: 'xlarge', scale: 1.5 });
+});
+
+test('(h) 不正な保存値（null・数・未知の名前・継承された名前）は既定（標準）に戻す（U1409）', () => {
+  for (const raw of [null, undefined, 1.25, '', 'huge', 'toString', '__proto__', { key: 'large' }]) {
+    assert.deepStrictEqual(ops.decideTextSize(raw), { key: 'standard', scale: 1 }, String(raw));
+  }
+  // 保護は既定でオフ。"on" と保存された時だけオン
+  assert.strictEqual(ops.protectFromStored(null), false);
+  assert.strictEqual(ops.protectFromStored('off'), false);
+  assert.strictEqual(ops.protectFromStored('ON'), false);
+  assert.strictEqual(ops.protectFromStored('on'), true);
+});
+
+test('(i) 保護がオンの時だけ、学習の開始の確認文を返す（U1409）', () => {
+  assert.strictEqual(ops.startConfirmText(false, '学習'), null);
+  assert.strictEqual(ops.startConfirmText(undefined, '学習'), null);
+  const text = ops.startConfirmText(true, '学習');
+  assert.strictEqual(typeof text, 'string');
+  assert.ok(text.indexOf('学習を開始します') >= 0);
+  // 名前が空なら「学習」を使う
+  assert.ok(ops.startConfirmText(true, '  ').indexOf('学習を開始します') >= 0);
+});
