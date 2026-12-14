@@ -566,3 +566,4 @@ U2205	2205	300	実装: photo_tools.py と test_photo_tools.py（画像処理の�
 U2201	2201	320	実装: calc_tools.py と test_calc_tools.py（税率・換算率は引数）。仕様は user-utilities-3.md の U2201。	docs/design/user-utilities-3.md
 U2207	2207	300	実装: word_tools.py と test_word_tools.py（辞書は持たず、渡された表で照合）。仕様は user-utilities-3.md の U2207。	docs/design/user-utilities-3.md
 U2301	2301	300	実装: 天候・気温の記録の集計（日ごとの最高・最低・平均、基準を超えた日数、摂氏と華氏の換算）を weather_tools.py として新規作成。外部へ送らない。根拠: 想定利用者 P601〜P700 の「天候・気温の記録の表示」	docs/design/user-utilities-3.md
+U2302	2302	300	実装: 都市や国の間の時差の計算（基準時刻と時刻帯の表を引数で受ける、夏時間は対象外と明示）を time_zone_tools.py として新規作成。根拠: 想定利用者 P701〜P800 の「時差の計算」（2人）	docs/design/user-utilities-3.md
