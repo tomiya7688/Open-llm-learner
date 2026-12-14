@@ -1,14 +1,7 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U2001	2001	250	実装: ふりがなの表示（ruby.py）と試験。仕様は user-utilities-2.md の U2001	docs/design/user-utilities-2.md
 U2002	2002	200	実装: やさしい日本語・丁寧語の用途プリセット（presets.py）と試験。仕様は user-utilities-2.md の U2002	docs/design/user-utilities-2.md
-U2003	2003	250	実装: 字幕の SRT 書き出し（srt_out.py）と試験。仕様は user-utilities-2.md の U2003	docs/design/user-utilities-2.md
-U2004	2004	250	実装: 文献の BibTeX 書き出し（bibtex_out.py）と試験。仕様は user-utilities-2.md の U2004	docs/design/user-utilities-2.md
-U2005	2005	150	実装: 子ども向けの語の遮断（child_terms.py）と試験。仕様は user-utilities-2.md の U2005	docs/design/user-utilities-2.md
 U2006	2006	150	実装: 下書きの自動保存（gui/chat）と試験。仕様は user-utilities-2.md の U2006	docs/design/user-utilities-2.md
 U2007	2007	250	実装: 音声入力の画面（gui/chat）と試験。仕様は user-utilities-2.md の U2007	docs/design/user-utilities-2.md
-U2008	2008	250	実装: 保護者の同意の記録（consent.py）と試験。仕様は user-utilities-2.md の U2008	docs/design/user-utilities-2.md
-U2009	2009	250	実装: 書式のひな形（templates.py）と試験。仕様は user-utilities-2.md の U2009	docs/design/user-utilities-2.md
 U2010	2010	300	実装: 回答の複数案（alternatives.py と gui/chat）と試験。仕様は user-utilities-2.md の U2010	docs/design/user-utilities-2.md
 U2011	2011	250	実装: キーボード操作と色の補い（gui/chat）と試験。仕様は user-utilities-2.md の U2011	docs/design/user-utilities-2.md
 U2012	2012	300	実装: 画面の言語の切替（gui/chat の文言表）と試験。仕様は user-utilities-2.md の U2012	docs/design/user-utilities-2.md
-U2013	2013	250	実装: 社内資料の検索（doc_search.py）と試験。仕様は user-utilities-2.md の U2013	docs/design/user-utilities-2.md
