@@ -1,3 +1,1 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U1910	1910	800	実装: チャット画面に補助の欄（単位換算・和暦・伏せ字・表記の検査）を置く。仕様は user-utilities.md の U1910	docs/design/user-utilities.md
-U1911	1911	500	実装: 補助機能の部品（U1901〜U1909）を要求の op として配線し、許可一覧と試験を足す。仕様は user-utilities.md の U1911	docs/design/user-utilities.md

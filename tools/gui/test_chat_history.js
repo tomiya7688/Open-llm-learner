@@ -246,3 +246,101 @@ test('U1801: removeSnippet は名前の一件を外し、無い名前では内�
   assert.strictEqual(list.length, 3, '元の配列は変わらない');
   assert.deepStrictEqual(removeSnippet([], 'a'), []);
 });
+
+// ---- 補助（U1910）。単位換算・和暦・伏せ字・表記の検査の純粋な関数を vm で取り出して試す ----
+const formatConvert = (text) => EXP.formatConvert(text);
+const formatWareki = (text, today) => EXP.formatWareki(text, today);
+const formatRedact = (text) => EXP.formatRedact(text);
+const formatTerms = (text, raw) => EXP.formatTerms(text, raw);
+const findPersonal = (text) => plain(EXP.findPersonal(text));
+const maskPersonal = (text) => plain(EXP.maskPersonal(text));
+const parseTermPairs = (raw) => plain(EXP.parseTermPairs(raw));
+const findTerms = (text, pairs) => plain(EXP.findTerms(text, pairs));
+
+test('U1910: 単位換算は「数値 単位 から 単位」の形だけを受け、結果を文にする', () => {
+  assert.strictEqual(formatConvert('10 km から m'), '10 km = 10000 m');
+  assert.strictEqual(formatConvert('1 inch から cm'), '1 inch = 2.54 cm');
+  assert.strictEqual(formatConvert('-3.5 kg から g'), '-3.5 kg = -3500 g');
+  assert.strictEqual(formatConvert('0 C から F'), '0 C = 32 F');
+  assert.strictEqual(formatConvert('32 F から C'), '32 F = 0 C');
+  assert.strictEqual(formatConvert('0 C から K'), '0 C = 273.15 K');
+  assert.strictEqual(formatConvert(''), '', '空の入力は何も出さない');
+});
+
+test('U1910: 単位換算の拒否（形・種類の違い・未知の単位・有限でない値）', () => {
+  assert.match(formatConvert('10 km'), /書き方|形/);
+  assert.match(formatConvert('abc'), /書き方|形/);
+  assert.match(formatConvert('1 m から g'), /種類の違う/);
+  assert.match(formatConvert('1 foo から m'), /知らない単位/);
+  assert.match(EXP.convertUnitValue(NaN, 'm', 'cm').error, /数値/);
+});
+
+test('U1910: 単位換算の往復の誤差は 1e-9 以内', () => {
+  const r1 = EXP.convertUnitValue(1, 'kg', 'lb');
+  const back = EXP.convertUnitValue(r1.value, 'lb', 'kg');
+  assert.ok(Math.abs(back.value - 1) < 1e-9, `往復 ${back.value}`);
+  const k = EXP.convertUnitValue(20, 'C', 'K');
+  const c = EXP.convertUnitValue(k.value, 'K', 'C');
+  assert.ok(Math.abs(c.value - 20) < 1e-9, `温度の往復 ${c.value}`);
+});
+
+test('U1910: 和暦は西暦の日付（YYYY-MM-DD）だけを受け、元号の境目と元年を正しく扱う', () => {
+  const today = '2026-12-14';
+  assert.strictEqual(formatWareki('2026-12-14', today), '令和8年12月14日');
+  assert.strictEqual(formatWareki('2019-05-01', today), '令和元年5月1日');
+  assert.strictEqual(formatWareki('2019-04-30', today), '平成31年4月30日');
+  assert.strictEqual(formatWareki('1989-01-07', today), '昭和64年1月7日');
+  assert.strictEqual(formatWareki('1868-10-23', today), '明治元年10月23日');
+  assert.strictEqual(formatWareki('2024-02-29', today), '令和6年2月29日', 'うるう日');
+  assert.strictEqual(formatWareki('', today), '');
+});
+
+test('U1910: 和暦の拒否（不正な日付・未来・明治より前・形）', () => {
+  const today = '2026-12-14';
+  assert.match(formatWareki('2023-02-29', today), /YYYY-MM-DD/, '実在しない日');
+  assert.match(formatWareki('2026/12/14', today), /YYYY-MM-DD/, '区切りの形');
+  assert.match(formatWareki('2999-01-01', today), /未来/);
+  assert.match(formatWareki('1868-10-22', today), /対象外/);
+});
+
+test('U1910: 伏せ字は電話・メール・郵便番号を「＊」にし、年号や金額は伏せない', () => {
+  const text = '電話 03-1234-5678 と 090-1234-5678、メール a.b@example.com、〒123-4567 東京';
+  const r = maskPersonal(text);
+  assert.strictEqual(r.count, 4);
+  assert.ok(!/1234|example|123-4567/.test(r.masked), `伏せ残り: ${r.masked}`);
+  assert.ok(r.masked.includes('＊'));
+  assert.ok(r.masked.length < text.length, '見つかった箇所は一つの＊に置き換わる（文字数は短くなる）');
+  const plainText = '2026年の売上は1,000円、ID 12345';
+  assert.deepStrictEqual(maskPersonal(plainText), { masked: plainText, count: 0 });
+});
+
+test('U1910: 伏せ字の種類と重なり（電話を郵便番号として二重に数えない・空の入力）', () => {
+  assert.deepStrictEqual(findPersonal('090-1234-5678').map((h) => h.kind), ['電話']);
+  assert.deepStrictEqual(findPersonal('09012345678').map((h) => h.kind), ['電話']);
+  assert.deepStrictEqual(findPersonal('〒123-4567').map((h) => h.kind), ['郵便番号']);
+  assert.deepStrictEqual(findPersonal(''), []);
+  assert.deepStrictEqual(maskPersonal(''), { masked: '', count: 0 });
+  assert.strictEqual(formatRedact(''), '');
+  assert.strictEqual(formatRedact('連絡先 090-1234-5678'), '伏せた件数: 1 件\n連絡先 ＊');
+});
+
+test('U1910: 表記の対は「禁止語,推奨語」の行だけを採り、既定は空', () => {
+  assert.deepStrictEqual(parseTermPairs(''), []);
+  assert.deepStrictEqual(parseTermPairs(undefined), []);
+  assert.deepStrictEqual(
+    parseTermPairs('ら抜き,可能\r\n\n,推奨だけ\n禁止だけ\n a , b \n'),
+    [{ ban: 'ら抜き', prefer: '可能' }, { ban: 'a', prefer: 'b' }]);
+});
+
+test('U1910: 表記の検査は大文字小文字を区別せず、重なりも両方返す', () => {
+  const hits = findTerms('Apple apple', [{ ban: 'APPLE', prefer: 'fruit' }]);
+  assert.deepStrictEqual(hits.map((h) => h.start), [0, 6]);
+  assert.strictEqual(findTerms('aaa', [{ ban: 'aa', prefer: 'x' }]).length, 2, '重なる位置は両方');
+});
+
+test('U1910: 表記の検査の結果の文（対が空・文が空・見つからない・見つかる）', () => {
+  assert.match(formatTerms('文', ''), /対の表が空/, '既定は検査しない');
+  assert.strictEqual(formatTerms('', 'a,b'), '');
+  assert.strictEqual(formatTerms('無し', 'a,b'), '禁止語は見つかりませんでした');
+  assert.strictEqual(formatTerms('みつかる', 'みつ,見つ'), '「みつ」→「見つ」（0〜2 文字目）');
+});

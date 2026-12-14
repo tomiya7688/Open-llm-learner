@@ -70,6 +70,10 @@ button:disabled { opacity: .55; cursor: default; }
 .snippets { display: flex; flex-direction: column; gap: var(--space-2); }
 .snippets input[type=text] { flex: 1 1 10em; }
 .snippet-row { display: inline-flex; gap: var(--space-1); align-items: center; }
+/* 補助（U1910）。欄は縦に並べ、結果は改行を保って出す。 */
+.assist { display: flex; flex-direction: column; gap: var(--space-1); margin-top: var(--space-2); }
+.assist textarea { width: 100%; padding: var(--space-2); border: 1px solid var(--color-line); border-radius: var(--radius-sm); font-size: var(--font-size-sm); font-family: inherit; background: var(--color-surface); color: var(--color-text); resize: vertical; }
+.assist-out { white-space: pre-wrap; overflow-wrap: anywhere; }
 [hidden] { display: none !important; }
 /* 暗い表示（U1501）。文書のルートに class "dark" が付いた時だけ、既存の色の変数を上書きする。文字色と背景色の組は WCAG AA 以上。 */
 :root.dark {

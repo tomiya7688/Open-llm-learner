@@ -745,8 +745,236 @@
   history = loadHistory();
   renderAll();
 
+  // ---- 補助（U1910）。単位換算・和暦・伏せ字・表記の検査を、入力の文字列に対して行う。サーバーへは送らない ----
+
+  // 係数で換算する単位の表。キーは種類の名前、値は単位から基準単位への係数（長さは m、質量は g、体積は ml、面積は m2）
+  var UNIT_FACTORS = {
+    "長さ": { m: 1, cm: 0.01, mm: 0.001, km: 1000, inch: 0.0254, ft: 0.3048, yd: 0.9144, mile: 1609.344 },
+    "質量": { g: 1, kg: 1000, lb: 453.59237, oz: 453.59237 / 16 },
+    "体積": { ml: 1, l: 1000, cup: 236.5882365, tsp: 4.92892159375, tbsp: 14.78676478125 },
+    "面積": { m2: 1, ha: 10000, tatami: 1.62, sqft: 0.09290304 }
+  };
+  var TEMP_UNITS = ["C", "F", "K"]; // 温度は加算を伴うため係数ではなく K を経由する
+
+  // {"責務":"単位の名前から種類（長さ・質量・体積・面積・温度）を探す","引数":{"unit":"単位の名前（完全一致）"},"戻り値":"種類の名前。無ければ null","副作用":"なし"}
+  function unitCategory(unit) {
+    if (TEMP_UNITS.indexOf(unit) >= 0) { return "温度"; }
+    var names = Object.keys(UNIT_FACTORS);
+    for (var i = 0; i < names.length; i++) {
+      if (Object.prototype.hasOwnProperty.call(UNIT_FACTORS[names[i]], unit)) { return names[i]; }
+    }
+    return null;
+  }
+
+  // {"責務":"温度を K に直す（C・F・K を K 経由で扱うための一段目）","引数":{"value":"数値","unit":"C・F・K"},"戻り値":"K の値","副作用":"なし"}
+  function toKelvin(value, unit) {
+    if (unit === "C") { return value + 273.15; }
+    if (unit === "F") { return (value - 32) * 5 / 9 + 273.15; }
+    return value;
+  }
+
+  // {"責務":"K の温度を C・F・K のいずれかへ直す（K 経由の二段目）","引数":{"kelvin":"K の値","unit":"C・F・K"},"戻り値":"換算後の値","副作用":"なし"}
+  function fromKelvin(kelvin, unit) {
+    if (unit === "C") { return kelvin - 273.15; }
+    if (unit === "F") { return (kelvin - 273.15) * 9 / 5 + 32; }
+    return kelvin;
+  }
+
+  // {"責務":"数値を単位から単位へ換算する（温度は K を経由する）","処理":["両方の単位の種類を探す","未知の単位・種類の違う単位は error を返す","温度は toKelvin と fromKelvin で換算する","それ以外は基準単位への係数で換算する","値が有限の数でなければ error を返す"],"引数":{"value":"数値","src":"元の単位","dst":"換算先の単位"},"戻り値":"{value} か {error}","副作用":"なし"}
+  function convertUnitValue(value, src, dst) {
+    if (!isFinite(value)) { return { error: "数値が正しくありません" }; }
+    var a = unitCategory(src);
+    var b = unitCategory(dst);
+    if (a === null || b === null) { return { error: "知らない単位があります（" + (a === null ? src : dst) + "）" }; }
+    if (a !== b) { return { error: "種類の違う単位は換算できません（" + a + " と " + b + "）" }; }
+    if (a === "温度") { return { value: fromKelvin(toKelvin(value, src), dst) }; }
+    var table = UNIT_FACTORS[a];
+    return { value: value * table[src] / table[dst] };
+  }
+
+  // {"責務":"「数値 単位 から 単位」の形の入力を読む（それ以外の形は受けない）","処理":["前後の空白を許して正規表現で読む","数値・元の単位・換算先の単位を取り出す"],"引数":{"text":"入力の文字列"},"戻り値":"{value, src, dst}。形が合わなければ null","副作用":"なし"}
+  function parseConvertInput(text) {
+    var m = /^\s*(-?\d+(?:\.\d+)?)\s*([A-Za-z0-9]+)\s*から\s*([A-Za-z0-9]+)\s*$/.exec(text);
+    if (!m) { return null; }
+    return { value: Number(m[1]), src: m[2], dst: m[3] };
+  }
+
+  // {"責務":"有効数字 12 桁の表示用の文字列にする","引数":{"x":"数値"},"戻り値":"文字列","副作用":"なし"}
+  function fmtNumber(x) {
+    return String(Number(x.toPrecision(12)));
+  }
+
+  // {"責務":"単位換算の入力から、画面に出す結果の文を作る","処理":["空の入力は何も出さない","形が違えば書き方の例を出す","換算できれば「元 = 結果」の文を、できなければ理由を出す"],"引数":{"text":"入力の文字列"},"戻り値":"画面に出す文（空なら空の文字列）","副作用":"なし"}
+  function formatConvert(text) {
+    if (String(text).trim() === "") { return ""; }
+    var p = parseConvertInput(text);
+    if (p === null) { return "「数値 単位 から 単位」の形で入れてください（例: 10 km から m）"; }
+    var r = convertUnitValue(p.value, p.src, p.dst);
+    if (r.error) { return r.error; }
+    return fmtNumber(p.value) + " " + p.src + " = " + fmtNumber(r.value) + " " + p.dst;
+  }
+
+  // 元号の表（新しい順）。開始日は YYYY-MM-DD の文字列で持ち、文字列の比べ方で日付を比べる
+  var ERAS = [
+    { name: "令和", start: "2019-05-01" },
+    { name: "平成", start: "1989-01-08" },
+    { name: "昭和", start: "1926-12-25" },
+    { name: "大正", start: "1912-07-30" },
+    { name: "明治", start: "1868-10-23" }
+  ];
+
+  // {"責務":"西暦の日付（YYYY-MM-DD）の文字列を読み、実在する日付か確かめる","処理":["正規表現で年・月・日を取り出す","Date で組み立て直し、同じ年月日に戻るか確かめる（2 月 30 日などを外す）"],"引数":{"text":"入力の文字列"},"戻り値":"正規化した YYYY-MM-DD の文字列。不正なら null","副作用":"なし"}
+  function normalizeIsoDate(text) {
+    var m = /^\s*(\d{4})-(\d{2})-(\d{2})\s*$/.exec(text);
+    if (!m) { return null; }
+    var y = Number(m[1]);
+    var mo = Number(m[2]);
+    var d = Number(m[3]);
+    var dt = new Date(Date.UTC(y, mo - 1, d));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) { return null; }
+    return m[1] + "-" + m[2] + "-" + m[3];
+  }
+
+  // {"責務":"西暦の日付を和暦の文字列にする（例: 2026-12-14 は令和8年12月14日）","処理":["日付を読み、不正なら説明を返す","今日より後・明治より前は説明を返す","開始日以降で最初に当たる元号を選ぶ","元年は「元年」と書く"],"引数":{"text":"入力の文字列（YYYY-MM-DD）","todayIso":"今日の日付（YYYY-MM-DD。未来の判定に使う）"},"戻り値":"画面に出す文（空なら空の文字列）","副作用":"なし"}
+  function formatWareki(text, todayIso) {
+    if (String(text).trim() === "") { return ""; }
+    var iso = normalizeIsoDate(text);
+    if (iso === null) { return "YYYY-MM-DD の西暦の日付で入れてください（例: 2026-12-14）"; }
+    if (iso > todayIso) { return "未来の日付は和暦に直せません"; }
+    for (var i = 0; i < ERAS.length; i++) {
+      if (iso >= ERAS[i].start) {
+        var year = Number(iso.slice(0, 4)) - Number(ERAS[i].start.slice(0, 4)) + 1;
+        var yearText = year === 1 ? "元年" : year + "年";
+        return ERAS[i].name + yearText + Number(iso.slice(5, 7)) + "月" + Number(iso.slice(8, 10)) + "日";
+      }
+    }
+    return "明治より前の日付は対象外です";
+  }
+
+  // 伏せ字の対象。順に当てる（先に当たったものを優先し、重なる部分は後の規則で伏せない）。電話は郵便番号より先に当てる
+  var REDACT_RULES = [
+    { kind: "メール", re: /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g },
+    { kind: "電話", re: /(?<!\d)0\d{1,4}-\d{1,4}-\d{3,4}(?!\d)|(?<!\d)0\d{9,10}(?!\d)/g },
+    { kind: "郵便番号", re: /(?:〒\s?)?(?<!\d)\d{3}-\d{4}(?!\d)/g }
+  ];
+
+  // {"責務":"電話・メール・郵便番号の位置と種類を見つける（外部へ送らない）","処理":["各規則で一致を全部集める","先に採った一致と重なるものは捨てる（電話を郵便番号より優先）","開始位置の順に並べる"],"引数":{"text":"文字列"},"戻り値":"[{kind, start, end}]（kind は電話・メール・郵便番号）","副作用":"なし"}
+  function findPersonal(text) {
+    var found = [];
+    REDACT_RULES.forEach(function (rule) {
+      rule.re.lastIndex = 0;
+      var m;
+      while ((m = rule.re.exec(text)) !== null) {
+        var s = m.index;
+        var e = s + m[0].length;
+        var overlap = found.some(function (f) { return s < f.end && f.start < e; });
+        if (!overlap) { found.push({ kind: rule.kind, start: s, end: e }); }
+      }
+    });
+    found.sort(function (a, b) { return a.start - b.start; });
+    return found;
+  }
+
+  // {"責務":"見つかった電話・メール・郵便番号を「＊」で置き換える（一文字につき一つの「＊」）","引数":{"text":"文字列"},"戻り値":"{masked, count}（count は伏せた件数）","副作用":"なし"}
+  function maskPersonal(text) {
+    var hits = findPersonal(text);
+    var out = "";
+    var at = 0;
+    hits.forEach(function (h) {
+      out += text.slice(at, h.start) + "＊";
+      at = h.end;
+    });
+    out += text.slice(at);
+    return { masked: out, count: hits.length };
+  }
+
+  // {"責務":"伏せ字の結果を画面に出す文にする","処理":["空の入力は何も出さない","件数と伏せた文を一つの文字列にする"],"引数":{"text":"入力の文字列"},"戻り値":"画面に出す文（空なら空の文字列）","副作用":"なし"}
+  function formatRedact(text) {
+    if (String(text) === "") { return ""; }
+    var r = maskPersonal(text);
+    return "伏せた件数: " + r.count + " 件\n" + r.masked;
+  }
+
+  // {"責務":"利用者が入れた「禁止語,推奨語」の行を読む（既定は空の表）","処理":["行ごとに分ける（CRLF も扱う）","カンマで禁止語と推奨語に分け、両方が空でない行だけ採る"],"引数":{"raw":"テキスト欄の文字列"},"戻り値":"[{ban, prefer}]（無ければ空の配列）","副作用":"なし"}
+  function parseTermPairs(raw) {
+    if (typeof raw !== "string") { return []; }
+    var pairs = [];
+    raw.split(/\r?\n/).forEach(function (line) {
+      var at = line.indexOf(",");
+      if (at < 0) { return; }
+      var ban = line.slice(0, at).trim();
+      var prefer = line.slice(at + 1).trim();
+      if (ban !== "" && prefer !== "") { pairs.push({ ban: ban, prefer: prefer }); }
+    });
+    return pairs;
+  }
+
+  // {"責務":"禁止語が文に出る位置をすべて見つける（大文字小文字は区別しない・重なりも数える）","処理":["文と禁止語を小文字にして比べる","一致する位置を、一つずつずらしながら全部集める"],"引数":{"text":"検査する文","pairs":"parseTermPairs の戻り値"},"戻り値":"[{start, end, ban, prefer}]（開始位置の順）","副作用":"なし"}
+  function findTerms(text, pairs) {
+    var lower = String(text).toLowerCase();
+    var out = [];
+    pairs.forEach(function (p) {
+      var word = p.ban.toLowerCase();
+      var at = lower.indexOf(word);
+      while (at >= 0) {
+        out.push({ start: at, end: at + word.length, ban: p.ban, prefer: p.prefer });
+        at = lower.indexOf(word, at + 1);
+      }
+    });
+    out.sort(function (a, b) { return a.start - b.start; });
+    return out;
+  }
+
+  // {"責務":"表記の検査の結果を画面に出す文にする","処理":["対の表が空なら、入れ方を案内する","文が空なら何も出さない","見つからなければその旨を、見つかれば一件ごとに禁止語と推奨語を出す"],"引数":{"text":"検査する文","raw":"テキスト欄の「禁止語,推奨語」の行"},"戻り値":"画面に出す文（空なら空の文字列）","副作用":"なし"}
+  function formatTerms(text, raw) {
+    var pairs = parseTermPairs(raw);
+    if (pairs.length === 0) { return "対の表が空です。「禁止語,推奨語」を一行ずつ入れると検査します"; }
+    if (String(text) === "") { return ""; }
+    var hits = findTerms(text, pairs);
+    if (hits.length === 0) { return "禁止語は見つかりませんでした"; }
+    return hits.map(function (h) {
+      return "「" + h.ban + "」→「" + h.prefer + "」（" + h.start + "〜" + h.end + " 文字目）";
+    }).join("\n");
+  }
+
+  // {"責務":"補助の四つの欄を、入力のたびに結果へ置き換える（文は textContent で出す）","処理":["単位換算・和暦・伏せ字・表記の検査の入力欄に input の聞き手を付ける","入力のたびに対応する整形の関数を呼び、結果の段落に入れる"],"副作用":"補助の欄の入力の聞き手と、結果の段落の文を変える"}
+  function initAssist() {
+    var convIn = document.getElementById("assist-convert");
+    var convOut = document.getElementById("assist-convert-out");
+    var wareIn = document.getElementById("assist-wareki");
+    var wareOut = document.getElementById("assist-wareki-out");
+    var redIn = document.getElementById("assist-redact");
+    var redOut = document.getElementById("assist-redact-out");
+    var ruleIn = document.getElementById("assist-terms-rules");
+    var termIn = document.getElementById("assist-terms-text");
+    var termOut = document.getElementById("assist-terms-out");
+    if (!convIn) { return; }
+    convIn.addEventListener("input", function () { convOut.textContent = formatConvert(convIn.value); });
+    wareIn.addEventListener("input", function () { wareOut.textContent = formatWareki(wareIn.value, todayIso()); });
+    redIn.addEventListener("input", function () { redOut.textContent = formatRedact(redIn.value); });
+    var refreshTerms = function () { termOut.textContent = formatTerms(termIn.value, ruleIn.value); };
+    ruleIn.addEventListener("input", refreshTerms);
+    termIn.addEventListener("input", refreshTerms);
+    refreshTerms();
+  }
+
+  // {"責務":"今日の日付を YYYY-MM-DD の文字列で返す（和暦の未来判定に使う）","戻り値":"今日の日付（端末の地域の日付）","副作用":"なし"}
+  function todayIso() {
+    var d = new Date();
+    var pad = function (n) { return (n < 10 ? "0" : "") + n; };
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  }
+
+  initAssist();
+
   // 試験（tools/gui）から純粋な関数を取り出すための口。ブラウザでは module が無いので何もしない
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { withoutAt: withoutAt, parseSnippets: parseSnippets, addSnippet: addSnippet, removeSnippet: removeSnippet };
+    module.exports = {
+      withoutAt: withoutAt, parseSnippets: parseSnippets, addSnippet: addSnippet, removeSnippet: removeSnippet,
+      convertUnitValue: convertUnitValue, parseConvertInput: parseConvertInput, formatConvert: formatConvert,
+      normalizeIsoDate: normalizeIsoDate, formatWareki: formatWareki,
+      findPersonal: findPersonal, maskPersonal: maskPersonal, formatRedact: formatRedact,
+      parseTermPairs: parseTermPairs, findTerms: findTerms, formatTerms: formatTerms
+    };
   }
 })();

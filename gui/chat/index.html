@@ -35,6 +35,26 @@
     <input id="input" type="text" placeholder="メッセージを入力" autocomplete="off">
     <button id="send" type="submit">送信</button>
   </form>
+  <details id="assist" class="settings">
+    <summary>補助</summary>
+    <div class="assist">
+      <p class="status">入力した文字に対して、その場で結果を出します。送信には含めず、サーバーへも送りません。</p>
+      <label for="assist-convert">単位換算（「数値 単位 から 単位」。例: 10 km から m）</label>
+      <input id="assist-convert" type="text" autocomplete="off">
+      <p id="assist-convert-out" class="status assist-out" role="status" aria-live="polite"></p>
+      <label for="assist-wareki">和暦（西暦の日付 YYYY-MM-DD。例: 2026-12-14）</label>
+      <input id="assist-wareki" type="text" autocomplete="off">
+      <p id="assist-wareki-out" class="status assist-out" role="status" aria-live="polite"></p>
+      <label for="assist-redact">伏せ字（電話・メール・郵便番号を「＊」に置き換えます）</label>
+      <textarea id="assist-redact" rows="3"></textarea>
+      <p id="assist-redact-out" class="status assist-out" role="status" aria-live="polite"></p>
+      <label for="assist-terms-rules">表記の検査の対（「禁止語,推奨語」を一行ずつ。既定は空で、空なら検査しません）</label>
+      <textarea id="assist-terms-rules" rows="3"></textarea>
+      <label for="assist-terms-text">表記の検査の文</label>
+      <textarea id="assist-terms-text" rows="3"></textarea>
+      <p id="assist-terms-out" class="status assist-out" role="status" aria-live="polite"></p>
+    </div>
+  </details>
   <details id="snippets" class="settings" open>
     <summary>定型文</summary>
     <div class="snippets">
