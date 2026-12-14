@@ -43,6 +43,9 @@ label { font-size: var(--font-size-sm); color: var(--color-muted); }
 .msg pre code { padding: 0; background: none; white-space: pre; }
 .msg img, .msg canvas { max-width: 100%; height: auto; image-rendering: pixelated; border: 1px solid var(--color-line); }
 .msg-actions { display: flex; gap: var(--space-2); margin-top: var(--space-2); }
+/* 色の違いを補う文字（U2011）。利用者と返答の背景の色の違いに、「あなた」「回答」の文字を足す */
+.msg.user::before { content: "あなた: "; font-weight: bold; }
+.msg.bot::before { content: "回答: "; font-weight: bold; }
 /* 読み上げ（U1917）。返答の下に「読み上げ」「停止」を並べる。 */
 .speech-bar { display: flex; gap: var(--space-2); }
 .form { display: flex; flex-wrap: wrap; gap: var(--space-2); }
@@ -53,6 +56,8 @@ button.secondary { background: var(--color-surface); color: var(--color-accent);
 button.small { padding: var(--space-1) var(--space-2); font-size: var(--font-size-sm); }
 button:disabled { opacity: .55; cursor: default; }
 :focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+/* キーボードの操作（U2011）。ボタン・入力欄・選択欄・折りたたみの見出しは、キーボードで選んだ時に太い枠を出す。並びは既定の順（tabindex を使わない） */
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .failure-hint { margin: 8px 0; padding: 8px 12px; border-left: 4px solid var(--color-focus); background: #fff7ed; color: var(--color-text); font-size: var(--font-size-sm); }
 .status { margin: 0; min-height: 1.4em; font-size: var(--font-size-sm); color: var(--color-muted); }

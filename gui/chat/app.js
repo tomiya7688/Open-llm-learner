@@ -477,6 +477,7 @@
     var text = input.value.trim();
     if (!text || busy) { return; }
     input.value = "";
+    saveDraft(""); // 送信したので下書きは消す（U2006）
     exchange(altBody(text, altCountNow()), text, null, true, showText);
   });
 
@@ -528,6 +529,7 @@
       use.title = s.text; // 押すと入力欄へ入る。本文は title（重ねて出る説明）で見られる
       use.addEventListener("click", function () {
         input.value = s.text;
+        saveDraft(s.text); // 入力欄に入れた文も下書きとして残す（U2006）
         input.focus();
         snippetStatus.textContent = "定型文「" + s.name + "」を入力欄に入れました。";
       });
@@ -563,6 +565,207 @@
   });
 
   renderSnippets();
+
+  // ---- 下書きの自動保存（U2006）。入力欄の文を入力のたびに保存し、送信したら消す。サーバーへは送らない ----
+  var DRAFT_KEY = "oll.draft.v1"; // 下書きの保存先（端末の localStorage。入力欄の文字列をそのまま入れる）
+  var INPUT_MAX_TEXT = 8000; // 入力欄と下書きの文字数の上限。超えた分は扱わない
+
+  // {"責務":"入力欄や下書きの値を、文字列で上限内の文に整える（U2006・U2007 で共有）","処理":["文字列でなければ空の文字列にする","上限の文字数までに切る"],"引数":{"value":"任意の値（localStorage から読んだ値や入力欄の文字列）"},"戻り値":"整えた文字列（無効な値は空の文字列）","副作用":"なし"}
+  function normalizeDraft(value) {
+    return typeof value === "string" ? value.slice(0, INPUT_MAX_TEXT) : "";
+  }
+
+  // {"責務":"下書きを localStorage から読む（U2006）","処理":["localStorage から読む（使えない端末では空）","normalizeDraft で整える"],"戻り値":"下書きの文字列（無い・壊れた時は空）","副作用":"localStorage の読み出し"}
+  function loadDraft() {
+    var raw = null;
+    try { raw = window.localStorage.getItem(DRAFT_KEY); } catch (e) { raw = null; } // 使えない端末では空で動かす
+    return normalizeDraft(raw);
+  }
+
+  // {"責務":"入力欄の文を下書きとして localStorage へ保存する。空の文字列なら保存を消す（U2006）","処理":["normalizeDraft で整える","空なら保存した値を消す","文字があれば保存する","保存できなくても黙って続ける（画面は動く）"],"引数":{"text":"入力欄の文字列"},"戻り値":"保存または消去できたら true","副作用":"localStorage に書く"}
+  function saveDraft(text) {
+    var v = normalizeDraft(text);
+    try {
+      if (v === "") { window.localStorage.removeItem(DRAFT_KEY); } else { window.localStorage.setItem(DRAFT_KEY, v); }
+      return true;
+    } catch (e) { return false; } // 容量超過・無効化は無視する
+  }
+
+  // 前回の下書きを入力欄に戻し、入力のたびに保存する
+  input.value = loadDraft();
+  input.addEventListener("input", function () { saveDraft(input.value); });
+
+  // ---- 音声入力（U2007）。ブラウザの音声認識（SpeechRecognition）を使う。サーバーへは送らない。対応しない環境では案内だけ出す ----
+  var voiceBtn = document.getElementById("voice-btn"); // 「話す」ボタン（対応する時だけ表示）
+  var voiceNote = document.getElementById("voice-note"); // 対応しない時の案内
+  var voiceRec = null; // 進行中の認識（無ければ null）
+
+  // {"責務":"ブラウザが音声認識に対応しているかを返す（U2007）","処理":["判定する対象を決める（省略時は window）","SpeechRecognition か webkitSpeechRecognition が関数かを見る"],"引数":{"env":"判定する対象（省略時は window）"},"戻り値":"対応していれば true","副作用":"なし"}
+  function voiceSupported(env) {
+    var e = env === undefined ? (typeof window !== "undefined" ? window : null) : env;
+    if (!e) { return false; }
+    return typeof e.SpeechRecognition === "function" || typeof e.webkitSpeechRecognition === "function";
+  }
+
+  // {"責務":"認識結果の文を、入力欄の今の文へ足した結果を返す（U2007）","処理":["認識結果が文字列でなければ入力欄の文をそのまま返す","改行と連続する空白を一つの空白にして前後を落とす","入力欄が空なら認識結果だけ、そうでなければ空白を一つ挟んで続ける","上限の文字数で切る"],"引数":{"current":"入力欄の今の文字列","spoken":"認識結果の文字列"},"戻り値":"入力欄に入れる文字列","副作用":"なし"}
+  function appendRecognized(current, spoken) {
+    var cur = normalizeDraft(current);
+    if (typeof spoken !== "string") { return cur; }
+    var add = spoken.replace(/\s+/g, " ").trim();
+    if (add === "") { return cur; }
+    var joined = cur.trim() === "" ? add : cur.replace(/\s+$/, "") + " " + add;
+    return joined.slice(0, INPUT_MAX_TEXT);
+  }
+
+  // {"責務":"音声認識の結果を入力欄へ足し、下書きとして保存する（U2007）","処理":["appendRecognized で新しい文を作る","変わらなければ認識できなかった旨を出す","変われば入力欄に入れて保存する"],"引数":{"spoken":"認識結果の文字列"},"副作用":"入力欄の値・下書きの保存・状態欄の文を変える"}
+  function useRecognized(spoken) {
+    var next = appendRecognized(input.value, spoken);
+    if (next === input.value) { status.textContent = "音声の文を認識できませんでした。"; return; }
+    input.value = next;
+    saveDraft(next);
+    status.textContent = "音声の文を入力欄に入れました。送信する前に直せます。";
+  }
+
+  // {"責務":"ボタンの文字と押した状態を、認識の有無に合わせて変える（U2007）","処理":["認識中なら「止める」、そうでなければ「話す」にする","aria-pressed で押した状態を示す"],"引数":{"on":"認識中なら true"},"副作用":"ボタンの文字と aria-pressed を変える"}
+  function setVoiceButton(on) {
+    if (!voiceBtn) { return; }
+    var lang = document.documentElement.lang === "en" ? "en" : "ja";
+    voiceBtn.textContent = tr(lang, on ? "voice.stop" : "voice");
+    voiceBtn.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+
+  // {"責務":"音声認識を一回始める。認識中に押すと止める（U2007）","処理":["対応しない時は案内を状態欄に出して戻る","認識中なら止めて戻る","SpeechRecognition を作り、日本語で一回の結果を受け取る","始められない時は状態欄に知らせ、例外にしない"],"副作用":"マイクの使用・ボタンの表示・入力欄"}
+  function toggleVoice() {
+    if (!voiceSupported()) { status.textContent = "この端末のブラウザでは音声入力は使えません。"; return; }
+    if (voiceRec) { try { voiceRec.stop(); } catch (e) { /* 止められなくても次の押下で戻す */ } return; }
+    var Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
+    var rec;
+    try { rec = new Ctor(); } catch (e) { status.textContent = "音声入力を始められませんでした。"; return; }
+    rec.lang = "ja-JP";
+    rec.interimResults = false;
+    rec.continuous = false;
+    rec.maxAlternatives = 1;
+    rec.onresult = function (ev) {
+      var r = ev && ev.results && ev.results[0] && ev.results[0][0];
+      useRecognized(r ? String(r.transcript) : "");
+    };
+    rec.onerror = function (ev) {
+      status.textContent = "音声を認識できませんでした（" + (ev && ev.error ? String(ev.error) : "不明") + "）。";
+    };
+    rec.onend = function () { voiceRec = null; setVoiceButton(false); };
+    voiceRec = rec;
+    setVoiceButton(true);
+    try {
+      rec.start();
+      status.textContent = "話してください（もう一度押すと止まります）。";
+    } catch (e) {
+      voiceRec = null;
+      setVoiceButton(false);
+      status.textContent = "音声入力を始められませんでした。";
+    }
+  }
+
+  // {"責務":"音声認識に対応する時だけ「話す」ボタンを出し、対応しない時は案内を出す（U2007）","処理":["対応すれば「話す」を表示し、押すと toggleVoice を呼ぶ","対応しなければボタンを隠し、案内を表示する"],"副作用":"ボタンと案内の表示を変える"}
+  function initVoice() {
+    var ok = voiceSupported();
+    if (voiceBtn) {
+      voiceBtn.hidden = !ok;
+      voiceBtn.addEventListener("click", toggleVoice);
+    }
+    if (voiceNote) { voiceNote.hidden = ok; }
+  }
+  initVoice();
+
+  // ---- 画面の言語（U2012）。文言の表で日本語と英語を切り替える。選びは localStorage（キー oll.lang.v1）に保存する ----
+  var LANG_KEY = "oll.lang.v1"; // 言語の保存先（端末の localStorage。"ja" か "en" を入れる）
+  var LANG_TEXT = {
+    ja: {
+      "page.title": "Open LLM Learner チャット",
+      "h1": "チャット",
+      "textsize.label": "文字の大きさ",
+      "lang.label": "言語",
+      "lang.changed": "言語を日本語に切り替えました。",
+      "model.label": "モデルの場所（任意）",
+      "input.placeholder": "メッセージを入力",
+      "send": "送信",
+      "voice": "話す",
+      "voice.stop": "止める",
+      "voice.note": "音声入力は、この端末のブラウザでは使えません。入力欄に直接書いてください。",
+      "stop": "停止",
+      "regen": "再生成",
+      "clear": "履歴を消す",
+      "snippet.title": "定型文",
+      "snippet.name": "名前",
+      "snippet.save": "保存",
+      "image.pick": "画像を送る",
+      "image.gen": "画像を生成"
+    },
+    en: {
+      "page.title": "Open LLM Learner Chat",
+      "h1": "Chat",
+      "textsize.label": "Text size",
+      "lang.label": "Language",
+      "lang.changed": "Switched to English.",
+      "model.label": "Model location (optional)",
+      "input.placeholder": "Type a message",
+      "send": "Send",
+      "voice": "Speak",
+      "voice.stop": "Stop",
+      "voice.note": "Voice input is not available in this browser. Type your message instead.",
+      "stop": "Stop",
+      "regen": "Regenerate",
+      "clear": "Clear history",
+      "snippet.title": "Snippets",
+      "snippet.name": "Name",
+      "snippet.save": "Save",
+      "image.pick": "Send image",
+      "image.gen": "Generate image"
+    }
+  };
+
+  // {"責務":"保存値の言語の名前を、対応する言語（ja か en）に直す（U2012）","処理":["\"en\" と一致する時だけ英語にする","それ以外（無い・不正）は日本語にする"],"引数":{"raw":"localStorage から読んだ値（無ければ null）"},"戻り値":"\"ja\" か \"en\""}
+  function parseLang(raw) {
+    return raw === "en" ? "en" : "ja";
+  }
+
+  // {"責務":"言語と鍵から文言を引く（U2012）","処理":["言語が en なら英語の表、それ以外は日本語の表を見る","その表に鍵があれば文言を返す","無ければ日本語の表を見て、それも無ければ鍵の文字列をそのまま返す"],"引数":{"lang":"ja か en（他は日本語として扱う）","key":"文言の鍵"},"戻り値":"文言の文字列"}
+  function tr(lang, key) {
+    var table = lang === "en" ? LANG_TEXT.en : LANG_TEXT.ja;
+    if (Object.prototype.hasOwnProperty.call(table, key)) { return table[key]; }
+    if (Object.prototype.hasOwnProperty.call(LANG_TEXT.ja, key)) { return LANG_TEXT.ja[key]; }
+    return key;
+  }
+
+  // {"責務":"言語を画面に当てる。data-i18n と data-i18n-placeholder の印の要素の文言を入れ替える（U2012）","処理":["言語を parseLang で決める","html の lang と文書の題名を変える","data-i18n の要素の文字と、data-i18n-placeholder の欄の案内を入れ替える"],"引数":{"raw":"保存された言語の値（無ければ null）"},"戻り値":"当てた言語（ja か en）","副作用":"文書の lang・題名・要素の文字を変える"}
+  function applyLang(raw) {
+    var lang = parseLang(raw);
+    document.documentElement.lang = lang;
+    document.title = tr(lang, "page.title");
+    document.querySelectorAll("[data-i18n]").forEach(function (el) {
+      el.textContent = tr(lang, el.getAttribute("data-i18n"));
+    });
+    document.querySelectorAll("[data-i18n-placeholder]").forEach(function (el) {
+      el.setAttribute("placeholder", tr(lang, el.getAttribute("data-i18n-placeholder")));
+    });
+    if (voiceBtn) { voiceBtn.textContent = tr(lang, voiceRec ? "voice.stop" : "voice"); }
+    return lang;
+  }
+
+  // {"責務":"保存された言語で画面を初期化し、言語の欄を変えた時に当てて保存する（U2012）","処理":["localStorage から読み、applyLang で当てる","欄の値を揃える","欄が変わったら当てて保存する（保存できなくても動かす）"],"副作用":"localStorage の読み書き・画面の文言・言語の欄"}
+  function initLang() {
+    var raw = null;
+    try { raw = window.localStorage.getItem(LANG_KEY); } catch (e) { raw = null; } // 使えない端末では既定の日本語で動かす
+    var lang = applyLang(raw);
+    var sel = document.getElementById("lang-select");
+    if (!sel) { return; }
+    sel.value = lang;
+    sel.addEventListener("change", function () {
+      var next = applyLang(sel.value);
+      try { window.localStorage.setItem(LANG_KEY, next); } catch (e) { /* 保存できなくても動かす */ }
+      status.textContent = tr(next, "lang.changed");
+    });
+  }
+  initLang();
 
   // ---- 画像（U395）。画像の機能は capabilities で使える時だけ表示する ----
   var imageBar = document.getElementById("image-bar");
@@ -692,6 +895,7 @@
     if (busy) { return; }
     if (!text) { status.textContent = "作りたい画像の内容を入力欄に書いてください。"; input.focus(); return; }
     input.value = "";
+    saveDraft(""); // 送った文は下書きから消す（U2006）
     exchange({ kind: "image_generate", text: text }, text, "gen", true, showGenerated);
   });
 
@@ -1119,7 +1323,9 @@
       findPersonal: findPersonal, maskPersonal: maskPersonal, formatRedact: formatRedact,
       parseTermPairs: parseTermPairs, findTerms: findTerms, formatTerms: formatTerms,
       speechSupported: speechSupported, speechText: speechText,
-      altBody: altBody, altList: altList, altBodyCount: altBodyCount
+      altBody: altBody, altList: altList, altBodyCount: altBodyCount,
+      normalizeDraft: normalizeDraft, appendRecognized: appendRecognized, voiceSupported: voiceSupported,
+      parseLang: parseLang, tr: tr, LANG_TEXT: LANG_TEXT
     };
   }
 })();
