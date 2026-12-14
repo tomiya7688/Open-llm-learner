@@ -4,4 +4,3 @@ U2202	2202	300	実装: time_tools.py と test_time_tools.py。仕様は user-uti
 U2205	2205	300	実装: photo_tools.py と test_photo_tools.py（画像処理の依存は分ける）。仕様は user-utilities-3.md の U2205。	docs/design/user-utilities-3.md
 U2206	2206	300	実装: survey_tools.py と test_survey_tools.py。仕様は user-utilities-3.md の U2206。	docs/design/user-utilities-3.md
 U2207	2207	300	実装: word_tools.py と test_word_tools.py（辞書は持たず、渡された表で照合）。仕様は user-utilities-3.md の U2207。	docs/design/user-utilities-3.md
-U2208	2208	300	実装: other_tools.py と test_other_tools.py（外部接続はしない）。仕様は user-utilities-3.md の U2208。	docs/design/user-utilities-3.md
