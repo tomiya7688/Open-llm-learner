@@ -199,6 +199,27 @@ class PresetsTest(unittest.TestCase):
         self.assertEqual(by_id["rule-unknown"]["description"], "")
         self.assertTrue(by_id["rule-standard"]["description"])
 
+    # {"責務":{"test_speech_presets_have_system_and_pass_the_check":"やさしい日本語・丁寧語の二つ（U2002）があり、指示文（SYSTEM_TEXTS）を持ち、学習の検査を通る"},
+    #  "処理":["二つの id の存在と指示文の文字列を確かめる","preset_apply と trainer.settings を通す"]}
+    def test_speech_presets_have_system_and_pass_the_check(self):
+        by_id = {p["id"]: p for p in presets.PRESETS}
+        for name in ("easy-japanese", "polite-japanese"):
+            with self.subTest(preset=name):
+                self.assertIn(name, by_id)
+                self.assertTrue(by_id[name]["purpose"])
+                self.assertIsInstance(presets.SYSTEM_TEXTS[name], str)
+                self.assertTrue(presets.SYSTEM_TEXTS[name].strip())
+                self.assertEqual(set(by_id[name]["settings"]) - set(trainer.DEFAULTS), set())
+                res = presets.preset_apply({"preset": name})
+                cfg = trainer.settings({"recipe": res["recipe"]})  # 不正なら例外になる
+                self.assertEqual(cfg["recipe_id"], f"{name}+rule-standard")
+
+    # {"責務":{"test_system_texts_belong_to_presets":"指示文の表のキーは全て実在するプリセットの id で、他のプリセットは指示文を持たない（U2002）"}}
+    def test_system_texts_belong_to_presets(self):
+        ids = {p["id"] for p in presets.PRESETS}
+        self.assertEqual(set(presets.SYSTEM_TEXTS) - ids, set())
+        self.assertEqual(set(presets.SYSTEM_TEXTS), {"easy-japanese", "polite-japanese"})
+
 
 if __name__ == "__main__":
     unittest.main()

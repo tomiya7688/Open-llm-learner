@@ -85,3 +85,7 @@ button:disabled { opacity: .55; cursor: default; }
   --color-code-bg: #111827; --color-focus: #fbbf24;
 }
 :root.dark .failure-hint { background: #3b2a12; }
+
+/* 回答の案の切替（U2010）。押している案は太字と下線で示す（色だけに頼らない） */
+.alt-switch { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
+.alt-btn[aria-pressed="true"] { font-weight: bold; text-decoration: underline; }

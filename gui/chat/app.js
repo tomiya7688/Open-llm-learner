@@ -232,6 +232,14 @@
     return null;
   }
 
+  var altSelect = document.getElementById("alt-count"); // 返答の案の数（U2010）
+
+  // {"責務":"画面で選んだ案の数を返す（1〜3。選べない時は 1）","戻り値":"整数"}
+  function altCountNow() {
+    var n = altSelect ? parseInt(altSelect.value, 10) : 1;
+    return altBodyCount(n);
+  }
+
   var lastImageBody = null; // 最後に送った画像の説明の要求（再読込の後は無いので、その時は再生成できない）
 
   // {"責務":"最後の利用者の発言を、もう一度送る要求にする","戻り値":"{body, kind}。送り直せない時は null","補足":"画像の送信は、このページで送った画素が残っている時だけ"}
@@ -240,7 +248,7 @@
     if (!u) { return null; }
     if (u.kind === "image") { return lastImageBody ? { body: lastImageBody, kind: "image" } : null; }
     if (u.kind === "gen") { return { body: { kind: "image_generate", text: u.text }, kind: "gen" }; }
-    return { body: { kind: "text", text: u.text }, kind: null };
+    return { body: altBody(u.text, altCountNow()), kind: null };
   }
 
   // {"責務":"再生成できるかを返す","戻り値":"真偽"}
@@ -419,10 +427,37 @@
 
   // {"責務":"会話の返答（text）を表示し、速さを状態欄に出す","引数":{"doc":"応答の辞書"},"副作用":"履歴と画面に返答を足す"}
   function showText(doc) {
-    add("bot", doc.text !== undefined ? String(doc.text) : JSON.stringify(doc));
+    var list = altList(doc);
+    var el = add("bot", list ? list[0] : (doc.text !== undefined ? String(doc.text) : JSON.stringify(doc)));
+    if (list) { addAltSwitch(el, list, history.length - 1); } // 案が二つ以上なら、案を切り替えるボタンを付ける（U2010）
     var tps = doc.tokens_per_second;
     var speed = typeof tps === "number" ? "速さ: " + tps.toFixed(1) + " トークン/秒" : "速さ: 不明";
     status.textContent = (model.value ? "モデル: " + model.value + " / " : "") + speed + tokenNote(doc);
+  }
+
+  // {"責務":"返答の案の切替ボタンを発言の下に付ける（U2010）","処理":["案ごとにボタンを作り、押すと発言の表示と履歴の文を入れ替える","押した案の印（aria-pressed）を付け替える","先頭の案を初めの表示にする"],"引数":{"el":"返答の本文の要素（add の戻り値）","list":"案の文の一覧（二つ以上）","index":"履歴の中の位置"},"副作用":"画面に切替ボタンを足し、押されると履歴を保存する"}
+  function addAltSwitch(el, list, index) {
+    var row = el.parentNode;
+    var bar = document.createElement("div");
+    bar.className = "alt-switch";
+    bar.setAttribute("role", "group");
+    bar.setAttribute("aria-label", "案の切替");
+    var buttons = [];
+    list.forEach(function (text, i) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "secondary small alt-btn";
+      b.textContent = "案 " + (i + 1);
+      b.setAttribute("aria-pressed", i === 0 ? "true" : "false");
+      b.addEventListener("click", function () {
+        el.innerHTML = window.OllMarkdown.render(text);
+        if (history[index]) { history[index].text = text; saveHistory(); }
+        buttons.forEach(function (o, j) { o.setAttribute("aria-pressed", j === i ? "true" : "false"); });
+      });
+      buttons.push(b);
+      bar.appendChild(b);
+    });
+    row.insertBefore(bar, el.nextSibling);
   }
 
   // {"責務":"返答のトークン数の表示文を作る（U555）","処理":"token_source が tokenizer の時だけ実測、それ以外（無い・fallback）は「概算」と付ける","引数":{"doc":"応答の辞書"},"戻り値":"表示文字列（tokens が数でなければ空）"}
@@ -442,7 +477,7 @@
     var text = input.value.trim();
     if (!text || busy) { return; }
     input.value = "";
-    exchange({ kind: "text", text: text }, text, null, true, showText);
+    exchange(altBody(text, altCountNow()), text, null, true, showText);
   });
 
   stop.addEventListener("click", function () { if (controller) { controller.abort(); } });
@@ -1053,6 +1088,28 @@
   }
   initSpeech();
 
+  // {"責務":"案の数を 1〜3 の整数に直す（U2010）","処理":["整数に直せなければ 1 にする","1 未満は 1、3 超は 3 にする"],"引数":{"n":"案の数（数でなくてもよい）"},"戻り値":"1〜3 の整数"}
+  function altBodyCount(n) {
+    var v = typeof n === "number" && isFinite(n) ? Math.floor(n) : 1;
+    return Math.min(3, Math.max(1, v));
+  }
+
+  // {"責務":"文の送信の要求を作る（U2010）","処理":["案が一つなら従来どおり kind と text だけにする","案が二つ以上なら alternatives を足す（段階応答は使わない）"],"引数":{"text":"利用者の文","count":"案の数（1〜3）"},"戻り値":"要求の辞書"}
+  function altBody(text, count) {
+    var body = { kind: "text", text: text };
+    var n = altBodyCount(count);
+    if (n > 1) { body.alternatives = n; }
+    return body;
+  }
+
+  // {"責務":"返答の案の一覧を取り出す（U2010）","処理":["alternatives が配列で文字列を二つ以上持つ時だけ返す","それ以外は null（従来の一件の返答）"],"引数":{"doc":"応答の辞書"},"戻り値":"案の文の配列、または null"}
+  function altList(doc) {
+    var list = doc && Array.isArray(doc.alternatives) ? doc.alternatives : null;
+    if (!list || list.length < 2) { return null; }
+    for (var i = 0; i < list.length; i++) { if (typeof list[i] !== "string") { return null; } }
+    return list;
+  }
+
   // 試験（tools/gui）から純粋な関数を取り出すための口。ブラウザでは module が無いので何もしない
   if (typeof module !== "undefined" && module.exports) {
     module.exports = {
@@ -1061,7 +1118,8 @@
       normalizeIsoDate: normalizeIsoDate, formatWareki: formatWareki,
       findPersonal: findPersonal, maskPersonal: maskPersonal, formatRedact: formatRedact,
       parseTermPairs: parseTermPairs, findTerms: findTerms, formatTerms: formatTerms,
-      speechSupported: speechSupported, speechText: speechText
+      speechSupported: speechSupported, speechText: speechText,
+      altBody: altBody, altList: altList, altBodyCount: altBodyCount
     };
   }
 })();

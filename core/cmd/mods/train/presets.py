@@ -27,6 +27,11 @@ PRESETS = (
     # 用途の追加（U456）。character は口調、calc は数式の文字列、lora-base は LoRA の補正が効きやすい土台
     {"id": "character", "purpose": "口調（キャラクターの話し方）を学習する小さな Transformer",
      "settings": {"arch": "transformer", "d_model": 96, "n_layer": 2, "n_head": 4, "context": 96, "steps": 1500}},
+    # 話し方の用途（U2002）。回答の指示文は SYSTEM_TEXTS に置く。settings は character と同じ小さな Transformer の学習設定
+    {"id": "easy-japanese", "purpose": "やさしい日本語で答える小さな Transformer（短い文・むずかしい語を避ける）",
+     "settings": {"arch": "transformer", "d_model": 96, "n_layer": 2, "n_head": 4, "context": 96, "steps": 1500}},
+    {"id": "polite-japanese", "purpose": "丁寧語（です・ます調）で答える小さな Transformer",
+     "settings": {"arch": "transformer", "d_model": 96, "n_layer": 2, "n_head": 4, "context": 96, "steps": 1500}},
     {"id": "calc", "purpose": "四則演算の式（例: 12+34=46）を覚える短い文脈の Transformer（バイト語彙）",
      "settings": {"arch": "transformer", "d_model": 64, "n_layer": 2, "n_head": 4, "context": 24, "steps": 3000,
                   "vocab_merges": 0}},
@@ -93,6 +98,12 @@ PRESETS = (
      "settings": {"arch": "transformer", "d_model": 128, "n_layer": 3, "n_head": 4, "context": 96, "steps": 3000,
                   "batch_size": 16}},
 )
+
+# {"責務":{"SYSTEM_TEXTS":"話し方のプリセット（U2002）の回答の指示文（system）。キーはプリセットの id。指示文を持たないプリセットは含めない"}}
+SYSTEM_TEXTS = {
+    "easy-japanese": "むずかしい漢字や言葉を避け、短い文で、やさしい日本語で答えてください。",
+    "polite-japanese": "丁寧語（です・ます調）で答えてください。相手に敬意を示し、丁寧な言い回しを使ってください。",
+}
 
 # {"責務":{"RULES":"学習規則（最適化の手法・学習率・反復数）の名前付きの組。プリセットと組み合わせて使う"},
 #  "フィールド":{"id":"名前","purpose":"説明","settings":"学習設定（method・lr・steps・batch_size のみ）"}}

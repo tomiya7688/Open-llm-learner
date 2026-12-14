@@ -10,6 +10,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
+import alternatives
 import chat_tokens
 import hf_tokenizer
 import img2txt
@@ -19,7 +20,7 @@ import user_hints
 
 LOOPBACK = {"127.0.0.1"}
 IMAGE_SIZE_MAX = 256  # 画面が画像を縮小する一辺の上限（画素）。画面の canvas の大きさに合わせる
-ALLOWED = {"kind", "text", "pixels", "max_new_tokens", "temperature", "seed", "base_url", "width", "height", "stream", "model"}
+ALLOWED = {"kind", "text", "pixels", "max_new_tokens", "temperature", "seed", "base_url", "width", "height", "stream", "model", "alternatives"}
 
 
 # {"責務":{"_packages":"配信する成果物のフォルダを、名前（フォルダ名）から引ける辞書にする"},
@@ -111,6 +112,22 @@ def make_package_handler(package_dirs):
                 return self._error(400, str(exc))
             model = body.get("model")
             body = {k: v for k, v in body.items() if k != "model"}  # 選んだ成果物には model を渡さない
+            if "alternatives" in body:  # 回答の複数案（U2010）。案が一つなら従来どおりの要求にする
+                try:
+                    alt_n = alternatives.count_of(body)
+                except ValueError as exc:
+                    return self._error(400, str(exc))
+                if alt_n > 1 and body.get("kind", "text") != "text":
+                    return self._error(400, "案の数が 2 以上のときは文の生成（kind が text）だけで使えます")
+                if alt_n > 1 and body.get("stream") is True:
+                    return self._error(400, "案の数が 2 以上のときは stream を使えません")
+                if alt_n > 1:
+                    try:
+                        res = alternatives.make_alternatives(lambda b: _run(package_dir, b), body)
+                    except ValueError as exc:
+                        return self._error(400, str(exc))
+                    return self._json(200, res)
+                body = {k: v for k, v in body.items() if k != "alternatives"}
             if "stream" in body:
                 if not isinstance(body["stream"], bool):
                     return self._error(400, "stream は true か false にしてください")
