@@ -278,3 +278,24 @@ test('(i) 保護がオンの時だけ、学習の開始の確認文を返す（U
   // 名前が空なら「学習」を使う
   assert.ok(ops.startConfirmText(true, '  ').indexOf('学習を開始します') >= 0);
 });
+
+test('(j) 暗い表示の保存値: "on" は on、"off"・不正値・null は off（既定は明るい表示。U1501）', () => {
+  assert.strictEqual(ops.DARK_KEY, 'oll.darkmode.v1');
+  assert.strictEqual(ops.decideDarkMode('on'), 'on');
+  assert.strictEqual(ops.decideDarkMode('off'), 'off');
+  for (const raw of [null, undefined, '', 'ON', 'true', 1, 'toString', '__proto__', { v: 'on' }]) {
+    assert.strictEqual(ops.decideDarkMode(raw), 'off', String(raw));
+  }
+});
+
+test('(k) 完了の印: 題名の先頭に印を付け、外すと元の題名に戻る。二重には付かない（U1503）', () => {
+  assert.strictEqual(ops.DONE_MARK, '✓ ');
+  assert.strictEqual(ops.markDoneTitle('OLL 学習'), '✓ OLL 学習');
+  assert.strictEqual(ops.markDoneTitle('✓ OLL 学習'), '✓ OLL 学習');
+  assert.strictEqual(ops.unmarkDoneTitle('✓ OLL 学習'), 'OLL 学習');
+  assert.strictEqual(ops.unmarkDoneTitle('OLL 学習'), 'OLL 学習');
+  // 付けてから外すと元に戻る
+  assert.strictEqual(ops.unmarkDoneTitle(ops.markDoneTitle('学習画面')), '学習画面');
+  // 印が途中にある題名は外さない
+  assert.strictEqual(ops.unmarkDoneTitle('学習 ✓ 完了'), '学習 ✓ 完了');
+});

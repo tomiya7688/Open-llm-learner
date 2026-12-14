@@ -31,3 +31,18 @@ button:disabled { opacity: .55; cursor: default; }
 .artifacts li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); border: 1px solid var(--color-line); border-radius: var(--radius-sm); padding: var(--space-2); }
 .artifacts .path { flex: 1 1 12em; overflow-wrap: anywhere; font-size: var(--font-size-sm); }
 [hidden] { display: none !important; }
+/* 暗い表示（U1501）。文書のルートに class "dark" が付いた時だけ、既存の色の変数を上書きする。文字色と背景色の組は WCAG AA 以上。 */
+:root.dark {
+  color-scheme: dark;
+  --color-bg: #111827; --color-surface: #1f2937; --color-text: #e5e7eb; --color-muted: #b6c0cc;
+  --color-line: #4b5563; --color-accent: #60a5fa; --color-accent-text: #0b1220; --color-focus: #fbbf24;
+  --color-error: #fca5a5;
+}
+/* 印刷（U1502）。学習の結果を紙に出す。操作ボタン・入力欄・ナビゲーション・詳細設定は印刷に出さない。画面の見た目は変えない。 */
+@media print {
+  .no-print, button, input, select, textarea, label, nav, form, details, .view-opts, #token-box { display: none !important; }
+  body { background: #fff; color: #000; }
+  section { border: 0; padding: 0; break-inside: avoid; }
+  .learn { max-width: none; padding: 0; }
+  .status, .hint { color: #000; }
+}

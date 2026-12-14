@@ -42,6 +42,24 @@
     });
   }
   initTextSize();
+
+  // ---- 暗い表示（U1501）。学習画面と同じキー・同じ検査。切り替えの欄はこの画面には置かず、学習画面の設定をそのまま使う ----
+  var DARK_KEY = "oll.darkmode.v1"; // 保存先（端末の localStorage。"on" か "off" を入れる）
+
+  // {"責務":"保存された暗い表示の値を検査し、文書のルートに class dark を付け外しする（U1501）","処理":["値が文字列で \"on\" と一致する時だけ暗い表示にする（不正・無しは明るい表示）","on なら文書のルートに class dark を付け、そうでなければ外す"],"引数":{"raw":"localStorage から読んだ値（無ければ null）"},"戻り値":"採用した値（\"on\" か \"off\"）","副作用":"文書のルートの class を変える"}
+  function applyDarkMode(raw) {
+    var mode = raw === "on" ? "on" : "off";
+    document.documentElement.classList.toggle("dark", mode === "on");
+    return mode;
+  }
+
+  // {"責務":"端末に保存された暗い表示の値を読み、適用する（U1501）","処理":["localStorage から読む（使えない端末では既定の明るい表示）","applyDarkMode で適用する"],"副作用":"localStorage の読み出しと文書のルートの class"}
+  function initDarkMode() {
+    var raw = null;
+    try { raw = window.localStorage.getItem(DARK_KEY); } catch (e) { raw = null; } // 使えない端末では既定で動かす
+    applyDarkMode(raw);
+  }
+  initDarkMode();
   var authNeeded = false; // 直近の要求が 401 だったか（画像の機能の理由の文に使う）
 
   var HISTORY_KEY = "oll.chat.history.v1";

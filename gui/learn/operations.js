@@ -303,7 +303,36 @@
     return "保護がオンです。" + name + "を開始します。よろしいですか？";
   }
 
+  // 暗い表示（U1501）。端末の localStorage に "on" か "off" を保存する。既定は明るい表示（off）
+  var DARK_KEY = "oll.darkmode.v1";
+  var DARK_DEFAULT = "off";
+
+  // {"責務":"保存された暗い表示の値を検査し、\"on\" か \"off\" に決める。不正な値は既定の明るい表示（off）に戻す","処理":["値が文字列で \"on\" と一致する時だけ on にする","それ以外（null・未知の文字列・大文字の ON など）は既定の off にする"],"引数":{"raw":"localStorage から読んだ値（無ければ null）"},"戻り値":"\"on\" か \"off\"","副作用":"なし"}
+  function decideDarkMode(raw) {
+    return raw === "on" ? "on" : DARK_DEFAULT;
+  }
+
+  // 完了の印（U1503）。学習が完了したら、ページのタイトルの先頭にこの印を付ける
+  var DONE_MARK = "✓ ";
+
+  // {"責務":"ページのタイトルの先頭に完了の印を付ける（既に付いていれば二重にしない）","処理":["題名が既に完了の印で始まる時は、そのまま返す","それ以外は完了の印を先頭に付ける"],"引数":{"title":"印を付ける前の題名"},"戻り値":"完了の印を付けた題名の文字列","副作用":"なし"}
+  function markDoneTitle(title) {
+    var t = String(title);
+    return t.indexOf(DONE_MARK) === 0 ? t : DONE_MARK + t;
+  }
+
+  // {"責務":"完了の印を付けた題名から印を外し、元の題名に戻す（印が無ければそのまま返す）","処理":["先頭が完了の印と一致する時だけ、その印を一つ外す","それ以外は題名をそのまま返す"],"引数":{"title":"完了の印を付けた題名"},"戻り値":"元に戻した題名の文字列","副作用":"なし"}
+  function unmarkDoneTitle(title) {
+    var t = String(title);
+    return t.indexOf(DONE_MARK) === 0 ? t.slice(DONE_MARK.length) : t;
+  }
+
   var api = {
+    DARK_KEY: DARK_KEY,
+    decideDarkMode: decideDarkMode,
+    DONE_MARK: DONE_MARK,
+    markDoneTitle: markDoneTitle,
+    unmarkDoneTitle: unmarkDoneTitle,
     TEXT_SIZE_KEY: TEXT_SIZE_KEY,
     PROTECT_KEY: PROTECT_KEY,
     TEXT_SIZES: TEXT_SIZES,

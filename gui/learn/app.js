@@ -499,11 +499,13 @@
     runningOut = op === "train" ? chk.req.out_dir : null;
     var out = runningOut; // 切れた時に止める宛先（この実行の中で固定する）
     stopSentFor = null; // 新しい実行は、まだ停止を送っていない（U489）
+    restoreTitle(); // 新しい実行の前に、前の完了の印を外す（U1503）
     setBusy(true);
     statusEl.textContent = "実行中です…";
     callOp(op, chk.req, onEvent).then(function (res) {
       statusEl.textContent = done(res, chk.req);
       statusEl.className = "status";
+      if ((op === "train" || op === "diffusion_train") && !(res && res.result && res.result.stopped)) { markCompleted(statusEl.textContent); } // 学習が完了した時だけ印を付ける（停止は除く。U1503）
     }).catch(function (e) {
       statusEl.textContent = String(e.message || e);
       statusEl.className = "status error";
@@ -565,6 +567,79 @@
     try { if (storage) { storage.setItem(key, value); } } catch (e) { /* 保存できなくても動かす */ }
   }
   initViewOptions();
+
+  // ---- 暗い表示（U1501）・完了の知らせ（U1503）・印刷（U1502）----
+  var BASE_TITLE = document.title; // 完了の印を付ける前の題名
+  var notifyWanted = false; // 完了の通知を出すか（「完了の通知を出す」で許可された時だけ真。ページを開き直すと消える）
+
+  // {"責務":"暗い表示の値を検査し、文書のルートに class dark を付け外しする（U1501）","処理":["decideDarkMode で値を検査する（不正・無しは明るい表示）","on なら文書のルートに class dark を付け、そうでなければ外す"],"引数":{"raw":"localStorage から読んだ値、または欄の値"},"戻り値":"\"on\" か \"off\"","副作用":"文書のルートの class を変える"}
+  function applyDarkMode(raw) {
+    var mode = OllLearnOps.decideDarkMode(raw);
+    document.documentElement.classList.toggle("dark", mode === "on");
+    return mode;
+  }
+
+  // {"責務":"端末に保存された暗い表示の値で欄を初期化し、欄を変えた時に保存する（U1501）","処理":["localStorage から値を読み、applyDarkMode で適用する（既定は明るい表示）","欄（dark-on）があれば、適用した値で欄の状態を合わせる","欄が変わったら適用して localStorage に保存する（保存できなくても動かす）"],"副作用":"localStorage の読み書き・欄の値・文書のルートの class"}
+  function initDarkMode() {
+    var box = document.getElementById("dark-on");
+    var storage = null;
+    try { storage = window.localStorage; } catch (e) { storage = null; } // 使えない端末では保存せず既定で動かす
+    var mode = applyDarkMode(readStored(storage, OllLearnOps.DARK_KEY));
+    if (!box) { return; }
+    box.checked = mode === "on";
+    box.addEventListener("change", function () {
+      writeStored(storage, OllLearnOps.DARK_KEY, applyDarkMode(box.checked ? "on" : "off"));
+    });
+  }
+
+  // {"責務":"学習が完了した時に、題名の先頭へ完了の印を付け、通知が許可されていれば一度通知を出す（U1503）","処理":["document.title に完了の印を付けた題名を入れる（OllLearnOps.markDoneTitle）","通知を有効にしていて許可されている時だけ、Notification で一度出す（無い環境では何もしない）"],"引数":{"text":"完了の文（通知の本文に使う）"},"副作用":"document.title を変える。許可時は通知を出す"}
+  function markCompleted(text) {
+    document.title = OllLearnOps.markDoneTitle(BASE_TITLE);
+    if (!notifyWanted || typeof window.Notification === "undefined" || Notification.permission !== "granted") { return; }
+    try { new Notification("学習が完了しました", { body: String(text) }); } catch (e) { /* 通知を出せなくても動かす */ }
+  }
+
+  // {"責務":"完了の印を外し、題名を元に戻す（U1503）","処理":["文書の題名から完了の印を外す（OllLearnOps.unmarkDoneTitle）。印が無ければそのまま"],"副作用":"document.title を変える"}
+  function restoreTitle() {
+    document.title = OllLearnOps.unmarkDoneTitle(document.title);
+  }
+
+  // {"責務":"利用者が押した時だけ通知の許可を求め、許可された時だけ完了の通知を有効にする（U1503）","処理":["Notification.requestPermission で許可を求める（ボタンを押した時だけ呼ぶ）","許可された時は通知を有効にし、確認の通知を一度出す","許可されなければ有効にせず、題名の印だけで知らせる"],"副作用":"許可の要求・通知の表示・状態の文字"}
+  function enableNotify() {
+    var st = document.getElementById("notify-status");
+    Promise.resolve(Notification.requestPermission()).then(function (perm) {
+      if (perm === "granted") {
+        notifyWanted = true;
+        st.textContent = "完了の通知を出します（このページを開いている間）。";
+        try { new Notification("完了の通知を有効にしました"); } catch (e) { /* 出せなくても動かす */ }
+      } else {
+        notifyWanted = false;
+        st.textContent = "通知は許可されませんでした。完了は題名の印で知らせます。";
+      }
+    }).catch(function () {
+      notifyWanted = false;
+      st.textContent = "通知の許可を求められませんでした。完了は題名の印で知らせます。";
+    });
+  }
+
+  // {"責務":"完了の通知のボタンを初期化する。通知が使えない環境では押せないようにする（U1503）","処理":["Notification が無い環境はボタンを無効にし、その旨を出す（何もしない）","ある環境では、押した時に enableNotify を呼ぶ"],"副作用":"ボタンの無効化・状態の文字・クリックの登録"}
+  function initNotify() {
+    var btn = document.getElementById("notify-enable");
+    if (!btn) { return; }
+    if (typeof window.Notification === "undefined") {
+      btn.disabled = true;
+      document.getElementById("notify-status").textContent = "この環境では通知を使えません";
+      return;
+    }
+    btn.addEventListener("click", enableNotify);
+  }
+
+  initDarkMode();
+  initNotify();
+  window.addEventListener("focus", restoreTitle); // 戻ってきた時に完了の印を外す（U1503）
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { restoreTitle(); } });
+  document.getElementById("print-train").addEventListener("click", function () { window.print(); }); // 印刷（U1502）
+  document.getElementById("print-eval").addEventListener("click", function () { window.print(); });
 
   document.getElementById("train-form").addEventListener("submit", function (ev) {
     ev.preventDefault();

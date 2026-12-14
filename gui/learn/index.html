@@ -29,6 +29,7 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
       <option value="xlarge">特大</option>
     </select>
     <label><input id="protect-on" type="checkbox"> 保護（学習を開始する前に確認します。既定はオフ）</label>
+    <label><input id="dark-on" type="checkbox"> 暗い表示（既定は明るい表示。チャット画面にも使われます）</label>
     <p class="status">この端末だけに保存されます。成果物・トークン・秘密は保存しません。</p>
   </section>
   <form id="token-box" class="toolbar" hidden>
@@ -173,6 +174,11 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     </div>
     <ul id="train-progress" class="progress" style="max-height:12em;overflow:auto;font-size:0.85em;padding-left:1.2em" aria-label="学習の進捗" aria-live="off"></ul>
     <p id="train-elapsed" class="status" role="status" aria-live="polite"></p>
+    <div class="toolbar no-print">
+      <button id="print-train" type="button" class="secondary small">結果を印刷</button>
+      <button id="notify-enable" type="button" class="secondary small">完了の通知を出す</button>
+      <span id="notify-status" class="status" role="status" aria-live="polite"></span>
+    </div>
     <svg id="loss-chart" viewBox="0 0 300 120" width="300" height="120" role="img" aria-label="損失の推移" style="max-width:100%;color:var(--color-text)">
       <rect x="0" y="0" width="300" height="120" fill="none" stroke="var(--color-line)"></rect>
       <polyline id="loss-line" fill="none" stroke="currentColor" stroke-width="2" points=""></polyline>
@@ -288,6 +294,9 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     </div>
     <p id="eval-status" class="status" role="status" aria-live="polite"></p>
     <p id="eval-hint" class="hint" role="status" aria-live="polite" hidden></p>
+    <div class="toolbar no-print">
+      <button id="print-eval" type="button" class="secondary small">評価の結果を印刷</button>
+    </div>
   </section>
 
   <section aria-labelledby="cmp-h">
