@@ -82,3 +82,20 @@
 - `chord_notes(root, quality)` は、構成音の音名を根音から順に並べた一覧を返します。
 - `transpose_chord(root, quality, semitones)` は、整数の半音数だけ移調した `{"root", "quality", "display"}` を返します。半音数は 12 で割った余りで扱い、負の数も扱います。`display` は根音と種類を続けた文字列（例: `C#m7`）です。
 - 試験の要点: 各種類の構成音、B を越える綴り、移調の往復、±12 や範囲外の半音数、フラット表記・未知の音名や種類・整数でない半音数（bool を含む）が `ValueError` になることを確かめます。
+
+## U2314 粉と水の割合の換算
+
+- 目的: 粉の量を 100％ とした各材料の割合（ベーカーズパーセント）を求め、逆に目標の総量から各材料の量を換算する部品を作ります。
+- 実装は `core/cmd/mods/train/baker_ratio_tools.py`、試験は `core/cmd/mods/train/test_baker_ratio_tools.py` です。標準ライブラリだけを使い、計算は `Decimal` で行います。
+- 入力: `ratios(flour_g, ingredients)` は正の粉の量（g）と `[{"name", "grams"}]` の材料一覧を受けます。`scale_to_total(percents, total_g)` は `{"粉": 100, "水": 70, ...}` の割合の辞書（粉は必須、割合は正）と正の総量（g）を受けます。
+- 出力: `ratios` は `{"flour_percent": 100, "items": [{"name", "percent"}], "display"}` を返します。`scale_to_total` は `{材料名: 量（g）}` の辞書を返します。割合と量は小数第1位まで `ROUND_HALF_UP` で丸めます。
+- 試験の要点: 割合の計算と表示文、0.25 の切り上げ、粉の量が 0 以下・材料の量が負・bool や空の材料名などの不正値、総量からの換算の値と合計が総量に近いこと、粉の欠落・割合が 0 以下・総量が 0 以下の `ValueError` を確かめます。
+
+## U2313 板材の取り数の計算
+
+- 目的: 板の長さ・幅と、切り出す部材の長さ・幅、刃の幅（kerf）から、板1枚で取れる個数を求めます。縦横の並べ方の両方を比べ、多い方を選びます。部材ごとの必要数から、必要な板の枚数も概算します。
+- 実装は `core/cmd/mods/train/cutting_tools.py`、試験は `core/cmd/mods/train/test_cutting_tools.py` です。標準ライブラリだけを使い、計算は `Decimal` で行います。
+- 入力: `cut_yield(board_length, board_width, part_length, part_width, kerf)` は寸法（0 より大きい数）と刃の幅（0 以上）を受けます。`cut_plan(board_length, board_width, parts, kerf)` は `[{"name", "length", "width", "qty"}]` の部材一覧を受けます。
+- 出力: `cut_yield` は `{"count", "layout", "remain_length", "remain_width", "display"}` を返します。`layout` は「縦」（部材の長さを板の長さ方向に並べる）か「横」（部材を回す）です。同じ個数の時は「縦」を選びます。`cut_plan` は部材ごとの枚数と合計を返します。
+- 概算の扱い: `cut_plan` は部材ごとに板を分け、必要数を最大個数で割って切り上げます。部材をまたいだ余りの配置は最適化しません。表示文にもその旨を入れます。
+- 試験の要点: 縦横の選択と同数の時の既定、刃の幅による個数の減少と残りの計算、部材が板より大きい時の個数 0、負・ゼロ・数でない寸法と刃の幅の `ValueError`、計画の枚数の切り上げと合計、数量 0、板より大きい部材に必要数がある時の `ValueError`、概算の表示を確かめます。

@@ -110,6 +110,7 @@ Weight Export / Runtime Export / AI Package
 - [想定する利用者 P501〜P600](user-personas-6.md)
 - [想定する利用者 P601〜P700](user-personas-7.md)
 - [想定する利用者 P701〜P800](user-personas-8.md)
+- [想定する利用者 P801〜P900](user-personas-9.md)
 - [足りない要素の設計（P601〜P700）](user-utilities-3.md)
 - [利用者の補助の設計 4（U2305 関税）](user-utilities-4.md)
 - [利用者の補助機能（第二弾）](user-utilities-2.md)
