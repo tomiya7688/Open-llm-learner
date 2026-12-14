@@ -107,6 +107,62 @@ class WeightLengthToolsTest(unittest.TestCase):
     def test_reference_constant(self):
         self.assertEqual(wlt.TSUBO_M2.quantize(Decimal("0.0001"), ROUND_HALF_UP), wlt.KEN_SQUARE_M2)
 
+    # {"責務":{"test_zero_boundary":"0 の値が全単位で 0 の結果になり、from_metric でも 0 から戻ることを確かめる"},
+    #  "処理":["全単位の to_metric に 0 を渡し、結果が 0.000 になるか確かめる","from_metric に 0 を渡し、各単位で 0.000 になるか確かめる"]}
+    def test_zero_boundary(self):
+        for unit in ["尺", "寸", "間", "坪", "合", "升", "貫", "匁"]:
+            with self.subTest(unit=unit):
+                r = wlt.to_metric(unit, 0)
+                self.assertEqual(r["value"], Decimal("0.000"))
+                self.assertEqual(r["display"].split(" = ")[1].split(" ")[0], "0.000")
+        self.assertEqual(wlt.from_metric("length_mm", 0)["value"], Decimal("0.000"))
+        self.assertEqual(wlt.from_metric("mass_g", "0", unit="匁")["value"], Decimal("0.000"))
+
+    # {"責務":{"test_large_value_round_trip":"大きな値でも伝統単位と SI 単位の往復が一致し、指数表記にならないことを確かめる"},
+    #  "処理":["尺・坪・貫・匁の 10 万から 100 万の値を換算して戻す","大きな値の表示文字列に指数表記が出ないか確かめる"]}
+    def test_large_value_round_trip(self):
+        cases = [("尺", "length_mm", 1), ("坪", "area_m2", 1), ("貫", "mass_g", 1000), ("匁", "mass_g", 1)]
+        for unit, kind, scale in cases:
+            with self.subTest(unit=unit):
+                metric = wlt.to_metric(unit, 1000000)["value"] * scale
+                back = wlt.from_metric(kind, metric, unit=unit)
+                self.assertEqual(back["value"], Decimal("1000000.000"))
+        r = wlt.from_metric("area_m2", "1000000000000")
+        self.assertNotIn("E", r["display"])
+        self.assertNotIn("e", r["display"])
+
+    # {"責務":{"test_fraction_round_trip":"小数の値（0.5 匁・0.3 匁など）が往復で一致することを確かめる"},
+    #  "処理":["0.5 匁と 0.3 匁を g に換算し、匁に戻して元の値に一致するか確かめる","0.0025 g を匁に換算すると 0.001 匁になるか確かめる"]}
+    def test_fraction_round_trip(self):
+        for value in ["0.5", "0.3", "2.5"]:
+            with self.subTest(value=value):
+                grams = wlt.to_metric("匁", value)["value"]
+                back = wlt.from_metric("mass_g", grams, unit="匁")
+                self.assertEqual(back["value"], Decimal(value).quantize(Decimal("0.001")))
+        self.assertEqual(wlt.from_metric("mass_g", "0.0025", unit="匁")["value"], Decimal("0.001"))
+
+    # {"責務":{"test_rounding_boundary":"0.001 の桁の境界で、四捨五入の結果が仕様どおりになることを確かめる"},
+    #  "処理":["0.002 匁は 0.0075 g となり 0.008 g に丸まるか確かめる","0.009375 匁を匁に換算すると 0.0025 から 0.003 に丸まるか確かめる"]}
+    def test_rounding_boundary(self):
+        self.assertEqual(wlt.to_metric("匁", "0.002")["value"], Decimal("0.008"))
+        self.assertEqual(wlt.from_metric("mass_g", "0.009375", unit="匁")["value"], Decimal("0.003"))
+        self.assertEqual(wlt.to_metric("寸", "0.0001")["value"], Decimal("0.003"))
+
+    # {"責務":{"test_negative_and_bad_extra":"負の値・非有限の値・負の単位指定が ValueError で拒否されることを確かめる"},
+    #  "処理":["to_metric に -0.001 と -inf を渡す","from_metric に -1 と inf を渡す","from_metric の単位に空文字や None を渡す"]}
+    def test_negative_and_bad_extra(self):
+        bad_calls = [
+            lambda: wlt.to_metric("尺", "-0.001"),
+            lambda: wlt.to_metric("尺", float("-inf")),
+            lambda: wlt.from_metric("mass_g", -1),
+            lambda: wlt.from_metric("area_m2", float("inf")),
+            lambda: wlt.from_metric("length_mm", 1, unit=""),
+            lambda: wlt.from_metric("length_mm", 1, unit="匁"),
+        ]
+        for call in bad_calls:
+            with self.assertRaises(ValueError):
+                call()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -164,6 +164,111 @@ class CalcToolsTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 call()
 
+    # {"責務":{"test_zero_boundary":"0 の入力が 0 の結果になり、0 にできない値は拒否されることを確かめる"},
+    #  "処理":["0 円の割り勘・税・割引・原価・年金・保険料・収支が 0 か 0 に近い結果になるか確かめる","0 人・0 本など数量の 0 が拒否されるか確かめる","0 の割引率と 0 の原価で境界の結果が正しいか確かめる"]}
+    def test_zero_boundary(self):
+        r = ct.split_bill(0, 3)
+        self.assertEqual((r["一人分"], r["差額"]), (0, 0))
+        self.assertEqual(ct.tax_included(0, 0.1)["税込"], 0)
+        self.assertEqual(ct.tax_excluded(0, 0.1)["税抜"], 0)
+        self.assertEqual(ct.discount_price(0, 0.5)["割引後"], 0)
+        # 割引率 0 は値を変えない
+        self.assertEqual(ct.discount_price(500, 0)["割引後"], 500)
+        self.assertEqual(ct.margin_info(0, 100)["利益率"], 1)
+        self.assertEqual(ct.price_for_margin(0, 0.3), 0)
+        self.assertEqual(ct.household_balance({}, {})["収支"], 0)
+        self.assertEqual(ct.pension_total(0, 12)["総額"], 0)
+        self.assertEqual(ct.pension_total(65000, 0)["総額"], 0)
+        self.assertEqual(ct.social_insurance(0, [("健康保険", 0.1)])["差引"], 0)
+        self.assertEqual(ct.convert_unit(0, "g", "kg", {"g": 1, "kg": 1000}), 0)
+        self.assertEqual(ct.road_value(0, 10)["評価額"], 0)
+        self.assertEqual(ct.sum_donations([])["合計"], 0)
+        self.assertEqual(ct.sum_donations([("A", 0)])["人別"], {"A": 0})
+        # 0 の人数・本数・面積は拒否する
+        for call in [lambda: ct.split_bill(100, 0),
+                     lambda: ct.volume_m3(100, 100, 3000, 0),
+                     lambda: ct.road_value(100, 0),
+                     lambda: ct.assign_duty(["A"], 0, seed=0)]:
+            with self.assertRaises(ValueError):
+                call()
+
+    # {"責務":{"test_negative_refused_extra":"負の金額・率・面積が ValueError で拒否されることを確かめる"},
+    #  "処理":["負の金額と負の率を、税・割引・原価・年金・所得税・換算・材積などに渡す","負の単位や負の寄付額が拒否されることを確かめる"]}
+    def test_negative_refused_extra(self):
+        bad_calls = [
+            lambda: ct.split_bill(10, 2, "四捨五入", -1),
+            lambda: ct.tax_included(-100, 0.1),
+            lambda: ct.tax_included(100, -0.1),
+            lambda: ct.tax_excluded(-100, 0.1),
+            lambda: ct.discount_price(-1, 0.1),
+            lambda: ct.discount_price(100, -0.1),
+            lambda: ct.margin_info(-1, 100),
+            lambda: ct.margin_info(100, -1),
+            lambda: ct.price_for_margin(-1, 0.1),
+            lambda: ct.price_for_margin(100, -0.1),
+            lambda: ct.pension_total(-1, 12),
+            lambda: ct.pension_total(1, -1),
+            lambda: ct.household_balance({"給料": -1}, {}),
+            lambda: ct.income_tax(-1, [(None, 0.1, 0)]),
+            lambda: ct.convert_currency(-1, 0.5),
+            lambda: ct.convert_currency(1, -0.5),
+            lambda: ct.road_value(-1, 10),
+            lambda: ct.volume_m3(-1, 1, 1),
+            lambda: ct.tax_included(100, 0.1, "四捨五入", -10),
+        ]
+        for call in bad_calls:
+            with self.assertRaises(ValueError):
+                call()
+
+    # {"責務":{"test_very_large_values":"非常に大きい金額でも桁を落とさず、正しい結果になることを確かめる"},
+    #  "処理":["10 の 15 乗を 3 人で割る割り勘の端数と差額を確かめる","10 の 12 乗の税込・10 の 18 乗の割引・10 の 12 乗 × 1000 回の年金を確かめる","大きな有効数字と材積の結果が指数表記にならないか確かめる"]}
+    def test_very_large_values(self):
+        r = ct.split_bill(10 ** 15, 3)
+        self.assertEqual((r["一人分"], r["差額"]), (333333333333333, 1))
+        self.assertEqual(ct.tax_included(10 ** 12, 0.1)["税込"], 1100000000000)
+        self.assertEqual(ct.discount_price(10 ** 18, 0.5)["割引後"], 5 * 10 ** 17)
+        self.assertEqual(ct.pension_total(10 ** 12, 1000)["総額"], 10 ** 15)
+        self.assertEqual(ct.significant_figures(1234567890123, 3), "1230000000000")
+        self.assertEqual(ct.convert_currency(10 ** 20, 1.5, 0)["換算後"], 15 * 10 ** 19)
+        v = ct.volume_m3(10 ** 4, 10 ** 4, 10 ** 4)["材積m3"]
+        self.assertEqual(v, 1000)
+        self.assertEqual(ct.volume_m3(10 ** 4, 10 ** 4, 10 ** 4)["表示"], "1000 m3")
+
+    # {"責務":{"test_decimal_round_half_up":"小数の端数が ROUND_HALF_UP（四捨五入）と切り捨て・切り上げどおりに丸まることを確かめる"},
+    #  "処理":["割り勘の 2.5 円を 四捨五入・切り捨てで丸める","税込の 0.5 円、換算の 0.125 を桁数 2 で丸める","float の 0.1 を repr 経由で Decimal にし、二進の誤差が入らないことを確かめる"]}
+    def test_decimal_round_half_up(self):
+        r = ct.split_bill(5, 2, "四捨五入")
+        self.assertEqual((r["一人分"], r["差額"]), (3, -1))
+        self.assertEqual(ct.split_bill(5, 2, "切り捨て")["一人分"], 2)
+        self.assertEqual(ct.tax_included(0.5, 0)["税込"], 1)
+        self.assertEqual(ct.tax_included(0.4, 0)["税込"], 0)
+        self.assertEqual(ct.convert_currency(0.125, 1, 2)["換算後"], Decimal("0.13"))
+        self.assertEqual(ct.convert_currency(1, 0.125, 2)["換算後"], Decimal("0.13"))
+        self.assertEqual(ct.convert_currency(1, 0.125, 2, "切り捨て")["換算後"], Decimal("0.12"))
+        # float の 0.1 は二進の誤差を入れず、0.1 として扱われる
+        self.assertEqual(ct.tax_included(0.1, 0.2, "四捨五入", 0.1)["税込"], Decimal("0.1"))
+        self.assertEqual(ct.margin_info(3, 7)["表示"], "57.1%")
+        self.assertEqual(ct.road_value(10, 1.5, 1.5, "四捨五入")["評価額"], 23)
+        self.assertEqual(ct.road_value(10, 1.5, 1.5)["評価額"], 22)
+        self.assertEqual(ct.significant_figures(0.25, 1), "0.3")
+        self.assertEqual(ct.significant_figures(0.0005, 1), "0.0005")
+        self.assertEqual(ct.volume_m3(1, 1, 1)["材積m3"], Decimal("0.000000001"))
+
+    # {"責務":{"test_tax_and_unit_round_trip":"税込と税抜、換算先と換算元が往復で元の値に戻ることを確かめる"},
+    #  "処理":["税抜から税込、税込から税抜へ戻して元の価格に一致するか確かめる","分量を単位の係数で換算し、逆の単位で戻して元の値に一致するか確かめる"]}
+    def test_tax_and_unit_round_trip(self):
+        for price in [0, 1, 999, 1000, 12345]:
+            for rate in [0, 0.05, 0.08, 0.1]:
+                with self.subTest(price=price, rate=rate):
+                    incl = ct.tax_included(price, rate)["税込"]
+                    self.assertEqual(ct.tax_excluded(incl, rate)["税抜"], price)
+        table = {"g": 1, "kg": 1000, "mg": Decimal("0.001")}
+        for value in [0, 1, 2.5, 1234]:
+            for a, b in [("g", "kg"), ("kg", "mg"), ("mg", "g")]:
+                with self.subTest(value=value, a=a, b=b):
+                    there = ct.convert_unit(value, a, b, table)
+                    self.assertEqual(ct.convert_unit(there, b, a, table), Decimal(str(value)))
+
 
 if __name__ == "__main__":
     unittest.main()

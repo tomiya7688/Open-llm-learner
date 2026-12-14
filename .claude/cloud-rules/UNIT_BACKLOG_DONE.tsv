@@ -586,3 +586,10 @@ U2319	2319	200	実装: 時給・残業代の計算の確認（時給、労働時
 U2320	2320	250	実装: 縮尺の換算（図面の 1:n の縮尺で、図上の長さと実長を相互に換算。写真の印画紙の寸法は引数で受ける表とし、表は持たない）を scale_tools.py として新規作成。根拠: 想定利用者 P901〜P1000 の「図面の縮尺の換算」「写真の印画紙の寸法の換算」	docs/design/user-personas-10.md
 U2321	2321	250	実装: 座標の換算（度分秒と十進度の相互換算。平面直角座標・測地系の変換は対象外と明記）を coordinate_tools.py として新規作成。根拠: 想定利用者 P901〜P1000 の「古い地図の座標の換算」	docs/design/user-personas-10.md
 U2322	2322	150	実装: 植栽の間隔の換算（植栽の面積と間隔から株数を求める、間隔は利用者の入力値）を planting_tools.py として新規作成。根拠: 想定利用者 P901〜P1000 の「植栽の間隔の換算」	docs/design/user-personas-10.md
+U2401	2401	350	実装: 漆の乾燥の目安を、呼び出し側の表から引く（lacquer_tools.py）	docs/design/user-utilities-4.md
+U2402	2402	350	実装: 網目のピッチ・内寸・必要な目数（mesh_tools.py）	docs/design/user-utilities-4.md
+U2403	2403	380	実装: 度数の混合・割り水・温度補正（alcohol_tools.py）	docs/design/user-utilities-4.md
+U2404	2404	350	実装: 作業時間と燃料の量（fuel_tools.py）	docs/design/user-utilities-4.md
+U2405	2405	350	実装: 無圧縮音声の時間・バイト数・区切り位置（audio_time_tools.py）	docs/design/user-utilities-4.md
+U2406	2406	350	実装: 星の等級差と明るさの比（star_tools.py）	docs/design/user-utilities-4.md
+U2407	2407	120	実装: calc_tools と weight_length_tools の境界値・不正入力の試験を拡充（既存仕様は変えない）	docs/design/user-utilities-4.md

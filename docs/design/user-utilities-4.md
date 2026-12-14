@@ -172,3 +172,79 @@
 - 出力: `dms_to_decimal` は小数第6位まで `ROUND_HALF_UP` で丸めた十進度を返します。南・西は負の値になります。`decimal_to_dms` は `{"degrees", "minutes", "seconds", "hemisphere", "display"}` を返し、秒は小数第2位まで丸めます。繰り上がり（秒が 60.00 になる場合）は分と度へ送ります。
 - 表示文: 方位名と、測地系の変換と平面直角座標が対象外であることの注記を必ず入れます。
 - 試験の要点: 既知の値、度分秒と十進度の往復、南・西の符号（0 は負にしない）、緯度・経度の上限と範囲外の `ValueError`、分と秒の範囲、十進度の小数第6位の五の切り上げ、秒の丸めと繰り上がり、bool・文字列・nan・inf の `ValueError`、表示文の注記を確かめます。
+
+## U2401 漆の乾燥の目安の表引き（`core/cmd/mods/train/lacquer_tools.py` を新規）
+
+> 根拠: 想定利用者 P901（漆器の塗師）の「漆の乾燥の日数を表にする」。足りない要素は「漆の乾燥条件の計算」。
+
+- 目的: 温度と湿度から、利用者が用意した表を引いて乾燥の目安（時間）を返す。
+- 表は呼び出し側が渡す。モジュールに乾燥の数値は持たない（出典の無い数値を入れない）。
+- 関数: `dry_hours(table, temp_c, humidity_pct)`。表は `{湿度: [(温度, 時間), ...]}` の形。
+  - 湿度は表にある値のうち最も近いものを使う。温度は前後の二点の直線補間。表の範囲外は例外。
+- エラー: 表が空、温度・湿度が数でない、範囲外は `ValueError`。
+
+## U2402 網目の寸法の換算（`core/cmd/mods/train/mesh_tools.py` を新規）
+
+> 根拠: 想定利用者 P（網の製作、行 375）の「網目の寸法の換算」。
+
+- 目的: インチあたりの目数と線の太さから、目の内寸と中心間距離（ピッチ）を求める。
+- 関数:
+  - `pitch_mm(mesh_per_inch)`: ピッチ = 25.4 / 目数（mm）。
+  - `opening_mm(mesh_per_inch, wire_mm)`: 内寸 = ピッチ − 線の太さ。内寸が 0 以下は例外。
+  - `mesh_for_opening(opening_mm, wire_mm)`: 目標の内寸から必要な目数を返す（小数第一位で切り上げ）。
+  - 注: 目数は切り上げるため、その目数で作った網の内寸は目標をわずかに下回ることがある。
+- 単位は mm。インチ入力は呼び出し側で 25.4 を掛けて扱う（モジュールに単位の変換は入れない）。
+
+## U2403 酒の度数の換算と割り水（`core/cmd/mods/train/alcohol_tools.py` を新規）
+
+> 根拠: 想定利用者 P（酒の製造）の「酒の度数の換算」。温度補正は「度数の温度補正」として同じモジュールに入れる。
+
+- 目的: 体積パーセントの混合・割り水の量を計算し、比重計の読みを温度で補正する。
+- 関数:
+  - `mix_abv(v1_l, abv1, v2_l, abv2)`: 二つを混ぜた後の度数（％）。
+  - `water_to_dilute(volume_l, abv_now, abv_target)`: 目標の度数にするために加える水の量（L）。目標が現在より高い時は例外。
+  - `correct_reading(reading, temp_c, ref_temp_c, table)`: 温度補正。補正量は呼び出し側が `{温度: 補正}` で渡し、表にない温度は直線補間。
+- 度数は体積パーセント（％）。純アルコールの量は `volume * abv / 100` で返す。
+- 範囲外（度数 0〜100 の外、体積が負）は例外。
+
+## U2404 農機の燃料の量と作業時間（`core/cmd/mods/train/fuel_tools.py` を新規）
+
+> 根拠: 想定利用者 P950（農機の整備係）の「農機の燃料の量の換算」。
+
+- 目的: 面積と作業能率から作業時間を出し、出力と燃料消費率から燃料の量を求める。
+- 関数:
+  - `work_hours(area_ha, rate_ha_per_h)`: 作業時間（時間）。能率は 0 より大きいこと。
+  - `fuel_liters(power_kw, hours, sfc_g_per_kwh, density_kg_per_l)`: 燃料の量（L）= 出力 × 時間 × 燃料消費率 ÷ 1000 ÷ 密度。
+  - `fuel_for_area(area_ha, rate_ha_per_h, power_kw, sfc_g_per_kwh, density_kg_per_l)`: 上の二つを続けて使う。
+- 燃料消費率と密度は呼び出し側が機器の表示値で渡す（モジュールに既定値を入れない）。
+
+## U2405 音声の時間と区切り（`core/cmd/mods/train/audio_time_tools.py` を新規）
+
+> 根拠: 想定利用者 P（録音・音声の作業）の「音声の時間の換算」。
+
+- 目的: 無圧縮（PCM）の音声のバイト数と時間を相互に換算し、指定の秒数で区切る位置を出す。
+- 関数:
+  - `duration_s(samples, sample_rate)`: 標本数から秒。
+  - `pcm_bytes(seconds, sample_rate, channels, bits)`: 秒からバイト数（bits は 8・16・24・32 のみ）。
+  - `seconds_from_bytes(nbytes, sample_rate, channels, bits)`: 逆換算。
+  - `split_points(total_s, step_s)`: 区切りの開始秒の一覧（最後の端数も含む）。
+- 圧縮形式（MP3 など）は対象外。呼び出し側で PCM に直してから渡す。
+
+## U2406 星の等級と明るさの比（`core/cmd/mods/train/star_tools.py` を新規）
+
+> 根拠: 想定利用者 P（天体観測の愛好家）の「星の等級の換算」。
+
+- 目的: 等級差と明るさの比を相互に換算する。
+- 関数:
+  - `brightness_ratio(mag_bright, mag_dim)`: 明るい側 ÷ 暗い側の比。等級の差 `m2 − m1` に対し `10^(0.4 × (m2 − m1))`。
+  - `magnitude_diff(ratio)`: 比から等級差 `−2.5 × log10(ratio)`。比は 0 より大きいこと。
+  - `flux_ratio_from_mags(m1, m2)`: 二つの等級から比。
+- 等級は見かけの等級の数値のみ。大気や距離の補正は対象外。
+
+## U2407 計算系の試験の拡充（`core/cmd/mods/train/test_calc_tools.py` と `test_weight_length_tools.py` を拡充）
+
+> 根拠: 既存の計算系の関数（U2201・U2303）に対し、境界値と不正入力の試験が不足しているため。新しい機能は足さない。
+
+- 対象: `calc_tools` と `weight_length_tools` の既存関数。
+- 追加する試験: 0・負の値・非常に大きい値・小数の丸め・単位の往復一致。
+- 既存の関数の仕様は変えない。失敗する試験が見つかった時は、仕様との差を報告し、修正は別の単位にする。
