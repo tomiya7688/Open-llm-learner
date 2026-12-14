@@ -600,3 +600,6 @@ U2601	2601	400	実装: 周遊ルートの最近傍法の並べ方（route_order�
 U2602	2602	300	実装: 脚本の場面の割り（split_scenes、目印の行で割る、M21）	docs/design/user-gaps-m.md
 U2603	2603	200	実装: openai_compat と profile_store の境界値・不正入力の試験を拡充（仕様は変えない）	docs/design/user-gaps-m.md
 U2604	2604	120	修正: profile_store の保存で NaN・無限大を ProfileStoreError で拒否する（現在は json の ValueError になり、op で 400 にならない）	docs/design/user-gaps-m.md
+U2701	2701	250	実装: 図の代替文を呼び出し側の事実から作る（chart_alt_text、M20）	docs/design/user-gaps-m.md
+U2702	2702	350	実装: 呼び出し側の時刻表から最も早く着く乗換経路（earliest_route、M23）	docs/design/user-gaps-m.md
+U2703	2703	250	実装: 縦書きの吹き出しの列の配置（layout_vertical、M25）	docs/design/user-gaps-m.md
