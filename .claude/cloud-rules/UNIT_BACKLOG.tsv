@@ -1,4 +1,3 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U1403	1403	450	実装: 成果物の持ち運び（O6）の欄を足す。書き出しは bundle_export（dest）、取り込みは bundle_import（bundle, name, confirm）を呼ぶ。上書きはしない旨を画面に出す。gui/learn/operations.js の組み立ての関数と試験を含む。	docs/design/user-operations.md
 U1404	1404	450	実装: 監査記録の閲覧を op（audit_view）として出す（S9）。view_audit（audit_view.py、既存）を trainer.OPS と serve_main の LEARN_OPS に登録し、学習画面に監査の一覧（期間・利用者・操作名の絞り込み）を出す。閲覧は読むだけで、監査記録は変えない。	docs/design/user-situations.md
 U1405	1405	250	実装: 学習規則の説明を画面に出す。preset_list の応答に learn_rule_text.learn_rule_description の一文を足し、学習画面の規則の欄でその一文を表示する。既存の規則の名前（試す・標準・慎重）は変えない。	docs/design/presets-and-templates.md

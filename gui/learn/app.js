@@ -1031,6 +1031,38 @@
   document.getElementById("files-form").addEventListener("submit", function (ev) { ev.preventDefault(); });
   document.getElementById("files-list").addEventListener("click", function (ev) { ev.preventDefault(); listFiles(false); });
 
+  // ---- 成果物の持ち運び（O6: 書き出しと取り込み） ----
+  // {"責務":"持ち運びの状態の文を出す（textContent で入れる。エラーの時は error の色にする）","引数":{"msg":"表示する文","isError":"エラーなら真"},"副作用":"bundle-status の文とクラスを書き換える"}
+  function showBundleState(msg, isError) {
+    var el = document.getElementById("bundle-status");
+    el.textContent = msg;
+    el.className = isError ? "status error" : "status";
+  }
+
+  // {"責務":"成果物を置き場から書き出し先へ写す（bundle_export を呼ぶ）。上書きはしない（既存の op が拒否する）","処理":["置き場（f-root）・成果物の名前・書き出し先を検査する","検査が通れば bundle_export を呼び、成功・失敗を状態の文に出す"],"副作用":"通信・状態の表示。書き出し先にフォルダを作る（大きい成果物は時間がかかりうる）"}
+  function exportBundle() {
+    var chk = OllLearnOps.buildBundleExportRequest(document.getElementById("f-root").value, document.getElementById("bundle-export-name").value, document.getElementById("bundle-export-dest").value);
+    if (!chk.ok) { showBundleState(chk.error, true); return; }
+    showBundleState("書き出しています…（大きいフォルダは時間がかかります）", false);
+    callOp(OllLearnOps.BUNDLE_EXPORT_OP, chk.req).then(function () {
+      showBundleState("「" + chk.req.name + "」を書き出しました（書き出し先: " + chk.req.dest + "）", false);
+    }).catch(function (e) { showBundleState("書き出しできません: " + String(e.message || e), true); });
+  }
+
+  // {"責務":"持ち運びのフォルダを置き場へ取り込む（bundle_import を呼ぶ）。既にあれば既存の op が拒否するため、上書きはしない","処理":["置き場（f-root）・持ち運びのフォルダ・取り込み後の名前を検査する","検査が通れば bundle_import を呼び、成功・失敗を状態の文に出す"],"副作用":"通信・状態の表示。置き場に新しいフォルダを作る"}
+  function importBundle() {
+    var root = document.getElementById("f-root").value;
+    var chk = OllLearnOps.buildBundleImportRequest(root, document.getElementById("bundle-import-name").value, document.getElementById("bundle-import-bundle").value);
+    if (!chk.ok) { showBundleState(chk.error, true); return; }
+    showBundleState("取り込んでいます…（大きいフォルダは時間がかかります）", false);
+    callOp(OllLearnOps.BUNDLE_IMPORT_OP, chk.req).then(function () {
+      showBundleState("「" + chk.req.name + "」を取り込みました（取り込み先: " + chk.req.root + "/" + chk.req.name + "）", false);
+    }).catch(function (e) { showBundleState("取り込みできません: " + String(e.message || e), true); });
+  }
+
+  document.getElementById("bundle-export").addEventListener("click", exportBundle);
+  document.getElementById("bundle-import").addEventListener("click", importBundle);
+
   // ---- 環境の導入（U561） ----
   // {"責務":"導入の要求を作る。計画（plan）は確認なしで作れるが、実行（run）は確認（confirmed）が真の時だけ confirm: true を付けて作る","引数":{"v":"{mode, force, confirmed}"},"戻り値":"{ok, req, errors}。run で確認が無ければ要求を作らない"}
   function validateEnvSetup(v) {

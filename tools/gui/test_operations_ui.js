@@ -103,3 +103,28 @@ test('(f) 設定の読込の要求は置き場と名前を含み、空なら拒�
   assert.strictEqual(ops.isSecretKey('auth_TOKEN_x'), true);
   assert.strictEqual(ops.isSecretKey('device'), false);
 });
+
+test('(g) 持ち運びの書き出しと取り込みの要求は前後の空白を除き、空なら拒否する（O6）', () => {
+  // 書き出し: 置き場・名前・書き出し先の前後の空白を除いた要求を作る
+  const exp = ops.buildBundleExportRequest(' ./models ', ' model-a ', ' /media/usb/model-a ');
+  assert.strictEqual(exp.ok, true);
+  assert.deepStrictEqual(exp.req, { root: './models', name: 'model-a', dest: '/media/usb/model-a' });
+  assert.strictEqual(ops.BUNDLE_EXPORT_OP, 'bundle_export');
+  // 空の入力（空白だけを含む）は拒否し、要求を作らない
+  assert.strictEqual(ops.buildBundleExportRequest('./models', '  ', '/media/x').ok, false);
+  assert.strictEqual(ops.buildBundleExportRequest('./models', 'a', '').ok, false);
+  assert.strictEqual(ops.buildBundleExportRequest('', 'a', '/media/x').ok, false);
+  assert.strictEqual(ops.buildBundleExportRequest('./models', 'a', '/media/x').error === undefined, true);
+
+  // 取り込み: 置き場・持ち運びのフォルダ・取り込み後の名前の前後の空白を除いた要求を作る
+  const imp = ops.buildBundleImportRequest(' ./models ', ' model-b ', ' /media/usb/model-a ');
+  assert.strictEqual(imp.ok, true);
+  assert.deepStrictEqual(imp.req, { root: './models', name: 'model-b', bundle: '/media/usb/model-a' });
+  assert.strictEqual(ops.BUNDLE_IMPORT_OP, 'bundle_import');
+  assert.strictEqual(ops.buildBundleImportRequest('./models', '', '/media/x').ok, false);
+  assert.strictEqual(ops.buildBundleImportRequest('./models', 'b', '   ').ok, false);
+  assert.strictEqual(ops.buildBundleImportRequest(null, 'b', '/media/x').ok, false);
+
+  // 要求に秘密（token など）は入らない
+  assert.strictEqual(JSON.stringify(imp.req).toLowerCase().includes('token'), false);
+});

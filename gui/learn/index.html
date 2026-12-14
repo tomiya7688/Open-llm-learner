@@ -336,6 +336,28 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     <ul id="files-entries" class="artifacts"></ul>
   </section>
 
+  <section aria-labelledby="bundle-h">
+    <h2 id="bundle-h">成果物の持ち運び（書き出しと取り込み）</h2>
+    <p class="status">成果物を別の PC へ持ち運べます。書き出しは、上の「成果物の置き場」の直下の成果物を、指定したフォルダへ写します。取り込みは、持ち運びのフォルダを、置き場へ取り込み後の名前で写します。上書きしない。既にあれば止まる、の動きです。</p>
+    <div id="bundle-box" class="grid" role="group" aria-label="成果物の持ち運び">
+      <label for="bundle-export-name">書き出す成果物のフォルダ名</label>
+      <input id="bundle-export-name" type="text" placeholder="例: model-a" autocomplete="off">
+      <label for="bundle-export-dest">書き出し先のフォルダ</label>
+      <input id="bundle-export-dest" type="text" placeholder="例: /media/usb/model-a" autocomplete="off">
+      <div class="toolbar">
+        <button id="bundle-export" type="button" class="secondary">書き出す</button>
+      </div>
+      <label for="bundle-import-bundle">持ち運びのフォルダ（取り込み元）</label>
+      <input id="bundle-import-bundle" type="text" placeholder="例: /media/usb/model-a" autocomplete="off">
+      <label for="bundle-import-name">取り込み後のフォルダ名</label>
+      <input id="bundle-import-name" type="text" placeholder="例: model-a" autocomplete="off">
+      <div class="toolbar">
+        <button id="bundle-import" type="button" class="secondary">取り込む</button>
+      </div>
+    </div>
+    <p id="bundle-status" class="status" role="status" aria-live="polite"></p>
+  </section>
+
   <section aria-labelledby="envsetup-h">
     <h2 id="envsetup-h">環境の導入（PyTorch）</h2>
     <p class="status">入れるものと実行するコマンドを先に表示できます（何も入れません）。実行は、確認の欄にチェックを入れた時だけ行い、進捗を順に表示します。</p>

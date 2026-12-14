@@ -148,7 +148,36 @@
     return stripSecrets(src && src.profile);
   }
 
+  var BUNDLE_EXPORT_OP = "bundle_export"; // 成果物の書き出しの op（別の PC へ持ち運ぶ・O6）
+  var BUNDLE_IMPORT_OP = "bundle_import"; // 成果物の取り込みの op（持ち運びのフォルダから置き場へ・O6）
+
+  // {"責務":"成果物の書き出しの要求を作る（書き出し先のフォルダへ、成果物を持ち運び用に写す）。上書きや成果物の中への書き出しは既存の op が拒否する","処理":["置き場（root）・成果物の名前（name）・書き出し先（dest）の前後の空白を除く","どれかが空なら拒否する","検査が通れば {root, name, dest} の要求を作る（秘密は含めない）"],"引数":{"root":"成果物の置き場のフォルダ","name":"書き出す成果物のフォルダ名","dest":"書き出し先のフォルダのパス"},"戻り値":"{ok:true, req} または {ok:false, error}。error は利用者へ出す日本語の一文"}
+  function buildBundleExportRequest(root, name, dest) {
+    var r = nonEmpty(root);
+    var n = nonEmpty(name);
+    var d = nonEmpty(dest);
+    if (!r) { return { ok: false, error: "成果物の置き場のフォルダを指定してください" }; }
+    if (!n) { return { ok: false, error: "書き出す成果物のフォルダ名を入力してください" }; }
+    if (!d) { return { ok: false, error: "書き出し先のフォルダを入力してください" }; }
+    return { ok: true, req: { root: r, name: n, dest: d } };
+  }
+
+  // {"責務":"成果物の取り込みの要求を作る（持ち運びのフォルダから置き場へ、取り込み後の名前で写す）。取り込み先が既にあれば既存の op が拒否する（上書きしない）","処理":["置き場（root）・持ち運びのフォルダ（bundle）・取り込み後の名前（name）の前後の空白を除く","どれかが空なら拒否する","検査が通れば {root, name, bundle} の要求を作る（秘密は含めない）"],"引数":{"root":"成果物の置き場のフォルダ","name":"取り込み後のフォルダ名","bundle":"持ち運びのフォルダのパス"},"戻り値":"{ok:true, req} または {ok:false, error}。error は利用者へ出す日本語の一文"}
+  function buildBundleImportRequest(root, name, bundle) {
+    var r = nonEmpty(root);
+    var n = nonEmpty(name);
+    var b = nonEmpty(bundle);
+    if (!r) { return { ok: false, error: "成果物の置き場のフォルダを指定してください" }; }
+    if (!b) { return { ok: false, error: "持ち運びのフォルダを入力してください" }; }
+    if (!n) { return { ok: false, error: "取り込み後のフォルダ名を入力してください" }; }
+    return { ok: true, req: { root: r, name: n, bundle: b } };
+  }
+
   var api = {
+    BUNDLE_EXPORT_OP: BUNDLE_EXPORT_OP,
+    BUNDLE_IMPORT_OP: BUNDLE_IMPORT_OP,
+    buildBundleExportRequest: buildBundleExportRequest,
+    buildBundleImportRequest: buildBundleImportRequest,
     COMPARE_OP: COMPARE_OP,
     CONTINUE_OP: CONTINUE_OP,
     validateCompare: validateCompare,
