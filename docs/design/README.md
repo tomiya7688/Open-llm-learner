@@ -104,6 +104,7 @@ Weight Export / Runtime Export / AI Package
 - [利用状況と欲しい機能](user-situations.md)
 - [利用者の操作と画面の設計](user-operations.md)
 - [想定する利用者 100 人](user-personas.md)
+- [利用者ごとのやりたいこと（100 人）](user-wants.md)
 - [用途特化モデルの例](specialized-model-examples.md)
 - [Code Model](code-models.md)
 - [ゲーム・アプリ組み込みModel](game-embedded-models.md)
