@@ -560,3 +560,4 @@ U2105	2105	250	実装: core/cmd/mods/train/dialect.py と test_dialect.py。仕�
 U2203	2203	300	実装: doc_tools.py と test_doc_tools.py。仕様は user-utilities-3.md の U2203。	docs/design/user-utilities-3.md
 U2204	2204	320	実装: diagram_tools.py と test_diagram_tools.py（SVG を文字列で作る）。仕様は user-utilities-3.md の U2204。	docs/design/user-utilities-3.md
 U2208	2208	300	実装: other_tools.py と test_other_tools.py（外部接続はしない）。仕様は user-utilities-3.md の U2208。	docs/design/user-utilities-3.md
+U2202	2202	300	実装: time_tools.py と test_time_tools.py。仕様は user-utilities-3.md の U2202。	docs/design/user-utilities-3.md
