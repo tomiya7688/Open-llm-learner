@@ -178,6 +178,98 @@ class AnnotationLayoutTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             layout_annotations(100, 100, [{"id": "a", "x": 0, "y": 0, "w": 1}])
 
+    # 画面とちょうど同じ大きさの枠は、左上の 0 に収まって配置される
+    # {"責務":{"test_exact_fit_box_stays_at_origin":"画面と同じ大きさの枠が (0,0) に配置されることを確かめる"}}
+    def test_exact_fit_box_stays_at_origin(self):
+        out = layout_annotations(1000, 1000, [{"id": "a", "x": 0, "y": 0, "w": 1000, "h": 1000}])
+        self.assertEqual(out, [{"id": "a", "x": 0.0, "y": 0.0, "placed": True}])
+
+    # 右端にちょうど接する枠は、寄せ直されずにそのまま置かれる
+    # {"責務":{"test_flush_with_right_edge_not_moved":"右端にちょうど接する枠が動かないことを確かめる"}}
+    def test_flush_with_right_edge_not_moved(self):
+        out = layout_annotations(1000, 1000, [{"id": "a", "x": 990, "y": 10, "w": 10, "h": 10}])
+        self.assertEqual(out[0]["x"], 990.0)
+
+    # 三つの枠が重なる場合は、高さ分ずつ下へ積み上がる
+    # {"責務":{"test_three_overlaps_stack_by_height":"重なる三つの注釈が高さ分ずつ下に積まれることを確かめる"}}
+    def test_three_overlaps_stack_by_height(self):
+        ann = [{"id": k, "x": 0, "y": 0, "w": 10, "h": 10} for k in ["a", "b", "c"]]
+        out = layout_annotations(1000, 1000, ann)
+        self.assertEqual([o["y"] for o in out], [0.0, 10.0, 20.0])
+        self.assertTrue(all(o["placed"] for o in out))
+
+    # 一部だけ重なる場合も、ずらす量は高さ分の全量になることを確かめる
+    # {"責務":{"test_partial_overlap_shifts_by_full_height":"一部が重なる枠が、高さ分まるごと下へずれることを確かめる"}}
+    def test_partial_overlap_shifts_by_full_height(self):
+        out = layout_annotations(1000, 1000, [
+            {"id": "a", "x": 0, "y": 0, "w": 10, "h": 10},
+            {"id": "b", "x": 5, "y": 5, "w": 10, "h": 10},
+        ])
+        self.assertEqual((out[1]["x"], out[1]["y"]), (5.0, 15.0))
+
+    # 横が重なっていても縦が接するだけなら、ずらさない
+    # {"責務":{"test_x_overlap_with_touching_y_not_shifted":"横が重なり縦が接するだけの枠をずらさないことを確かめる"}}
+    def test_x_overlap_with_touching_y_not_shifted(self):
+        out = layout_annotations(1000, 1000, [
+            {"id": "a", "x": 0, "y": 0, "w": 10, "h": 10},
+            {"id": "b", "x": 5, "y": 10, "w": 10, "h": 10},
+        ])
+        self.assertEqual((out[1]["x"], out[1]["y"], out[1]["placed"]), (5.0, 10.0, True))
+
+    # 下端で寄せられて動けなくなった枠は、上限まで試して配置されない
+    # {"責務":{"test_bottom_clamp_stuck_becomes_unplaced":"下端で寄せ直されて重なりが解けない枠が未配置になることを確かめる"}}
+    def test_bottom_clamp_stuck_becomes_unplaced(self):
+        ann = [
+            {"id": "a", "x": 0, "y": 90, "w": 10, "h": 10},
+            {"id": "b", "x": 0, "y": 90, "w": 10, "h": 10},
+        ]
+        out = layout_annotations(100, 100, ann)
+        self.assertTrue(out[0]["placed"])
+        self.assertEqual(out[1], {"id": "b", "x": 0.0, "y": 90.0, "placed": False})
+
+    # 整数で渡した座標も、結果は float で返ることを確かめる
+    # {"責務":{"test_int_coordinates_return_float":"整数の座標と大きさでも結果の座標が float になることを確かめる"}}
+    def test_int_coordinates_return_float(self):
+        out = layout_annotations(100, 100, [{"id": "a", "x": 3, "y": 4, "w": 1, "h": 1}])
+        self.assertIsInstance(out[0]["x"], float)
+        self.assertIsInstance(out[0]["y"], float)
+
+    # 未配置の注釈は、負の印の位置もそのままの値で返る
+    # {"責務":{"test_unplaced_negative_mark_keeps_raw_value":"未配置の注釈が寄せ前の印の座標を返すことを確かめる"}}
+    def test_unplaced_negative_mark_keeps_raw_value(self):
+        blocker = {"id": "a", "x": 0, "y": 0, "w": 1000, "h": 1000}
+        target = {"id": "b", "x": -5, "y": 0, "w": 5, "h": 1}
+        out = layout_annotations(1000, 1000, [blocker, target])
+        self.assertEqual(out[1], {"id": "b", "x": -5.0, "y": 0.0, "placed": False})
+
+    # 元の入力がタプルでも、配置の結果は同じになることを確かめる
+    # {"責務":{"test_tuple_annotations_accepted":"注釈の列としてタプルを渡せることを確かめる"}}
+    def test_tuple_annotations_accepted(self):
+        out = layout_annotations(100, 100, ({"id": "a", "x": 1, "y": 1, "w": 1, "h": 1},))
+        self.assertEqual(out, [{"id": "a", "x": 1.0, "y": 1.0, "placed": True}])
+
+    # 後ろの一件が不正なら、先頭が正しくても全体を拒否することを確かめる
+    # {"責務":{"test_invalid_later_item_rejects_all":"後ろの注釈が不正なら全件を拒否することを確かめる"}}
+    def test_invalid_later_item_rejects_all(self):
+        ann = [
+            {"id": "a", "x": 0, "y": 0, "w": 1, "h": 1},
+            {"id": "b", "x": 0, "y": 0, "w": 0, "h": 1},
+        ]
+        with self.assertRaises(ValueError):
+            layout_annotations(100, 100, ann)
+
+    # 非常に大きい画面でも正しく配置されることを確かめる
+    # {"責務":{"test_huge_screen_accepted":"大きい画面の幅と高さでも配置できることを確かめる"}}
+    def test_huge_screen_accepted(self):
+        out = layout_annotations(1e9, 1e9, [{"id": "a", "x": 1e8, "y": 1e8, "w": 1, "h": 1}])
+        self.assertEqual(out[0], {"id": "a", "x": 1e8, "y": 1e8, "placed": True})
+
+    # 枠の幅が負の無限大なら拒否する
+    # {"責務":{"test_negative_infinite_box_width_rejected":"枠の幅が負の無限大のとき拒否することを確かめる"}}
+    def test_negative_infinite_box_width_rejected(self):
+        with self.assertRaises(ValueError):
+            layout_annotations(100, 100, [{"id": "a", "x": 0, "y": 0, "w": float("-inf"), "h": 1}])
+
 
 if __name__ == "__main__":
     unittest.main()

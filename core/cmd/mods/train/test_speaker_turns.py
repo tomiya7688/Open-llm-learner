@@ -138,6 +138,77 @@ class SpeakerTurnsTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             merge_speaker_turns([{"speaker": "A", "start": 0, "text": None}])
 
+    # {"責務":{"test_single_utterance_end_equals_start":"発言が1件のとき、終了は開始と同じ秒になることを確かめる"}}
+    def test_single_utterance_end_equals_start(self):
+        self.assertEqual(merge_speaker_turns([_u("A", 2.5, "x")]), [
+            {"speaker": "A", "start": 2.5, "end": 2.5, "text": "x"},
+        ])
+
+    # {"責務":{"test_empty_text_is_kept_as_line":"空の本文も改行の区切りとして残ることを確かめる"}}
+    def test_empty_text_is_kept_as_line(self):
+        result = merge_speaker_turns([_u("A", 0, ""), _u("A", 1, "b")])
+        self.assertEqual(result[0]["text"], "\nb")
+
+    # {"責務":{"test_zero_length_turns_on_equal_start":"同じ秒で話者が変わると、長さ0の区間が並ぶことを確かめる"}}
+    def test_zero_length_turns_on_equal_start(self):
+        result = merge_speaker_turns([_u("A", 1, "x"), _u("B", 1, "y"), _u("A", 1, "z")])
+        self.assertEqual([(t["start"], t["end"]) for t in result], [(1, 1), (1, 1), (1, 1)])
+
+    # {"責務":{"test_long_same_speaker_run_joins_all_lines":"500件の同じ話者の発言が一区間に全て連結されることを確かめる"}}
+    def test_long_same_speaker_run_joins_all_lines(self):
+        utterances = [_u("A", i, f"t{i}") for i in range(500)]
+        result = merge_speaker_turns(utterances)
+        self.assertEqual(len(result), 1)
+        lines = result[0]["text"].split("\n")
+        self.assertEqual(len(lines), 500)
+        self.assertEqual((lines[0], lines[-1]), ("t0", "t499"))
+        self.assertEqual(result[0]["end"], 499)
+
+    # {"責務":{"test_speaker_names_are_not_trimmed":"前後に空白のある話者名は別の話者として扱うことを確かめる"}}
+    def test_speaker_names_are_not_trimmed(self):
+        result = merge_speaker_turns([_u(" A", 0, "x"), _u("A", 1, "y")])
+        self.assertEqual([t["speaker"] for t in result], [" A", "A"])
+
+    # {"責務":{"test_large_finite_start_is_accepted":"大きい有限の秒も受け付け、そのまま返すことを確かめる"}}
+    def test_large_finite_start_is_accepted(self):
+        result = merge_speaker_turns([_u("A", 1e300, "x")])
+        self.assertEqual((result[0]["start"], result[0]["end"]), (1e300, 1e300))
+
+    # {"責務":{"test_error_message_points_to_bad_index":"拒否時のエラー文に、問題のある発言の位置が出ることを確かめる"}}
+    def test_error_message_points_to_bad_index(self):
+        utterances = [_u("A", 0), _u("B", 1), {"speaker": "", "start": 2, "text": "x"}]
+        with self.assertRaisesRegex(ValueError, "発言 2 "):
+            merge_speaker_turns(utterances)
+
+    # {"責務":{"test_input_is_not_mutated":"入力の発言 dict が並べ替えや結合で変わらないことを確かめる"}}
+    def test_input_is_not_mutated(self):
+        utterances = [_u("A", 0, "a"), _u("A", 1, "b"), _u("B", 2, "c")]
+        snapshot = [dict(u) for u in utterances]
+        merge_speaker_turns(utterances)
+        self.assertEqual(utterances, snapshot)
+
+    # {"責務":{"test_tuple_input_is_accepted":"発言の列としてタプルを渡しても動くことを確かめる"}}
+    def test_tuple_input_is_accepted(self):
+        result = merge_speaker_turns((_u("A", 0, "x"), _u("B", 1, "y")))
+        self.assertEqual(len(result), 2)
+
+    # {"責務":{"test_string_input_is_rejected":"文字列を発言の列として渡すと拒否することを確かめる"}}
+    def test_string_input_is_rejected(self):
+        with self.assertRaises(ValueError):
+            merge_speaker_turns("ab")
+
+    # {"責務":{"test_missing_key_is_rejected":"speaker または text のキーが無いと拒否することを確かめる"}}
+    def test_missing_key_is_rejected(self):
+        with self.assertRaises(ValueError):
+            merge_speaker_turns([{"speaker": "A", "start": 0}])
+        with self.assertRaises(ValueError):
+            merge_speaker_turns([{"start": 0, "text": "x"}])
+
+    # {"責務":{"test_unsorted_within_same_speaker_is_rejected":"同じ話者の中でも開始秒が戻ると拒否することを確かめる"}}
+    def test_unsorted_within_same_speaker_is_rejected(self):
+        with self.assertRaises(ValueError):
+            merge_speaker_turns([_u("A", 3), _u("A", 3), _u("A", 2)])
+
 
 if __name__ == "__main__":
     unittest.main()
