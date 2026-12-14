@@ -83,3 +83,15 @@
 
 - 関数 `summarize_ascii(text) -> dict`。三角形の数と、座標の範囲（最小・最大の x・y・z）を返す。ASCII の STL のみ対象。バイナリは ValueError。
 - 試験: 三角形の数、範囲、空の入力の拒否、バイナリ判定の拒否（先頭が solid でない時）。
+
+## U1912 文字コード（Shift_JIS・CP932）の取り込み（`core/cmd/mods/train/text_decode.py`）
+
+- 関数 `decode_text(data: bytes) -> (text, encoding)`。UTF-8（BOM の有無を含む）を先に試し、だめなら CP932 を試す。どちらでもなければ ValueError。
+- 利用者の古い文書（Shift_JIS の .txt）を取り込めるようにするための部品。既存の読込み（trainer.read_dataset_bytes）への接続は次の単位。
+- 試験: UTF-8、UTF-8 BOM、CP932 の日本語、空のデータ、どちらでもないバイト列の拒否。
+
+## U1913 音声（WAV）のヘッダの要約（`core/cmd/mods/train/wav_summary.py`）
+
+- 関数 `summarize_wav(data: bytes) -> dict`。チャンネル数、サンプリング周波数、ビット深度、長さ（秒）を返す。RIFF/WAVE でない入力は ValueError。
+- mp3 などは対象外（ValueError）。音声の内容は読まない。
+- 試験: 最小の WAV（テスト内で組み立て）の要約、長さの計算、RIFF でない入力の拒否、途中で切れたデータの拒否。

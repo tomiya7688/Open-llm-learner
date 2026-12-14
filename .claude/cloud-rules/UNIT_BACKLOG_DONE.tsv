@@ -527,3 +527,5 @@ U1906	1906	400	実装: 写真の位置情報の削除（exif_strip.py）と試�
 U1907	1907	400	実装: 年表の抽出と並べ替え（timeline.py）と試験。仕様は user-utilities.md の U1907	docs/design/user-utilities.md
 U1908	1908	350	実装: 地図データの要約（geojson_summary.py）と試験。仕様は user-utilities.md の U1908	docs/design/user-utilities.md
 U1909	1909	300	実装: STL（ASCII）の要約（stl_summary.py）と試験。仕様は user-utilities.md の U1909	docs/design/user-utilities.md
+U1912	1912	300	実装: 文字コードの判定（text_decode.py：UTF-8 と CP932）と試験。仕様は user-utilities.md の U1912	docs/design/user-utilities.md
+U1913	1913	250	実装: WAV ヘッダの要約（wav_summary.py）と試験。仕様は user-utilities.md の U1913	docs/design/user-utilities.md
