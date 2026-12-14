@@ -51,7 +51,7 @@ class ResourcesTest(unittest.TestCase):
         for bad in ({"pause_file": 5}, {"nice": -1}, {"nice": 20}, {"nice": "1"}, {"ram_limit_mb": -1}):
             with self.assertRaises(Exception, msg=str(bad)):
                 trainer.settings(dict(BASE, **bad))
-        self.assertEqual(trainer.settings(BASE)["pause_file"], "")
+        self.assertEqual(trainer.settings(BASE)["pause_file"], resources.default_pause_file())
 
     # {"責務":{"test_pause_then_resume":"印があると保存して paused で戻り、印を消して resume すると完走する"}}
     def test_pause_then_resume(self):

@@ -115,7 +115,7 @@ Next Cycle
 | `threads` | CPUスレッド数の上限（`torch.set_num_threads`）。0は変えません。 | 0 |
 | `nice` | `os.nice` で増やす量（0から19）。失敗しても学習は止めず、結果の `limits.warnings` に残します。 | 0 |
 | `ram_limit_mb` | RAM上限の目安（MiB）。hardwareの見積もり（`check_fits`）が超える時は、開始前に拒否します。 | 0 |
-| `pause_file` | このファイルが現れたら、その時点のチェックポイントを保存して停止します。空文字は使いません。 | 空 |
+| `pause_file` | このファイルが現れたら、その時点のチェックポイントを保存して停止します。空文字は使いません。 | 利用者の状態フォルダの `pause.flag`（`XDG_STATE_HOME` 優先。`oll pause` が立てる場所。U1324） |
 
 ### 一時停止と再開
 
