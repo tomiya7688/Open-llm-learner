@@ -67,6 +67,7 @@ import ngram_label
 import text_cnn_label
 import pipeline
 import audit_log  # 監査記録（U701）
+import audit_view  # 監査記録の閲覧（U1302）
 import regrowth  # Regrowth 段（U659）
 import img2txt
 import vit_encoder
@@ -3481,8 +3482,36 @@ def resume_op(req):
     return {"pause_file": path, "action": action, "paused": resources.pause_requested(path)}
 
 
+# {"責務":{"audit_view_op":"監査記録を期間・利用者・操作名で絞って返す（op: audit_view。読むだけ。U1404）"},
+#  "処理":["要求の since・until・user・op・limit を取る。無い鍵（と None）は絞らない（limit は既定の件数）","記録の場所は環境変数 OLL_SERVE_AUDIT_LOG（audit_log.TRAIN_AUDIT_ENV）から読む","場所が無ければ空の結果と理由の文を返す","audit_view.view_audit に渡し、AuditError は入力の誤りとして返す"],
+#  "引数":{"req":"要求の辞書（since・until・user・op・limit は省略可。鍵が無ければ None と同じ）"},
+#  "戻り値":{"result":"records（条件に合う記録のリスト）と reason（場所が無い時の理由の文。あれば None）"},
+#  "副作用":{"ファイル":"記録を読むだけ。書き換えない"},
+#  "エラー":{"InputError":"要求が辞書でない、条件の形が不正、または記録を読めない時"},
+#  "補足":["記録ファイルの場所（絶対パス）は応答に含めない","limit の検査は audit_log.search_records に任せる"]}
+def audit_view_op(req):
+    if not isinstance(req, dict):
+        fail("要求は JSON のオブジェクトで渡してください")
+    since = req.get("since")
+    until = req.get("until")
+    user = req.get("user")
+    op = req.get("op")
+    limit = req.get("limit")
+    if limit is None:
+        limit = audit_log.SEARCH_LIMIT_DEFAULT
+    path = os.environ.get(audit_log.TRAIN_AUDIT_ENV)
+    if not path:
+        return {"records": [], "reason": "監査記録の場所（OLL_SERVE_AUDIT_LOG）が設定されていないため、閲覧できる記録がありません"}
+    try:
+        records = audit_view.view_audit(path, since=since, until=until, user=user, op=op, limit=limit)
+    except audit_log.AuditError as e:
+        fail(str(e))
+    return {"records": records, "reason": None}
+
+
 OPS = {
     "idle_start": idle_start_op,
+    "audit_view": audit_view_op,
     "idle_stop": idle_stop_op,
     "idle_status": idle_status_op,
     "pause": pause_op,

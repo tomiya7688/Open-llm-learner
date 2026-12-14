@@ -1063,6 +1063,52 @@
   document.getElementById("bundle-export").addEventListener("click", exportBundle);
   document.getElementById("bundle-import").addEventListener("click", importBundle);
 
+  // ---- 監査記録の閲覧（U1404） ----
+  // {"責務":"監査記録の状態の文を出す（textContent で入れる。エラーの時は error の色にする）","引数":{"msg":"表示する文","isError":"エラーなら真"},"副作用":"audit-status の文とクラスを書き換える"}
+  function showAuditState(msg, isError) {
+    var el = document.getElementById("audit-status");
+    el.textContent = msg;
+    el.className = isError ? "status error" : "status";
+  }
+
+  // {"責務":"監査記録の一覧を表の行にする。利用者の入力や記録の値は textContent で入れ、HTML として解釈させない","処理":["既存の行を消す","記録ごとに 時刻・利用者・操作・結果 の 4 セルを作る"],"引数":{"records":"記録の辞書の配列"},"副作用":"audit-rows の子要素を書き換える"}
+  function renderAuditRows(records) {
+    var body = document.getElementById("audit-rows");
+    while (body.firstChild) { body.removeChild(body.firstChild); }
+    (Array.isArray(records) ? records : []).forEach(function (rec) {
+      var tr = document.createElement("tr");
+      ["time", "user", "op", "result"].forEach(function (key) {
+        var td = document.createElement("td");
+        td.textContent = rec && rec[key] !== undefined && rec[key] !== null ? String(rec[key]) : "";
+        tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    });
+  }
+
+  // {"責務":"欄の条件で監査記録を閲覧する（audit_view を呼ぶ）。絞り込みの要求は作って送るだけで、記録は変えない","処理":["欄の値から buildAuditRequest で要求を作る","callOp(audit_view) の結果を表に出し、件数を状態の文に出す","理由の文があればそれを状態の文に出す。失敗は状態の文に出す"],"副作用":"通信・表示"}
+  function viewAudit() {
+    var chk = OllLearnOps.buildAuditRequest({
+      since: document.getElementById("audit-since").value,
+      until: document.getElementById("audit-until").value,
+      user: document.getElementById("audit-user").value,
+      op: document.getElementById("audit-op").value
+    });
+    showAuditState("読んでいます…", false);
+    callOp(chk.op, chk.req).then(function (res) {
+      var result = (res && res.result) || {};
+      var records = Array.isArray(result.records) ? result.records : [];
+      renderAuditRows(records);
+      if (result.reason) { showAuditState(result.reason, false); return; }
+      showAuditState(records.length === 0 ? "条件に合う記録はありません" : records.length + " 件を表示しました", false);
+    }).catch(function (e) {
+      renderAuditRows([]);
+      showAuditState("閲覧できません: " + String(e.message || e), true);
+    });
+  }
+
+  document.getElementById("audit-view").addEventListener("click", viewAudit);
+
   // ---- 環境の導入（U561） ----
   // {"責務":"導入の要求を作る。計画（plan）は確認なしで作れるが、実行（run）は確認（confirmed）が真の時だけ confirm: true を付けて作る","引数":{"v":"{mode, force, confirmed}"},"戻り値":"{ok, req, errors}。run で確認が無ければ要求を作らない"}
   function validateEnvSetup(v) {

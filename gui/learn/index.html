@@ -358,6 +358,31 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     <p id="bundle-status" class="status" role="status" aria-live="polite"></p>
   </section>
 
+  <section aria-labelledby="audit-h">
+    <h2 id="audit-h">監査記録</h2>
+    <p class="status">誰がいつ何を学習・配信したかの記録（audit.jsonl）を、期間・利用者・操作名で絞って読めます。読むだけで、記録は変わりません。期間は YYYY-MM-DDTHH:MM:SSZ の形（UTC）で入力します。空の欄は絞りません。</p>
+    <div id="audit-box" class="grid" role="group" aria-label="監査記録の絞り込み">
+      <label for="audit-since">期間の開始</label>
+      <input id="audit-since" type="text" placeholder="例: 2026-01-01T00:00:00Z" autocomplete="off">
+      <label for="audit-until">期間の終了</label>
+      <input id="audit-until" type="text" placeholder="例: 2026-01-31T23:59:59Z" autocomplete="off">
+      <label for="audit-user">利用者</label>
+      <input id="audit-user" type="text" placeholder="例: alice" autocomplete="off">
+      <label for="audit-op">操作名</label>
+      <input id="audit-op" type="text" placeholder="例: /ops/train" autocomplete="off">
+      <div class="toolbar">
+        <button id="audit-view" type="button" class="secondary">閲覧する</button>
+      </div>
+    </div>
+    <p id="audit-status" class="status" role="status" aria-live="polite"></p>
+    <table aria-label="監査記録の結果">
+      <thead>
+        <tr><th scope="col">時刻（UTC）</th><th scope="col">利用者</th><th scope="col">操作</th><th scope="col">結果</th></tr>
+      </thead>
+      <tbody id="audit-rows"></tbody>
+    </table>
+  </section>
+
   <section aria-labelledby="envsetup-h">
     <h2 id="envsetup-h">環境の導入（PyTorch）</h2>
     <p class="status">入れるものと実行するコマンドを先に表示できます（何も入れません）。実行は、確認の欄にチェックを入れた時だけ行い、進捗を順に表示します。</p>

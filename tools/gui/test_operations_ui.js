@@ -128,3 +128,20 @@ test('(g) 持ち運びの書き出しと取り込みの要求は前後の空白�
   // 要求に秘密（token など）は入らない
   assert.strictEqual(JSON.stringify(imp.req).toLowerCase().includes('token'), false);
 });
+
+test('(h) 監査記録の閲覧の要求は空の欄を None にし、件数を 1〜500 に収める（U1404）', () => {
+  // 前後の空白を除き、期間・利用者・操作名を文字列のまま送る
+  const full = ops.buildAuditRequest({ since: ' 2026-01-01T00:00:00Z ', until: '2026-01-31T00:00:00Z', user: ' alice ', op: ' /ops/train ', limit: '20' });
+  assert.strictEqual(full.op, 'audit_view');
+  assert.deepStrictEqual(full.req, { since: '2026-01-01T00:00:00Z', until: '2026-01-31T00:00:00Z', user: 'alice', op: '/ops/train', limit: 20 });
+  // 空・空白だけの欄は None として送る
+  const empty = ops.buildAuditRequest({ since: '', until: '   ', user: '', op: ' ', limit: '' });
+  assert.deepStrictEqual(empty.req, { since: null, until: null, user: null, op: null, limit: 100 });
+  // 件数は 1 から 500 に収まり、数でなければ既定の 100
+  assert.strictEqual(ops.buildAuditRequest({ limit: '0' }).req.limit, 1);
+  assert.strictEqual(ops.buildAuditRequest({ limit: '-5' }).req.limit, 1);
+  assert.strictEqual(ops.buildAuditRequest({ limit: '100000' }).req.limit, 500);
+  assert.strictEqual(ops.buildAuditRequest({ limit: 'abc' }).req.limit, 100);
+  assert.strictEqual(ops.buildAuditRequest({ limit: 12.7 }).req.limit, 12);
+  assert.strictEqual(ops.AUDIT_VIEW_OP, 'audit_view');
+});

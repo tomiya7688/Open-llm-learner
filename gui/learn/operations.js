@@ -173,7 +173,30 @@
     return { ok: true, req: { root: r, name: n, bundle: b } };
   }
 
+  var AUDIT_VIEW_OP = "audit_view"; // 監査記録の閲覧の op（読むだけ。U1404）
+  var AUDIT_DEFAULT_LIMIT = 100; // 件数の指定が無い・不正な時の既定
+  var AUDIT_MAX_LIMIT = 500; // 画面から一度に求める件数の上限（サーバーの上限 1000 より小さく保つ）
+
+  // {"責務":"監査記録の閲覧の要求を作る。期間・利用者・操作名は前後の空白を除き、空なら None（絞らない）として送る","処理":["since・until・user・op は nonEmpty で整える（空・空白だけは null）","limit は整数に丸め、1〜500 に収める。数でない時は既定の 100","期間は文字列のまま送る（形の検査はサーバーの search_records に任せる）"],"引数":{"v":"{since, until, user, op, limit}（画面の欄の値。limit は数または文字列）"},"戻り値":"{op, req}。op は audit_view。req は since・until・user・op（None 可）と limit（整数）"}
+  function buildAuditRequest(v) {
+    var src = v || {};
+    var n = Math.floor(Number(src.limit));
+    var limit = isFinite(n) && String(src.limit).trim() !== "" ? Math.min(AUDIT_MAX_LIMIT, Math.max(1, n)) : AUDIT_DEFAULT_LIMIT;
+    return {
+      op: AUDIT_VIEW_OP,
+      req: {
+        since: nonEmpty(src.since),
+        until: nonEmpty(src.until),
+        user: nonEmpty(src.user),
+        op: nonEmpty(src.op),
+        limit: limit
+      }
+    };
+  }
+
   var api = {
+    AUDIT_VIEW_OP: AUDIT_VIEW_OP,
+    buildAuditRequest: buildAuditRequest,
     BUNDLE_EXPORT_OP: BUNDLE_EXPORT_OP,
     BUNDLE_IMPORT_OP: BUNDLE_IMPORT_OP,
     buildBundleExportRequest: buildBundleExportRequest,

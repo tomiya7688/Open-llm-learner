@@ -77,7 +77,9 @@ class ServeOpsPauseTest(unittest.TestCase):
         # {"責務":{"test_existing_allowed_names_are_kept":"既存の許可リストの名前が全て残っていることを確かめる"},"処理":["EXISTING_OPS の各名前が LEARN_OPS にあるかを見る"],"引数":{},"戻り値":"なし","副作用":{}}
         for name in EXISTING_OPS:
             self.assertIn(name, serve_main.LEARN_OPS, name)
-        self.assertEqual(len(serve_main.LEARN_OPS), len(EXISTING_OPS) + 2)
+        # 追加は pause・resume（U1319）と audit_view（U1404。読むだけ）の三つ
+        self.assertEqual(len(serve_main.LEARN_OPS), len(EXISTING_OPS) + 3)
+        self.assertIn("audit_view", serve_main.LEARN_OPS)
 
 
 if __name__ == "__main__":
