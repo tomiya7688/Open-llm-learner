@@ -96,6 +96,8 @@ Presetが前提にする基底モデルは、`base_model` に次を書きます�
 
 `core/cmd/mods/train/presets.py` の用途プリセットに、翻訳（translate・translate-fast・translate-careful）、校正（proofread・proofread-fast・proofread-careful）、補足（annotate・annotate-fast・annotate-careful）、検索（search-fast・search-standard・search-careful）、判断（judgment-fast・judgment-standard・judgment-careful）の各3件を追加しました。いずれも既存の学習規則（rule-quick・rule-standard・rule-careful）と組み合わせて `trainer.settings` の検査を通り、各用途の steps は 試す < 標準 < 慎重 の順です。試験は `core/cmd/mods/train/test_presets.py` です。
 
+実装（U1440）: 設計書の Preset 例のうち、Local Code Edit（`code-edit`・系列→系列）、Game Help（`game-help`・小さな LSTM）、Local Coding LLM（`coding-lora`・LoRA 付きのコード向けの土台）を `presets.py` に足しました。試験は `test_presets.py` の 2 件、既存の全組み合わせの試験で確かめています。
+
 ## 学習規則の説明（U1405）
 
 - `preset_list` の応答の規則の各項目に、`description`（learn_rule_text の一文）を入れる。知らない規則名は空の文字列になる。

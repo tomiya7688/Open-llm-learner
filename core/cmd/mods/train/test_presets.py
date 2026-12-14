@@ -60,6 +60,22 @@ class PresetsTest(unittest.TestCase):
 
     # {"責務":{"test_size_large_has_more_parameters_than_size_small":"size-large の既存の make_model で数えたパラメータ数が size-small より多い（U342）"},
     #  "処理":["両方の recipe を作って trainer.settings で検査する","trainer.make_model で作り、パラメータ数を数える"]}
+    # {"責務":{"test_design_example_presets_exist":"設計書の Preset 例（Local Code Edit・Game Help・Local Coding LLM）の三つがあり、学習の検査を通る"}}
+    def test_design_example_presets_exist(self):
+        ids = {p["id"] for p in presets.PRESETS}
+        for want in ("code-edit", "game-help", "coding-lora"):
+            self.assertIn(want, ids)
+        for want in ("code-edit", "game-help", "coding-lora"):
+            res = presets.preset_apply({"preset": want})
+            cfg = trainer.settings({"recipe": res["recipe"]})  # 不正な鍵や範囲外なら例外になる
+            self.assertEqual(cfg["recipe_id"], f"{want}+rule-standard")
+
+    # {"責務":{"test_coding_lora_keeps_lora_rank":"coding-lora は LoRA の階数を正の値で持つ（土台の学習で 0 に上書きされるのは lora-base と別の経路）"}}
+    def test_coding_lora_keeps_lora_rank(self):
+        settings = next(p["settings"] for p in presets.PRESETS if p["id"] == "coding-lora")
+        self.assertGreater(settings["lora_rank"], 0)
+        self.assertEqual(settings["lora_target"], "all")
+
     def test_size_large_has_more_parameters_than_size_small(self):
         def count(preset_id):
             res = presets.preset_apply({"preset": preset_id})
