@@ -1,6 +1,3 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U2901	2901	300	実装: 文献の検索（biblio_search.py。BibTeX と CSV の文字列から探す）	docs/design/user-gaps-m.md
-U2902	2902	200	実装: 参考文献の一行の作成（biblio_format.py）	docs/design/user-gaps-m.md
-U2903	2903	250	実装: 検査番号の確認（code_check.py。EAN-13・ISBN-13）	docs/design/user-gaps-m.md
 U2904	2904	300	実装: 画面の注釈の描画（gui/chat/annotation_draw.js。canvas と純粋な命令の列）	docs/design/user-gaps-m.md
 U2905	2905	250	実装: 会話の検索（gui/chat/history_search.js と、チャット画面の欄）	docs/design/user-gaps-m.md

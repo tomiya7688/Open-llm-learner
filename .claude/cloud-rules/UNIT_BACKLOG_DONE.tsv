@@ -613,3 +613,6 @@ U2808	2808	350	実装: 取材・議事録の録音の発言の列を、話者の
 U2807	2807	400	実装: チャット画面に、片手向けの操作の並べ替えと、画像の注釈の配置を組み込む（gui/chat。純粋な関数を呼ぶ側の実装）	docs/design/user-gaps-m.md
 U2906	2906	300	実装: チェックポイントの保持数と容量の上限（checkpoint_limit.py）	docs/design/user-gaps-m.md
 U2907	2907	200	実装: 用途と資源に応じたプリセットの提案（preset_guide.py）	docs/design/user-gaps-m.md
+U2901	2901	300	実装: 文献の検索（biblio_search.py。BibTeX と CSV の文字列から探す）	docs/design/user-gaps-m.md
+U2902	2902	200	実装: 参考文献の一行の作成（biblio_format.py）	docs/design/user-gaps-m.md
+U2903	2903	250	実装: 検査番号の確認（code_check.py。EAN-13・ISBN-13）	docs/design/user-gaps-m.md
