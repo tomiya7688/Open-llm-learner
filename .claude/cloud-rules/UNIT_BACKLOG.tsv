@@ -1,3 +1,2 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U2201	2201	320	実装: calc_tools.py と test_calc_tools.py（税率・換算率は引数）。仕様は user-utilities-3.md の U2201。	docs/design/user-utilities-3.md
 U2207	2207	300	実装: word_tools.py と test_word_tools.py（辞書は持たず、渡された表で照合）。仕様は user-utilities-3.md の U2207。	docs/design/user-utilities-3.md
