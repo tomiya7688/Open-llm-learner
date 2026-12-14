@@ -64,3 +64,21 @@
 - `season_word(date_text, calendar)` は、その月の語の一覧（コピー）と、「、」で続けた `display` を含む `{"month", "words", "display"}` を返します。
 - `words_for_range(start, end, calendar)` は、期間内の各月の語を初出の順に重複なしで返します。開始が終了より後なら `ValueError` です。
 - 試験の要点: 表示文と語の一覧、返り値が暦のコピーであること、うるう日、年をまたぐ期間の重複除去、初出順、暦に無い月・不正な日付・空の暦・開始が後の期間が `ValueError` になることを確かめます。
+
+## U2312 動物の体重の換算
+
+- 目的: ポンド（lb）・斤・キログラム（kg）を相互に換算し、kg の体重を利用者が渡した帯の表で説明する部品を作ります。帯の表は持たず、引数で受けます。
+- 実装は `core/cmd/mods/train/animal_weight_tools.py`、試験は `core/cmd/mods/train/test_animal_weight_tools.py` です。標準ライブラリだけを使い、計算は `Decimal` で行います。換算の基準は 1 lb = 0.45359237 kg、1 斤 = 600 g です。
+- 入力: `to_kilograms(value, unit)` と `from_kilograms(value, unit)` は、0 以上の数と単位（`"lb"`・`"kin"`・`"kg"`）を受けます。`weight_band(kg, bands)` は `[{"max_kg": 数値, "label": "説明"}]` の帯の表を昇順で受けます。
+- 出力: 換算の結果は小数第3位まで `ROUND_HALF_UP` で丸めた `Decimal` です。`weight_band` は最初に当たる帯の `label` を返します。
+- 帯の判定: `max_kg` 以下で最初に当たる帯を使います。どの帯にも当たらない値は最後の帯として扱います。
+- 試験の要点: lb・斤の往復、丸め（小数第4位が5の時の切り上げ）、未知の単位・負の値・数でない値の `ValueError`、帯の境界（`max_kg` ちょうどは同じ帯）、範囲外の最後の帯、空の帯・昇順違い・空の説明の `ValueError` を確かめます。
+
+## U2311 コード表記の移調
+
+- 目的: 和音の記号（根音と種類）の構成音を並べ、半音数だけ移調した記号を求める部品を作ります。音名の表は `scale_notes` と同じく嬰記号（#）の表記に統一します。
+- 実装は `core/cmd/mods/train/chord_tools.py`、試験は `core/cmd/mods/train/test_chord_tools.py` です。標準ライブラリだけを使います。
+- 入力: 根音は `C`・`C#`・`D` ... `B` の音名、種類は `""`（長三和音）・`"m"`（短三和音）・`"7"`（属七）・`"maj7"`（長七）・`"m7"`（短七）の文字列です。フラット表記（`Bb` など）と表に無い値は `ValueError` です。
+- `chord_notes(root, quality)` は、構成音の音名を根音から順に並べた一覧を返します。
+- `transpose_chord(root, quality, semitones)` は、整数の半音数だけ移調した `{"root", "quality", "display"}` を返します。半音数は 12 で割った余りで扱い、負の数も扱います。`display` は根音と種類を続けた文字列（例: `C#m7`）です。
+- 試験の要点: 各種類の構成音、B を越える綴り、移調の往復、±12 や範囲外の半音数、フラット表記・未知の音名や種類・整数でない半音数（bool を含む）が `ValueError` になることを確かめます。
