@@ -556,3 +556,4 @@ U2107	2107	250	実装: core/cmd/mods/train/secure_store.py と test_secure_store
 U2106	2106	250	実装: core/cmd/mods/train/sign_gloss.py と test_sign_gloss.py。仕様は U2106 の節。	docs/design/user-utilities-2.md
 U2104	2104	250	実装: core/cmd/mods/train/ics_export.py と test_ics_export.py。仕様は U2104 の節。	docs/design/user-utilities-2.md
 U2103	2103	250	実装: core/cmd/mods/train/braille.py（to_braille・supported_chars）と test_braille.py。仕様は user-utilities-2.md の U2103 の節。漢字の読みは扱わない。	docs/design/user-utilities-2.md
+U2105	2105	250	実装: core/cmd/mods/train/dialect.py と test_dialect.py。仕様は U2105 の節。	docs/design/user-utilities-2.md

@@ -1,2 +1,1 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U2105	2105	250	実装: core/cmd/mods/train/dialect.py と test_dialect.py。仕様は U2105 の節。	docs/design/user-utilities-2.md
