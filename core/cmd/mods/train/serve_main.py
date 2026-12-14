@@ -42,7 +42,7 @@ SERIAL_LOCK = threading.Lock()  # /ops/ 以外の POST（生成など）を一�
 AGENT_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "gui", "agent"))  # エージェント画面のフォルダ（リポジトリの gui/agent。U730）
 TRIAL_MAX_TOKENS = 64  # 学習画面の試し打ち（package_run）の続きの長さの上限（U562。gui/learn/app.js と同じ）
 TRIAL_MAX_CHARS = 500  # 試し打ちの入力文字数の上限（U562）
-LEARN_OPS = ("train", "evaluate", "package_describe", "profile_defaults", "preset_list", "package_run", "auto_tune", "artifact_list", "artifact_delete", "env_setup", "profile_save", "profile_load", "artifact_delete_file", "bundle_export", "bundle_import", "pause", "resume", "audit_view", "benchmark_history_read", "profile_export", "profile_import", "utility_unit", "utility_wareki", "utility_terms", "utility_redact", "utility_diff", "utility_exif", "utility_timeline", "utility_geojson", "utility_stl", "alternatives_text")  # 学習画面から POST /ops/<名前> で呼べる既存の op（trainer.OPS の中の許可リスト。U397。一時停止と再開は U1319。監査の閲覧は読むだけで U1404。評価の履歴の読み取りは U1408。設定の単独ファイルの書き出しと取り込みは U1407。補助機能の九つは U1911。回答の複数案は U2010）
+LEARN_OPS = ("train", "evaluate", "package_describe", "profile_defaults", "preset_list", "package_run", "auto_tune", "artifact_list", "artifact_delete", "env_setup", "profile_save", "profile_load", "artifact_delete_file", "bundle_export", "bundle_import", "pause", "resume", "audit_view", "benchmark_history_read", "profile_export", "profile_import", "utility_unit", "utility_wareki", "utility_terms", "utility_redact", "utility_diff", "utility_exif", "utility_timeline", "utility_geojson", "utility_stl", "alternatives_text", "utility_speaker_turns", "utility_one_hand_order", "utility_annotation_layout")  # 学習画面から POST /ops/<名前> で呼べる既存の op（trainer.OPS の中の許可リスト。U397。一時停止と再開は U1319。監査の閲覧は読むだけで U1404。評価の履歴の読み取りは U1408。設定の単独ファイルの書き出しと取り込みは U1407。補助機能の九つは U1911。回答の複数案は U2010。補助機能の三つの op（U2804））
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 
 
@@ -557,6 +557,9 @@ def with_ops(base):
             import utility_ops
             for util_name, util_func in utility_ops.OPS.items():  # 補助機能の九つの op（U1911）。学習の状態には触れない
                 trainer.OPS.setdefault(util_name, util_func)
+            import assist_ops
+            for assist_name, assist_func in assist_ops.OPS.items():  # 補助機能の三つの op（U2804）。学習の状態には触れない
+                trainer.OPS.setdefault(assist_name, assist_func)
             import alternatives
             trainer.OPS.setdefault("alternatives_text", alternatives.alternatives_op)  # 回答の複数案の op（U2010）。trainer を変えずに登録する
             if stream:
