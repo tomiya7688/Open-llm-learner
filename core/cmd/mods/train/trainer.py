@@ -470,7 +470,8 @@ def read_dataset_bytes(path, kinds=None, workers=None):
         for root, _dirs, files in os.walk(path):
             for name in files:
                 kind = textinput.accepted_kind(name)
-                if kind and (kinds is None or kind in kinds):
+                # PDF は学習フォルダでは text として絞り込む（U1604）
+                if kind and (kinds is None or textinput.folder_kind(kind) in kinds):
                     names.append(os.path.relpath(os.path.join(root, name), path))
         if not names:
             fail(f"フォルダに学習に使えるファイル（.txt・.md・主なコード）がありません: {path}")

@@ -513,3 +513,4 @@ U1503	1503	150	実装: 学習の完了時にページのタイトルへ完了の
 U1601	1601	200	実装: 学習フォルダの字幕（.srt・.vtt）を、番号行・時刻行・WEBVTT の見出し・NOTE・タグを除いて本文だけ読む（textinput の種類 subtitle）。UTF-8 でなければ入力の誤り。	docs/design/user-operations.md
 U1602	1602	80	実装: 学習フォルダの CSV（.csv）を、中身を変えずに text として読む（textinput.KINDS に追加）。	docs/design/user-operations.md
 U1603	1603	300	実装: 学習フォルダの .xlsx を、標準ライブラリだけで最初のシートの行（タブ区切り・空行は除く）として読む（textinput の種類 table）。展開後 64 MB の上限、DTD と外部参照は解決しない、壊れたものは入力の誤り。	docs/design/user-operations.md
+U1604	1604	300	実装: 学習フォルダの .pdf から、テキストを含む単純な PDF の文字を標準ライブラリ（zlib・正規表現）で読む（Tj・TJ・Td・ET を読み、FlateDecode のみ）。暗号化・画像だけ・文字が取れないものは入力の誤り。	docs/design/user-operations.md

@@ -14,6 +14,7 @@ KINDS = {
     ".txt": "text",
     ".csv": "text",  # 表計算の CSV は中身を変えずに text として読む（U1602）
     ".xlsx": "table",  # Excel は最初のシートを表の文字にして読む（U1603）
+    ".pdf": "pdf",  # PDF は表示されたテキストだけを読む（U1604）
     ".srt": "subtitle", ".vtt": "subtitle",  # 字幕は本文だけを残す（U1601）
     ".md": "markdown", ".markdown": "markdown",
     ".py": "code", ".go": "code", ".js": "code", ".ts": "code", ".c": "code", ".h": "code",
@@ -26,6 +27,18 @@ MAX_XLSX_BYTES = 64 * 1024 * 1024  # .xlsx を展開した後の合計の上限�
 SS_NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"  # SpreadsheetML の名前空間
 REL_NS = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"  # 参照 id の名前空間
 PKG_REL_NS = "{http://schemas.openxmlformats.org/package/2006/relationships}"  # 関係ファイルの名前空間
+MAX_PDF_STREAM_BYTES = 64 * 1024 * 1024  # PDF の一つの中身を展開した後の上限（64 MB）
+PDF_STREAM = re.compile(rb"stream\r?\n(.*?)\r?\nendstream", re.S)  # PDF の stream から endstream までの中身
+PDF_FLATE = re.compile(rb"/Filter\s*\[?\s*/FlateDecode\b")  # 辞書の圧縮の指定（FlateDecode）
+PDF_DICT_WINDOW = 512  # stream の直前の辞書を探す範囲（バイト）
+# PDF の命令の字句。文字列（括弧）は別に読むので、ここでは空白・コメント・配列・16進の文字列・演算子・その他を分ける
+PDF_TOKEN = re.compile(
+    rb"\s+|%[^\r\n]*|(?P<arr>[\[\]])|(?P<hex><[0-9A-Fa-f\s]*>)|/[^\s/\[\]()<>{}%]*"
+    rb"|[+-]?(?:\d+\.?\d*|\.\d+)|(?P<op>[A-Za-z'\"*]+)|.",
+    re.S,
+)
+PDF_ESCAPES = {ord("n"): 0x0A, ord("r"): 0x0D, ord("t"): 0x09, ord("b"): 0x08, ord("f"): 0x0C,
+               ord("("): 0x28, ord(")"): 0x29, ord("\\"): 0x5C}  # 文字列の 1 字のエスケープ
 
 
 def accepted_kind(name):
@@ -44,6 +57,8 @@ def normalize(raw, kind):
     #  "エラー":"UTF-8 でない場合は UnicodeDecodeError（呼び出し側で入力の誤りにする）。table の壊れた・上限超えの .xlsx は ValueError"}
     if kind == "text":
         return raw
+    if kind == "pdf":
+        return (_pdf_text(raw) + "\n").encode("utf-8")  # 取れた文字を改行で結び、最後に改行を一つ付ける
     if kind == "table":
         return _read_xlsx(raw)
     if raw.startswith(b"\xef\xbb\xbf"):
@@ -243,3 +258,163 @@ def _parse_xml(data):
         return ET.fromstring(data)
     except ET.ParseError as e:
         raise ValueError(f".xlsx の XML が壊れています: {e}") from e
+
+
+def folder_kind(kind):
+    # {"責務":{"folder_kind":"拡張子の種類を、学習フォルダの種類の絞り込みで使う種類に直す（PDF は text として扱う）"},
+    #  "処理":["pdf は text にする","それ以外（None を含む）はそのまま返す"],
+    #  "引数":{"kind":"accepted_kind の戻り値（None も可）"},
+    #  "戻り値":{"kind":"絞り込みに使う種類"},
+    #  "副作用":{"ファイル":"なし"}}
+    return "text" if kind == "pdf" else kind
+
+
+def _pdf_text(raw):
+    # {"責務":{"_pdf_text":"テキストを含む単純な PDF から、表示された文字を取り出す（標準ライブラリの zlib と正規表現だけを使う）"},
+    #  "処理":["%PDF で始まらなければ拒否する","/Encrypt を含めば拒否する（暗号化は非対応）","stream から endstream までの中身を順に見る","辞書の /Filter が /FlateDecode のものだけを zlib で展開する（展開に失敗したものは飛ばす）","展開した命令から文字を取る（_pdf_content_lines）","取れた行を改行で結ぶ（最後の改行は付けない）"],
+    #  "引数":{"raw":"PDF ファイルのバイト列"},
+    #  "戻り値":{"text":"取れた文字を改行で結んだ文字列"},
+    #  "エラー":"%PDF で始まらない・暗号化されている・文字が一つも取れない（画像だけ・スキャンなど）時は ValueError",
+    #  "副作用":{"ファイル":"なし"}}
+    if not raw.startswith(b"%PDF"):
+        raise ValueError("PDF ではありません（%PDF で始まっていません）")
+    if b"/Encrypt" in raw:
+        raise ValueError("暗号化された PDF は読めません")
+    lines = []
+    for m in PDF_STREAM.finditer(raw):
+        if not _pdf_is_flate(raw, m.start()):
+            continue  # FlateDecode 以外の中身は読まない（無圧縮も含む）
+        try:
+            # 展開の大きさに上限をかける。上限を超えた分は読まずに捨てる（zlib の爆弾対策）
+            content = zlib.decompressobj().decompress(m.group(1), MAX_PDF_STREAM_BYTES)
+        except zlib.error:
+            continue  # 展開できない中身は飛ばす
+        lines.extend(_pdf_content_lines(content))
+    text = "\n".join(lines)
+    if not text.strip():
+        raise ValueError("PDF から文字が取れません（画像だけ・スキャンなど）")
+    return text
+
+
+def _pdf_is_flate(raw, start):
+    # {"責務":{"_pdf_is_flate":"stream の直前の辞書が FlateDecode による圧縮かを調べる"},
+    #  "処理":["stream の直前の一定の範囲を取る","その中で最後の obj から後ろを辞書とみなす（無ければ範囲全体）","辞書に /Filter /FlateDecode があるかを見る"],
+    #  "引数":{"raw":"PDF のバイト列","start":"stream キーワードの位置"},
+    #  "戻り値":{"flate":"FlateDecode の圧縮なら True"},
+    #  "副作用":{"ファイル":"なし"}}
+    head = raw[max(0, start - PDF_DICT_WINDOW):start]
+    k = head.rfind(b"obj")
+    dictionary = head[k:] if k >= 0 else head
+    return PDF_FLATE.search(dictionary) is not None
+
+
+def _pdf_content_lines(content):
+    # {"責務":{"_pdf_content_lines":"展開した PDF の命令から、表示された文字を行ごとに取り出す"},
+    #  "処理":["文字列 (...) と 16 進の文字列 <...> をオペランドとして集める（配列 [ ... ] の中は配列にまとめる）","Tj は直前の文字列を出す","' と \" は改行してから文字列を出す","TJ は配列の中の文字列を連結して出す","Td・TD・T*・ET で行を区切る","行の文字は UTF-8 として読み、読めないバイトは捨てる（errors=\"ignore\"）"],
+    #  "引数":{"content":"展開した content stream のバイト列"},
+    #  "戻り値":{"lines":"取れた行の並び（空の行は含めない）"},
+    #  "副作用":{"ファイル":"なし"}}
+    lines = []
+    cur = bytearray()  # いま作っている行のバイト列（UTF-8 は行の終わりでまとめて読む）
+    ops = []  # 直前のオペランド（文字列のバイト列、または TJ の配列）
+    arr = None  # 配列 [ ... ] の途中の中身（配列の外なら None）
+
+    def flush():
+        # 行を一つ確定する。読めない文字は捨て、空なら行にしない
+        text = bytes(cur).decode("utf-8", errors="ignore")
+        if text:
+            lines.append(text)
+        cur.clear()
+
+    i, n = 0, len(content)
+    while i < n:
+        if content[i] == 0x28:  # "(" は文字列の始まり
+            s, i = _pdf_string(content, i)
+            (ops if arr is None else arr).append(s)
+            continue
+        m = PDF_TOKEN.match(content, i)
+        i = m.end()
+        if m.group("arr") == b"[":
+            arr = []
+        elif m.group("arr") == b"]":
+            if arr is not None:
+                ops.append(arr)
+            arr = None
+        elif m.group("hex") is not None:
+            (ops if arr is None else arr).append(_pdf_hex(m.group("hex")))
+        elif m.group("op") is not None:
+            op = m.group("op")
+            last = ops[-1] if ops else None
+            if op in (b"ET", b"Td", b"TD", b"T*"):
+                flush()  # 行の区切り
+            elif op in (b"'", b'"'):
+                flush()  # 次の行に移ってから文字を出す
+                if isinstance(last, bytes):
+                    cur.extend(last)
+            elif op == b"Tj":
+                if isinstance(last, bytes):
+                    cur.extend(last)
+            elif op == b"TJ":
+                if isinstance(last, list):
+                    for piece in last:
+                        cur.extend(piece)
+            ops = []  # 演算子は直前のオペランドを使い切る
+    flush()
+    return lines
+
+
+def _pdf_string(content, start):
+    # {"責務":{"_pdf_string":"PDF の文字列 (...) を読み、中のバイト列にする（入れ子の括弧と \\ のエスケープを解く）"},
+    #  "処理":["開きの括弧の深さを数え、閉じて深さが 0 になるまで読む","\\n \\r \\t \\b \\f \\( \\) \\\\ を 1 字に直す","\\ddd は 8 進数（最大 3 桁）として 1 バイトにする","行の継続（\\ の後の改行）は捨てる","それ以外の \\ の後の字はそのまま使う"],
+    #  "引数":{"content":"命令のバイト列","start":"開きの括弧 ( の位置"},
+    #  "戻り値":{"value":"解いたバイト列","end":"閉じの括弧の次の位置（閉じが無ければ末尾）"},
+    #  "副作用":{"ファイル":"なし"}}
+    out = bytearray()
+    depth = 1  # 開きの括弧の分
+    i, n = start + 1, len(content)
+    while i < n:
+        c = content[i]
+        if c == 0x5C:  # バックスラッシュのエスケープ
+            i += 1
+            if i >= n:
+                break
+            e = content[i]
+            if e in PDF_ESCAPES:
+                out.append(PDF_ESCAPES[e])
+                i += 1
+            elif 0x30 <= e <= 0x37:  # 8 進数（最大 3 桁）
+                j = i
+                while j < n and j < i + 3 and 0x30 <= content[j] <= 0x37:
+                    j += 1
+                out.append(int(content[i:j].decode("ascii"), 8) & 0xFF)
+                i = j
+            elif e == 0x0D:  # 行の継続（CR LF も LF も捨てる）
+                i += 2 if i + 1 < n and content[i + 1] == 0x0A else 1
+            elif e == 0x0A:
+                i += 1
+            else:
+                out.append(e)  # 知らないエスケープは字をそのまま使う
+                i += 1
+            continue
+        if c == 0x28:
+            depth += 1
+        elif c == 0x29:
+            depth -= 1
+            if depth == 0:
+                return bytes(out), i + 1
+        out.append(c)
+        i += 1
+    return bytes(out), n
+
+
+def _pdf_hex(tok):
+    # {"責務":{"_pdf_hex":"16 進の文字列 <...> を、中のバイト列にする"},
+    #  "処理":["両端の < > と空白を取る","桁数が奇数なら末尾に 0 を足す","16 進として読む"],
+    #  "引数":{"tok":"<...> の形の字句（バイト列）"},
+    #  "戻り値":{"value":"解いたバイト列"},
+    #  "エラー":"16 進として読めない字は ValueError（字句の表の形で既に絞っているので通常は起きない）",
+    #  "副作用":{"ファイル":"なし"}}
+    digits = re.sub(rb"\s", b"", tok[1:-1])
+    if len(digits) % 2:
+        digits += b"0"
+    return bytes.fromhex(digits.decode("ascii"))
