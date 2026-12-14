@@ -439,6 +439,21 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     <pre id="envsetup-out" aria-label="導入の出力" style="white-space:pre-wrap"></pre>
   </section>
 
+  <section aria-labelledby="util-h">
+    <h2 id="util-h">補助機能</h2>
+    <p class="status">単位換算・和暦・表記の検査・伏せ字・差分・写真の位置の削除・年表・GeoJSON と STL の要約・発言の区間・片手の操作・注釈の配置を呼べます。入力は送る前に検査します。結果は読むだけで、学習の状態は変わりません。</p>
+    <div class="grid" role="group" aria-label="補助機能の選択">
+      <label for="util-op">補助機能</label>
+      <select id="util-op"></select>
+    </div>
+    <div id="util-fields" class="grid"></div>
+    <div class="toolbar">
+      <button id="util-run" type="button">実行</button>
+    </div>
+    <p id="util-status" class="status" role="status" aria-live="polite"></p>
+    <pre id="util-out" class="result-text" aria-label="補助機能の結果" style="white-space:pre-wrap"></pre>
+  </section>
+
   <section aria-labelledby="art-h">
     <h2 id="art-h">成果物の一覧</h2>
     <p class="status">このブラウザで学習した保存先の一覧です（保存先の文字列だけを覚えます）。</p>
@@ -447,6 +462,7 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
   </section>
 </main>
 <script src="/learn/static/operations.js"></script>
+<script src="/learn/static/utility_panel.js"></script>
 <script src="/learn/static/app.js"></script>
 <script src="/learn/static/tasks.js"></script>
 </body>

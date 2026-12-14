@@ -1,0 +1,138 @@
+// 学習画面の補助機能（U2805）の入力の検査の試験。gui/learn/utility_panel.js の純粋な部品を確かめる（通信と画面は使わない）。
+// 確かめること: (a) 12 個の op の正常系で要求の形が既存の op の引数と合う、(b) 空の入力は 12 個すべてで拒否され画面の文言が出る、
+// (c) 型や範囲の違いは errors に入り、要求は作られない、(d) 未知の op 名は拒否される、(e) 入力欄の定義と op の一覧が一致する。
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const panel = require('../../gui/learn/utility_panel.js');
+
+const ops = panel.UTILITY_OPS;
+
+// 12 個の op の正常系の入力（欄の値は画面と同じく文字列）と、期待する要求の形
+const CASES = {
+  utility_unit: { values: { value: '1', src: 'inch', dst: 'cm' }, req: { value: 1, src: 'inch', dst: 'cm' } },
+  utility_wareki: {
+    values: { era: '', year: '2026', month: '12', day: '14' }, req: { year: 2026, month: 12, day: 14 },
+  },
+  utility_terms: {
+    values: { text: '今日は見れる', pairs: '[{"ban": "見れる", "prefer": "見られる"}]' },
+    req: { text: '今日は見れる', pairs: [{ ban: '見れる', prefer: '見られる' }] },
+  },
+  utility_redact: { values: { text: '連絡先は03-1234-5678です。' }, req: { text: '連絡先は03-1234-5678です。' } },
+  utility_diff: { values: { old: 'a\nb\n', new: 'a\nc\n' }, req: { old: 'a\nb\n', new: 'a\nc\n' } },
+  utility_exif: { values: { data_b64: '/9j/4AAQ' }, req: { data_b64: '/9j/4AAQ' } },
+  utility_timeline: { values: { mode: 'text', text: '2026年12月14日と2025/01/02' }, req: { text: '2026年12月14日と2025/01/02' } },
+  utility_geojson: { values: { text: '{"type": "Point", "coordinates": [139, 35]}' }, req: { text: '{"type": "Point", "coordinates": [139, 35]}' } },
+  utility_stl: { values: { text: 'solid a\nendsolid a' }, req: { text: 'solid a\nendsolid a' } },
+  utility_speaker_turns: {
+    values: { utterances: '[{"speaker": "A", "start": 0, "text": "こんにちは"}, {"speaker": "B", "start": 3, "text": "はい"}]' },
+    req: { utterances: [{ speaker: 'A', start: 0, text: 'こんにちは' }, { speaker: 'B', start: 3, text: 'はい' }] },
+  },
+  utility_one_hand_order: {
+    values: { actions: '[{"name": "保存", "priority": 3}, {"name": "取消", "priority": 1}]', handedness: 'left' },
+    req: { actions: [{ name: '保存', priority: 3 }, { name: '取消', priority: 1 }], handedness: 'left' },
+  },
+  utility_annotation_layout: {
+    values: { width: '800', height: '600', annotations: '[{"id": "a", "x": 10, "y": 10, "w": 100, "h": 40}]' },
+    req: { width: 800, height: 600, annotations: [{ id: 'a', x: 10, y: 10, w: 100, h: 40 }] },
+  },
+};
+
+// 空の入力の検査で使う値（欄がすべて空の時の画面の値）
+const EMPTY = {};
+
+// 型や範囲の誤りの例（op ごとに、誤った欄の名前と入力）
+const BAD = [
+  ['utility_unit', { value: 'abc', src: 'inch', dst: 'cm' }, 'value'],
+  ['utility_unit', { value: '1', src: '  ', dst: 'cm' }, 'src'],
+  ['utility_wareki', { era: '', year: '2026', month: '1.5', day: '14' }, 'month'],
+  ['utility_wareki', { era: '令和', year: 'abc', month: '5', day: '1' }, 'year'],
+  ['utility_terms', { text: '本文', pairs: 'not json' }, 'pairs'],
+  ['utility_terms', { text: '本文', pairs: '[{"ban": "見れる"}]' }, 'pairs'],
+  ['utility_redact', { text: '   \n  ' }, 'text'],
+  ['utility_diff', { old: 'a', new: '' }, 'new'],
+  ['utility_exif', { data_b64: 'abc' }, 'data_b64'],
+  ['utility_timeline', { mode: 'events', events: '[{"date": "2026-02-30", "text": "x"}]' }, 'events'],
+  ['utility_timeline', { mode: 'other', text: 'x' }, 'mode'],
+  ['utility_geojson', { text: '  ' }, 'text'],
+  ['utility_stl', { text: '' }, 'text'],
+  ['utility_speaker_turns', { utterances: '[{"speaker": "A", "start": -1, "text": "x"}]' }, 'utterances'],
+  ['utility_speaker_turns', { utterances: '[{"speaker": "A", "start": 5, "text": "x"}, {"speaker": "B", "start": 2, "text": "y"}]' }, 'utterances'],
+  ['utility_one_hand_order', { actions: '[{"name": "保存", "priority": 1}]', handedness: 'up' }, 'handedness'],
+  ['utility_one_hand_order', { actions: '[{"name": "保存", "priority": 1.5}]', handedness: 'right' }, 'actions'],
+  ['utility_annotation_layout', { width: '0', height: '600', annotations: '[{"id": "a", "x": 1, "y": 1, "w": 1, "h": 1}]' }, 'width'],
+  ['utility_annotation_layout', { width: '800', height: '600', annotations: '[{"id": "a", "x": 1, "y": 1, "w": 1, "h": 1}, {"id": "a", "x": 2, "y": 2, "w": 1, "h": 1}]' }, 'annotations'],
+];
+
+test('(a) 12 個の op の正常系は既存の op の引数の形で要求を作る', () => {
+  assert.strictEqual(ops.length, 12);
+  for (const name of ops) {
+    const c = CASES[name];
+    assert.ok(c, `正常系の入力がある: ${name}`);
+    const chk = panel.validateUtility(name, c.values);
+    assert.strictEqual(chk.ok, true, `${name} は通る: ${JSON.stringify(chk.errors)}`);
+    assert.deepStrictEqual(chk.errors, {});
+    assert.deepStrictEqual(chk.req, c.req, `${name} の要求`);
+  }
+});
+
+test('(a) 和暦の元号ありは「元」の年を文字のまま送る', () => {
+  const chk = panel.validateUtility('utility_wareki', { era: '令和', year: '元', month: '5', day: '1' });
+  assert.strictEqual(chk.ok, true);
+  assert.deepStrictEqual(chk.req, { era: '令和', year: '元', month: 5, day: 1 });
+});
+
+test('(a) 本文は前後の空白や改行を消さずに送る', () => {
+  const chk = panel.validateUtility('utility_diff', { old: '\n a \n', new: 'b' });
+  assert.strictEqual(chk.req.old, '\n a \n');
+});
+
+test('(b) 空の入力は 12 個すべてで拒否され、画面の文言が errors に入る', () => {
+  for (const name of ops) {
+    const chk = panel.validateUtility(name, EMPTY);
+    assert.strictEqual(chk.ok, false, `${name} は空を拒否する`);
+    assert.deepStrictEqual(chk.req, {}, `${name} は要求を作らない`);
+    const keys = Object.keys(chk.errors);
+    assert.ok(keys.length > 0, `${name} に errors がある`);
+    for (const k of keys) {
+      assert.strictEqual(typeof chk.errors[k], 'string');
+      assert.ok(chk.errors[k].length > 0, `${name}.${k} の文言が空でない`);
+    }
+  }
+});
+
+test('(b) 空白だけの本文も空として拒否する', () => {
+  const chk = panel.validateUtility('utility_redact', { text: '   ' });
+  assert.strictEqual(chk.ok, false);
+  assert.ok(chk.errors.text.indexOf('入力してください') >= 0);
+});
+
+test('(c) 型や範囲の誤りは errors に入り、要求は作られない', () => {
+  for (const [name, values, field] of BAD) {
+    const chk = panel.validateUtility(name, values);
+    assert.strictEqual(chk.ok, false, `${name}: ${field} の誤りを拒否する`);
+    assert.ok(Object.prototype.hasOwnProperty.call(chk.errors, field), `${name} の errors に ${field} がある: ${JSON.stringify(chk.errors)}`);
+    assert.deepStrictEqual(chk.req, {});
+  }
+});
+
+test('(d) 未知の op 名は拒否される', () => {
+  const chk = panel.validateUtility('utility_nope', CASES.utility_unit.values);
+  assert.strictEqual(chk.ok, false);
+  assert.deepStrictEqual(chk.req, {});
+  assert.ok(chk.errors.op);
+  assert.strictEqual(panel.validateUtility('', {}).ok, false);
+  assert.strictEqual(panel.validateUtility('__proto__', {}).ok, false);
+});
+
+test('(e) 入力欄の定義は 12 個の op をすべて持ち、要求の項目と欄の名前が対応する', () => {
+  assert.deepStrictEqual(Object.keys(panel.UTILITY_FIELDS).sort(), ops.slice().sort());
+  for (const name of ops) {
+    const keys = panel.UTILITY_FIELDS[name].map((f) => f.key);
+    assert.ok(keys.length > 0, `${name} に欄がある`);
+    for (const k of Object.keys(CASES[name].values)) {
+      assert.ok(keys.indexOf(k) >= 0, `${name} の欄に ${k} がある`);
+    }
+  }
+  assert.strictEqual(panel.labelOf('utility_unit', 'value'), '値');
+});

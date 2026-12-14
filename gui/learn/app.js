@@ -1418,6 +1418,96 @@
   checkEnv();
   renderLocality();
 
+  // ---- 補助機能（U2805） ----
+  // {"責務":"補助機能の選択欄に 12 個の op を並べ、選んだ op の入力欄を作り直す（入力の定義は utility_panel.js の UTILITY_FIELDS）","処理":["選択欄の値の op の入力欄の定義を求める","入力欄（文字・数・テキストエリア・選択）を作って並べる","結果と状態の文を空にする"],"副作用":{"画面":"補助機能の入力欄・結果の欄を作り直す"}}
+  function renderUtilityFields() {
+    var UP = window.OllUtilityPanel;
+    var op = document.getElementById("util-op").value;
+    var box = document.getElementById("util-fields");
+    box.textContent = "";
+    (UP.UTILITY_FIELDS[op] || []).forEach(function (f) {
+      var id = "util-f-" + f.key;
+      var label = document.createElement("label");
+      label.setAttribute("for", id);
+      label.textContent = f.label;
+      var input;
+      if (f.kind === "textarea" || f.kind === "json") {
+        input = document.createElement("textarea");
+        input.rows = f.kind === "json" ? 3 : 5;
+      } else if (f.kind === "select") {
+        input = document.createElement("select");
+        f.options.forEach(function (pair) {
+          var opt = document.createElement("option");
+          opt.value = pair[0];
+          opt.textContent = pair[1];
+          input.appendChild(opt);
+        });
+      } else {
+        input = document.createElement("input");
+        input.type = "text";
+        input.autocomplete = "off";
+        if (f.kind === "number") { input.inputMode = "decimal"; }
+        if (f.kind === "integer") { input.inputMode = "numeric"; }
+      }
+      input.id = id;
+      if (f.placeholder && f.kind !== "select") { input.placeholder = f.placeholder; }
+      box.appendChild(label);
+      box.appendChild(input);
+    });
+    document.getElementById("util-out").textContent = "";
+    document.getElementById("util-status").textContent = "";
+    document.getElementById("util-status").className = "status";
+  }
+
+  // {"責務":"入力欄の値を検査し、通れば既存の callOp で補助機能の op を呼んで結果を表示する。誤りは状態の文と欄の印で示し、送らない","処理":["欄の値を集める（欄の印は外す）","validateUtility で検査し、誤りなら欄に印をつけて文言を出して止める","通れば callOp(op, req) で送る","成功なら結果を JSON として表示する。失敗はサーバーの文言（無ければ通信の文言）を出す"],"副作用":{"通信":"POST /ops/<補助機能の名前>","画面":"結果と状態の文を更新する"}}
+  function runUtility() {
+    var UP = window.OllUtilityPanel;
+    var op = document.getElementById("util-op").value;
+    var statusEl = document.getElementById("util-status");
+    var outEl = document.getElementById("util-out");
+    var values = {};
+    (UP.UTILITY_FIELDS[op] || []).forEach(function (f) {
+      var el = document.getElementById("util-f-" + f.key);
+      el.removeAttribute("aria-invalid");
+      values[f.key] = el.value;
+    });
+    var chk = UP.validateUtility(op, values);
+    if (!chk.ok) {
+      var msgs = Object.keys(chk.errors).map(function (k) {
+        var el = document.getElementById("util-f-" + k);
+        if (el) { el.setAttribute("aria-invalid", "true"); }
+        return chk.errors[k];
+      });
+      statusEl.textContent = msgs.join("。");
+      statusEl.className = "status error";
+      return Promise.resolve();
+    }
+    outEl.textContent = "";
+    statusEl.className = "status";
+    statusEl.textContent = "実行しています…";
+    return callOp(op, chk.req).then(function (res) {
+      outEl.textContent = JSON.stringify(res && res.result !== undefined ? res.result : res, null, 2);
+      statusEl.textContent = "結果を表示しました";
+    }).catch(function (e) {
+      statusEl.textContent = "失敗しました: " + String(e.message || e);
+      statusEl.className = "status error";
+    });
+  }
+
+  (function initUtilityPanel() {
+    var UP = window.OllUtilityPanel;
+    var sel = document.getElementById("util-op");
+    UP.UTILITY_OPS.forEach(function (name) {
+      var opt = document.createElement("option");
+      opt.value = name;
+      opt.textContent = (UP.UTILITY_TITLES[name] || name) + "（" + name + "）";
+      sel.appendChild(opt);
+    });
+    sel.addEventListener("change", renderUtilityFields);
+    document.getElementById("util-run").addEventListener("click", runUtility);
+    renderUtilityFields();
+  })();
+
   window.LearnApp = { envSummary: envSummary, idleLabel: idleLabel, validateTrain: validateTrain, validateEval: validateEval, eventLine: eventLine, formatBytes: formatBytes, describeSummary: describeSummary, validateTrial: validateTrial, validateFilesList: validateFilesList, validateFilesDelete: validateFilesDelete, validateEnvSetup: validateEnvSetup, localityWarning: localityWarning, renderLocality: renderLocality };
   renderArtifacts();
 })();
