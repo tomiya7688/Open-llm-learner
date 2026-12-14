@@ -1,1 +1,2 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
+U1604	1604	300	実装: 学習フォルダの .pdf から、テキストを含む単純な PDF の文字を標準ライブラリ（zlib・正規表現）で読む（Tj・TJ・Td・ET を読み、FlateDecode のみ）。暗号化・画像だけ・文字が取れないものは入力の誤り。	docs/design/user-operations.md
