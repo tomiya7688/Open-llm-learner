@@ -189,6 +189,7 @@
     div.style.maxWidth = "100%"; // 幅の上限は行の 85% に任せる
     if (role === "bot") { div.innerHTML = window.OllMarkdown.render(text); } else { div.textContent = text; }
     row.appendChild(div);
+    if (role === "bot") { appendSpeech(row, text); } // 返答には読み上げと停止を付ける（U1917）。対応しない環境では何も足さない
     var del = document.createElement("button");
     del.type = "button";
     del.className = "secondary small msg-del";
@@ -967,6 +968,91 @@
 
   initAssist();
 
+  // ---- 読み上げ（U1917）。ブラウザの音声合成（speechSynthesis）を使う。サーバーへは送らない ----
+
+  // {"責務":"ブラウザが読み上げに対応しているかを返す（speechSynthesis と SpeechSynthesisUtterance の有無）","引数":{"env":"判定する対象（省略時は window）。speechSynthesis と SpeechSynthesisUtterance を見る"},"戻り値":"対応していれば true","副作用":"なし"}
+  function speechSupported(env) {
+    var e = env === undefined ? (typeof window !== "undefined" ? window : null) : env;
+    if (!e) { return false; }
+    return typeof e.speechSynthesis === "object" && e.speechSynthesis !== null
+      && typeof e.speechSynthesis.speak === "function" && typeof e.SpeechSynthesisUtterance === "function";
+  }
+
+  // {"責務":"返答の Markdown の記号を取り除き、読み上げる文にする（U1917）","処理":["改行を揃えて行ごとに読む","コードの囲みの行は捨て、中身は残す","見出し・箇条書き・番号・インラインコード・強調の記号を取り除く","残った * と ` を取り除き、空行を詰めて前後の空白を落とす"],"引数":{"src":"Markdown の文字列（返答の本文）"},"戻り値":"読み上げる文。読む内容が無ければ空の文字列","副作用":"なし"}
+  function speechText(src) {
+    var lines = String(src === undefined || src === null ? "" : src).replace(/\r\n?/g, "\n").split("\n");
+    var out = [];
+    var inCode = false; // コードの囲みの中かどうか
+    lines.forEach(function (line) {
+      if (/^\s*```/.test(line)) { inCode = !inCode; return; }
+      var t = line;
+      if (!inCode) {
+        t = t.replace(/^\s{0,3}#{1,6}\s+/, "")        // 見出しの #
+          .replace(/^\s*[-*+]\s+/, "")                // 箇条書きの記号
+          .replace(/^\s*\d+\.\s+/, "")                // 番号つきの記号
+          .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")    // リンク形式は文字だけ残す（URL は読まない）
+          .replace(/`([^`]*)`/g, "$1")                // インラインコードの囲み
+          .replace(/\*\*([^*]+)\*\*/g, "$1")          // 太字
+          .replace(/\*([^*]+)\*/g, "$1");             // 斜体
+      }
+      t = t.replace(/[`*]/g, "").trim();              // 取り残した記号を取る
+      if (t !== "") { out.push(t); }
+    });
+    return out.join("\n");
+  }
+
+  // {"責務":"読み上げ中の音声を止める（対応しない環境では何もしない）","副作用":"speechSynthesis の読み上げを止める"}
+  function stopSpeech() {
+    if (speechSupported()) { window.speechSynthesis.cancel(); }
+  }
+
+  // {"責務":"返答の一件に「読み上げ」「停止」のボタンを付ける（対応しない環境では何もしない）（U1917）","処理":["対応していなければ戻る","読み上げ・停止の二つのボタンを行の中に作る","読み上げは speakReply を呼ぶ。停止は stopSpeech を呼ぶ"],"引数":{"row":"発言の行の要素","text":"返答の本文（Markdown）"},"副作用":"行の要素に子を足す"}
+  function appendSpeech(row, text) {
+    if (!speechSupported()) { return; }
+    var bar = document.createElement("div");
+    bar.className = "speech-bar";
+    var play = document.createElement("button");
+    play.type = "button";
+    play.className = "secondary small";
+    play.textContent = "読み上げ";
+    play.setAttribute("aria-label", "この回答を読み上げる");
+    play.addEventListener("click", function () { speakReply(text); });
+    var halt = document.createElement("button");
+    halt.type = "button";
+    halt.className = "secondary small";
+    halt.textContent = "停止";
+    halt.setAttribute("aria-label", "読み上げを止める");
+    halt.addEventListener("click", stopSpeech);
+    bar.appendChild(play);
+    bar.appendChild(halt);
+    row.appendChild(bar);
+  }
+
+  // {"責務":"返答を読み上げる。読み上げ中の別の回答は止めてから読む（U1917）","処理":["読む文を speechText で整える","空なら読まず、状態欄に知らせる","読み上げ中のものを cancel で止め、新しい発声を始める","失敗は状態欄に出す"],"引数":{"text":"返答の本文（Markdown）"},"副作用":"音声の再生・状態欄の文を変える"}
+  function speakReply(text) {
+    if (!speechSupported()) { return; }
+    var spoken = speechText(text);
+    if (spoken === "") { status.textContent = "読み上げる文がありません。"; return; }
+    var synth = window.speechSynthesis;
+    synth.cancel(); // 別の回答を読む時は、前の読み上げを止める
+    var u = new window.SpeechSynthesisUtterance(spoken);
+    u.lang = "ja-JP";
+    u.onerror = function () { status.textContent = "読み上げできませんでした。"; };
+    try {
+      synth.speak(u);
+      status.textContent = "読み上げています（「停止」で止められます）。";
+    } catch (e) {
+      status.textContent = "読み上げできませんでした。";
+    }
+  }
+
+  // {"責務":"読み上げに対応する時だけ、その旨の案内を出す（U1917）","処理":["対応しない時は案内を隠したまま","対応する時は案内を見せる"],"副作用":"speech-note の表示を変える"}
+  function initSpeech() {
+    var note = document.getElementById("speech-note");
+    if (note) { note.hidden = !speechSupported(); }
+  }
+  initSpeech();
+
   // 試験（tools/gui）から純粋な関数を取り出すための口。ブラウザでは module が無いので何もしない
   if (typeof module !== "undefined" && module.exports) {
     module.exports = {
@@ -974,7 +1060,8 @@
       convertUnitValue: convertUnitValue, parseConvertInput: parseConvertInput, formatConvert: formatConvert,
       normalizeIsoDate: normalizeIsoDate, formatWareki: formatWareki,
       findPersonal: findPersonal, maskPersonal: maskPersonal, formatRedact: formatRedact,
-      parseTermPairs: parseTermPairs, findTerms: findTerms, formatTerms: formatTerms
+      parseTermPairs: parseTermPairs, findTerms: findTerms, formatTerms: formatTerms,
+      speechSupported: speechSupported, speechText: speechText
     };
   }
 })();

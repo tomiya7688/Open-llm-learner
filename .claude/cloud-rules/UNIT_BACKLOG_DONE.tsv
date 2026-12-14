@@ -531,3 +531,7 @@ U1912	1912	300	実装: 文字コードの判定（text_decode.py：UTF-8 と CP9
 U1913	1913	250	実装: WAV ヘッダの要約（wav_summary.py）と試験。仕様は user-utilities.md の U1913	docs/design/user-utilities.md
 U1910	1910	800	実装: チャット画面に補助の欄（単位換算・和暦・伏せ字・表記の検査）を置く。仕様は user-utilities.md の U1910	docs/design/user-utilities.md
 U1911	1911	500	実装: 補助機能の部品（U1901〜U1909）を要求の op として配線し、許可一覧と試験を足す。仕様は user-utilities.md の U1911	docs/design/user-utilities.md
+U1914	1914	450	実装: 表からの棒グラフ（chart_svg.py）と試験。仕様は user-utilities.md の U1914	docs/design/user-utilities.md
+U1915	1915	400	実装: 穴埋めの小テスト（quiz_gen.py）と試験。仕様は user-utilities.md の U1915	docs/design/user-utilities.md
+U1916	1916	300	実装: 手順の一歩ずつ表示（steps.py）と試験。仕様は user-utilities.md の U1916	docs/design/user-utilities.md
+U1917	1917	300	実装: 回答の読み上げボタン（gui/chat）と試験。仕様は user-utilities.md の U1917	docs/design/user-utilities.md

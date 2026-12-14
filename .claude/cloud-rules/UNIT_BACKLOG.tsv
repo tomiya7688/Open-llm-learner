@@ -1,5 +1,1 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U1914	1914	450	実装: 表からの棒グラフ（chart_svg.py）と試験。仕様は user-utilities.md の U1914	docs/design/user-utilities.md
-U1915	1915	400	実装: 穴埋めの小テスト（quiz_gen.py）と試験。仕様は user-utilities.md の U1915	docs/design/user-utilities.md
-U1916	1916	300	実装: 手順の一歩ずつ表示（steps.py）と試験。仕様は user-utilities.md の U1916	docs/design/user-utilities.md
-U1917	1917	300	実装: 回答の読み上げボタン（gui/chat）と試験。仕様は user-utilities.md の U1917	docs/design/user-utilities.md

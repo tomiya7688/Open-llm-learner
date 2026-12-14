@@ -344,3 +344,41 @@ test('U1910: 表記の検査の結果の文（対が空・文が空・見つか�
   assert.strictEqual(formatTerms('無し', 'a,b'), '禁止語は見つかりませんでした');
   assert.strictEqual(formatTerms('みつかる', 'みつ,見つ'), '「みつ」→「見つ」（0〜2 文字目）');
 });
+
+// 読み上げ（U1917）の純粋な関数。対応の判定は環境を引数で渡し、音声は鳴らさない。
+const speechEnv = (over) => Object.assign({
+  speechSynthesis: { speak() {}, cancel() {} },
+  SpeechSynthesisUtterance: function () {},
+}, over);
+
+test('U1917: speechSynthesis と SpeechSynthesisUtterance の両方がある時だけ対応とみなす', () => {
+  assert.strictEqual(EXP.speechSupported(speechEnv({})), true);
+  assert.strictEqual(EXP.speechSupported(speechEnv({ SpeechSynthesisUtterance: undefined })), false);
+  assert.strictEqual(EXP.speechSupported(speechEnv({ speechSynthesis: undefined })), false);
+  assert.strictEqual(EXP.speechSupported(speechEnv({ speechSynthesis: { cancel() {} } })), false);
+  assert.strictEqual(EXP.speechSupported(speechEnv({ speechSynthesis: null })), false);
+  assert.strictEqual(EXP.speechSupported({}), false);
+  assert.strictEqual(EXP.speechSupported(null), false);
+});
+
+test('U1917: 見出し・箇条書き・番号・強調・インラインコードの記号を取り除く', () => {
+  const src = '# 見出し\n- 一つ目\n2. 二つ目\n**太字**と*斜体*と`コード`です';
+  assert.strictEqual(EXP.speechText(src), '見出し\n一つ目\n二つ目\n太字と斜体とコードです');
+});
+
+test('U1917: コードの囲みは捨てて中身は残し、リンクは文字だけ読む', () => {
+  const src = '例:\n```js\nconst a = 1;\n```\n[公式](https://example.com) を見てください';
+  assert.strictEqual(EXP.speechText(src), '例:\nconst a = 1;\n公式 を見てください');
+});
+
+test('U1917: 読む内容が無ければ空の文字列にする', () => {
+  assert.strictEqual(EXP.speechText(''), '');
+  assert.strictEqual(EXP.speechText('   \n  '), '');
+  assert.strictEqual(EXP.speechText('```\n```'), '');
+  assert.strictEqual(EXP.speechText('# \n- '), '');
+  assert.strictEqual(EXP.speechText(undefined), '');
+});
+
+test('U1917: 本文の HTML 風の文字はそのまま読む（画面には出さず、読み上げの文字列にだけ使う）', () => {
+  assert.strictEqual(EXP.speechText('<b>x</b>'), '<b>x</b>');
+});

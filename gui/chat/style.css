@@ -43,6 +43,8 @@ label { font-size: var(--font-size-sm); color: var(--color-muted); }
 .msg pre code { padding: 0; background: none; white-space: pre; }
 .msg img, .msg canvas { max-width: 100%; height: auto; image-rendering: pixelated; border: 1px solid var(--color-line); }
 .msg-actions { display: flex; gap: var(--space-2); margin-top: var(--space-2); }
+/* 読み上げ（U1917）。返答の下に「読み上げ」「停止」を並べる。 */
+.speech-bar { display: flex; gap: var(--space-2); }
 .form { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 input[type=text], select { padding: var(--space-2); border: 1px solid var(--color-line); border-radius: var(--radius-sm); font-size: var(--font-size); font-family: inherit; background: var(--color-surface); color: var(--color-text); min-width: 0; }
 .form input[type=text] { flex: 1 1 12em; }
