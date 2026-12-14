@@ -25,6 +25,15 @@
 - 税率が 0 未満、または 100 を超える場合は `ValueError` です。
 - 数でない値（bool・文字・nan・inf）は `ValueError` です。
 
+## U2317 文字数の制限の確認
+
+- 目的: 文章の各行が一行の文字数の上限以内か、総行数が上限以内かを確かめ、超過した行を利用者に分かる形で示します。
+- 実装は `core/cmd/mods/train/line_limit_tools.py`、試験は `core/cmd/mods/train/test_line_limit_tools.py` です。標準ライブラリだけを使います。
+- 文字数は `unicodedata.normalize("NFC")` の後の `len` で数えます。結合文字は一字として、全角と半角はどちらも一字として数えます。
+- 入力: `check_lines(lines, max_chars, max_lines)` は文字列のリスト（改行で区切った行）と、一行の上限・総行数の上限（どちらも 1 以上の整数）を受けます。`count_chars(text)` は文字列を受けます。
+- 出力: `check_lines` は `ok`・`too_long`（`line_no`・`chars`・`over_by` を持つ一覧。`line_no` は 1 始まりです）・`too_many_lines`・`display`（日本語の複数行）を返します。`count_chars` は改行を除いた文字数を返します。空白は数えます。
+- 試験の要点: 上限ちょうどは超過にしないこと、超過した行と超過分、総行数の超過、空行を一行として数えること、結合文字と全角・半角の扱い、不正な引数（上限が 1 未満・整数でない、`lines` が文字列など）が `ValueError` になること。
+
 ## U2310 記録の定型項目の検査
 
 - 目的: 記録（項目名と値の辞書）が必須項目を満たすか、未知の項目が無いか、記録の列に日付の重複が無いかを確かめます。
@@ -99,3 +108,23 @@
 - 出力: `cut_yield` は `{"count", "layout", "remain_length", "remain_width", "display"}` を返します。`layout` は「縦」（部材の長さを板の長さ方向に並べる）か「横」（部材を回す）です。同じ個数の時は「縦」を選びます。`cut_plan` は部材ごとの枚数と合計を返します。
 - 概算の扱い: `cut_plan` は部材ごとに板を分け、必要数を最大個数で割って切り上げます。部材をまたいだ余りの配置は最適化しません。表示文にもその旨を入れます。
 - 試験の要点: 縦横の選択と同数の時の既定、刃の幅による個数の減少と残りの計算、部材が板より大きい時の個数 0、負・ゼロ・数でない寸法と刃の幅の `ValueError`、計画の枚数の切り上げと合計、数量 0、板より大きい部材に必要数がある時の `ValueError`、概算の表示を確かめます。
+
+## U2316 活字の級数の換算
+
+- 目的: 級（Q）・mm・ポイント（DTP）を相互に換算し、利用者が活字の大きさを読み替えられるようにする部品を作ります。
+- 実装は `core/cmd/mods/train/type_size_tools.py`、試験は `core/cmd/mods/train/test_type_size_tools.py` です。標準ライブラリだけを使い、計算は `Decimal` で行います。
+- 定数: 1 級 = 0.25 mm、1 ポイント = 0.352778 mm（1/72 インチの定義を小数第6位で丸めた値）です。出典はモジュールの docstring に書きます。
+- 入力: `kyu_to_mm(kyu)`・`mm_to_kyu(mm)`・`kyu_to_point(kyu)`・`point_to_kyu(point)` は、正の有限の数（小数可）を受けます。
+- 出力: `kyu_to_mm` は `{"mm", "display"}`、`kyu_to_point` は `{"point", "display"}`、`point_to_kyu` と `mm_to_kyu` は `{"kyu", "display"}` を返します。値は小数第2位まで `ROUND_HALF_UP` で丸めます。
+- 中間の mm は丸めず、結果だけを丸めます。往復の誤差は 0.01 級の範囲に収まります。
+- 試験の要点: 級と mm、級とポイントの往復、既知の値（10 級 = 2.50 mm、10 級 = 7.09 ポイント）、五の切り上げ、定数（1/72 インチとの近さ）、ゼロと負・bool・文字・inf・nan の `ValueError`、表示文を確かめます。
+
+## U2315 電線の太さと許容電流の換算
+
+- 目的: 必要な電流に足りる最も細い電線の太さを、利用者が渡した表から選びます。指定した太さで足りるかも確かめます。表は持たず、許容電流は利用者が入力する参照値です。
+- 実装は `core/cmd/mods/train/cable_tools.py`、試験は `core/cmd/mods/train/test_cable_tools.py` です。標準ライブラリだけを使い、計算は `Decimal` で行います。
+- 入力: 表は `[{"size_mm2": 数値, "ampacity": 数値}]` の一覧です。並びは昇順でなくてもよく、内部で太さの昇順に並べ直します。
+- `choose_cable(required_amps, table)` は、許容電流が必要な電流以上で最も細い太さを `{"size_mm2", "ampacity", "display"}` で返します。どの太さも足りない時は「足りません」と明記した `ValueError` です。
+- `check_cable(size_mm2, required_amps, table)` は、指定した太さで足りるかを `{"ok", "ampacity", "display"}` で返します。表に無い太さは `ValueError` です。
+- 表示文には「必ず規格の表で確認してください」を入れます。電気工事の判断は利用者の責任です。
+- 試験の要点: 最小の選択、許容電流が必要電流と同じ時、足りない時の `ValueError`、表の順不同、必要電流・太さ・許容電流の負やゼロ、空の表、表に無い太さ、表示文の確認の文言を確かめます。
