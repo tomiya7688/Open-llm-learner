@@ -554,3 +554,4 @@ U2011	2011	250	実装: キーボード操作と色の補い（gui/chat）と試�
 U2012	2012	300	実装: 画面の言語の切替（gui/chat の文言表）と試験。仕様は user-utilities-2.md の U2012	docs/design/user-utilities-2.md
 U2107	2107	250	実装: core/cmd/mods/train/secure_store.py と test_secure_store.py、依存の追加。仕様は U2107 の節。	docs/design/user-utilities-2.md
 U2106	2106	250	実装: core/cmd/mods/train/sign_gloss.py と test_sign_gloss.py。仕様は U2106 の節。	docs/design/user-utilities-2.md
+U2104	2104	250	実装: core/cmd/mods/train/ics_export.py と test_ics_export.py。仕様は U2104 の節。	docs/design/user-utilities-2.md
