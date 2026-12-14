@@ -122,6 +122,62 @@
     return copy;
   }
 
+  var SNIPPETS_KEY = "oll.snippets.v1"; // 定型文の保存先（端末の localStorage。名前と本文の配列を入れる）
+  var SNIPPET_MAX_COUNT = 50; // 定型文の一覧の上限（件）
+  var SNIPPET_MAX_TEXT = 4000; // 定型文の一件の本文の上限（文字）
+
+  // {"責務":"保存値の文字列を読み、名前と本文が文字列の定型文だけの配列にする（U1801）","処理":["文字列でなければ空の配列を返す","JSON として読み、配列でなければ空の配列を返す","要素のうち、名前と本文が空でない文字列のものだけ残す","上限の件数までに切る"],"引数":{"raw":"localStorage から読んだ値（無ければ null）"},"戻り値":"{name, text} の配列（壊れた値は空の配列）","副作用":"なし"}
+  function parseSnippets(raw) {
+    if (typeof raw !== "string") { return []; }
+    var list;
+    try { list = JSON.parse(raw); } catch (e) { return []; } // JSON でない値は壊れた値として空にする
+    if (!Array.isArray(list)) { return []; }
+    return list.filter(function (s) {
+      return s && typeof s.name === "string" && typeof s.text === "string"
+        && s.name.trim() !== "" && s.text.trim() !== "";
+    }).slice(0, SNIPPET_MAX_COUNT).map(function (s) {
+      return { name: s.name, text: s.text };
+    });
+  }
+
+  // {"責務":"定型文を一件追加する。同じ名前があれば本文を置き換える（U1801）","処理":["名前と本文が空でないことを確かめる","本文が 4000 文字を超えたら拒否する","同じ名前があれば、その本文を置き換える（件数は増えない）","同じ名前が無く一覧が 50 件以上なら拒否する","それ以外は末尾に足す"],"引数":{"list":"定型文の配列（変えない）","name":"名前","text":"本文"},"戻り値":"{list, error}。error は拒否の理由の文（成功時は null）。list は新しい配列（拒否時は元の内容の複製）"}
+  function addSnippet(list, name, text) {
+    var copy = list.slice();
+    if (typeof name !== "string" || name.trim() === "") { return { list: copy, error: "名前を入れてください" }; }
+    if (typeof text !== "string" || text.trim() === "") { return { list: copy, error: "保存する本文が空です" }; }
+    if (text.length > SNIPPET_MAX_TEXT) { return { list: copy, error: "本文は " + SNIPPET_MAX_TEXT + " 文字までです" }; }
+    var key = name.trim();
+    var at = -1;
+    for (var i = 0; i < copy.length; i++) { if (copy[i].name === key) { at = i; break; } }
+    if (at >= 0) {
+      copy[at] = { name: key, text: text };
+      return { list: copy, error: null };
+    }
+    if (copy.length >= SNIPPET_MAX_COUNT) { return { list: copy, error: "定型文は " + SNIPPET_MAX_COUNT + " 件までです。消してから保存してください" }; }
+    copy.push({ name: key, text: text });
+    return { list: copy, error: null };
+  }
+
+  // {"責務":"名前が一致する定型文を一件外した新しい配列を返す（U1801）","処理":["元の配列を複製する","名前が一致するものを外す（無ければ内容は変わらない）"],"引数":{"list":"定型文の配列（変えない）","name":"消す定型文の名前"},"戻り値":"新しい配列","副作用":"なし（元の配列は変えない）"}
+  function removeSnippet(list, name) {
+    return list.filter(function (s) { return s.name !== name; });
+  }
+
+  // {"責務":"端末に保存された定型文を読む（U1801）","処理":["localStorage から読む（使えない端末では空）","parseSnippets で検査して返す"],"戻り値":"定型文の配列","副作用":"localStorage の読み出し"}
+  function loadSnippets() {
+    var raw = null;
+    try { raw = window.localStorage.getItem(SNIPPETS_KEY); } catch (e) { raw = null; } // 使えない端末では空で動かす
+    return parseSnippets(raw);
+  }
+
+  // {"責務":"定型文の一覧を localStorage へ保存する（U1801）","処理":["JSON にして書く","保存できなくても黙って続ける（画面は動く）"],"引数":{"list":"定型文の配列"},"戻り値":"保存できたら true","副作用":"localStorage に書く"}
+  function saveSnippets(list) {
+    try {
+      window.localStorage.setItem(SNIPPETS_KEY, JSON.stringify(list));
+      return true;
+    } catch (e) { return false; } // 容量超過・無効化は無視する（この画面の中では使える）
+  }
+
   // {"責務":"一つの発言を表示する。発言ごとに「消す」ボタンを付ける（U1406）","処理":["発言を包む行の要素を作り、その中に発言の要素を置く","利用者の発言は textContent で入れる","返答は Markdown を安全な HTML にして入れる","「消す」ボタンを発言の下に付ける（送信中は押せない）"],"引数":{"role":"user か bot","text":"発言","index":"履歴の中の位置（ボタンが消す位置）"},"戻り値":"発言の要素（.msg。行の要素ではない）"}
   function renderMsg(role, text, index) {
     var row = document.createElement("div");
@@ -409,6 +465,69 @@
     status.textContent = "履歴を消しました。";
   });
 
+  // ---- 定型文（U1801）。入力欄の近くに置き、名前で保存・呼び出し・削除する。文は textContent で出す ----
+  var snippetName = document.getElementById("snippet-name");
+  var snippetSave = document.getElementById("snippet-save");
+  var snippetList = document.getElementById("snippet-list");
+  var snippetStatus = document.getElementById("snippet-status");
+  var snippets = loadSnippets(); // [{name, text}]
+
+  // {"責務":"定型文の一覧を画面に描き直す。名前のボタンで入力欄へ入れ、「消す」で一件消す（U1801）","処理":["一覧の中身を空にする","各定型文について、名前のボタンと「消す」ボタンを作る","文は textContent で入れる（HTML として解釈しない）"],"副作用":"定型文の一覧の画面を変える"}
+  function renderSnippets() {
+    snippetList.textContent = "";
+    if (snippets.length === 0) {
+      var empty = document.createElement("span");
+      empty.className = "status";
+      empty.textContent = "定型文はまだありません。";
+      snippetList.appendChild(empty);
+      return;
+    }
+    snippets.forEach(function (s) {
+      var row = document.createElement("span");
+      row.className = "snippet-row";
+      var use = document.createElement("button");
+      use.type = "button";
+      use.className = "secondary small";
+      use.textContent = s.name;
+      use.title = s.text; // 押すと入力欄へ入る。本文は title（重ねて出る説明）で見られる
+      use.addEventListener("click", function () {
+        input.value = s.text;
+        input.focus();
+        snippetStatus.textContent = "定型文「" + s.name + "」を入力欄に入れました。";
+      });
+      var del = document.createElement("button");
+      del.type = "button";
+      del.className = "secondary small";
+      del.textContent = "消す";
+      del.setAttribute("aria-label", "定型文「" + s.name + "」を消す");
+      del.addEventListener("click", function () { deleteSnippet(s.name); });
+      row.appendChild(use);
+      row.appendChild(del);
+      snippetList.appendChild(row);
+    });
+  }
+
+  // {"責務":"名前の定型文を一覧から消し、保存し直して描き直す（U1801）","処理":["removeSnippet で一件外す","保存し直す（保存できなければ、その旨を出す）","一覧を描き直す"],"引数":{"name":"消す定型文の名前"},"副作用":"定型文の一覧・保存・状態欄を変える"}
+  function deleteSnippet(name) {
+    snippets = removeSnippet(snippets, name);
+    var ok = saveSnippets(snippets);
+    renderSnippets();
+    snippetStatus.textContent = ok ? "定型文「" + name + "」を消しました。" : "定型文を消しましたが、この端末には保存できませんでした。";
+  }
+
+  // 「保存」: 入力欄の文を、名前を付けて定型文にする。拒否の理由は状態欄に出す（U1801）
+  snippetSave.addEventListener("click", function () {
+    var r = addSnippet(snippets, snippetName.value, input.value);
+    if (r.error) { snippetStatus.textContent = r.error; return; }
+    snippets = r.list;
+    var ok = saveSnippets(snippets);
+    renderSnippets();
+    snippetName.value = "";
+    snippetStatus.textContent = ok ? "定型文を保存しました。" : "定型文を保存しましたが、この端末には保存できませんでした。画面では使えます。";
+  });
+
+  renderSnippets();
+
   // ---- 画像（U395）。画像の機能は capabilities で使える時だけ表示する ----
   var imageBar = document.getElementById("image-bar");
   var imageNote = document.getElementById("image-note");
@@ -627,5 +746,7 @@
   renderAll();
 
   // 試験（tools/gui）から純粋な関数を取り出すための口。ブラウザでは module が無いので何もしない
-  if (typeof module !== "undefined" && module.exports) { module.exports = { withoutAt: withoutAt }; }
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = { withoutAt: withoutAt, parseSnippets: parseSnippets, addSnippet: addSnippet, removeSnippet: removeSnippet };
+  }
 })();

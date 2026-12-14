@@ -35,6 +35,19 @@
     <input id="input" type="text" placeholder="メッセージを入力" autocomplete="off">
     <button id="send" type="submit">送信</button>
   </form>
+  <details id="snippets" class="settings" open>
+    <summary>定型文</summary>
+    <div class="snippets">
+    <div class="toolbar">
+      <label for="snippet-name">名前</label>
+      <input id="snippet-name" type="text" autocomplete="off">
+      <button id="snippet-save" type="button" class="secondary small">保存</button>
+    </div>
+    <p class="status">入力欄の文を、名前を付けて保存します。名前を押すと入力欄へ入ります。保存は、この端末の中だけです。</p>
+    <div id="snippet-list" class="toolbar" role="group" aria-label="定型文の一覧"></div>
+    <p id="snippet-status" class="status" role="status" aria-live="polite"></p>
+    </div>
+  </details>
   <div id="image-bar" class="toolbar" hidden>
     <button id="image-pick" type="button" class="secondary small" hidden>画像を送る</button>
     <button id="image-gen" type="button" class="secondary small" hidden>画像を生成</button>

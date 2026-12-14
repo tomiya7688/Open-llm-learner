@@ -66,6 +66,10 @@ button:disabled { opacity: .55; cursor: default; }
 .settings input[type=checkbox] { width: 1.2em; height: 1.2em; justify-self: start; }
 .settings input[aria-invalid="true"] { border-color: var(--color-focus); outline: 2px solid var(--color-focus); }
 .settings-json { margin: var(--space-2) 0 0; padding: var(--space-2) var(--space-3); background: var(--color-code-bg); border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: var(--font-size-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* 定型文（U1801）。一覧は折り返し、一件は名前のボタンと「消す」を並べる。 */
+.snippets { display: flex; flex-direction: column; gap: var(--space-2); }
+.snippets input[type=text] { flex: 1 1 10em; }
+.snippet-row { display: inline-flex; gap: var(--space-1); align-items: center; }
 [hidden] { display: none !important; }
 /* 暗い表示（U1501）。文書のルートに class "dark" が付いた時だけ、既存の色の変数を上書きする。文字色と背景色の組は WCAG AA 以上。 */
 :root.dark {

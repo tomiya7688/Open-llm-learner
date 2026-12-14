@@ -517,3 +517,4 @@ U1604	1604	300	実装: 学習フォルダの .pdf から、テキストを含む
 U1701	1701	250	実装: 学習フォルダの .docx を、標準ライブラリだけで word/document.xml の段落（w:p）の文字として読む（種類 text）。展開 64 MB 上限、DTD は拒否、壊れたものは入力の誤り。	docs/design/user-operations.md
 U1702	1702	40	実装: 学習フォルダの .sgf と .musicxml を、中身を変えずに text として読む（textinput.KINDS に追加）。	docs/design/user-operations.md
 U1703	1703	120	実装: 見やすさの欄に縦書きの切り替え（既定は横書き。localStorage の oll.vertical.v1）。学習の結果の文とチャットの発言に writing-mode を当てる。	docs/design/user-operations.md
+U1801	1801	250	実装: チャット画面に定型文の欄を足す。入力中の文を名前を付けて保存し、名前で入力欄へ入れる、削除する。保存は localStorage（oll.snippets.v1）、一覧は最大 50 件、本文は最大 4000 文字、壊れた保存値は空として扱う。	docs/design/user-operations.md
