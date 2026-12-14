@@ -5,3 +5,4 @@ U2007	2007	250	実装: 音声入力の画面（gui/chat）と試験。仕様は 
 U2010	2010	300	実装: 回答の複数案（alternatives.py と gui/chat）と試験。仕様は user-utilities-2.md の U2010	docs/design/user-utilities-2.md
 U2011	2011	250	実装: キーボード操作と色の補い（gui/chat）と試験。仕様は user-utilities-2.md の U2011	docs/design/user-utilities-2.md
 U2012	2012	300	実装: 画面の言語の切替（gui/chat の文言表）と試験。仕様は user-utilities-2.md の U2012	docs/design/user-utilities-2.md
+U2101	2101	300	実装: core/cmd/mods/train/reminder.py（add・due・list_all）と test_reminder.py。仕様は user-utilities-2.md の U2101 の節。外部通知は使わない。	docs/design/user-utilities-2.md
