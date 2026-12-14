@@ -162,6 +162,27 @@ class PresetsTest(unittest.TestCase):
                         res = presets.preset_apply({"preset": name, "rule": r["id"]})
                         trainer.settings({"recipe": res["recipe"]})
 
+    # {"責務":{"test_rules_carry_a_description":"preset_list の各規則に空でない description があり、既存の鍵（id・purpose・settings）は変わらない（U1405）"},
+    #  "処理":["各規則の description が空でない文字列か確かめる","id・purpose・settings の鍵が残っていることを確かめる"]}
+    def test_rules_carry_a_description(self):
+        for r in presets.preset_list()["rules"]:
+            with self.subTest(rule=r["id"]):
+                self.assertIsInstance(r["description"], str)
+                self.assertTrue(r["description"])
+                self.assertTrue({"id", "purpose", "settings"} <= set(r))
+
+    # {"責務":{"test_unknown_rule_name_gives_empty_description":"learn_rule_text に無い規則は description が空の文字列になる（U1405）"},
+    #  "処理":["RULES に一時的に知らない名前の規則を足し、preset_list の description を確かめる","元の RULES に戻す"]}
+    def test_unknown_rule_name_gives_empty_description(self):
+        original = presets.RULES
+        presets.RULES = original + ({"id": "rule-unknown", "purpose": "試験用", "settings": {"method": "adamw"}},)
+        try:
+            by_id = {r["id"]: r for r in presets.preset_list()["rules"]}
+        finally:
+            presets.RULES = original
+        self.assertEqual(by_id["rule-unknown"]["description"], "")
+        self.assertTrue(by_id["rule-standard"]["description"])
+
 
 if __name__ == "__main__":
     unittest.main()

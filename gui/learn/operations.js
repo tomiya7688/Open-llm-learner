@@ -75,6 +75,18 @@
   // {"責務":"小数を一桁に丸める（描画の座標の表示を短くする）","引数":{"x":"数"},"戻り値":"丸めた数"}
   function round1(x) { return Math.round(x * 10) / 10; }
 
+  // {"責務":"学習規則の一覧から、選んだ規則の説明（description）を取り出す（U1405）","処理":["一覧の中から name と同じ id の規則を探す","見つかり description が空でない文字列なら、それを返す","無い・説明が無い時は空の文字列を返す"],"引数":{"rules":"preset_list の rules（id と description の項目の配列）","name":"選んだ規則の名前"},"戻り値":"説明の文字列。無ければ空の文字列","副作用":"なし"}
+  function ruleDescription(rules, name) {
+    var list = Array.isArray(rules) ? rules : [];
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      if (r && r.id === name) {
+        return typeof r.description === "string" ? r.description : "";
+      }
+    }
+    return "";
+  }
+
   // {"責務":"経過時間の秒を、分と秒の表示にする（秒を分と秒に直す）","処理":["数でない・負・有限でない時は「不明」","60 秒未満は「N秒」","60 秒以上は「M分S秒」（秒は小数を切り捨てる）"],"引数":{"sec":"経過時間の秒"},"戻り値":"例: 45秒、2分5秒、60分0秒、不明"}
   function formatElapsed(sec) {
     if (typeof sec !== "number" || !isFinite(sec) || sec < 0) { return "不明"; }
@@ -208,6 +220,7 @@
     lossPoints: lossPoints,
     lossPolyline: lossPolyline,
     formatElapsed: formatElapsed,
+    ruleDescription: ruleDescription,
     buildContinueRequest: buildContinueRequest,
     PROFILE_SAVE_OP: PROFILE_SAVE_OP,
     PROFILE_LOAD_OP: PROFILE_LOAD_OP,

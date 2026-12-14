@@ -96,10 +96,21 @@ RULES = (
 )
 
 
-# {"責務":{"preset_list":"プリセットと学習規則の一覧を返す（op: preset_list）"},
-#  "引数":{"req":"空の辞書でよい"},"戻り値":{"presets":"用途の一覧","rules":"規則の一覧"}}
+# {"責務":{"preset_list":"プリセットと学習規則の一覧を返す（op: preset_list）。規則の各項目には、規則の意味を一文にした description を足す（U1405）"},
+#  "処理":["規則を複製し、learn_rule_text の一文を description として足す","learn_rule_text に無い規則は description を空の文字列にする"],
+#  "引数":{"req":"空の辞書でよい"},"戻り値":{"presets":"用途の一覧","rules":"規則の一覧（id・purpose・settings・description）"}}
 def preset_list(req=None):
-    return {"presets": [dict(p) for p in PRESETS], "rules": [dict(r) for r in RULES]}
+    import learn_rule_text  # 規則の説明文（U1405）。使う時に読む
+    rules = []
+    for r in RULES:
+        item = dict(r)
+        try:
+            item["description"] = learn_rule_text.learn_rule_description(r["id"])
+        except ValueError:
+            # 説明の無い規則は、既存の項目を変えず、空の説明にする
+            item["description"] = ""
+        rules.append(item)
+    return {"presets": [dict(p) for p in PRESETS], "rules": rules}
 
 
 # {"責務":{"_find":"名前からプリセットか規則を探す"},"引数":{"table":"一覧","name":"名前"},"戻り値":"項目の辞書","エラー":"無い名前は InputError"}

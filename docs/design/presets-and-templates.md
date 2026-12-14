@@ -95,3 +95,8 @@ Presetが前提にする基底モデルは、`base_model` に次を書きます�
 ## 実装状況（用途プリセットの追加）
 
 `core/cmd/mods/train/presets.py` の用途プリセットに、翻訳（translate・translate-fast・translate-careful）、校正（proofread・proofread-fast・proofread-careful）、補足（annotate・annotate-fast・annotate-careful）、検索（search-fast・search-standard・search-careful）、判断（judgment-fast・judgment-standard・judgment-careful）の各3件を追加しました。いずれも既存の学習規則（rule-quick・rule-standard・rule-careful）と組み合わせて `trainer.settings` の検査を通り、各用途の steps は 試す < 標準 < 慎重 の順です。試験は `core/cmd/mods/train/test_presets.py` です。
+
+## 学習規則の説明（U1405）
+
+- `preset_list` の応答の規則の各項目に、`description`（learn_rule_text の一文）を入れる。知らない規則名は空の文字列になる。
+- 学習画面では、`gui/learn/app.js` が `rule-desc` へ説明を出す。ただし、規則（試す・標準・慎重）を選ぶ欄は、まだ画面に無い。現状の `t-lr-mode` は学習率の決め方（manual・auto）で、規則の id とは別物のため、説明は出ない。規則の選択欄は、作業表の U1410 で足す。

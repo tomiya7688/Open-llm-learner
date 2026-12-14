@@ -145,3 +145,22 @@ test('(h) 監査記録の閲覧の要求は空の欄を None にし、件数を 
   assert.strictEqual(ops.buildAuditRequest({ limit: 12.7 }).req.limit, 12);
   assert.strictEqual(ops.AUDIT_VIEW_OP, 'audit_view');
 });
+
+test('(e) 学習規則の説明は、選んだ規則の description を返し、無ければ空の文字列', () => {
+  // 規則の一覧（preset_list の rules）から、選んだ名前の説明を取り出す（U1405）
+  const rules = [
+    { id: 'rule-quick', description: '試す: 短い学習で動作を確かめる。' },
+    { id: 'rule-standard', description: '標準: 既定の学習規則。' },
+    { id: 'rule-careful', description: '' },
+    { id: 'rule-none' },
+  ];
+  assert.strictEqual(ops.ruleDescription(rules, 'rule-quick'), '試す: 短い学習で動作を確かめる。');
+  assert.strictEqual(ops.ruleDescription(rules, 'rule-standard'), '標準: 既定の学習規則。');
+  // 説明が空・項目が無い・名前が一覧に無い時は空の文字列
+  assert.strictEqual(ops.ruleDescription(rules, 'rule-careful'), '');
+  assert.strictEqual(ops.ruleDescription(rules, 'rule-none'), '');
+  assert.strictEqual(ops.ruleDescription(rules, 'manual'), '');
+  // 一覧が無い・配列でない時も空の文字列
+  assert.strictEqual(ops.ruleDescription(undefined, 'rule-quick'), '');
+  assert.strictEqual(ops.ruleDescription(null, 'rule-quick'), '');
+});

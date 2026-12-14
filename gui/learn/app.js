@@ -640,8 +640,14 @@
     return text;
   }
 
+  // {"責務":"学習規則の欄で選んだ規則の説明を、欄の近くの rule-desc に出す（U1405）","引数":{"name":"選んだ規則の名前（規則の欄の値）"},"処理":["preset_list で受けた規則の一覧から説明を選ぶ（OllLearnOps.ruleDescription）","説明が無ければ空にする"],"副作用":"rule-desc の文字を変える"}
+  function showRuleDesc(name) {
+    document.getElementById("rule-desc").textContent = OllLearnOps.ruleDescription(envState.rules, name);
+  }
+
   document.getElementById("t-lr-mode").addEventListener("change", function () {
     document.getElementById("auto-box").hidden = this.value !== "auto";
+    showRuleDesc(this.value);
   });
   document.getElementById("auto-start").addEventListener("click", function () {
     run("auto_tune", validateAuto, AUTO_MAP, "auto-status", function (res) {
@@ -798,7 +804,7 @@
   var SUPPORTED_ARCH = ["transformer", "lstm"]; // この画面の学習が受ける構造（validateTrain と同じ）
   var PRESET_FIELDS = { arch: "t-arch", steps: "t-steps", batch_size: "t-batch", d_model: "t-dmodel", n_layer: "t-layer", n_head: "t-head", context: "t-context" }; // 用途の設定 → 入力欄
   var DEFAULT_PRESET = "size-small"; // 機器の候補が取れない時の既定（いちばん小さい用途）
-  var envState = { presets: [], recommended: [] };
+  var envState = { presets: [], rules: [], recommended: [] };
 
   // {"責務":"バイト数を GB の文字列にする（環境の表示用）","引数":{"n":"バイト数。数でなければ null"},"戻り値":"例: 7.5 GB。取れなければ「不明」"}
   function gbText(n) { return typeof n === "number" && n > 0 ? (n / 1073741824).toFixed(1) + " GB" : "不明"; }
@@ -867,6 +873,7 @@
       summary.textContent = envSummary(res, prof);
       envState.recommended = res && Array.isArray(res.alternatives) ? res.alternatives.map(function (a) { return a && a.id; }) : [];
       envState.presets = presets && presets.presets ? presets.presets : [];
+      envState.rules = presets && Array.isArray(presets.rules) ? presets.rules : [];
       renderPresets(envState.presets, envState.recommended);
       renderIdle(res && res.idle_monitor);
     });
