@@ -488,6 +488,7 @@ async function observeClear(context, page, url) {
   const before = await page.$$eval(MSG_SELECTOR, (els) => els.length);
   if (!buttonExists) return { tried: true, buttonExists, before, after: before, afterReload: before };
   await waitIdle(page);
+  page.once('dialog', (d) => d.accept()); // 「履歴を消す」の確認（U1406）は了承する
   await page.click(CLEAR_SELECTOR, { timeout: STOP_WAIT_MS }).catch(() => null);
   const after = await page.$$eval(MSG_SELECTOR, (els) => els.length);
   const again = await context.newPage();

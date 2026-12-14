@@ -52,12 +52,34 @@
     } catch (e) { /* 容量超過・無効化は無視する */ }
   }
 
-  // {"責務":"一つの発言を表示する","処理":["利用者の発言は textContent で入れる","返答は Markdown を安全な HTML にして入れる"],"引数":{"role":"user か bot","text":"発言"},"戻り値":"発言の要素"}
-  function renderMsg(role, text) {
+  // {"責務":"発言の配列から、指定の位置の発言を除いた新しい配列を返す（U1406）","処理":["元の配列を複製する","位置が 0 以上の整数で範囲内の時だけ、その一件を外す","範囲外・整数でない位置は複製をそのまま返す"],"引数":{"list":"発言の配列（変えない）","index":"消す位置（0 から数える）"},"戻り値":"新しい配列","副作用":"なし（元の配列は変えない）"}
+  function withoutAt(list, index) {
+    var copy = list.slice();
+    if (typeof index !== "number" || index % 1 !== 0 || index < 0 || index >= copy.length) { return copy; }
+    copy.splice(index, 1);
+    return copy;
+  }
+
+  // {"責務":"一つの発言を表示する。発言ごとに「消す」ボタンを付ける（U1406）","処理":["発言を包む行の要素を作り、その中に発言の要素を置く","利用者の発言は textContent で入れる","返答は Markdown を安全な HTML にして入れる","「消す」ボタンを発言の下に付ける（送信中は押せない）"],"引数":{"role":"user か bot","text":"発言","index":"履歴の中の位置（ボタンが消す位置）"},"戻り値":"発言の要素（.msg。行の要素ではない）"}
+  function renderMsg(role, text, index) {
+    var row = document.createElement("div");
+    row.className = "msg-row " + role;
+    var side = role === "user" ? "flex-end" : "flex-start"; // 利用者は右、返答は左に寄せる（style.css を変えずに揃える）
+    row.style.cssText = "display:flex;flex-direction:column;max-width:85%;align-self:" + side + ";align-items:" + side + ";";
     var div = document.createElement("div");
     div.className = "msg " + role;
+    div.style.maxWidth = "100%"; // 幅の上限は行の 85% に任せる
     if (role === "bot") { div.innerHTML = window.OllMarkdown.render(text); } else { div.textContent = text; }
-    log.appendChild(div);
+    row.appendChild(div);
+    var del = document.createElement("button");
+    del.type = "button";
+    del.className = "secondary small msg-del";
+    del.textContent = "消す";
+    del.setAttribute("aria-label", "この発言を消す");
+    del.disabled = busy;
+    del.addEventListener("click", function () { removeAt(index); });
+    row.appendChild(del);
+    log.appendChild(row);
     log.scrollTop = log.scrollHeight;
     return div;
   }
@@ -66,14 +88,23 @@
   function add(role, text, kind) {
     history.push(kind ? { role: role, text: text, kind: kind } : { role: role, text: text });
     saveHistory();
-    return renderMsg(role, text);
+    return renderMsg(role, text, history.length - 1);
   }
 
   // {"責務":"履歴から会話の画面を作り直す","副作用":"会話の表示を入れ替える"}
   function renderAll() {
     log.textContent = "";
-    history.forEach(function (m) { renderMsg(m.role, m.text); });
+    history.forEach(function (m, i) { renderMsg(m.role, m.text, i); });
     regen.disabled = !canRegen();
+  }
+
+  // {"責務":"一つの発言を履歴から消し、保存し直して画面を作り直す（U1406）。確認は挟まない","処理":["送信中は何もしない","withoutAt でその一件を外す","保存し直して画面を作り直す"],"引数":{"index":"消す発言の位置"},"副作用":"履歴の保存・画面の更新・状態欄の文を変える"}
+  function removeAt(index) {
+    if (busy) { return; }
+    history = withoutAt(history, index);
+    saveHistory();
+    renderAll();
+    status.textContent = "発言を消しました。";
   }
 
   // {"責務":"最後の利用者の発言を返す","戻り値":"発言の項目。無ければ null"}
@@ -103,6 +134,7 @@
     regen.disabled = !canRegen();
     clear.disabled = on;
     stop.hidden = !on;
+    log.querySelectorAll(".msg-del").forEach(function (b) { b.disabled = on; }); // 送信中は一件消しも止める（U1406）
   }
 
   var resText = document.getElementById("resource-text");
@@ -304,7 +336,11 @@
     exchange(req.body, null, req.kind, false, shower(req.kind));
   });
 
+  // 「履歴を消す」: 件数を示して確認し、了承された時だけ空にして保存し直す（U1406）
   clear.addEventListener("click", function () {
+    var n = history.length;
+    if (n === 0) { status.textContent = "消す履歴はありません。"; return; }
+    if (!window.confirm("会話 " + n + " 件を消します。よろしいですか")) { return; }
     history = [];
     saveHistory();
     renderAll();
@@ -527,4 +563,7 @@
 
   history = loadHistory();
   renderAll();
+
+  // 試験（tools/gui）から純粋な関数を取り出すための口。ブラウザでは module が無いので何もしない
+  if (typeof module !== "undefined" && module.exports) { module.exports = { withoutAt: withoutAt }; }
 })();

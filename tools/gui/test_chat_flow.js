@@ -79,6 +79,8 @@ test('U909: 送信すると応答が出て、履歴が残り、再読込の後�
     assert.strictEqual(await page.locator('.msg').count(), 2, '履歴が復元される');
     assert.strictEqual(await page.textContent('.msg.bot'), '返答:こんにちは');
 
+    // 「履歴を消す」は確認を出す（U1406）。この試験では了承する
+    page.once('dialog', (d) => d.accept());
     await page.click('#clear');
     assert.strictEqual(await page.locator('.msg').count(), 0, '「履歴を消す」で画面から消える');
     await page.reload();
