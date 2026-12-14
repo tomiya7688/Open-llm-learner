@@ -145,3 +145,30 @@
 - 入力: `density_to_mass(volume_l, specific_gravity)` と `mass_to_volume(mass_kg, specific_gravity)` は、正の数の体積（L）・質量（kg）と比重（水を 1 とする）を受けます。`denier_to_tex(denier)` と `tex_to_denier(tex)` は正の数を受けます。`cotton_count_to_tex(count)` は英式綿番手（Ne）を受けます。`area_convert(value, from_unit, to_unit, factors)` は、`{"単位名": 1 単位あたりの m² の数値}` の辞書を受けます。
 - 出力: 質量と体積は小数第2位まで `ROUND_HALF_UP` で丸めた `{"kg", "display"}` または `{"l", "display"}` を返します。番手の換算は、1 デニール = 1/9 テックス、1 Ne = 590.5 / Ne テックスという定数で行います。`area_convert` は丸めない `Decimal` を返します。
 - 試験の要点: 比重による往復、小数第2位の五の切り上げ、デニールとテックスの往復、綿番手の換算、面積の単位の往復と係数の差し替え、負・ゼロ・数でない値・bool・inf・nan の `ValueError`、辞書に無い単位や空の係数の `ValueError` を確かめます。
+
+## U2320 縮尺と印画紙の寸法の換算
+
+- 目的: 縮尺 1:n の分母 n を使って、図上の長さ（mm）と実長（m）を換算し、写真の寸法が印画紙に収まるかを確かめる部品を作ります。印画紙の寸法は利用者が辞書で渡し、表は持ちません。
+- 実装は `core/cmd/mods/train/scale_tools.py`、試験は `core/cmd/mods/train/test_scale_tools.py` です。標準ライブラリだけを使い、計算は `Decimal` で行います。
+- 入力: `map_to_real(map_length_mm, ratio_n)` と `real_to_map(real_m, ratio_n)` は、正の数の長さと、1 以上の縮尺の分母 n を受けます。`paper_fit(width_mm, height_mm, paper_mm)` は写真の寸法と、`{"width", "height", "name"}` の印画紙の辞書を受けます（`name` は任意です）。
+- 出力: `map_to_real` は実長（m、小数第3位、`ROUND_HALF_UP`）と表示文を `{"meters", "display"}` で返します。`real_to_map` は図上の長さ（mm、小数第1位、`ROUND_HALF_UP`）を返します。`paper_fit` は収まるかの真偽、印画紙の名前、表示文を `{"fits", "paper", "display"}` で返し、回転した向きでの収まりも判定します。
+- 試験の要点: 縮尺による換算の値と丸め、往復の一致、そのまま収まる場合と回転して収まる場合、収まらない場合、名前の既定値、負・ゼロ・n が 1 未満の縮尺・bool・文字・nan・inf・印画紙の辞書の不備を `ValueError` にすることを確かめます。
+
+## U2322 植栽の株数の計算
+
+- 目的: 面積や縦横の長さと、株間・条間から、格子状に植えられる株数と必要な苗の数を求めます。苗の余裕率は含みません。
+- 実装は `core/cmd/mods/train/planting_tools.py`、試験は `core/cmd/mods/train/test_planting_tools.py` です。標準ライブラリだけを使い、計算は `Decimal` で行います。
+- 入力: `plant_count_rect(length_m, width_m, spacing_m, row_spacing_m)` は縦横の長さ（株間を取る方向と条間を取る方向）、株間、条間（m、正の数）を受けます。`plant_count(area_m2, spacing_m, row_spacing_m)` は面積（m²）から正方形の圃場とみなし、一辺を面積の平方根として同じ計算をします。
+- 出力: どちらも `{"count", "rows", "per_row", "display"}` を返します。株数 `count` は条数 `rows` と 1 条あたりの株数 `per_row` の積で、苗の数は株数と同じ値です。`display` は株数と苗の数を書いた 1 行の文です。
+- 端の株: 株は両端に植えます。(長さ÷株間) を切り捨てた数に 1 を足します。条も同じく (幅÷条間) を切り捨てて 1 を足します。
+- 検査: 面積・長さ・間隔は正の数だけを受け付けます。株間が長さより大きい、または条間が幅より大きい場合は株が 0 になるため `ValueError` にします。
+- 試験の要点: 格子の株数と条数、両端を含む株数、割り切れない長さの切り捨て、小数の入力、面積から求めた正方形と長方形の一致、負・ゼロ、株間や条間が大きすぎる場合、bool・nan・inf・文字の `ValueError`、表示文の株数と余裕率なしの注記を確かめます。
+
+## U2321 度分秒と十進度の換算
+
+- 目的: 緯度・経度の度分秒（DMS）と十進度（DD）を相互に換算します。地図の測地系（日本測地系・世界測地系）の変換と平面直角座標は対象外です。
+- 実装は `core/cmd/mods/train/coordinate_tools.py`、試験は `core/cmd/mods/train/test_coordinate_tools.py` です。標準ライブラリだけを使い、計算は `Decimal` で行います。
+- 入力: `dms_to_decimal(degrees, minutes, seconds, hemisphere)` は度（整数）、分（整数、0〜59）、秒（0 以上 60 未満）、方位 `"N"`・`"S"`・`"E"`・`"W"` を受けます。N・S は緯度（0〜90）、E・W は経度（0〜180）として検査します。`decimal_to_dms(value, kind)` は十進度と `"lat"` または `"lon"` を受けます。
+- 出力: `dms_to_decimal` は小数第6位まで `ROUND_HALF_UP` で丸めた十進度を返します。南・西は負の値になります。`decimal_to_dms` は `{"degrees", "minutes", "seconds", "hemisphere", "display"}` を返し、秒は小数第2位まで丸めます。繰り上がり（秒が 60.00 になる場合）は分と度へ送ります。
+- 表示文: 方位名と、測地系の変換と平面直角座標が対象外であることの注記を必ず入れます。
+- 試験の要点: 既知の値、度分秒と十進度の往復、南・西の符号（0 は負にしない）、緯度・経度の上限と範囲外の `ValueError`、分と秒の範囲、十進度の小数第6位の五の切り上げ、秒の丸めと繰り上がり、bool・文字列・nan・inf の `ValueError`、表示文の注記を確かめます。
