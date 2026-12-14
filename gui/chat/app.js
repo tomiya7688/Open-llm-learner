@@ -1284,6 +1284,30 @@
   document.getElementById("assist-hand-run").addEventListener("click", runOneHandOrder);
   document.getElementById("assist-annot-run").addEventListener("click", runAnnotationLayout);
 
+  // ---- 会話の検索（U2905）。履歴は loadHistory で localStorage（oll.chat.history.v1）から読み、history_search.js で探す ----
+
+  // {"責務":"会話履歴の検索欄の文字で発言を探し、一致の一覧と件数を出す（textContent で入れる）","処理":["検索欄が空なら一覧と状態を空にする","loadHistory で履歴を読み、searchHistory で一致を探す","一致を「番号・役割・抜粋」の行にして一覧へ入れる"],"副作用":"検索結果の一覧と状態の段落を書き換える（通信はしない）"}
+  function runHistorySearch() {
+    var out = document.getElementById("assist-history-out");
+    var list = document.getElementById("assist-history-list");
+    var query = document.getElementById("assist-history-query").value;
+    list.textContent = "";
+    out.textContent = "";
+    var search = window.OLLHistorySearch;
+    if (!search) { out.textContent = "検索の部品を読み込めませんでした。"; return; }
+    if (query.trim() === "") { return; }
+    var hits = search.searchHistory(loadHistory(), query);
+    hits.forEach(function (h) {
+      var li = document.createElement("li");
+      var who = h.role === "user" ? "利用者" : "応答";
+      li.textContent = "#" + (h.index + 1) + " " + who + ": " + h.excerpt;
+      list.appendChild(li);
+    });
+    out.textContent = hits.length === 0 ? "一致する発言はありません" : hits.length + " 件見つかりました";
+  }
+
+  document.getElementById("assist-history-query").addEventListener("input", runHistorySearch);
+
   // ---- 読み上げ（U1917）。ブラウザの音声合成（speechSynthesis）を使う。サーバーへは送らない ----
 
   // {"責務":"ブラウザが読み上げに対応しているかを返す（speechSynthesis と SpeechSynthesisUtterance の有無）","引数":{"env":"判定する対象（省略時は window）。speechSynthesis と SpeechSynthesisUtterance を見る"},"戻り値":"対応していれば true","副作用":"なし"}
