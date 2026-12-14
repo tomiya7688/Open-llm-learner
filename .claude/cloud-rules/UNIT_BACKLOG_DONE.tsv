@@ -510,3 +510,5 @@ U1409	1409	300	設計: 年齢に特有の利用（例: 十代の学習の時間�
 U1501	1501	120	実装: 文字の大きさと同じ欄に「暗い表示」の切り替えを足す（既定は明るい表示。保存は localStorage、不正値は明るい表示に戻す）。gui/learn と gui/chat の両方に適用する。	docs/design/user-operations.md
 U1502	1502	120	実装: 学習の結果（評価の表・損失の数値）を印刷用の見た目で出す印刷ボタンを足す。画面の操作ボタンは印刷に出さない（print のスタイル）。	docs/design/user-operations.md
 U1503	1503	150	実装: 学習の完了時にページのタイトルへ完了の印を付け、利用者が押して許可した時だけ OS の通知を出す（既定は通知なし）。	docs/design/user-operations.md
+U1601	1601	200	実装: 学習フォルダの字幕（.srt・.vtt）を、番号行・時刻行・WEBVTT の見出し・NOTE・タグを除いて本文だけ読む（textinput の種類 subtitle）。UTF-8 でなければ入力の誤り。	docs/design/user-operations.md
+U1602	1602	80	実装: 学習フォルダの CSV（.csv）を、中身を変えずに text として読む（textinput.KINDS に追加）。	docs/design/user-operations.md

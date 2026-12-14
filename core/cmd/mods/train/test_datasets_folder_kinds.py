@@ -38,16 +38,15 @@ class FolderKindsTest(unittest.TestCase):
             self.assertEqual(self._read(tmp), "def f():\n    return 1\n")
 
     def test_unsupported_extensions_are_not_read(self):
-        # .png・.csv・.json などの対象外の拡張子は、中身があっても読まれない
+        # .png・.json などの対象外の拡張子は、中身があっても読まれない（.csv は U1602 で text として読む）
         with tempfile.TemporaryDirectory() as tmp:
             Path(tmp, "a.txt").write_text("TXTBODY\n", encoding="utf-8")
             Path(tmp, "img.png").write_bytes(b"\x89PNG\r\n\x1a\nPNGBODY")
             Path(tmp, "data.csv").write_text("CSVBODY\n", encoding="utf-8")
             Path(tmp, "conf.json").write_text("JSONBODY\n", encoding="utf-8")
             text = self._read(tmp)
-            self.assertEqual(text, "TXTBODY\n")
+            self.assertEqual(text, "TXTBODY\n\nCSVBODY\n")
             self.assertNotIn("PNGBODY", text)
-            self.assertNotIn("CSVBODY", text)
             self.assertNotIn("JSONBODY", text)
 
     def test_folder_with_only_unsupported_files_is_refused(self):
