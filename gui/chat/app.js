@@ -60,6 +60,24 @@
     applyDarkMode(raw);
   }
   initDarkMode();
+
+  // ---- 縦書き（U1703）。学習画面と同じキー・同じ検査。切り替えの欄はこの画面には置かず、学習画面の設定をそのまま使う ----
+  var VERTICAL_KEY = "oll.vertical.v1"; // 保存先（端末の localStorage。"on" か "off" を入れる）
+
+  // {"責務":"保存された縦書きの値を検査し、文書のルートに class vertical を付け外しする（U1703）","処理":["値が文字列で \"on\" と一致する時だけ縦書きにする（不正・無しは横書き）","on なら文書のルートに class vertical を付け、そうでなければ外す"],"引数":{"raw":"localStorage から読んだ値（無ければ null）"},"戻り値":"採用した値（\"on\" か \"off\"）","副作用":"文書のルートの class を変える"}
+  function applyVerticalMode(raw) {
+    var mode = raw === "on" ? "on" : "off";
+    document.documentElement.classList.toggle("vertical", mode === "on");
+    return mode;
+  }
+
+  // {"責務":"端末に保存された縦書きの値を読み、適用する（U1703）","処理":["localStorage から読む（使えない端末では既定の横書き）","applyVerticalMode で適用する"],"副作用":"localStorage の読み出しと文書のルートの class"}
+  function initVerticalMode() {
+    var raw = null;
+    try { raw = window.localStorage.getItem(VERTICAL_KEY); } catch (e) { raw = null; } // 使えない端末では既定で動かす
+    applyVerticalMode(raw);
+  }
+  initVerticalMode();
   var authNeeded = false; // 直近の要求が 401 だったか（画像の機能の理由の文に使う）
 
   var HISTORY_KEY = "oll.chat.history.v1";

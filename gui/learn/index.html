@@ -30,6 +30,7 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     </select>
     <label><input id="protect-on" type="checkbox"> 保護（学習を開始する前に確認します。既定はオフ）</label>
     <label><input id="dark-on" type="checkbox"> 暗い表示（既定は明るい表示。チャット画面にも使われます）</label>
+    <label><input id="vertical-on" type="checkbox"> 縦書き（既定は横書き。学習の結果とチャットの発言に使われます）</label>
     <p class="status">この端末だけに保存されます。成果物・トークン・秘密は保存しません。</p>
   </section>
   <form id="token-box" class="toolbar" hidden>
@@ -245,7 +246,7 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
       </div>
       <p id="diff-gen-status" class="status" role="status" aria-live="polite"></p>
       <p id="diff-gen-hint" class="hint" role="status" aria-live="polite" hidden></p>
-      <pre id="diff-gen-out" aria-label="拡散の生成の結果" style="white-space:pre-wrap"></pre>
+      <pre id="diff-gen-out" class="result-text" aria-label="拡散の生成の結果" style="white-space:pre-wrap"></pre>
     </details>
   </section>
 
@@ -354,7 +355,7 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
       <button id="trial-start" type="submit" form="trial-form">試し打ち</button>
     </div>
     <p id="trial-status" class="status" role="status" aria-live="polite"></p>
-    <pre id="trial-out" aria-label="試し打ちの結果" style="white-space:pre-wrap"></pre>
+    <pre id="trial-out" class="result-text" aria-label="試し打ちの結果" style="white-space:pre-wrap"></pre>
   </section>
 
   <section aria-labelledby="files-h">

@@ -299,3 +299,12 @@ test('(k) 完了の印: 題名の先頭に印を付け、外すと元の題名�
   // 印が途中にある題名は外さない
   assert.strictEqual(ops.unmarkDoneTitle('学習 ✓ 完了'), '学習 ✓ 完了');
 });
+
+test('(l) 縦書きの保存値: "on" だけ on、"off"・不正値・null は off（既定は横書き。U1703）', () => {
+  assert.strictEqual(ops.VERTICAL_KEY, 'oll.vertical.v1');
+  assert.strictEqual(ops.decideVerticalMode('on'), 'on');
+  assert.strictEqual(ops.decideVerticalMode('off'), 'off');
+  for (const raw of [null, undefined, '', 'ON', 'true', 1, 'toString', '__proto__', { v: 'on' }]) {
+    assert.strictEqual(ops.decideVerticalMode(raw), 'off', String(raw));
+  }
+});

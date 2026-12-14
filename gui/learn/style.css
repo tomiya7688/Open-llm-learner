@@ -38,6 +38,8 @@ button:disabled { opacity: .55; cursor: default; }
   --color-line: #4b5563; --color-accent: #60a5fa; --color-accent-text: #0b1220; --color-focus: #fbbf24;
   --color-error: #fca5a5;
 }
+/* 縦書き（U1703）。文書のルートに class "vertical" が付いた時だけ、学習の結果の文とチャットの発言を縦に並べる。既定は横書き。 */
+:root.vertical .result-text, :root.vertical .msg { writing-mode: vertical-rl; }
 /* 印刷（U1502）。学習の結果を紙に出す。操作ボタン・入力欄・ナビゲーション・詳細設定は印刷に出さない。画面の見た目は変えない。 */
 @media print {
   .no-print, button, input, select, textarea, label, nav, form, details, .view-opts, #token-box { display: none !important; }

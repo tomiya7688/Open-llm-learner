@@ -514,3 +514,6 @@ U1601	1601	200	実装: 学習フォルダの字幕（.srt・.vtt）を、番号�
 U1602	1602	80	実装: 学習フォルダの CSV（.csv）を、中身を変えずに text として読む（textinput.KINDS に追加）。	docs/design/user-operations.md
 U1603	1603	300	実装: 学習フォルダの .xlsx を、標準ライブラリだけで最初のシートの行（タブ区切り・空行は除く）として読む（textinput の種類 table）。展開後 64 MB の上限、DTD と外部参照は解決しない、壊れたものは入力の誤り。	docs/design/user-operations.md
 U1604	1604	300	実装: 学習フォルダの .pdf から、テキストを含む単純な PDF の文字を標準ライブラリ（zlib・正規表現）で読む（Tj・TJ・Td・ET を読み、FlateDecode のみ）。暗号化・画像だけ・文字が取れないものは入力の誤り。	docs/design/user-operations.md
+U1701	1701	250	実装: 学習フォルダの .docx を、標準ライブラリだけで word/document.xml の段落（w:p）の文字として読む（種類 text）。展開 64 MB 上限、DTD は拒否、壊れたものは入力の誤り。	docs/design/user-operations.md
+U1702	1702	40	実装: 学習フォルダの .sgf と .musicxml を、中身を変えずに text として読む（textinput.KINDS に追加）。	docs/design/user-operations.md
+U1703	1703	120	実装: 見やすさの欄に縦書きの切り替え（既定は横書き。localStorage の oll.vertical.v1）。学習の結果の文とチャットの発言に writing-mode を当てる。	docs/design/user-operations.md

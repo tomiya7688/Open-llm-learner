@@ -312,6 +312,15 @@
     return raw === "on" ? "on" : DARK_DEFAULT;
   }
 
+  // 縦書き（U1703）。端末の localStorage に "on" か "off" を保存する。既定は横書き（off）
+  var VERTICAL_KEY = "oll.vertical.v1";
+  var VERTICAL_DEFAULT = "off";
+
+  // {"責務":"保存された縦書きの値を検査し、\"on\" か \"off\" に決める。不正な値は既定の横書き（off）に戻す","処理":["値が文字列で \"on\" と一致する時だけ on にする","それ以外（null・未知の文字列・大文字の ON など）は既定の off にする"],"引数":{"raw":"localStorage から読んだ値（無ければ null）"},"戻り値":"\"on\" か \"off\"","副作用":"なし"}
+  function decideVerticalMode(raw) {
+    return raw === "on" ? "on" : VERTICAL_DEFAULT;
+  }
+
   // 完了の印（U1503）。学習が完了したら、ページのタイトルの先頭にこの印を付ける
   var DONE_MARK = "✓ ";
 
@@ -330,6 +339,8 @@
   var api = {
     DARK_KEY: DARK_KEY,
     decideDarkMode: decideDarkMode,
+    VERTICAL_KEY: VERTICAL_KEY,
+    decideVerticalMode: decideVerticalMode,
     DONE_MARK: DONE_MARK,
     markDoneTitle: markDoneTitle,
     unmarkDoneTitle: unmarkDoneTitle,

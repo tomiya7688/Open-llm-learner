@@ -579,6 +579,26 @@
     return mode;
   }
 
+  // {"責務":"保存された縦書きの値を検査し、文書のルートに class vertical を付け外しする（U1703）","処理":["decideVerticalMode で値を検査する（不正・無しは横書き）","on なら文書のルートに class vertical を付け、そうでなければ外す"],"引数":{"raw":"localStorage から読んだ値、または欄の値"},"戻り値":"\"on\" か \"off\"","副作用":"文書のルートの class を変える"}
+  function applyVerticalMode(raw) {
+    var mode = OllLearnOps.decideVerticalMode(raw);
+    document.documentElement.classList.toggle("vertical", mode === "on");
+    return mode;
+  }
+
+  // {"責務":"端末に保存された縦書きの値で欄を初期化し、欄を変えた時に保存する（U1703）","処理":["localStorage から値を読み、applyVerticalMode で適用する（既定は横書き）","欄（vertical-on）があれば、適用した値で欄の状態を合わせる","欄が変わったら適用して localStorage に保存する（保存できなくても動かす）"],"副作用":"localStorage の読み書き・欄の値・文書のルートの class"}
+  function initVerticalMode() {
+    var box = document.getElementById("vertical-on");
+    var storage = null;
+    try { storage = window.localStorage; } catch (e) { storage = null; } // 使えない端末では保存せず既定で動かす
+    var mode = applyVerticalMode(readStored(storage, OllLearnOps.VERTICAL_KEY));
+    if (!box) { return; }
+    box.checked = mode === "on";
+    box.addEventListener("change", function () {
+      writeStored(storage, OllLearnOps.VERTICAL_KEY, applyVerticalMode(box.checked ? "on" : "off"));
+    });
+  }
+
   // {"責務":"端末に保存された暗い表示の値で欄を初期化し、欄を変えた時に保存する（U1501）","処理":["localStorage から値を読み、applyDarkMode で適用する（既定は明るい表示）","欄（dark-on）があれば、適用した値で欄の状態を合わせる","欄が変わったら適用して localStorage に保存する（保存できなくても動かす）"],"副作用":"localStorage の読み書き・欄の値・文書のルートの class"}
   function initDarkMode() {
     var box = document.getElementById("dark-on");
@@ -635,6 +655,7 @@
   }
 
   initDarkMode();
+  initVerticalMode(); // 縦書きの欄と文書のルートの class を、保存された値で合わせる（U1703）
   initNotify();
   window.addEventListener("focus", restoreTitle); // 戻ってきた時に完了の印を外す（U1503）
   document.addEventListener("visibilitychange", function () { if (!document.hidden) { restoreTitle(); } });

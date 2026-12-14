@@ -15,6 +15,8 @@ KINDS = {
     ".csv": "text",  # 表計算の CSV は中身を変えずに text として読む（U1602）
     ".xlsx": "table",  # Excel は最初のシートを表の文字にして読む（U1603）
     ".pdf": "pdf",  # PDF は表示されたテキストだけを読む（U1604）
+    ".docx": "docx",  # Word は段落の文字を改行で結んで読む（U1701）
+    ".sgf": "text", ".musicxml": "text",  # 囲碁の棋譜と楽譜は中身が文字なので、そのまま text として読む（U1702）
     ".srt": "subtitle", ".vtt": "subtitle",  # 字幕は本文だけを残す（U1601）
     ".md": "markdown", ".markdown": "markdown",
     ".py": "code", ".go": "code", ".js": "code", ".ts": "code", ".c": "code", ".h": "code",
@@ -31,6 +33,8 @@ MAX_PDF_STREAM_BYTES = 64 * 1024 * 1024  # PDF の一つの中身を展開した
 PDF_STREAM = re.compile(rb"stream\r?\n(.*?)\r?\nendstream", re.S)  # PDF の stream から endstream までの中身
 PDF_FLATE = re.compile(rb"/Filter\s*\[?\s*/FlateDecode\b")  # 辞書の圧縮の指定（FlateDecode）
 PDF_DICT_WINDOW = 512  # stream の直前の辞書を探す範囲（バイト）
+MAX_DOCX_BYTES = 64 * 1024 * 1024  # .docx を展開した後の合計の上限（64 MB）
+W_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"  # WordprocessingML の名前空間
 # PDF の命令の字句。文字列（括弧）は別に読むので、ここでは空白・コメント・配列・16進の文字列・演算子・その他を分ける
 PDF_TOKEN = re.compile(
     rb"\s+|%[^\r\n]*|(?P<arr>[\[\]])|(?P<hex><[0-9A-Fa-f\s]*>)|/[^\s/\[\]()<>{}%]*"
@@ -61,6 +65,8 @@ def normalize(raw, kind):
         return (_pdf_text(raw) + "\n").encode("utf-8")  # 取れた文字を改行で結び、最後に改行を一つ付ける
     if kind == "table":
         return _read_xlsx(raw)
+    if kind == "docx":
+        return _read_docx(raw)
     if raw.startswith(b"\xef\xbb\xbf"):
         raw = raw[3:]  # UTF-8 の BOM を取る
     text = raw.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
@@ -157,6 +163,44 @@ def _read_xlsx(raw):
             values.pop()  # 行の末尾の空の値は取る
         if values:
             lines.append("\t".join(values))  # 全部空の行は、ここで捨てられる
+    return "".join(line + "\n" for line in lines).encode("utf-8")
+
+
+def _read_docx(raw):
+    # {"責務":{"_read_docx":"Word（.docx）の段落の文字を、段落ごとに改行で結んだ文字にする"},
+    #  "処理":["zip として開き、展開後の合計が上限を超えたら拒否する","word/document.xml が無ければ拒否する","上限つきで読み、DTD を含めば拒否する","w:p を文書の順に取り、中の w:t の文字を連結する","空の段落は一つの空行にし、連続する空行は一つにまとめる（末尾の空行は取る）","行を改行で結び、最後に改行を一つ付ける"],
+    #  "引数":{"raw":"ファイルのバイト列（.docx）"},
+    #  "戻り値":{"data":"UTF-8 のバイト列（最後は改行一つ。段落が無ければ空）"},
+    #  "エラー":"zip として開けない・word/document.xml が無い・XML が壊れている・DTD を含む・展開後が上限を超える時は ValueError",
+    #  "副作用":{"ファイル":"なし"}}
+    try:
+        zf = zipfile.ZipFile(io.BytesIO(raw))
+    except zipfile.BadZipFile as e:
+        raise ValueError("壊れた .docx です（zip として開けません）") from e
+    with zf:
+        # 展開後の合計を、ヘッダーの値で先に比べて上限を超えたら拒否する
+        if sum(info.file_size for info in zf.infolist()) > MAX_DOCX_BYTES:
+            raise ValueError(".docx の展開後の大きさが上限（64 MB）を超えています")
+        if "word/document.xml" not in zf.namelist():
+            raise ValueError(".docx に word/document.xml がありません")
+        try:
+            with zf.open("word/document.xml") as f:
+                data = f.read(MAX_DOCX_BYTES + 1)  # 上限より一つ多く読み、超えたかを見る
+        except (KeyError, zipfile.BadZipFile, zlib.error, NotImplementedError, RuntimeError) as e:
+            raise ValueError("word/document.xml を読めません") from e
+    if len(data) > MAX_DOCX_BYTES:
+        raise ValueError(".docx の展開後の大きさが上限（64 MB）を超えています")
+    if b"<!DOCTYPE" in data:
+        raise ValueError(".docx の XML に DTD は使えません")  # 外部の実体を読ませないため
+    root = _parse_xml(data)
+    lines = []
+    for para in root.iter(W_NS + "p"):
+        line = "".join(t.text or "" for t in para.iter(W_NS + "t"))
+        if line == "" and lines and lines[-1] == "":
+            continue  # 連続する空の段落は一つの空行にまとめる
+        lines.append(line)
+    while lines and lines[-1] == "":
+        lines.pop()  # 末尾の空行は取り、最後の改行は一つにする
     return "".join(line + "\n" for line in lines).encode("utf-8")
 
 
@@ -261,12 +305,12 @@ def _parse_xml(data):
 
 
 def folder_kind(kind):
-    # {"責務":{"folder_kind":"拡張子の種類を、学習フォルダの種類の絞り込みで使う種類に直す（PDF は text として扱う）"},
-    #  "処理":["pdf は text にする","それ以外（None を含む）はそのまま返す"],
+    # {"責務":{"folder_kind":"拡張子の種類を、学習フォルダの種類の絞り込みで使う種類に直す（PDF と Word は text として扱う）"},
+    #  "処理":["pdf と docx は text にする","それ以外（None を含む）はそのまま返す"],
     #  "引数":{"kind":"accepted_kind の戻り値（None も可）"},
     #  "戻り値":{"kind":"絞り込みに使う種類"},
     #  "副作用":{"ファイル":"なし"}}
-    return "text" if kind == "pdf" else kind
+    return "text" if kind in ("pdf", "docx") else kind
 
 
 def _pdf_text(raw):
