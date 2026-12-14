@@ -128,3 +128,20 @@
 - `check_cable(size_mm2, required_amps, table)` は、指定した太さで足りるかを `{"ok", "ampacity", "display"}` で返します。表に無い太さは `ValueError` です。
 - 表示文には「必ず規格の表で確認してください」を入れます。電気工事の判断は利用者の責任です。
 - 試験の要点: 最小の選択、許容電流が必要電流と同じ時、足りない時の `ValueError`、表の順不同、必要電流・太さ・許容電流の負やゼロ、空の表、表に無い太さ、表示文の確認の文言を確かめます。
+
+## U2319 時給・残業代の計算
+
+- 目的: 時給と割増の対象時間から残業代の通常分・割増分・合計を求め、月給と所定労働時間から時給を求めます。割増率は利用者が入力し、法定の率は持ちません。
+- 実装は `core/cmd/mods/train/wage_tools.py`、試験は `core/cmd/mods/train/test_wage_tools.py` です。標準ライブラリだけを使い、計算は `Decimal` で行います。
+- 入力: `overtime_pay(hourly_wage, hours, premium_percent)` は時給（円、0 以上）、割増の対象時間（0 以上）、割増率（％、0 以上 200 以下）を受けます。`hourly_from_monthly(monthly_pay, monthly_hours)` は月給（円、0 以上）と月の所定労働時間（0 より大きい）を受けます。
+- 出力: `overtime_pay` は `{"base", "premium", "total", "display"}` を返します。金額は円の整数で、通常分・割増分は円未満を `ROUND_DOWN` で切り捨て、合計は両者の和です。`hourly_from_monthly` は時給（円、切り捨て）を返します。
+- 表示文: 割増率は利用者の入力値であること、最新の基準は労働基準の案内で確認することを必ず入れます。
+- 試験の要点: 割増分の計算、端数の時間を含む計算、円未満の切り捨てと合計が内訳の和と一致すること、0 時間と 0％、割増率 200％ の上限と 201 の `ValueError`、負の値・bool・nan の `ValueError`、表示文の注意書き、月給からの時給（既知の値と切り捨て）、所定時間 0 と負の値の `ValueError` を確かめます。
+
+## U2318 一般換算（比重・番手・面積）
+
+- 目的: 比重による体積と質量の換算、糸の番手（デニール・テックス・英式綿番手）の換算、面積の単位の換算を行う部品を作ります。換算係数と基準の値は利用者が引数で渡し、表は持ちません。
+- 実装は `core/cmd/mods/train/general_conversion_tools.py`、試験は `core/cmd/mods/train/test_general_conversion_tools.py` です。標準ライブラリだけを使い、計算は `Decimal` で行います。
+- 入力: `density_to_mass(volume_l, specific_gravity)` と `mass_to_volume(mass_kg, specific_gravity)` は、正の数の体積（L）・質量（kg）と比重（水を 1 とする）を受けます。`denier_to_tex(denier)` と `tex_to_denier(tex)` は正の数を受けます。`cotton_count_to_tex(count)` は英式綿番手（Ne）を受けます。`area_convert(value, from_unit, to_unit, factors)` は、`{"単位名": 1 単位あたりの m² の数値}` の辞書を受けます。
+- 出力: 質量と体積は小数第2位まで `ROUND_HALF_UP` で丸めた `{"kg", "display"}` または `{"l", "display"}` を返します。番手の換算は、1 デニール = 1/9 テックス、1 Ne = 590.5 / Ne テックスという定数で行います。`area_convert` は丸めない `Decimal` を返します。
+- 試験の要点: 比重による往復、小数第2位の五の切り上げ、デニールとテックスの往復、綿番手の換算、面積の単位の往復と係数の差し替え、負・ゼロ・数でない値・bool・inf・nan の `ValueError`、辞書に無い単位や空の係数の `ValueError` を確かめます。
