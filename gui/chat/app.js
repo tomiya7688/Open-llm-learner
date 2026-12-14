@@ -1,5 +1,5 @@
 // チャット画面。送信のたびに POST /package へ {"kind":"text","text":...} を送り、返答を表示する。
-// 通信は同じ origin の /package（と /resources）だけ。会話履歴は localStorage に保存する（件数の上限あり）。
+// 通信は同じ origin の /package（と /resources。補助の二つは /ops/<名前>）だけ。会話履歴は localStorage に保存する（件数の上限あり）。
 (function () {
   "use strict";
   var log = document.getElementById("log");
@@ -1206,6 +1206,83 @@
   }
 
   initAssist();
+
+  // ---- 補助の二つ（片手の並び・注釈の配置）。検査と表の部品は assist_panel.js、通信は POST /ops/<名前> ----
+
+  // {"責務":"補助の op を POST /ops/<名前> で呼び、応答の辞書を返す（チャットの /package と同じ送信先の作り方）","処理":["JSON を送る（トークンがあれば Bearer を付ける）","401 は入力欄を出して例外にする","応答が ok でなければ error を例外にする"],"引数":{"name":"op の名前","req":"検査済みの要求の辞書"},"戻り値":"Promise（応答の辞書）","エラー":"通信の失敗・HTTP の失敗は例外（message に理由）"}
+  function postOp(name, req) {
+    var headers = { "Content-Type": "application/json" };
+    if (token) { headers.Authorization = "Bearer " + token; }
+    return fetch("/ops/" + name, { method: "POST", headers: headers, body: JSON.stringify(req) }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (doc) {
+        if (res.status === 401) { askToken(); throw new Error("認証が必要です。トークンを入力してください"); }
+        if (!res.ok) { throw new Error(doc.error || "エラーです（" + res.status + "）"); }
+        return doc;
+      });
+    });
+  }
+
+  // {"責務":"補助の欄の誤りを一つの文にまとめて、状態の段落に入れる（textContent を使う）","引数":{"out":"状態の段落","errors":"項目名ごとの文言の辞書"},"副作用":"段落の文を変える"}
+  function showAssistErrors(out, errors) {
+    out.textContent = Object.keys(errors).map(function (k) { return errors[k]; }).join(" / ");
+  }
+
+  // {"責務":"片手の並びを検査し、utility_one_hand_order を呼んで並んだ名前を一覧で出す","副作用":"通信。結果の一覧と状態の段落を書き換える（textContent で入れる）"}
+  function runOneHandOrder() {
+    var panel = window.OLLAssistPanel;
+    var out = document.getElementById("assist-hand-out");
+    var list = document.getElementById("assist-hand-list");
+    list.textContent = "";
+    if (!panel) { out.textContent = "補助の部品を読み込めませんでした。"; return; }
+    var chk = panel.validateOneHand({
+      actions: document.getElementById("assist-hand-actions").value,
+      handedness: document.getElementById("assist-hand-side").value
+    });
+    if (!chk.ok) { showAssistErrors(out, chk.errors); return; }
+    out.textContent = "並べています…";
+    postOp(panel.OPS.oneHand, chk.req).then(function (doc) {
+      panel.oneHandRows(doc).forEach(function (row) {
+        var li = document.createElement("li");
+        li.textContent = row.name;
+        list.appendChild(li);
+      });
+      out.textContent = "完了しました";
+    }).catch(function (e) { out.textContent = "失敗しました: " + String(e.message || e); });
+  }
+
+  // {"責務":"注釈の配置を検査し、utility_annotation_layout を呼んで id・位置・placed を表に出す","副作用":"通信。表と状態の段落を書き換える（textContent で入れる）"}
+  function runAnnotationLayout() {
+    var panel = window.OLLAssistPanel;
+    var out = document.getElementById("assist-annot-out");
+    var table = document.getElementById("assist-annot-table");
+    var body = document.getElementById("assist-annot-body");
+    body.textContent = "";
+    table.hidden = true;
+    if (!panel) { out.textContent = "補助の部品を読み込めませんでした。"; return; }
+    var chk = panel.validateAnnotationLayout({
+      width: document.getElementById("assist-annot-width").value,
+      height: document.getElementById("assist-annot-height").value,
+      annotations: document.getElementById("assist-annot-list").value
+    });
+    if (!chk.ok) { showAssistErrors(out, chk.errors); return; }
+    out.textContent = "配置しています…";
+    postOp(panel.OPS.annotation, chk.req).then(function (doc) {
+      panel.annotationRows(doc).forEach(function (row) {
+        var tr = document.createElement("tr");
+        [row.id, row.x, row.y, row.placed].forEach(function (text) {
+          var td = document.createElement("td");
+          td.textContent = text;
+          tr.appendChild(td);
+        });
+        body.appendChild(tr);
+      });
+      table.hidden = false;
+      out.textContent = "完了しました";
+    }).catch(function (e) { out.textContent = "失敗しました: " + String(e.message || e); });
+  }
+
+  document.getElementById("assist-hand-run").addEventListener("click", runOneHandOrder);
+  document.getElementById("assist-annot-run").addEventListener("click", runAnnotationLayout);
 
   // ---- 読み上げ（U1917）。ブラウザの音声合成（speechSynthesis）を使う。サーバーへは送らない ----
 
