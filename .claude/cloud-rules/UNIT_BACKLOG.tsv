@@ -1,3 +1,1 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U1918	1918	300	実装: 安全な式の電卓（calc_safe.py）と試験。仕様は user-utilities.md の U1918	docs/design/user-utilities.md
-U1919	1919	300	実装: 会話の Markdown 書き出し（chat_export.py）と試験。仕様は user-utilities.md の U1919	docs/design/user-utilities.md

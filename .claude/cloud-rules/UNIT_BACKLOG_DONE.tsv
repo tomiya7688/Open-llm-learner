@@ -535,3 +535,5 @@ U1914	1914	450	実装: 表からの棒グラフ（chart_svg.py）と試験。仕
 U1915	1915	400	実装: 穴埋めの小テスト（quiz_gen.py）と試験。仕様は user-utilities.md の U1915	docs/design/user-utilities.md
 U1916	1916	300	実装: 手順の一歩ずつ表示（steps.py）と試験。仕様は user-utilities.md の U1916	docs/design/user-utilities.md
 U1917	1917	300	実装: 回答の読み上げボタン（gui/chat）と試験。仕様は user-utilities.md の U1917	docs/design/user-utilities.md
+U1918	1918	300	実装: 安全な式の電卓（calc_safe.py）と試験。仕様は user-utilities.md の U1918	docs/design/user-utilities.md
+U1919	1919	300	実装: 会話の Markdown 書き出し（chat_export.py）と試験。仕様は user-utilities.md の U1919	docs/design/user-utilities.md
