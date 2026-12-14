@@ -611,3 +611,5 @@ U2805	2805	450	実装: 補助機能の画面（gui/learn/utility_panel.js と in
 U2806	2806	300	実装: 補助機能の画面の試験（tools/gui/test_utility_panel.js）と、ブラウザでの実際の動作の確認（Playwright で学習画面を開き、補助機能の実行結果を確かめる手順と結果の記録）	docs/design/user-utilities-4.md
 U2808	2808	350	実装: 取材・議事録の録音の発言の列を、話者の区間にまとめて表示する欄（gui/learn の補助機能の節）。話者の判定は呼び出し側の入力のまま	docs/design/user-gaps-m.md
 U2807	2807	400	実装: チャット画面に、片手向けの操作の並べ替えと、画像の注釈の配置を組み込む（gui/chat。純粋な関数を呼ぶ側の実装）	docs/design/user-gaps-m.md
+U2906	2906	300	実装: チェックポイントの保持数と容量の上限（checkpoint_limit.py）	docs/design/user-gaps-m.md
+U2907	2907	200	実装: 用途と資源に応じたプリセットの提案（preset_guide.py）	docs/design/user-gaps-m.md
