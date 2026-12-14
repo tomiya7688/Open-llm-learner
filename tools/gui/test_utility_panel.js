@@ -136,3 +136,38 @@ test('(e) 入力欄の定義は 12 個の op をすべて持ち、要求の項�
   }
   assert.strictEqual(panel.labelOf('utility_unit', 'value'), '値');
 });
+
+test('(f) 発言の区間の表示: 空の区間の列は空の行の列になる', () => {
+  assert.deepStrictEqual(panel.speakerTurnRows({ turns: [] }), []);
+});
+
+test('(g) 発言の区間の表示: 区間が一件なら、話者・開始・終了・本文の一行になる', () => {
+  assert.deepStrictEqual(
+    panel.speakerTurnRows({ turns: [{ speaker: 'A', start: 0, end: 3, text: 'こんにちは' }] }),
+    [['A', '0', '3', 'こんにちは']],
+  );
+  assert.deepStrictEqual(panel.speakerTurnRow({ speaker: 'B', start: 2.5, end: 4, text: '' }), ['B', '2.5', '4', '']);
+});
+
+test('(h) 発言の区間の表示: 通常の例では話者と本文が空でない文字列になる', () => {
+  const rows = panel.speakerTurnRows({
+    turns: [
+      { speaker: 'A', start: 0, end: 3, text: 'こんにちは' },
+      { speaker: 'B', start: 3, end: 7.5, text: 'はい、よろしくお願いします' },
+    ],
+  });
+  assert.strictEqual(rows.length, 2);
+  for (const row of rows) {
+    assert.strictEqual(row.length, 4);
+    assert.ok(row.every((c) => typeof c === 'string'));
+    assert.ok(row[0] !== '' && row[3] !== '', `話者と本文が空でない: ${JSON.stringify(row)}`);
+  }
+  assert.deepStrictEqual(rows[1], ['B', '3', '7.5', 'はい、よろしくお願いします']);
+});
+
+test('(i) 発言の区間の表示: 区間の形でない結果は null になり、表にしない', () => {
+  assert.strictEqual(panel.speakerTurnRows({ value: 1 }), null);
+  assert.strictEqual(panel.speakerTurnRows({ turns: 'x' }), null);
+  assert.strictEqual(panel.speakerTurnRows(null), null);
+  assert.strictEqual(panel.speakerTurnRows(undefined), null);
+});

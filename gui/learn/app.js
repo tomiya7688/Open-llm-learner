@@ -1419,6 +1419,43 @@
   renderLocality();
 
   // ---- 補助機能（U2805） ----
+  // {"責務":"話者ごとの区間の表（話者・開始・終了・本文）を結果の欄の代わりに出す。表は textContent で組み、HTML の文字列連結は使わない","引数":{"rows":"行（4 個の文字列の配列）の列"},"処理":["結果の JSON 欄を隠す","表の欄を空にして、見出しの行を作る","行ごとに td を作って文字を入れる"],"戻り値":"なし","副作用":{"画面":"util-table の中身を作り直し、util-out を隠す"}}
+  function showUtilityTable(rows) {
+    var outEl = document.getElementById("util-out");
+    var box = document.getElementById("util-table");
+    outEl.hidden = true;
+    box.textContent = "";
+    var table = document.createElement("table");
+    var thead = document.createElement("thead");
+    var headRow = document.createElement("tr");
+    ["話者", "開始", "終了", "本文"].forEach(function (h) {
+      var th = document.createElement("th");
+      th.scope = "col";
+      th.textContent = h;
+      headRow.appendChild(th);
+    });
+    thead.appendChild(headRow);
+    table.appendChild(thead);
+    var tbody = document.createElement("tbody");
+    rows.forEach(function (cells) {
+      var tr = document.createElement("tr");
+      cells.forEach(function (c) {
+        var td = document.createElement("td");
+        td.textContent = c;
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    box.appendChild(table);
+  }
+
+  // {"責務":"話者ごとの区間の表を消し、結果の JSON 欄を見える状態に戻す","引数":{},"戻り値":"なし","副作用":{"画面":"util-table を空にし、util-out を表示に戻す"}}
+  function clearUtilityTable() {
+    document.getElementById("util-table").textContent = "";
+    document.getElementById("util-out").hidden = false;
+  }
+
   // {"責務":"補助機能の選択欄に 12 個の op を並べ、選んだ op の入力欄を作り直す（入力の定義は utility_panel.js の UTILITY_FIELDS）","処理":["選択欄の値の op の入力欄の定義を求める","入力欄（文字・数・テキストエリア・選択）を作って並べる","結果と状態の文を空にする"],"副作用":{"画面":"補助機能の入力欄・結果の欄を作り直す"}}
   function renderUtilityFields() {
     var UP = window.OllUtilityPanel;
@@ -1455,6 +1492,7 @@
       box.appendChild(input);
     });
     document.getElementById("util-out").textContent = "";
+    clearUtilityTable();
     document.getElementById("util-status").textContent = "";
     document.getElementById("util-status").className = "status";
   }
@@ -1483,10 +1521,18 @@
       return Promise.resolve();
     }
     outEl.textContent = "";
+    clearUtilityTable();
     statusEl.className = "status";
     statusEl.textContent = "実行しています…";
     return callOp(op, chk.req).then(function (res) {
-      outEl.textContent = JSON.stringify(res && res.result !== undefined ? res.result : res, null, 2);
+      var payload = res && res.result !== undefined ? res.result : res;
+      // 発言の区間の結果は表にし、それ以外は従来どおり JSON で表示する
+      var rows = op === "utility_speaker_turns" ? UP.speakerTurnRows(payload) : null;
+      if (rows !== null) {
+        showUtilityTable(rows);
+      } else {
+        outEl.textContent = JSON.stringify(payload, null, 2);
+      }
       statusEl.textContent = "結果を表示しました";
     }).catch(function (e) {
       statusEl.textContent = "失敗しました: " + String(e.message || e);

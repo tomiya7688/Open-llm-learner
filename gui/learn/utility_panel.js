@@ -305,12 +305,34 @@
     return { ok: ok, req: ok ? req : {}, errors: errors };
   }
 
+  // {"責務":"表示の欄に入れる値を文字列にする（数は文字列にし、有限でない数や欠けた値は空文字にする）","引数":{"x":"表示する値"},"戻り値":"文字列"}
+  function cellText(x) {
+    if (typeof x === "string") { return x; }
+    if (typeof x === "number" && isFinite(x)) { return String(x); }
+    return "";
+  }
+
+  // {"責務":"話者ごとの区間 1 件を、表の 1 行（話者・開始・終了・本文の 4 個の文字列）にする","引数":{"turn":"区間の辞書 {speaker, start, end, text}"},"戻り値":"4 個の文字列の配列","副作用":"なし","エラー":"なし。辞書でない時や欠けた項目は空文字の行になる"}
+  function speakerTurnRow(turn) {
+    var t = turn && typeof turn === "object" ? turn : {};
+    return [cellText(t.speaker), cellText(t.start), cellText(t.end), cellText(t.text)];
+  }
+
+  // {"責務":"op の結果が区間の形（turns の列）なら、その全件を表の行の列にする。区間の形でなければ null を返し、呼び元は JSON 表示のままにする","引数":{"result":"op の結果の辞書（{turns: [...]} を期待する）"},"戻り値":"行（4 個の文字列の配列）の列。区間の形でなければ null","副作用":"なし","エラー":"なし"}
+  function speakerTurnRows(result) {
+    var turns = result && typeof result === "object" ? result.turns : undefined;
+    if (!Array.isArray(turns)) { return null; }
+    return turns.map(function (t) { return speakerTurnRow(t); });
+  }
+
   var api = {
     UTILITY_OPS: UTILITY_OPS,
     UTILITY_TITLES: UTILITY_TITLES,
     UTILITY_FIELDS: UTILITY_FIELDS,
     labelOf: labelOf,
-    validateUtility: validateUtility
+    validateUtility: validateUtility,
+    speakerTurnRow: speakerTurnRow,
+    speakerTurnRows: speakerTurnRows
   };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; }
   if (root) { root.OllUtilityPanel = api; }

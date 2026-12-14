@@ -609,3 +609,4 @@ U2803	2803	250	実装: 注釈の枠の重ならない配置（annotation_layout.
 U2804	2804	250	実装: 話者の区間・片手の操作・注釈の配置を op として登録（assist_ops.py と serve_main の LEARN_OPS）。利用者が学習画面から呼べるようにする	docs/design/user-gaps-m.md
 U2805	2805	450	実装: 補助機能の画面（gui/learn/utility_panel.js と index.html の節と app.js の実行処理）。12 個の op を画面から呼べるようにする	docs/design/user-utilities-4.md
 U2806	2806	300	実装: 補助機能の画面の試験（tools/gui/test_utility_panel.js）と、ブラウザでの実際の動作の確認（Playwright で学習画面を開き、補助機能の実行結果を確かめる手順と結果の記録）	docs/design/user-utilities-4.md
+U2808	2808	350	実装: 取材・議事録の録音の発言の列を、話者の区間にまとめて表示する欄（gui/learn の補助機能の節）。話者の判定は呼び出し側の入力のまま	docs/design/user-gaps-m.md
