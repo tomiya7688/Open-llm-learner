@@ -950,6 +950,29 @@
   document.getElementById("profile-save").addEventListener("click", saveProfile);
   document.getElementById("profile-load").addEventListener("click", loadProfile);
 
+  // {"責務":"設定を単独のファイル（profile.json）として書き出す（profile_export を呼ぶ）。既にあれば既存の op が拒否するため、上書きはしない","処理":["置き場（f-root）・名前（profile-name）・書き出し先（profile-file-dest）を検査する","検査が通れば profile_export を呼び、結果を状態の欄に出す"],"副作用":"通信・状態の表示。書き出し先に profile.json を一つ作る"}
+  function exportProfileFile() {
+    var chk = OllLearnOps.buildProfileExportRequest(document.getElementById("f-root").value, document.getElementById("profile-name").value, document.getElementById("profile-file-dest").value);
+    if (!chk.ok) { showProfileState(chk.error, true); return; }
+    showProfileState("書き出しています…", false);
+    callOp(chk.op, chk.req).then(function () {
+      showProfileState("設定を書き出しました（書き出し先: " + chk.req.dest + "）", false);
+    }).catch(function (e) { showProfileState("書き出しできません: " + String(e.message || e), true); });
+  }
+
+  // {"責務":"指定の設定ファイル（profile.json）を成果物の設定として取り込む（profile_import を呼ぶ）。既にあれば既存の op が拒否するため、上書きはしない","処理":["置き場（f-root）・取り込み先の名前（profile-name）・取り込むファイル（profile-file-source）を検査する","検査が通れば profile_import を呼び、結果を状態の欄に出す（秘密や未知の鍵は op が拒否する）"],"副作用":"通信・状態の表示。取り込み先の成果物に profile.json を一つ作る"}
+  function importProfileFile() {
+    var chk = OllLearnOps.buildProfileImportRequest(document.getElementById("f-root").value, document.getElementById("profile-name").value, document.getElementById("profile-file-source").value);
+    if (!chk.ok) { showProfileState(chk.error, true); return; }
+    showProfileState("取り込んでいます…", false);
+    callOp(chk.op, chk.req).then(function () {
+      showProfileState("設定を取り込みました（取り込み先: " + chk.req.name + "）", false);
+    }).catch(function (e) { showProfileState("取り込みできません: " + String(e.message || e), true); });
+  }
+
+  document.getElementById("profile-export").addEventListener("click", exportProfileFile);
+  document.getElementById("profile-import").addEventListener("click", importProfileFile);
+
   // ---- 待機中だけ学習する常駐監視（U541） ----
   var IDLE_REASONS = { user_active: "パソコンを使っているため一時停止", cpu_busy: "他の処理が忙しいため一時停止", outside_window: "決めた時間帯の外のため一時停止", no_detection: "使用状況を読めないため安全側で一時停止", resume_wait: "再開を待っています", locked: "画面がロック中のため動作", idle: "使われていないため動作", window_only: "時間帯の中のため動作", disabled: "制約なし" };
   var IDLE_START_REQ = { os_readers: true, idle_threshold_seconds: 300, idle_cpu_threshold_percent: 20, interval_seconds: 30 }; // 一般の人（類型 B・C・F）の既定。入力が 300 秒ない・CPU 20% 以下

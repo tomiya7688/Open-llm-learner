@@ -68,6 +68,7 @@ import text_cnn_label
 import pipeline
 import audit_log  # 監査記録（U701）
 import audit_view  # 監査記録の閲覧（U1302）
+import profile_file  # 設定の単独ファイルへの書き出し・取り込み（U1407）
 import regrowth  # Regrowth 段（U659）
 import img2txt
 import vit_encoder
@@ -3547,6 +3548,8 @@ OPS = {
     "benchmark_history_read": benchmark_history_read_op,
     "idle_start": idle_start_op,
     "audit_view": audit_view_op,
+    "profile_export": profile_file.profile_export_op,
+    "profile_import": profile_file.profile_import_op,
     "idle_stop": idle_stop_op,
     "idle_status": idle_status_op,
     "pause": pause_op,

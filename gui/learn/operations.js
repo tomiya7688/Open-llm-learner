@@ -160,6 +160,32 @@
     return stripSecrets(src && src.profile);
   }
 
+  // 設定の単独ファイルの書き出し・取り込み（U1407）。秘密は含めない（書き出しは profile_store が token を拒否し、取り込みも同じ検査を通る）
+  var PROFILE_EXPORT_OP = "profile_export"; // 設定の書き出しの op（profile_file.export_profile）
+  var PROFILE_IMPORT_OP = "profile_import"; // 設定の取り込みの op（profile_file.import_profile）
+
+  // {"責務":"設定の書き出しの要求を作る（成果物の設定を、書き出し先のフォルダの profile.json へ写す）。既にあれば既存の op が拒否する（上書きしない）","処理":["置き場（root）・成果物の名前（name）・書き出し先のフォルダ（dest）の前後の空白を除く","どれかが空なら拒否する","検査が通れば {root, name, dest} の要求を作る（秘密は含めない）"],"引数":{"root":"成果物の置き場のフォルダ","name":"書き出す成果物のフォルダ名","dest":"書き出し先のフォルダのパス"},"戻り値":"{ok:true, op, req} または {ok:false, error}。error は利用者へ出す日本語の一文"}
+  function buildProfileExportRequest(root, name, dest) {
+    var r = nonEmpty(root);
+    var n = nonEmpty(name);
+    var d = nonEmpty(dest);
+    if (!r) { return { ok: false, error: "成果物の置き場のフォルダを指定してください" }; }
+    if (!n) { return { ok: false, error: "設定を書き出す成果物のフォルダ名を入力してください" }; }
+    if (!d) { return { ok: false, error: "設定の書き出し先のフォルダを入力してください" }; }
+    return { ok: true, op: PROFILE_EXPORT_OP, req: { root: r, name: n, dest: d } };
+  }
+
+  // {"責務":"設定の取り込みの要求を作る（指定の profile.json を、成果物の設定として置く）。既にあれば既存の op が拒否する（上書きしない）","処理":["置き場（root）・取り込み先の成果物の名前（name）・取り込むファイル（source）の前後の空白を除く","どれかが空なら拒否する","検査が通れば {root, name, source} の要求を作る（秘密は含めない。検査は op が行う）"],"引数":{"root":"成果物の置き場のフォルダ","name":"取り込み先の成果物のフォルダ名","source":"取り込む profile.json のパス"},"戻り値":"{ok:true, op, req} または {ok:false, error}。error は利用者へ出す日本語の一文"}
+  function buildProfileImportRequest(root, name, source) {
+    var r = nonEmpty(root);
+    var n = nonEmpty(name);
+    var s = nonEmpty(source);
+    if (!r) { return { ok: false, error: "成果物の置き場のフォルダを指定してください" }; }
+    if (!n) { return { ok: false, error: "取り込み先の成果物のフォルダ名を入力してください" }; }
+    if (!s) { return { ok: false, error: "取り込む設定ファイル（profile.json）のパスを入力してください" }; }
+    return { ok: true, op: PROFILE_IMPORT_OP, req: { root: r, name: n, source: s } };
+  }
+
   var BUNDLE_EXPORT_OP = "bundle_export"; // 成果物の書き出しの op（別の PC へ持ち運ぶ・O6）
   var BUNDLE_IMPORT_OP = "bundle_import"; // 成果物の取り込みの op（持ち運びのフォルダから置き場へ・O6）
 
@@ -279,7 +305,11 @@
     stripSecrets: stripSecrets,
     buildProfileSaveRequest: buildProfileSaveRequest,
     buildProfileLoadRequest: buildProfileLoadRequest,
-    profileToValues: profileToValues
+    profileToValues: profileToValues,
+    PROFILE_EXPORT_OP: PROFILE_EXPORT_OP,
+    PROFILE_IMPORT_OP: PROFILE_IMPORT_OP,
+    buildProfileExportRequest: buildProfileExportRequest,
+    buildProfileImportRequest: buildProfileImportRequest
   };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; }
   else { root.OllLearnOps = api; }

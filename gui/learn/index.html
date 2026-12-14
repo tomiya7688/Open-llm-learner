@@ -136,6 +136,16 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
         <button id="profile-load" type="button" class="secondary">設定の読込</button>
       </div>
       <p id="profile-status" class="status" role="status" aria-live="polite"></p>
+      <label for="profile-file-dest">設定を書き出す先のフォルダ（名前の成果物の設定を profile.json として書く）</label>
+      <input id="profile-file-dest" type="text" placeholder="例: /media/usb/settings" autocomplete="off">
+      <div class="toolbar">
+        <button id="profile-export" type="button" class="secondary">設定を書き出す</button>
+      </div>
+      <label for="profile-file-source">取り込む設定ファイル（profile.json のパス）</label>
+      <input id="profile-file-source" type="text" placeholder="例: /media/usb/settings/profile.json" autocomplete="off">
+      <div class="toolbar">
+        <button id="profile-import" type="button" class="secondary">設定を取り込む</button>
+      </div>
     </div>
     <div id="spill-offer" class="hint" role="region" aria-labelledby="spill-h" hidden>
       <p id="spill-h"><strong>退避を提案します（自動では行いません）</strong></p>

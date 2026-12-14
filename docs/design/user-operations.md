@@ -45,3 +45,5 @@
 - 利用の流れ: [対象ユーザー別の利用フロー](target-user-workflows.md)
 
 U1408（評価結果の一覧）: 学習画面の成果物フォルダの一覧に、各成果物の保存済みの評価（<成果物>/bench_history.jsonl の要約、無ければ「評価なし」）と比べる候補の選択を足し、選んだ二つを既存の比較の欄へ入れて比べる。ただし評価の履歴を読む op（benchmark_history_read）は trainer.py の op 表と serve_main.py の LEARN_OPS に未登録のため、登録が済むまで各行は「読めません」と表示する。
+
+U1407（設定の単独ファイル）: 学習画面の設定の欄の下に「設定を書き出す」「設定を取り込む」を足し、設定を一つの profile.json として別の成果物フォルダへ運べるようにする。書き出しは指定フォルダへ profile.json を一つ書き、取り込みは指定ファイルを ALLOWED_KEYS と token 拒否の検査を通してから成果物の設定へ入れる。既存の profile.json は上書きせず拒否する（op は profile_export・profile_import）。

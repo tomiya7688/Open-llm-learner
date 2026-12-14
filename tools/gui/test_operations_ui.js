@@ -230,3 +230,23 @@ test('(k) 比べる二つは、ちょうど二つで違う成果物の時だけ�
   assert.strictEqual(ops.pickPair(['./m/a', './m/a']).ok, false);
   assert.ok(ops.pickPair(['./m/a']).error.length > 0);
 });
+
+test('(l) 設定の書き出しと取り込みの要求は前後の空白を除き、空なら拒否する。秘密は含めない（U1407）', () => {
+  const exp = ops.buildProfileExportRequest(' ./models ', ' 夜間用 ', ' /media/usb/settings ');
+  assert.strictEqual(exp.ok, true);
+  assert.strictEqual(exp.op, 'profile_export');
+  assert.deepStrictEqual(exp.req, { root: './models', name: '夜間用', dest: '/media/usb/settings' });
+  assert.strictEqual(ops.buildProfileExportRequest('', 'x', 'd').ok, false);
+  assert.ok(ops.buildProfileExportRequest('./models', '  ', 'd').error);
+  assert.ok(ops.buildProfileExportRequest('./models', 'x', '').error);
+
+  const imp = ops.buildProfileImportRequest('./models', ' model-b ', ' /media/usb/settings/profile.json ');
+  assert.strictEqual(imp.ok, true);
+  assert.strictEqual(imp.op, 'profile_import');
+  assert.deepStrictEqual(imp.req, { root: './models', name: 'model-b', source: '/media/usb/settings/profile.json' });
+  assert.strictEqual(ops.buildProfileImportRequest('./models', 'x', '   ').ok, false);
+  assert.ok(ops.buildProfileImportRequest('./models', '', 'p').error);
+  assert.ok(ops.buildProfileImportRequest(null, 'x', 'p').error);
+  assert.strictEqual(ops.PROFILE_EXPORT_OP, 'profile_export');
+  assert.strictEqual(ops.PROFILE_IMPORT_OP, 'profile_import');
+});
