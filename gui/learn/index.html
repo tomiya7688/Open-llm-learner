@@ -339,6 +339,11 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     </div>
     <p id="files-status" class="status" role="status" aria-live="polite"></p>
     <ul id="files-entries" class="artifacts"></ul>
+    <p class="status">各フォルダの「評価」は、保存された評価の履歴（bench_history.jsonl）の要約です。比べる二つを選び、下のボタンで比較の欄に入れて比べます（評価データは比較の欄で指定します）。</p>
+    <div class="toolbar">
+      <button id="eval-pick-compare" type="button" class="secondary" disabled>選んだ二つを比べる</button>
+    </div>
+    <p id="eval-pick-status" class="status" role="status" aria-live="polite"></p>
   </section>
 
   <section aria-labelledby="bundle-h">

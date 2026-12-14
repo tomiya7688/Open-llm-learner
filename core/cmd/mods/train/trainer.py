@@ -3193,6 +3193,18 @@ def benchcsv_op(req):
     return benchcsv.write_csv({"result": req["result"], "path": req["path"]})
 
 
+def benchmark_history_read_op(req):
+    # {"責務":{"benchmark_history_read_op":"成果物の評価の履歴を読み、古い順の記録を返す（読むだけ）"},
+    #  "処理":["benchhistory_ops.history_read_op を呼ぶ"],
+    #  "引数":{"req":"model_dir（必須）と limit（任意）"},
+    #  "戻り値":{"records":"古い順の辞書のリスト"},
+    #  "副作用":"読み取りのみ",
+    #  "エラー":"入力の誤りは InputError"}
+    # 処理の本体は benchhistory_ops にある。ここで読み込みを遅らせ、学習の起動を軽くする。
+    import benchhistory_ops
+    return benchhistory_ops.history_read_op(req)
+
+
 # {"責務":{"benchmark_suite_op":"評価のまとめ実行を行い、model_dir があれば評価の履歴へ自動で追記する（op: benchmark_suite）。処理は benchhistory_ops.suite_with_history に置く"},
 #  "処理":["benchhistory_ops.suite_with_history を呼ぶ","model_dir が無ければ benchsuite の結果をそのまま返す","model_dir があれば履歴へ追記し、history_path を加えて返す"],
 #  "引数":{"req":"benchsuite.benchmark_suite と同じ入力（model_dir は任意。あれば履歴に残す）"},
@@ -3532,6 +3544,7 @@ def audit_view_op(req):
 
 
 OPS = {
+    "benchmark_history_read": benchmark_history_read_op,
     "idle_start": idle_start_op,
     "audit_view": audit_view_op,
     "idle_stop": idle_stop_op,

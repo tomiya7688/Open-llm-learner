@@ -43,3 +43,5 @@
 
 - 利用状況: [利用状況と欲しい機能](user-situations.md)（S3・S6・S14）
 - 利用の流れ: [対象ユーザー別の利用フロー](target-user-workflows.md)
+
+U1408（評価結果の一覧）: 学習画面の成果物フォルダの一覧に、各成果物の保存済みの評価（<成果物>/bench_history.jsonl の要約、無ければ「評価なし」）と比べる候補の選択を足し、選んだ二つを既存の比較の欄へ入れて比べる。ただし評価の履歴を読む op（benchmark_history_read）は trainer.py の op 表と serve_main.py の LEARN_OPS に未登録のため、登録が済むまで各行は「読めません」と表示する。

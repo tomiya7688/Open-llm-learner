@@ -1011,10 +1011,17 @@
     return Object.keys(errors).length ? { ok: false, req: {}, errors: errors } : { ok: true, req: { root: root, name: name, confirm: true }, errors: {} };
   }
 
-  // {"責務":"置き場の一覧を描く。名前は textContent で入れ、行ごとに削除ボタンを付ける","引数":{"entries":"artifact_list の entries"},"副作用":"一覧の表示を入れ替える"}
+  // 一覧で比べる候補に選んだ成果物のフォルダのパス（選んだ順）と、一覧の置き場の実パス（U1408）
+  var pickedPaths = [];
+  var listedRoot = "";
+
+  // {"責務":"置き場の一覧を描く。名前は textContent で入れ、行ごとに比べる候補の選択・評価の欄・削除ボタンを付ける（U1408）","引数":{"entries":"artifact_list の entries"},"戻り値":"行ごとの評価の欄（entries と同じ順）","副作用":"一覧の表示を入れ替え、比べる候補の選択を空にする"}
   function renderFiles(entries) {
     var ul = document.getElementById("files-entries");
     ul.textContent = "";
+    pickedPaths = [];
+    updatePickState();
+    var spans = [];
     (Array.isArray(entries) ? entries : []).forEach(function (e) {
       var li = document.createElement("li");
       var span = document.createElement("span");
@@ -1023,16 +1030,71 @@
       var info = document.createElement("span");
       info.className = "status";
       info.textContent = "種類: " + e.kind + (e.has_checkpoint ? "（チェックポイントあり）" : "") + " / 大きさ: " + formatBytes(e.size_bytes);
+      var evalEl = document.createElement("span"); // 評価の要約（U1408）。読み終えるまでは「調べています」
+      evalEl.className = "status"; evalEl.textContent = "評価: 調べています…";
+      var pick = document.createElement("input"); // 比べる候補に選ぶ（U1408）
+      pick.type = "checkbox"; pick.value = OllLearnOps.artifactPath(listedRoot, e.name);
+      pick.setAttribute("aria-label", e.name + " を比べる候補にする");
+      pick.addEventListener("change", function () { togglePick(pick.value, pick.checked); });
       var del = document.createElement("button");
       del.type = "button"; del.className = "secondary small"; del.textContent = "削除";
       del.setAttribute("aria-label", e.name + " を削除");
       del.addEventListener("click", function () { deleteFile(e.name); });
-      li.appendChild(span); li.appendChild(info); li.appendChild(del);
+      li.appendChild(pick); li.appendChild(span); li.appendChild(info); li.appendChild(evalEl); li.appendChild(del);
       ul.appendChild(li);
+      spans.push(evalEl);
     });
+    return spans;
   }
 
-  // {"責務":"置き場の一覧を取って表示する","引数":{"keep":"状態の文を残すなら true（削除の直後）"},"副作用":"POST /ops/artifact_list を呼び、表示を更新する"}
+  // {"責務":"比べる候補の選択を一つ足すか外す（選んだ順を保つ）","引数":{"p":"成果物のフォルダのパス","on":"選んだなら真"},"副作用":"pickedPaths と比べるボタンの可否を書き換える"}
+  function togglePick(p, on) {
+    pickedPaths = pickedPaths.filter(function (x) { return x !== p; });
+    if (on) { pickedPaths.push(p); }
+    updatePickState();
+  }
+
+  // {"責務":"比べるボタンの可否と、選んだ数の文を書き換える（二つ選ばれた時だけ押せる）","副作用":"eval-pick-compare と eval-pick-status を書き換える"}
+  function updatePickState() {
+    var chk = OllLearnOps.pickPair(pickedPaths);
+    document.getElementById("eval-pick-compare").disabled = !chk.ok;
+    var st = document.getElementById("eval-pick-status");
+    st.textContent = chk.ok ? "比べる二つを選びました。" : chk.error;
+    st.className = "status";
+  }
+
+  // {"責務":"一覧の各成果物の評価の履歴を一件ずつ読み、行の評価の欄に要約（または「評価なし」・読めない時の理由）を入れる","処理":["成果物ごとに、フォルダのパスから評価の履歴を読む要求を作る（一件ずつ順に送る）","応答の記録から要約の文を作る（OllLearnOps.evalSummary）","読めなければ理由を入れる。行が消えていたら何もしない"],"引数":{"root":"置き場の実パス","entries":"artifact_list の entries","spans":"行ごとの評価の欄（renderFiles の戻り値）"},"副作用":"POST /ops/benchmark_history_read を件数ぶん呼び、評価の欄を書き換える（読むだけ）"}
+  function loadEvalSummaries(root, entries, spans) {
+    return (Array.isArray(entries) ? entries : []).reduce(function (p, e, i) {
+      return p.then(function () {
+        var el = spans[i];
+        if (!el || !el.isConnected) { return; }
+        var built = OllLearnOps.buildEvalHistoryRequest(OllLearnOps.artifactPath(root, e.name));
+        return callOp(built.op, built.req).then(function (res) {
+          var recs = (res && res.result && res.result.records) || [];
+          el.textContent = "評価: " + OllLearnOps.evalSummary(recs);
+        }).catch(function (err) {
+          el.textContent = "評価の結果を読めません: " + String(err.message || err);
+        });
+      });
+    }, Promise.resolve());
+  }
+
+  // {"責務":"選んだ二つを比較の欄（A・B）へ入れ、既存の比較（runCompare）を呼ぶ（U1408）","処理":["比べる二つを pickPair で取り出す（二つでなければ止める）","比較の A・B の欄へ入れる","既存の比較の処理を呼ぶ（評価データの検査は比較の処理に任せる）"],"副作用":"c-a・c-b の値を書き換え、比較を実行する"}
+  function comparePicked() {
+    var st = document.getElementById("eval-pick-status");
+    var chk = OllLearnOps.pickPair(pickedPaths);
+    if (!chk.ok) { st.textContent = chk.error; st.className = "status error"; return; }
+    document.getElementById("c-a").value = chk.a;
+    document.getElementById("c-b").value = chk.b;
+    st.textContent = "比較の欄へ入れて比べます。結果は比較の欄に出ます。";
+    st.className = "status";
+    runCompare();
+  }
+
+  document.getElementById("eval-pick-compare").addEventListener("click", comparePicked);
+
+  // {"責務":"置き場の一覧を取って表示する。続けて各成果物の評価の要約を読む（U1408）","引数":{"keep":"状態の文を残すなら true（削除の直後）"},"副作用":"POST /ops/artifact_list を呼び、表示を更新する。評価の要約は benchmark_history_read を件数ぶん呼ぶ（読むだけ）"}
   function listFiles(keep) {
     var statusEl = document.getElementById("files-status");
     var chk = validateFilesList({ root: document.getElementById("f-root").value });
@@ -1041,9 +1103,11 @@
     if (!keep) { statusEl.textContent = "調べています…"; }
     return callOp("artifact_list", chk.req).then(function (res) {
       var r = (res && res.result) || {};
-      renderFiles(r.entries);
+      listedRoot = typeof r.root === "string" ? r.root : chk.req.root;
+      var spans = renderFiles(r.entries);
       if (!keep) { statusEl.textContent = (r.entries || []).length ? (r.entries.length + " 件のフォルダがあります" + (r.truncated ? "（一部だけ表示）" : "")) : "フォルダはありません"; }
       statusEl.className = "status";
+      return loadEvalSummaries(listedRoot, r.entries, spans);
     }).catch(function (e) { renderFiles([]); statusEl.textContent = "一覧を取れません: " + String(e.message || e); statusEl.className = "status error"; });
   }
 

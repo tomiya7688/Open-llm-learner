@@ -217,7 +217,46 @@
     };
   }
 
+  var EVAL_HISTORY_OP = "benchmark_history_read"; // 評価の結果の読み戻しの op（benchhistory_ops.history_read_op。読むだけ。U1408）
+  var EVAL_HISTORY_LIMIT = 100; // 読み戻す件数（benchhistory.LIMIT_MAX と同じ上限）
+
+  // {"責務":"置き場の実パスと成果物のフォルダ名から、成果物フォルダのパスを作る（区切りは置き場のパスに合わせる）","処理":["置き場の末尾の区切りを除く","パスに \\ が有り / が無ければ \\ を、それ以外は / を区切りにする","置き場・区切り・名前を続ける"],"引数":{"root":"置き場の実パス","name":"成果物のフォルダ名"},"戻り値":"成果物フォルダのパスの文字列","副作用":"なし"}
+  function artifactPath(root, name) {
+    var r = String(root || "");
+    var sep = r.indexOf("\\") >= 0 && r.indexOf("/") < 0 ? "\\" : "/";
+    return r.replace(/[\\/]+$/, "") + sep + String(name);
+  }
+
+  // {"責務":"成果物の評価の履歴を読む要求を作る（読むだけ。末尾から最大 100 件）","処理":["modelDir が空でない文字列でなければ拒否する","検査が通れば {model_dir, limit} の要求を作る"],"引数":{"modelDir":"成果物のフォルダのパス"},"戻り値":"{ok, op, req, error}。op は benchmark_history_read。error は利用者へ出す日本語の一文","副作用":"なし"}
+  function buildEvalHistoryRequest(modelDir) {
+    var m = nonEmpty(modelDir);
+    if (!m) { return { ok: false, op: EVAL_HISTORY_OP, req: {}, error: "成果物のフォルダが指定されていません" }; }
+    return { ok: true, op: EVAL_HISTORY_OP, req: { model_dir: m, limit: EVAL_HISTORY_LIMIT }, error: "" };
+  }
+
+  // {"責務":"評価の履歴（bench_history の行）から、一覧に出す一行の要約を作る（結果が無ければ「評価なし」）","処理":["記録が配列でない・空なら「評価なし」","件数を数え、最新（末尾）の合否と困惑度を文にする","困惑度が数でなければ「-」とする"],"引数":{"records":"古い順の記録の配列（pass・perplexity を持つ）"},"戻り値":"例: 評価 3 件・最新 合格・困惑度 12.35。無ければ「評価なし」","副作用":"なし"}
+  function evalSummary(records) {
+    var list = Array.isArray(records) ? records : [];
+    if (list.length === 0) { return "評価なし"; }
+    var last = list[list.length - 1] || {};
+    var ppl = typeof last.perplexity === "number" && isFinite(last.perplexity) ? String(Math.round(last.perplexity * 100) / 100) : "-";
+    return "評価 " + list.length + " 件・最新 " + (last.pass === true ? "合格" : "不合格") + "・困惑度 " + ppl;
+  }
+
+  // {"責務":"一覧で選んだ成果物のうち、比べる二つを取り出す（ちょうど二つで、同じ成果物でない時だけ通す）","処理":["選んだ保存先の重複を除く","二つ以外は拒否（一つ・三つ以上は比べられない）","同じ保存先が二回選ばれた時は拒否する","二つなら選んだ順の {a, b} を返す"],"引数":{"picked":"選んだ成果物の保存先の配列（選んだ順）"},"戻り値":"{ok, a, b, error}。error は利用者へ出す日本語の一文"}
+  function pickPair(picked) {
+    var list = Array.isArray(picked) ? picked : [];
+    if (list.length !== 2) { return { ok: false, a: "", b: "", error: "比べる成果物を二つ選んでください（今 " + list.length + " つ）" }; }
+    if (list[0] === list[1]) { return { ok: false, a: "", b: "", error: "A と B には違う成果物を選んでください" }; }
+    return { ok: true, a: list[0], b: list[1], error: "" };
+  }
+
   var api = {
+    EVAL_HISTORY_OP: EVAL_HISTORY_OP,
+    artifactPath: artifactPath,
+    buildEvalHistoryRequest: buildEvalHistoryRequest,
+    evalSummary: evalSummary,
+    pickPair: pickPair,
     AUDIT_VIEW_OP: AUDIT_VIEW_OP,
     buildAuditRequest: buildAuditRequest,
     BUNDLE_EXPORT_OP: BUNDLE_EXPORT_OP,

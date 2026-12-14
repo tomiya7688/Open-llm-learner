@@ -42,7 +42,7 @@ SERIAL_LOCK = threading.Lock()  # /ops/ 以外の POST（生成など）を一�
 AGENT_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "gui", "agent"))  # エージェント画面のフォルダ（リポジトリの gui/agent。U730）
 TRIAL_MAX_TOKENS = 64  # 学習画面の試し打ち（package_run）の続きの長さの上限（U562。gui/learn/app.js と同じ）
 TRIAL_MAX_CHARS = 500  # 試し打ちの入力文字数の上限（U562）
-LEARN_OPS = ("train", "evaluate", "package_describe", "profile_defaults", "preset_list", "package_run", "auto_tune", "artifact_list", "artifact_delete", "env_setup", "profile_save", "profile_load", "artifact_delete_file", "bundle_export", "bundle_import", "pause", "resume", "audit_view")  # 学習画面から POST /ops/<名前> で呼べる既存の op（trainer.OPS の中の許可リスト。U397。一時停止と再開は U1319。監査の閲覧は読むだけで U1404）
+LEARN_OPS = ("train", "evaluate", "package_describe", "profile_defaults", "preset_list", "package_run", "auto_tune", "artifact_list", "artifact_delete", "env_setup", "profile_save", "profile_load", "artifact_delete_file", "bundle_export", "bundle_import", "pause", "resume", "audit_view", "benchmark_history_read")  # 学習画面から POST /ops/<名前> で呼べる既存の op（trainer.OPS の中の許可リスト。U397。一時停止と再開は U1319。監査の閲覧は読むだけで U1404。評価の履歴の読み取りは U1408）
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 
 

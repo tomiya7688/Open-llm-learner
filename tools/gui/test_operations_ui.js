@@ -186,3 +186,47 @@ test('(f) 学習規則の鍵は、正しい id のときだけ rule として入
   assert.deepStrictEqual(ops.ruleRequestKey([], 'rule-standard'), {});
   assert.deepStrictEqual(ops.ruleRequestKey(undefined, 'rule-standard'), {});
 });
+
+test('(i) 評価の結果の要約は、記録が無ければ「評価なし」、あれば件数・最新の合否・困惑度を一行にする（U1408）', () => {
+  // 記録が無い・配列でない・空の時は「評価なし」
+  assert.strictEqual(ops.evalSummary([]), '評価なし');
+  assert.strictEqual(ops.evalSummary(undefined), '評価なし');
+  assert.strictEqual(ops.evalSummary(null), '評価なし');
+  // 件数と最新（末尾）の合否・困惑度（小数二桁に丸める）
+  const recs = [
+    { pass: false, perplexity: 20.1 },
+    { pass: true, perplexity: 12.345 }
+  ];
+  assert.strictEqual(ops.evalSummary(recs), '評価 2 件・最新 合格・困惑度 12.35');
+  // 最新が不合格で、困惑度が数でなければ「-」
+  assert.strictEqual(ops.evalSummary([{ pass: true, perplexity: 3 }, { pass: false, perplexity: null }]), '評価 2 件・最新 不合格・困惑度 -');
+});
+
+test('(j) 成果物のフォルダのパスは置き場の区切りに合わせ、読む要求は読むだけの op（U1408）', () => {
+  assert.strictEqual(ops.artifactPath('./models', 'm1'), './models/m1');
+  assert.strictEqual(ops.artifactPath('/data/models/', 'm1'), '/data/models/m1');
+  assert.strictEqual(ops.artifactPath('C:\\models', 'm1'), 'C:\\models\\m1');
+  assert.strictEqual(ops.EVAL_HISTORY_OP, 'benchmark_history_read');
+  const req = ops.buildEvalHistoryRequest('./models/m1');
+  assert.strictEqual(req.ok, true);
+  assert.strictEqual(req.op, 'benchmark_history_read');
+  assert.deepStrictEqual(req.req, { model_dir: './models/m1', limit: 100 });
+  // 空の成果物は要求を作らない
+  assert.strictEqual(ops.buildEvalHistoryRequest('  ').ok, false);
+  assert.ok(ops.buildEvalHistoryRequest('').error.length > 0);
+});
+
+test('(k) 比べる二つは、ちょうど二つで違う成果物の時だけ通り、選んだ順を保つ（U1408）', () => {
+  const ok = ops.pickPair(['./m/b', './m/a']);
+  assert.strictEqual(ok.ok, true);
+  assert.strictEqual(ok.a, './m/b');
+  assert.strictEqual(ok.b, './m/a');
+  // 一つ・三つ以上・空は拒否する
+  assert.strictEqual(ops.pickPair(['./m/a']).ok, false);
+  assert.strictEqual(ops.pickPair(['./m/a', './m/b', './m/c']).ok, false);
+  assert.strictEqual(ops.pickPair([]).ok, false);
+  assert.strictEqual(ops.pickPair(undefined).ok, false);
+  // 同じ成果物を二回選んだ時は拒否する
+  assert.strictEqual(ops.pickPair(['./m/a', './m/a']).ok, false);
+  assert.ok(ops.pickPair(['./m/a']).error.length > 0);
+});

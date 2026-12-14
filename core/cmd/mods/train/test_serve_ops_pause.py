@@ -78,7 +78,7 @@ class ServeOpsPauseTest(unittest.TestCase):
         for name in EXISTING_OPS:
             self.assertIn(name, serve_main.LEARN_OPS, name)
         # 追加は pause・resume（U1319）と audit_view（U1404。読むだけ）の三つ
-        self.assertEqual(len(serve_main.LEARN_OPS), len(EXISTING_OPS) + 3)
+        self.assertEqual(len(serve_main.LEARN_OPS), len(EXISTING_OPS) + 4)
         self.assertIn("audit_view", serve_main.LEARN_OPS)
 
 
