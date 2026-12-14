@@ -1533,12 +1533,34 @@ def expand_night_preset(req):
         fail(str(e))
 
 
+# {"責務":{"apply_rule":"学習の要求に rule（学習規則の名前）があり recipe が無い時、規則の settings を既定にした recipe を作って要求に入れる（U1411）"},
+#  "処理":["要求が辞書でない・rule が無い・recipe が既にある時は、要求をそのまま返す（従来どおり）","rule が文字列でなければ入力の誤りにする","presets.RULES から規則を探す（無ければ入力の誤り）","規則の settings を既定にし、要求に同じ鍵の値があれば上書きする（明示の値が勝つ）","id を rule: に規則の id を付けたものにした recipe を要求に足す（他の鍵は変えない）"],
+#  "引数":{"req":"学習の要求（辞書。rule・steps・lr などを読む）"},
+#  "戻り値":{"req":"recipe を足した要求。rule が無い・recipe がある時は req そのもの"},
+#  "エラー":{"InputError":"rule が文字列でない時・RULES に無い名前の時"},
+#  "副作用":{"ファイル":"書かない"}}
+def apply_rule(req):
+    if not isinstance(req, dict) or "rule" not in req or "recipe" in req:
+        return req  # recipe を優先し、rule は無視する（従来の動作を変えない）
+    name = req["rule"]
+    if not isinstance(name, str):
+        fail("rule は文字列で指定してください")
+    rule = presets._find(presets.RULES, name)  # 未知の名前は InputError
+    settings_part = dict(rule["settings"])
+    for key in settings_part:
+        if key in req:  # 明示の値は規則より優先する
+            settings_part[key] = req[key]
+    recipe = {"id": "rule:" + rule["id"], "settings": settings_part}
+    return {**req, "recipe": recipe}
+
+
 # {"責務":{"train":"テキストから言語モデルを学習し、成果物のフォルダ（設定・重み・学習の記録）を作る。停止要求（U482）を受けられるよう、実行中の登録を前後に行う"},
 #  "処理":["out_dir を実行中として登録する（同じ out_dir が実行中なら入力の誤り）","本体 _train_body を呼ぶ","終わったら（失敗でも）登録を外す"],
 #  "引数":{"req":"入力（dataset・out_dir と設定）"},"戻り値":{"result":"学習の結果（検証の損失と複雑さを含む）。停止した時は stopped: true"},
-#  "エラー":{"InputError":"dataset_manifest が指定され、入力が一致しない時（U558）"}}
+#  "エラー":{"InputError":"dataset_manifest が指定され、入力が一致しない時（U558）。rule が未知の時（U1411）"}}
 def train(req):
     req = expand_night_preset(req)  # 夜間コードレビューの組（U980）。preset が無ければ要求はそのまま
+    req = apply_rule(req)  # 学習規則（rule）を recipe にする（U1411）。rule が無ければ従来どおり
     check_dataset_manifest(req)  # 学習の前に manifest を検証する（U558）。不一致なら登録も学習もしない
     key = stop_key(req.get("out_dir")) if isinstance(req, dict) else None
     ev = threading.Event()

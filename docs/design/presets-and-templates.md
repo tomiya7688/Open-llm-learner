@@ -102,3 +102,5 @@ Presetが前提にする基底モデルは、`base_model` に次を書きます�
 - 学習画面では、`gui/learn/app.js` が `rule-desc` へ説明を出す。ただし、規則（試す・標準・慎重）を選ぶ欄は、まだ画面に無い。現状の `t-lr-mode` は学習率の決め方（manual・auto）で、規則の id とは別物のため、説明は出ない。規則の選択欄は、作業表の U1410 で足す。
 
 学習画面に学習規則（試す・標準・慎重）の選択欄（t-rule）を足しました（U1410）。選択肢は preset_list の rules から作り、選んだ規則の id は rule の鍵で学習の要求に入れます。説明は選んだ時に rule-desc へ出します。学習率の決め方（t-lr-mode）とは別の欄です。
+
+学習の入口（trainer.train）は、要求に rule（学習規則の名前）があり recipe が無い時、規則の settings を既定にした recipe（id は rule: に規則の id を付けたもの）を作って既存の経路へ渡します（U1411）。req に同じ鍵（steps・lr など）の値があれば、その値が規則より優先されます。rule が無い時は従来どおりで、recipe と rule の両方がある時は recipe を使い rule は無視します。未知の rule は入力の誤り（InputError）になり、学習は始まりません。
