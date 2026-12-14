@@ -4,6 +4,7 @@
 #  "引数":[],"戻り値":[],"副作用":{"ファイル":"save_profile が成果物フォルダの profile.json を置き換える。load_profile は読むだけ"},
 #  "補足":["ブラウザの保存領域は使わない。画面の値（資源・時間枠・学習規則）だけを保存する","token（HF_TOKEN・要求の token・鍵名に token を含むもの）は保存せず、含む時は拒否する"]}
 import json
+import math
 import os
 
 import atomic_io
@@ -24,9 +25,9 @@ def _has_token_key(key):
     return "token" in str(key).lower()
 
 
-# {"責務":{"_check_value":"値の中の鍵を再帰的に調べ、token を含む鍵と JSON にできない値を拒否する"},
-#  "処理":["辞書の鍵が token を含めば拒否する","辞書・リストは中へ下りて調べる","それ以外は JSON の値（文字列・数・真偽・null）だけを許す"],
-#  "引数":{"value":"調べる値"},"戻り値":{"なし":"検査だけをする"},"エラー":{"ProfileStoreError":"token を含む鍵、または JSON にできない値"}}
+# {"責務":{"_check_value":"値の中の鍵を再帰的に調べ、token を含む鍵と、JSON にできない値・NaN・無限大を拒否する"},
+#  "処理":["辞書の鍵が token を含めば拒否する","辞書・リストは中へ下りて調べる","浮動小数の NaN と無限大は拒否する（json の allow_nan=False で ValueError にせず、利用者の 400 の理由にするため）","それ以外は JSON の値（文字列・有限の数・真偽・null）だけを許す"],
+#  "引数":{"value":"調べる値"},"戻り値":{"なし":"検査だけをする"},"エラー":{"ProfileStoreError":"token を含む鍵、NaN・無限大、または JSON にできない値"}}
 def _check_value(value):
     if isinstance(value, dict):
         for key, item in value.items():
@@ -36,6 +37,9 @@ def _check_value(value):
     elif isinstance(value, list):
         for item in value:
             _check_value(item)
+    elif isinstance(value, float) and not math.isfinite(value):
+        # NaN と無限大は JSON の値ではないので、保存も読込も拒否する
+        raise ProfileStoreError("NaN と無限大は保存できません")
     elif value is not None and not isinstance(value, (str, int, float, bool)):
         raise ProfileStoreError("設定の値は文字列・数・真偽・null・それらの並びと辞書にしてください")
 

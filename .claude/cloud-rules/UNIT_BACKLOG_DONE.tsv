@@ -596,3 +596,7 @@ U2407	2407	120	実装: calc_tools と weight_length_tools の境界値・不正�
 U2501	2501	500	実装: 学習画面に設定の保存・呼び出しの画面を置く（M1・O4、既存の profile op を使う）	docs/design/user-gaps-m.md
 U2502	2502	600	実装: OpenAI 互換の stream: true を SSE で返す（M10、stream false は変えない）	docs/design/user-gaps-m.md
 U2503	2503	300	実装: 利用者像の足りない要素の根拠を検査する tools/cloud/check_persona_gaps.py（読み取り専用）	docs/design/user-gaps-m.md
+U2601	2601	400	実装: 周遊ルートの最近傍法の並べ方（route_order、距離は呼び出し側が渡す、M14）	docs/design/user-gaps-m.md
+U2602	2602	300	実装: 脚本の場面の割り（split_scenes、目印の行で割る、M21）	docs/design/user-gaps-m.md
+U2603	2603	200	実装: openai_compat と profile_store の境界値・不正入力の試験を拡充（仕様は変えない）	docs/design/user-gaps-m.md
+U2604	2604	120	修正: profile_store の保存で NaN・無限大を ProfileStoreError で拒否する（現在は json の ValueError になり、op で 400 にならない）	docs/design/user-gaps-m.md
