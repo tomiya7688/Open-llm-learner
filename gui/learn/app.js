@@ -872,6 +872,50 @@
     });
   }
 
+  // ---- 設定の保存と読込（U1401・O4）。資源・時間枠・学習規則の欄の値を名前を付けて保存し、読んで欄へ戻す ----
+  var PROFILE_MAP = { device: "t-device", precision: "t-precision", auto_minutes: "t-auto-min", lr_mode: "t-lr-mode", review_preset: "t-night-preset" }; // 設定の欄の対応（保存の鍵 → 入力欄の id）。秘密の欄は入れない
+
+  // {"責務":"設定の状態の文を出す（誤りは error の表示にする）","引数":{"msg":"表示する文","isError":"誤りなら真"},"副作用":"状態の欄の文と見た目を変える"}
+  function showProfileState(msg, isError) {
+    var st = document.getElementById("profile-status");
+    st.textContent = msg;
+    st.className = isError ? "status error" : "status";
+  }
+
+  // {"責務":"設定を名前を付けて保存する（profile_save を呼ぶ）","処理":["置き場（f-root）・名前・設定の欄の値を集めて検査する","検査が通れば profile_save を呼び、結果を状態の欄に出す"],"副作用":"通信・状態の表示。値は保存しない（成果物フォルダへ保存される）"}
+  function saveProfile() {
+    var chk = OllLearnOps.buildProfileSaveRequest(document.getElementById("f-root").value, document.getElementById("profile-name").value, readForm(PROFILE_MAP));
+    if (!chk.ok) { showProfileState(Object.keys(chk.errors).map(function (k) { return chk.errors[k]; }).join(" / "), true); return; }
+    showProfileState("保存しています…", false);
+    callOp(chk.op, chk.req).then(function () {
+      showProfileState("設定を保存しました: " + chk.req.name, false);
+    }).catch(function (e) { showProfileState("保存できません: " + String(e.message || e), true); });
+  }
+
+  // {"責務":"名前を付けて保存した設定を読み、画面の欄へ戻す（profile_load を呼ぶ）","処理":["置き場と名前を検査する","読めたら、秘密を除いた値を PROFILE_MAP の欄へ入れる（選択欄は選択肢にある値だけ入れる）"],"副作用":"通信・欄の値の変更・状態の表示"}
+  function loadProfile() {
+    var chk = OllLearnOps.buildProfileLoadRequest(document.getElementById("f-root").value, document.getElementById("profile-name").value);
+    if (!chk.ok) { showProfileState(Object.keys(chk.errors).map(function (k) { return chk.errors[k]; }).join(" / "), true); return; }
+    showProfileState("読み込んでいます…", false);
+    callOp(chk.op, chk.req).then(function (res) {
+      var vals = OllLearnOps.profileToValues(res);
+      var applied = 0;
+      Object.keys(PROFILE_MAP).forEach(function (k) {
+        if (!Object.prototype.hasOwnProperty.call(vals, k)) { return; }
+        var el = document.getElementById(PROFILE_MAP[k]);
+        var v = String(vals[k]);
+        if (el.tagName === "SELECT" && !Array.prototype.some.call(el.options, function (o) { return o.value === v; })) { return; }
+        el.value = v;
+        el.dispatchEvent(new Event("change")); // 学習率の決め方の切り替えなど、欄に連動する表示を合わせる
+        applied++;
+      });
+      showProfileState(applied > 0 ? "設定を読み込みました（" + applied + " 項目）" : "保存された設定に、この画面で使う項目がありません", applied === 0);
+    }).catch(function (e) { showProfileState("読込できません: " + String(e.message || e), true); });
+  }
+
+  document.getElementById("profile-save").addEventListener("click", saveProfile);
+  document.getElementById("profile-load").addEventListener("click", loadProfile);
+
   // ---- 待機中だけ学習する常駐監視（U541） ----
   var IDLE_REASONS = { user_active: "パソコンを使っているため一時停止", cpu_busy: "他の処理が忙しいため一時停止", outside_window: "決めた時間帯の外のため一時停止", no_detection: "使用状況を読めないため安全側で一時停止", resume_wait: "再開を待っています", locked: "画面がロック中のため動作", idle: "使われていないため動作", window_only: "時間帯の中のため動作", disabled: "制約なし" };
   var IDLE_START_REQ = { os_readers: true, idle_threshold_seconds: 300, idle_cpu_threshold_percent: 20, interval_seconds: 30 }; // 一般の人（類型 B・C・F）の既定。入力が 300 秒ない・CPU 20% 以下

@@ -64,3 +64,42 @@ test('(d) 経過時間の表示は秒を分と秒に直す', () => {
   assert.strictEqual(ops.formatElapsed(-1), '不明');
   assert.strictEqual(ops.formatElapsed(NaN), '不明');
 });
+
+test('(e) 設定の保存の要求は置き場・名前・設定を含み、名前が空なら拒否する（U1401）', () => {
+  const profile = { device: 'cpu', precision: 'fp32', auto_minutes: '10', lr_mode: 'manual', review_preset: '' };
+  const chk = ops.buildProfileSaveRequest(' ./models ', '  夜間用 ', profile);
+  assert.strictEqual(chk.ok, true);
+  assert.strictEqual(chk.op, 'profile_save');
+  assert.deepStrictEqual(chk.req, { root: './models', name: '夜間用', profile });
+  // 名前が空・空白だけなら要求を作らない
+  assert.strictEqual(ops.buildProfileSaveRequest('./models', '   ', profile).ok, false);
+  assert.ok(ops.buildProfileSaveRequest('./models', '', profile).errors.name);
+  // 設定が空の辞書なら拒否する。置き場が空でも拒否する
+  assert.ok(ops.buildProfileSaveRequest('./models', 'x', {}).errors.profile);
+  assert.ok(ops.buildProfileSaveRequest('', 'x', profile).errors.root);
+});
+
+test('(f) 設定の読込の要求は置き場と名前を含み、空なら拒否する。秘密のキーは保存も戻しもしない（U1401）', () => {
+  const load = ops.buildProfileLoadRequest('./models', ' 夜間用 ');
+  assert.strictEqual(load.ok, true);
+  assert.strictEqual(load.op, 'profile_load');
+  assert.deepStrictEqual(load.req, { root: './models', name: '夜間用' });
+  assert.strictEqual(ops.buildProfileLoadRequest('./models', '').ok, false);
+
+  // 秘密のキー（token・api_key・password・secret を含む鍵）は保存の要求から外れる
+  const dirty = { device: 'cpu', HF_TOKEN: 'abc', api_key: 'k', Password: 'p', nested: { my_secret: 's', lr_mode: 'auto' } };
+  const saved = ops.buildProfileSaveRequest('./models', 'n', dirty);
+  assert.strictEqual(saved.ok, true);
+  assert.deepStrictEqual(saved.req.profile, { device: 'cpu', nested: { lr_mode: 'auto' } });
+  assert.strictEqual(JSON.stringify(saved.req).includes('abc'), false);
+  // 元の辞書は変えない
+  assert.strictEqual(dirty.HF_TOKEN, 'abc');
+
+  // 読込の応答から画面へ戻す値は、秘密を除いた辞書だけ（result の包みでも同じ）
+  const res = { name: 'n', profile: { device: 'cuda', token: 'x', api_key: 'y' } };
+  assert.deepStrictEqual(ops.profileToValues(res), { device: 'cuda' });
+  assert.deepStrictEqual(ops.profileToValues({ result: res }), { device: 'cuda' });
+  assert.deepStrictEqual(ops.profileToValues(null), {});
+  assert.strictEqual(ops.isSecretKey('auth_TOKEN_x'), true);
+  assert.strictEqual(ops.isSecretKey('device'), false);
+});

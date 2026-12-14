@@ -123,6 +123,15 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     <p id="train-status" class="status" role="status" aria-live="polite"></p>
     <p id="train-hint" class="hint" role="status" aria-live="polite" hidden></p>
     <p id="locality-note" class="hint" role="status" aria-live="polite" hidden></p>
+    <div id="profile-box" class="grid" role="group" aria-label="設定の保存と読込">
+      <label for="profile-name">設定の名前（資源・時間枠・学習規則）</label>
+      <input id="profile-name" type="text" placeholder="例: 夜間用" autocomplete="off">
+      <div class="toolbar">
+        <button id="profile-save" type="button" class="secondary">設定の保存</button>
+        <button id="profile-load" type="button" class="secondary">設定の読込</button>
+      </div>
+      <p id="profile-status" class="status" role="status" aria-live="polite"></p>
+    </div>
     <div id="spill-offer" class="hint" role="region" aria-labelledby="spill-h" hidden>
       <p id="spill-h"><strong>退避を提案します（自動では行いません）</strong></p>
       <p id="spill-text"></p>

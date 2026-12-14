@@ -10,7 +10,7 @@ import atomic_io
 import learn_files
 
 PROFILE_NAME = "profile.json"  # 成果物フォルダの中の設定ファイルの名前
-ALLOWED_KEYS = ("threads", "ram_limit_mb", "nice", "pause", "time_window", "resource_modes", "goal")  # 保存してよい鍵（資源・時間枠・学習規則）
+ALLOWED_KEYS = ("threads", "ram_limit_mb", "nice", "pause", "time_window", "resource_modes", "goal", "device", "precision", "auto_minutes", "lr_mode", "review_preset")  # 保存してよい鍵（資源・時間枠・学習規則）
 MAX_BYTES = 64 * 1024  # profile.json の大きさの上限（読込み時にも検査する）
 
 

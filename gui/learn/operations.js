@@ -94,6 +94,60 @@
     return { ok: true, op: CONTINUE_OP, req: req, errors: {} };
   }
 
+  // 設定の保存・読込（U1401・O4）。秘密のキー（token・api_key・password・secret を含む鍵）は保存も画面への反映もしない
+  var SECRET_KEY_RE = /token|api_key|apikey|password|secret/i;
+  var PROFILE_SAVE_OP = "profile_save"; // 設定の保存の op（profile_store.save_profile）
+  var PROFILE_LOAD_OP = "profile_load"; // 設定の読込の op（profile_store.load_profile）
+
+  // {"責務":"鍵の名前が秘密（token・api_key・password・secret を含む）かを調べる","引数":{"key":"鍵の名前"},"戻り値":"秘密なら真。大文字小文字は問わない"}
+  function isSecretKey(key) {
+    return SECRET_KEY_RE.test(String(key));
+  }
+
+  // {"責務":"設定の辞書から秘密の鍵を除いた新しい辞書を作る（入れ子の辞書も同じく調べる。元の辞書は変えない）","処理":["辞書でなければ空の辞書を返す","秘密の鍵は捨てる","値が辞書なら、同じ処理を再帰的にかける"],"引数":{"obj":"設定の辞書"},"戻り値":"秘密の鍵を含まない新しい辞書"}
+  function stripSecrets(obj) {
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) { return {}; }
+    var out = {};
+    Object.keys(obj).forEach(function (k) {
+      if (isSecretKey(k)) { return; }
+      var v = obj[k];
+      out[k] = v && typeof v === "object" && !Array.isArray(v) ? stripSecrets(v) : v;
+    });
+    return out;
+  }
+
+  // {"責務":"設定の保存の要求を作る。名前と置き場の前後の空白を除き、秘密の鍵を外してから検査する","処理":["置き場（root）と名前（name）が空なら拒否","profile が辞書でない、または秘密を外した後に鍵が無ければ拒否","検査が通れば {root, name, profile} を作る（profile は秘密を含まない写し）"],"引数":{"root":"成果物の置き場のフォルダ","name":"設定の名前","profile":"画面の値の辞書（資源・時間枠・学習規則）"},"戻り値":"{ok, op, req, errors}。op は profile_save。errors は項目名から理由への辞書"}
+  function buildProfileSaveRequest(root, name, profile) {
+    var errors = {};
+    var r = nonEmpty(root);
+    var n = nonEmpty(name);
+    var clean = stripSecrets(profile);
+    if (!r) { errors.root = "成果物の置き場のフォルダを指定してください"; }
+    if (!n) { errors.name = "保存する設定の名前を入力してください"; }
+    if (!profile || typeof profile !== "object" || Array.isArray(profile) || Object.keys(clean).length === 0) {
+      errors.profile = "保存する設定の値がありません";
+    }
+    if (Object.keys(errors).length) { return { ok: false, op: PROFILE_SAVE_OP, req: {}, errors: errors }; }
+    return { ok: true, op: PROFILE_SAVE_OP, req: { root: r, name: n, profile: clean }, errors: {} };
+  }
+
+  // {"責務":"設定の読込の要求を作る。置き場と名前の前後の空白を除き、空なら拒否する","引数":{"root":"成果物の置き場のフォルダ","name":"読む設定の名前"},"戻り値":"{ok, op, req, errors}。op は profile_load。errors は項目名から理由への辞書"}
+  function buildProfileLoadRequest(root, name) {
+    var errors = {};
+    var r = nonEmpty(root);
+    var n = nonEmpty(name);
+    if (!r) { errors.root = "成果物の置き場のフォルダを指定してください"; }
+    if (!n) { errors.name = "読み込む設定の名前を入力してください"; }
+    if (Object.keys(errors).length) { return { ok: false, op: PROFILE_LOAD_OP, req: {}, errors: errors }; }
+    return { ok: true, op: PROFILE_LOAD_OP, req: { root: r, name: n }, errors: {} };
+  }
+
+  // {"責務":"読込の応答から、画面の欄へ戻す値の辞書を作る（秘密の鍵は除く）","処理":["応答の profile が辞書でなければ空の辞書","秘密の鍵を外す（stripSecrets）"],"引数":{"res":"profile_load の応答（{name, profile} を含む。result の中身でも可）"},"戻り値":"画面へ戻す {鍵: 値} の辞書。読めなければ空の辞書"}
+  function profileToValues(res) {
+    var src = res && typeof res === "object" ? (res.result && typeof res.result === "object" ? res.result : res) : null;
+    return stripSecrets(src && src.profile);
+  }
+
   var api = {
     COMPARE_OP: COMPARE_OP,
     CONTINUE_OP: CONTINUE_OP,
@@ -102,7 +156,14 @@
     lossPoints: lossPoints,
     lossPolyline: lossPolyline,
     formatElapsed: formatElapsed,
-    buildContinueRequest: buildContinueRequest
+    buildContinueRequest: buildContinueRequest,
+    PROFILE_SAVE_OP: PROFILE_SAVE_OP,
+    PROFILE_LOAD_OP: PROFILE_LOAD_OP,
+    isSecretKey: isSecretKey,
+    stripSecrets: stripSecrets,
+    buildProfileSaveRequest: buildProfileSaveRequest,
+    buildProfileLoadRequest: buildProfileLoadRequest,
+    profileToValues: profileToValues
   };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; }
   else { root.OllLearnOps = api; }
