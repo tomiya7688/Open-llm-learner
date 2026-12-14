@@ -1,1 +1,9 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
+U2201	2201	320	実装: calc_tools.py と test_calc_tools.py（税率・換算率は引数）。仕様は user-utilities-3.md の U2201。	docs/design/user-utilities-3.md
+U2202	2202	300	実装: time_tools.py と test_time_tools.py。仕様は user-utilities-3.md の U2202。	docs/design/user-utilities-3.md
+U2203	2203	300	実装: doc_tools.py と test_doc_tools.py。仕様は user-utilities-3.md の U2203。	docs/design/user-utilities-3.md
+U2204	2204	320	実装: diagram_tools.py と test_diagram_tools.py（SVG を文字列で作る）。仕様は user-utilities-3.md の U2204。	docs/design/user-utilities-3.md
+U2205	2205	300	実装: photo_tools.py と test_photo_tools.py（画像処理の依存は分ける）。仕様は user-utilities-3.md の U2205。	docs/design/user-utilities-3.md
+U2206	2206	300	実装: survey_tools.py と test_survey_tools.py。仕様は user-utilities-3.md の U2206。	docs/design/user-utilities-3.md
+U2207	2207	300	実装: word_tools.py と test_word_tools.py（辞書は持たず、渡された表で照合）。仕様は user-utilities-3.md の U2207。	docs/design/user-utilities-3.md
+U2208	2208	300	実装: other_tools.py と test_other_tools.py（外部接続はしない）。仕様は user-utilities-3.md の U2208。	docs/design/user-utilities-3.md
