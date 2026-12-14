@@ -424,7 +424,7 @@ def dataset_listing(path):
     return sorted(files, key=lambda f: f["path"])
 
 
-# {"責務":{"dataset_kinds":"学習データの種類の絞り込みを、要求から読む（省略時は全部）。text・markdown・code のどれかだけを許す"},
+# {"責務":{"dataset_kinds":"学習データの種類の絞り込みを、要求から読む（省略時は全部）。text・markdown・code・subtitle・table のどれかだけを許す"},
 #  "引数":{"req":"学習・評価の入力（dataset_kinds を見る）"},
 #  "戻り値":"種類の集合（set）、または None（絞り込み無し）",
 #  "エラー":"種類が配列でない・知らない種類を含む時は INVALID_INPUT"}
@@ -432,9 +432,9 @@ def dataset_kinds(req):
     kinds = req.get("dataset_kinds")
     if kinds is None:
         return None
-    allowed = {"text", "markdown", "code"}
+    allowed = {"text", "markdown", "code", "subtitle", "table"}
     if not isinstance(kinds, list) or not kinds or not all(isinstance(k, str) and k in allowed for k in kinds):
-        fail("dataset_kinds は text・markdown・code から選んだ、1 つ以上の配列にしてください")
+        fail("dataset_kinds は text・markdown・code・subtitle・table から選んだ、1 つ以上の配列にしてください")
     return set(kinds)
 
 
@@ -482,6 +482,8 @@ def read_dataset_bytes(path, kinds=None, workers=None):
                 parts.append(textinput.normalize(raw, textinput.accepted_kind(rel)))
             except UnicodeDecodeError:
                 fail(f"UTF-8 でないファイルがあります: {rel}")
+            except ValueError:
+                fail(f"読めないファイルがあります（壊れた .xlsx など）: {rel}")
         raw = b"\n".join(parts)
     elif os.path.isfile(path):
         with open(path, "rb") as f:
