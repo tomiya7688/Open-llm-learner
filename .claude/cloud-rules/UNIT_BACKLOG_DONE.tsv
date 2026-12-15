@@ -679,3 +679,5 @@ U3604	4	150	期間の日数と年月の差（和暦付き）	docs/design/user-ut
 U3605	5	150	曲目の並べ替えと合計時間	docs/design/user-utilities-11.md
 U3606	6	160	番号の検査と採番	docs/design/user-utilities-11.md
 U3607	7	150	歩留まりと生産量の集計	docs/design/user-utilities-11.md
+U3613	13	160	校正の指摘の一覧	docs/design/user-utilities-11.md
+U3614	14	150	工程ごとの時間の表	docs/design/user-utilities-11.md

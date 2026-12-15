@@ -1,1 +1,6 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
+U3608	8	180	練習の距離と時間の集計	docs/design/user-utilities-11.md
+U3609	9	200	修理の記録と期限の一覧	docs/design/user-utilities-11.md
+U3610	10	170	読書の一覧	docs/design/user-utilities-11.md
+U3611	11	150	額の外寸と材料の長さ	docs/design/user-utilities-11.md
+U3612	12	150	観測の記録と未観測の一覧	docs/design/user-utilities-11.md
