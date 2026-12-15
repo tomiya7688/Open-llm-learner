@@ -652,3 +652,5 @@ U3312	3312	350	実装: 字幕の時間割り（訳文の文の列を時間と行
 U3314	3314	300	実装: 補助機能の結果を表で表示する（util-out を、列と行の表として画面に出す。表でない結果は JSON のまま）	docs/design/user-utilities-8.md
 U2904	2904	300	実装: 画面の注釈の描画（gui/chat/annotation_draw.js。canvas と純粋な命令の列）	docs/design/user-gaps-m.md
 U3313	3313	300	実装: M16〜M18 の op 登録と画面（assist_ops2・utility_panel.js・試験）	docs/design/user-utilities-8.md
+U3401	3401	250	試験: 補助機能の 19 件をブラウザで入力・実行して確かめる（tools/gui/utility_ops_browser_check.js）	docs/design/user-utilities-9.md
+U3403	3403	450	実装: MoE の expert の束ね（llama.cpp の形の一次元の列と形、moe_stack.py と試験）	docs/design/user-utilities-9.md
