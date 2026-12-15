@@ -155,6 +155,19 @@ class TestFetchFile(unittest.TestCase):
         with open(path, "rb") as f:
             self.assertEqual(self._sha(f.read()), self._sha(self.body))
 
+    # progress を渡すと chunk ごとに (累計, 全体) が呼ばれ、累計は増え続けて全体に届くことを確かめる
+    def test_progress_callback_sequence(self):
+        calls = []
+        chunk = 64 * 1024
+        hf_model_fetch.fetch_file(REPO, FILENAME, self.dest, chunk=chunk, progress=lambda done, total: calls.append((done, total)))
+        expected_count = (SIZE + chunk - 1) // chunk
+        self.assertEqual(len(calls), expected_count)
+        dones = [d for d, _ in calls]
+        self.assertEqual(dones, sorted(dones))
+        self.assertEqual(len(set(dones)), len(dones))
+        self.assertEqual(dones[-1], SIZE)
+        self.assertTrue(all(t == SIZE for _, t in calls))
+
 
 if __name__ == "__main__":
     unittest.main()

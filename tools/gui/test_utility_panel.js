@@ -171,6 +171,21 @@ const CASES = {
   utility_order_slip: {
     values: { rows: '[["A1", "2026-01-02", "りんご", 2]]' }, req: { rows: [['A1', '2026-01-02', 'りんご', 2]] },
   },
+  // 第十四陣の四つ（U4001・U4002）。要求の形は core/cmd/mods/train/assist_ops6.py の引数の名前に合わせる
+  utility_text_chunks: {
+    values: { files: '[{"name": "a.txt", "text": "本文"}]', max_chars: '500', overlap: '50' },
+    req: { files: [{ name: 'a.txt', text: '本文' }], max_chars: 500, overlap: 50 },
+  },
+  utility_code_records: {
+    values: { files: '[{"path": "main.py", "text": "print(1)"}]' }, req: { files: [{ path: 'main.py', text: 'print(1)' }] },
+  },
+  utility_rule_pairs: {
+    values: { rules: '[{"rule": "丁寧語にする", "examples": [{"input": "行く", "output": "行きます"}]}]' },
+    req: { rules: [{ rule: '丁寧語にする', examples: [{ input: '行く', output: '行きます' }] }] },
+  },
+  utility_translation_check: {
+    values: { lines: '{"src": "猫", "dst": "cat"}\n' }, req: { lines: ['{"src": "猫", "dst": "cat"}'] },
+  },
 };
 
 // 空の入力の検査で使う値（欄がすべて空の時の画面の値）
@@ -237,8 +252,8 @@ const BAD = [
   ['utility_code_check', { text: '' }, 'text'],
 ];
 
-test('(a) 60 個の op の正常系は既存の op の引数の形で要求を作る', () => {
-  assert.strictEqual(ops.length, 60);
+test('(a) 64 個の op の正常系は既存の op の引数の形で要求を作る', () => {
+  assert.strictEqual(ops.length, 64);
   for (const name of ops) {
     const c = CASES[name];
     assert.ok(c, `正常系の入力がある: ${name}`);
@@ -260,7 +275,7 @@ test('(a) 本文は前後の空白や改行を消さずに送る', () => {
   assert.strictEqual(chk.req.old, '\n a \n');
 });
 
-test('(b) 空の入力は 60 個すべてで拒否され、画面の文言が errors に入る', () => {
+test('(b) 空の入力は 64 個すべてで拒否され、画面の文言が errors に入る', () => {
   for (const name of ops) {
     const chk = panel.validateUtility(name, EMPTY);
     assert.strictEqual(chk.ok, false, `${name} は空を拒否する`);
@@ -298,7 +313,7 @@ test('(d) 未知の op 名は拒否される', () => {
   assert.strictEqual(panel.validateUtility('__proto__', {}).ok, false);
 });
 
-test('(e) 入力欄の定義は 60 個の op をすべて持ち、要求の項目と欄の名前が対応する', () => {
+test('(e) 入力欄の定義は 64 個の op をすべて持ち、要求の項目と欄の名前が対応する', () => {
   assert.deepStrictEqual(Object.keys(panel.UTILITY_FIELDS).sort(), ops.slice().sort());
   for (const name of ops) {
     const keys = panel.UTILITY_FIELDS[name].map((f) => f.key);

@@ -33,7 +33,8 @@
     "utility_win_record", "utility_wind", "utility_attendance", "utility_period_span", "utility_setlist",
     "utility_serial", "utility_yield", "utility_sport_pace", "utility_repair_log",
     "utility_reading_list", "utility_frame_size", "utility_observation_log", "utility_proof_log",
-    "utility_process_log", "utility_reorder_list", "utility_sales_period", "utility_order_slip"
+    "utility_process_log", "utility_reorder_list", "utility_sales_period", "utility_order_slip",
+    "utility_text_chunks", "utility_code_records", "utility_rule_pairs", "utility_translation_check"
   ];
 
   // {"責務":"op ごとの入力欄の定義を作る小さな関数。key・label・kind・placeholder を一つの形にそろえる","引数":{"key":"要求の項目の名前","label":"画面の名前","kind":"text・textarea・number・json・select のどれか","extra":"placeholder や options など追加の項目"},"戻り値":"入力欄の定義の辞書","副作用":"なし","エラー":"なし"}
@@ -66,7 +67,9 @@
     utility_yield: "歩留まりの集計", utility_sport_pace: "練習のペース", utility_repair_log: "修理の記録と保証期限",
     utility_reading_list: "読書の一覧", utility_frame_size: "額の外寸と材料", utility_observation_log: "観測の記録",
     utility_proof_log: "校正の指摘の一覧", utility_process_log: "工程ごとの時間", utility_reorder_list: "発注が必要な品目",
-    utility_sales_period: "売上の期間集計", utility_order_slip: "注文の一覧と合計"
+    utility_sales_period: "売上の期間集計", utility_order_slip: "注文の一覧と合計",
+    utility_text_chunks: "文書の区間分け（学習データ）", utility_code_records: "コードの学習データ化",
+    utility_rule_pairs: "ルールの組の作成", utility_translation_check: "翻訳データの検査"
   };
 
   // 入力欄の定義。画面はこの一覧から入力欄を作り、検査（validateUtility）は同じ key と label を使う
@@ -307,6 +310,20 @@
     ],
     utility_order_slip: [
       field("rows", "注文の行（JSON の列。[番号, 日付, 品目, 数量] の列）", "json", { placeholder: "例: [[\"A1\", \"2026-01-02\", \"りんご\", 2]]" })
+    ],
+    utility_text_chunks: [
+      field("files", "文書の列（JSON。[{\"name\": 名前, \"text\": 本文}] の列）", "json", { placeholder: "例: [{\"name\": \"a.txt\", \"text\": \"本文\"}]" }),
+      field("max_chars", "1 区間の最大字数（空なら 2000）", "integer", { placeholder: "例: 2000" }),
+      field("overlap", "重ねる字数（空なら 200。最大字数より小さく）", "integer", { placeholder: "例: 200" })
+    ],
+    utility_code_records: [
+      field("files", "コードの列（JSON。[{\"path\": パス, \"text\": 本文}] の列）", "json", { placeholder: "例: [{\"path\": \"main.py\", \"text\": \"print(1)\"}]" })
+    ],
+    utility_rule_pairs: [
+      field("rules", "ルールの列（JSON。[{\"rule\": 文, \"examples\": [{\"input\": 入力, \"output\": 出力}]}]）", "json", { placeholder: "例: [{\"rule\": \"丁寧語にする\", \"examples\": [{\"input\": \"行く\", \"output\": \"行きます\"}]}]" })
+    ],
+    utility_translation_check: [
+      field("lines", "翻訳の JSONL（1 行に 1 件の {\"src\", \"dst\"}）", "textarea", { placeholder: "{\"src\": \"猫\", \"dst\": \"cat\"}" })
     ]
   };
 
@@ -949,6 +966,41 @@
       var rows = needJsonList("utility_order_slip", v, "rows", e);
       if (rows && !rowsShaped(rows, 4)) { e.rows = "注文の行は [番号, 日付, 品目, 数量] の列で入力してください"; }
       return { rows: rows };
+    },
+    // {"責務":"文書の区間分けの要求を作る（文書は {name, text} の列。字数は空なら省き、既定の 2000 と 200 で重なりを確かめる）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_text_chunks: function (v, e) {
+      var files = needJsonList("utility_text_chunks", v, "files", e);
+      if (files && !objectRows(files)) { e.files = "文書の列は {name, text} のオブジェクトの列で入力してください"; }
+      var req = { files: files };
+      var maxChars = strOf(v, "max_chars") === "" ? null : needInteger("utility_text_chunks", v, "max_chars", e);
+      var overlap = strOf(v, "overlap") === "" ? null : needInteger("utility_text_chunks", v, "overlap", e);
+      if (maxChars !== null && maxChars < 1) { e.max_chars = "1 区間の最大字数は 1 以上で入力してください"; }
+      if (overlap !== null && overlap < 0) { e.overlap = "重ねる字数は 0 以上で入力してください"; }
+      var effMax = maxChars !== null ? maxChars : 2000;
+      var effOverlap = overlap !== null ? overlap : 200;
+      if (effOverlap >= effMax) { e.overlap = "重ねる字数は 1 区間の最大字数より小さくしてください"; }
+      if (maxChars !== null) { req.max_chars = maxChars; }
+      if (overlap !== null) { req.overlap = overlap; }
+      return req;
+    },
+    // {"責務":"コードの学習データ化の要求を作る（各要素は {path, text} のオブジェクトかを確かめる）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_code_records: function (v, e) {
+      var files = needJsonList("utility_code_records", v, "files", e);
+      if (files && !objectRows(files)) { e.files = "コードの列は {path, text} のオブジェクトの列で入力してください"; }
+      return { files: files };
+    },
+    // {"責務":"ルールの組の要求を作る（各ルールは {rule, examples} のオブジェクトかを確かめる）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_rule_pairs: function (v, e) {
+      var rules = needJsonList("utility_rule_pairs", v, "rules", e);
+      if (rules && !objectRows(rules)) { e.rules = "ルールの列は {rule, examples} のオブジェクトの列で入力してください"; }
+      return { rules: rules };
+    },
+    // {"責務":"翻訳の検査の要求を作る（改行で行に分け、末尾の改行による空の行は除く。空行の中の誤りは検査の結果に出す）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書（lines は文字列の列）"}
+    utility_translation_check: function (v, e) {
+      var raw = needText("utility_translation_check", v, "lines", e);
+      var lines = raw.replace(/\r\n/g, "\n").split("\n");
+      if (lines.length > 0 && lines[lines.length - 1] === "") { lines.pop(); }
+      return { lines: lines };
     }
   };
 
@@ -1145,7 +1197,25 @@
     });
   }
 
+  // {"責務":"翻訳の検査の結果（{ok, errors}）を、誤りの一覧の表の行にする（行番号と理由の二つの列）","処理":["errors が列でなければ空の列を返す","各誤りを {行番号, 理由} の辞書にする（行番号は文字列）"],"引数":{"result":"check_pairs の戻り値の値"},"戻り値":"表の行の列（{行番号: string, 理由: string} の列）","副作用":"なし","エラー":"なし（形が違う時は空の列）"}
+  function translationCheckRows(result) {
+    var r = result && typeof result === "object" ? result : {};
+    if (!Array.isArray(r.errors)) { return []; }
+    return r.errors.filter(isPlainObject).map(function (x) {
+      return { "行番号": String(x.line), "理由": String(x.reason) };
+    });
+  }
+
+  // {"責務":"翻訳の検査の結果から、正しい行の数の文言を作る","引数":{"result":"check_pairs の戻り値の値"},"戻り値":"例: 正しい行 3 件、誤り 1 件","副作用":"なし","エラー":"なし"}
+  function translationCheckSummary(result) {
+    var r = result && typeof result === "object" ? result : {};
+    var ok = isFiniteNumber(r.ok) ? r.ok : 0;
+    return "正しい行 " + ok + " 件、誤り " + translationCheckRows(result).length + " 件";
+  }
+
   var api = {
+    translationCheckRows: translationCheckRows,
+    translationCheckSummary: translationCheckSummary,
     lrResultRows: lrResultRows,
     UTILITY_OPS: UTILITY_OPS,
     UTILITY_TITLES: UTILITY_TITLES,

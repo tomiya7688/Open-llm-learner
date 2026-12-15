@@ -736,3 +736,8 @@ U3905	5	300	自動調整の結果の画面表示	docs/design/user-utilities-13.m
 U3906	6	400	チャット画面のモデル切替と会話の保存	docs/design/user-utilities-13.md
 U3907	7	200	取得の進捗表示	docs/design/user-utilities-13.md
 U3908	8	300	Ollama の実起動の確認	docs/design/user-utilities-13.md
+U4001	1	400	フォルダ内の文書の学習データ化（画面の配線）	docs/design/user-utilities-13.md
+U4002	2	400	コード・文書ルール・翻訳の学習データ化（画面の配線）	docs/design/user-utilities-13.md
+U4003	3	300	翻訳データの検査結果の表示	docs/design/user-utilities-13.md
+U4004	4	300	モデル取得の進捗イベントの出力	docs/design/user-utilities-13.md
+U4005	5	300	利用者向けの学習手順の文書	docs/design/user-utilities-13.md

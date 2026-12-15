@@ -103,6 +103,7 @@ Weight Export / Runtime Export / AI Package
 - [対象ユーザー別の利用フロー](target-user-workflows.md)
 - [利用状況と欲しい機能](user-situations.md)
 - [利用者の操作と画面の設計](user-operations.md)
+- [利用者向けの学習手順](user-learning-steps.md)
 - [未実装の要素（M 記号）の実装設計](user-gaps-m.md)
 - [想定する利用者 P101〜P200（二周目）](user-personas-2.md)
 - [想定する利用者 P1901〜P2000（第十九回）](user-personas-19.md)

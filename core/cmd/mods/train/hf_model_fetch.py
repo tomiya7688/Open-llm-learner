@@ -71,12 +71,12 @@ def _parse_content_range(value):
 
 # {"責務":{"fetch_file":"HF の 1 ファイルを dest_dir に再開できる形で取得し、完了時に最終名にする"},
 #  "処理":["URL を組み立てる（repo・revision・filename）","<filename>.part があれば Range でその続きを要求する","200 なら先頭から書き直し、206 なら追記する","受信データを chunk ごとに .part へ書く","Content-Length（206 なら Content-Range の全体）と書いた量を比べる","一致した時だけ .part を最終名へ置き換える"],
-#  "引数":{"repo":"リポジトリ名（例: owner/name）","filename":"取得するファイル名（dest_dir からの相対パス）","dest_dir":"保存先のディレクトリ","revision":"ブランチ・タグ・コミットの名前（既定は main）","token":"Bearer トークン（None なら送らない）","timeout":"接続と読み取りのタイムアウト秒（既定 60）","chunk":"一回に読む量のバイト数（既定 1MiB）"},
+#  "引数":{"repo":"リポジトリ名（例: owner/name）","filename":"取得するファイル名（dest_dir からの相対パス）","dest_dir":"保存先のディレクトリ","revision":"ブランチ・タグ・コミットの名前（既定は main）","token":"Bearer トークン（None なら送らない）","timeout":"接続と読み取りのタイムアウト秒（既定 60）","chunk":"一回に読む量のバイト数（既定 1MiB）","progress":"進捗の通知関数 progress(done, total)。chunk ごとに、書いた累計バイト数と全体のバイト数（不明なら None）で呼ぶ（既定 None は何もしない）"},
 #  "戻り値":"最終的に保存したファイルのパス（str）",
 #  "副作用":{"ファイル":"dest_dir/filename.part を作り・追記し、完了時に dest_dir/filename へ名前を変える","ネットワーク":"HTTPS で huggingface.co（BASE_URL）へ GET する"},
 #  "エラー":{"401・403・404":"ValueError（トークンを含まない日本語の説明）","途中で止まった・サイズ不一致":"OSError（.part は残し、次回に続きから取れる）"},
-#  "補足":"TLS 検証は既定のまま。HTTPS_PROXY 等の環境変数も標準の urllib の動きに任せる"}
-def fetch_file(repo, filename, dest_dir, revision="main", token=None, timeout=60, chunk=1 << 20):
+#  "補足":"TLS 検証は既定のまま。HTTPS_PROXY 等の環境変数も標準の urllib の動きに任せる。progress を省くと従来と同じ動きになる"}
+def fetch_file(repo, filename, dest_dir, revision="main", token=None, timeout=60, chunk=1 << 20, progress=None):
     url = f"{BASE_URL}/{repo}/resolve/{revision}/{filename}"
     final = os.path.join(dest_dir, filename)
     part = final + ".part"
@@ -99,7 +99,7 @@ def fetch_file(repo, filename, dest_dir, revision="main", token=None, timeout=60
         e.close()
         if code == 416 and offset > 0:
             os.remove(part)
-            return fetch_file(repo, filename, dest_dir, revision, token, timeout, chunk)
+            return fetch_file(repo, filename, dest_dir, revision, token, timeout, chunk, progress)
         if code in (401, 403, 404):
             raise ValueError(_message_for_status(code, repo, filename, token)) from None
         raise OSError(f"HTTP {code} で取得できませんでした。repo={repo} file={filename}") from None
@@ -127,6 +127,9 @@ def fetch_file(repo, filename, dest_dir, revision="main", token=None, timeout=60
                         break
                     f.write(data)
                     written += len(data)
+                    # 進捗の通知は書けた chunk ごとに一度だけ（progress が無ければ何もしない）
+                    if progress is not None:
+                        progress(written, total)
         except (http.client.HTTPException, OSError) as e:
             raise OSError(f"取得が途中で止まりました。.part を残したので、再実行すると続きから取ります: {type(e).__name__}") from e
 

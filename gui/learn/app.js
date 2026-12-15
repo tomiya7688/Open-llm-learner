@@ -1456,6 +1456,7 @@
   function clearUtilityTable() {
     document.getElementById("util-table").textContent = "";
     document.getElementById("util-lr-table").textContent = "";
+    document.getElementById("util-check-table").textContent = "";
     document.getElementById("util-out").hidden = false;
   }
 
@@ -1538,6 +1539,11 @@
       }
       if (op === "utility_lr_pick") { // 学習率の比較は JSON の下に小さな表も出す（U3905）
         UP.renderResultTable(document, document.getElementById("util-lr-table"), UP.lrResultRows(payload));
+      }
+      if (op === "utility_translation_check") { // 翻訳データの検査は正しい行の数と、誤りの行番号・理由の表を出す（U4003）
+        UP.renderResultTable(document, document.getElementById("util-check-table"), UP.translationCheckRows(payload));
+        statusEl.textContent = UP.translationCheckSummary(payload);
+        return;
       }
       statusEl.textContent = "結果を表示しました";
     }).catch(function (e) {
