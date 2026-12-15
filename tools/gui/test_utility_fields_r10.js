@@ -1,6 +1,6 @@
 // 学習画面の補助機能（U3512）の入力欄の検査。U3501〜U3508 の 8 個の op の入力欄が gui/learn/utility_panel.js の UTILITY_FIELDS にあるかを確かめる。
 // 確かめること: (a) 定義がある op は、欄が空でなく、欄の名前が重複せず、欄の名前・表示名・型が決まった形であること、
-// (b) 定義がまだ無い op は「未定義」を理由に skip として数え、それ以外（定義はあるのに形が違う）は失敗にする。
+// (b) 8 個すべてが UTILITY_FIELDS・UTILITY_TITLES・UTILITY_OPS にあり、skip は無い（U3514 で定義を足した後の形）。
 // 通信と画面は使わない。実行: cd tools/gui && node --test test_utility_fields_r10.js
 'use strict';
 const test = require('node:test');
@@ -32,12 +32,13 @@ function checkFields(fields) {
 
 for (const name of R10_NAMES) {
   const op = `utility_${name}`;
-  test(`U3512 ${op} の入力欄の形`, (t) => {
-    // 定義がまだ無い op は、未定義として skip に数える（それ以外は失敗）
-    if (!Object.prototype.hasOwnProperty.call(panel.UTILITY_FIELDS, op)) {
-      t.skip(`未定義: ${op} の入力欄は UTILITY_FIELDS にまだ無い`);
-      return;
-    }
+  test(`U3514 ${op} の入力欄の形`, () => {
+    // 8 個すべてが UTILITY_FIELDS に定義されていること（skip は使わない）
+    assert.ok(Object.prototype.hasOwnProperty.call(panel.UTILITY_FIELDS, op), `${op} が UTILITY_FIELDS にある`);
     checkFields(panel.UTILITY_FIELDS[op]);
+    // 表示名（UTILITY_TITLES）が空でない文字列であること
+    assert.ok(typeof panel.UTILITY_TITLES[op] === 'string' && panel.UTILITY_TITLES[op].length > 0, `${op} の表示名がある`);
+    // op の一覧に入っていること
+    assert.ok(panel.UTILITY_OPS.indexOf(op) >= 0, `${op} が UTILITY_OPS にある`);
   });
 }

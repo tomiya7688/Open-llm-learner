@@ -26,7 +26,9 @@
     "utility_readability", "utility_table_check", "utility_chunks", "utility_jsonl", "utility_model_card",
     "utility_loss_trend", "utility_spaced", "utility_preset", "utility_biblio_search", "utility_biblio_format",
     "utility_code_check",
-    "utility_barcode", "utility_transpose", "utility_captions"
+    "utility_barcode", "utility_transpose", "utility_captions",
+    "utility_musicxml_read", "utility_crossref_query", "utility_barcode_scan", "utility_moe_gguf_plan",
+    "utility_interp_pipeline", "utility_choreo_steps", "utility_musicxml_to_abc", "utility_crossref_to_bibtex"
   ];
 
   // {"責務":"op ごとの入力欄の定義を作る小さな関数。key・label・kind・placeholder を一つの形にそろえる","引数":{"key":"要求の項目の名前","label":"画面の名前","kind":"text・textarea・number・json・select のどれか","extra":"placeholder や options など追加の項目"},"戻り値":"入力欄の定義の辞書","副作用":"なし","エラー":"なし"}
@@ -48,7 +50,10 @@
     utility_model_card: "説明文の作成", utility_loss_trend: "損失の傾き", utility_spaced: "反復練習の間隔",
     utility_preset: "プリセットの提案", utility_biblio_search: "文献の検索", utility_biblio_format: "参考文献の書式",
     utility_code_check: "番号の検査",
-    utility_barcode: "バーコードの読取", utility_transpose: "楽譜の移調", utility_captions: "字幕の時間割り"
+    utility_barcode: "バーコードの読取", utility_transpose: "楽譜の移調", utility_captions: "字幕の時間割り",
+    utility_musicxml_read: "楽譜の音符の読取", utility_crossref_query: "文献の検索要求", utility_barcode_scan: "バーコードの行の切出し",
+    utility_moe_gguf_plan: "MoE の書出し計画", utility_interp_pipeline: "同時通訳の段の実行", utility_choreo_steps: "振付の手順の読取",
+    utility_musicxml_to_abc: "楽譜の ABC 変換", utility_crossref_to_bibtex: "文献の BibTeX 変換"
   };
 
   // 入力欄の定義。画面はこの一覧から入力欄を作り、検査（validateUtility）は同じ key と label を使う
@@ -178,6 +183,34 @@
       field("sentences", "訳文の一覧（JSON の文字列の列）", "json", { placeholder: "例: [\"ab\", \"cdef\"]" }),
       field("total_seconds", "総時間（秒、0 より大きい数）", "number", { placeholder: "例: 6" }),
       field("max_chars", "一行の最大文字数（1 以上）", "integer", { placeholder: "例: 10" })
+    ],
+    // 第十陣（U3514）。入力欄の名前は core/cmd/mods/train/ の各モジュールの関数の引数名と同じにする
+    utility_musicxml_read: [
+      field("xml_text", "MusicXML の本文", "textarea", { placeholder: "<score-partwise> ... </score-partwise>" })
+    ],
+    utility_crossref_query: [
+      field("title", "題名", "text", { placeholder: "例: 小さな学習" }),
+      field("author", "著者（省略可）", "text", { placeholder: "例: 山田" }),
+      field("rows", "取得する件数（1 から 100）", "integer", { placeholder: "例: 5" })
+    ],
+    utility_barcode_scan: [
+      field("gray", "輝度の二次元配列（JSON。0 から 255 の整数の行の列）", "json", { placeholder: "例: [[255, 0, 255], [255, 0, 255]]" })
+    ],
+    utility_moe_gguf_plan: [
+      field("layer", "層の番号（0 以上の整数）", "integer", { placeholder: "例: 0" }),
+      field("expert_count", "expert の数（1 以上の整数）", "integer", { placeholder: "例: 8" })
+    ],
+    utility_interp_pipeline: [
+      field("segments", "区間の列（JSON。各区間が最初の段の入力）", "json", { placeholder: "例: [\"hello\", \"world\"]" })
+    ],
+    utility_choreo_steps: [
+      field("text", "ステップの列（空白区切り。拍の数字と手順の名前）", "textarea", { placeholder: "例: 1 2 3 4 ターン" })
+    ],
+    utility_musicxml_to_abc: [
+      field("notes", "音符の列（JSON。MusicXML の読取の結果）", "json", { placeholder: "例: [{\"step\": \"C\", \"alter\": 0, \"octave\": 4, \"duration\": 1, \"rest\": false}]" })
+    ],
+    utility_crossref_to_bibtex: [
+      field("item", "文献の項目（JSON のオブジェクト）", "json", { placeholder: "例: {\"title\": \"小さな学習\", \"authors\": [\"山田太郎\"], \"year\": 2026}" })
     ]
   };
 
@@ -582,6 +615,67 @@
       var maxChars = needInteger("utility_captions", v, "max_chars", e);
       if (maxChars !== null && maxChars < 1) { e.max_chars = "一行の最大文字数は 1 以上で入力してください"; }
       return { sentences: sentences, total_seconds: total, max_chars: maxChars };
+    },
+    // {"責務":"楽譜の音符の読取の要求を作る（MusicXML の本文は前後の空白を消さずに送る）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_musicxml_read: function (v, e) {
+      return { xml_text: needText("utility_musicxml_read", v, "xml_text", e) };
+    },
+    // {"責務":"文献の検索要求を作る（題名は必須、著者は省略可、件数は 1 から 100 の整数かを確かめる）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_crossref_query: function (v, e) {
+      var title = needText("utility_crossref_query", v, "title", e).trim();
+      var author = strOf(v, "author");
+      var rows = needInteger("utility_crossref_query", v, "rows", e);
+      if (rows !== null && (rows < 1 || rows > 100)) { e.rows = "取得する件数は 1 から 100 の整数で入力してください"; }
+      if (Object.keys(e).length > 0) { return {}; }
+      return { title: title, author: author, rows: rows };
+    },
+    // {"責務":"バーコードの行の切出しの要求を作る（行の列は同じ長さで、各値は 0 から 255 の整数かを確かめる）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_barcode_scan: function (v, e) {
+      var gray = needJsonList("utility_barcode_scan", v, "gray", e);
+      if (!gray) { return {}; }
+      var width = null;
+      var bad = gray.some(function (r) {
+        if (!Array.isArray(r) || r.length === 0) { return true; }
+        if (width === null) { width = r.length; }
+        return r.length !== width || r.some(function (x) { return typeof x !== "number" || Math.floor(x) !== x || x < 0 || x > 255; });
+      });
+      if (bad) { e.gray = "輝度は 0 から 255 の整数の行の列で、行の長さを揃えて入力してください"; return {}; }
+      return { gray: gray };
+    },
+    // {"責務":"MoE の書出し計画の要求を作る（層の番号は 0 以上、expert の数は 1 以上の整数かを確かめる）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_moe_gguf_plan: function (v, e) {
+      var layer = needInteger("utility_moe_gguf_plan", v, "layer", e);
+      var count = needInteger("utility_moe_gguf_plan", v, "expert_count", e);
+      if (layer !== null && layer < 0) { e.layer = "層の番号は 0 以上の整数で入力してください"; }
+      if (count !== null && count < 1) { e.expert_count = "expert の数は 1 以上の整数で入力してください"; }
+      if (Object.keys(e).length > 0) { return {}; }
+      return { layer: layer, expert_count: count };
+    },
+    // {"責務":"同時通訳の段の実行の要求を作る（区間の列は空でない一覧かを確かめる。段の関数は画面からは送れない）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_interp_pipeline: function (v, e) {
+      var segments = needJsonList("utility_interp_pipeline", v, "segments", e);
+      if (!segments) { return {}; }
+      return { segments: segments };
+    },
+    // {"責務":"振付のステップ列の読取の要求を作る（本文は前後の空白を消さずに送る）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_choreo_steps: function (v, e) {
+      return { text: needText("utility_choreo_steps", v, "text", e) };
+    },
+    // {"責務":"楽譜の ABC 変換の要求を作る（音符の列は空でない一覧で、各要素は辞書かを確かめる）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_musicxml_to_abc: function (v, e) {
+      var notes = needJsonList("utility_musicxml_to_abc", v, "notes", e);
+      if (!notes) { return {}; }
+      if (notes.some(function (n) { return !n || typeof n !== "object" || Array.isArray(n); })) {
+        e.notes = "音符は一つずつ { } で囲んだ JSON のオブジェクトで入力してください";
+        return {};
+      }
+      return { notes: notes };
+    },
+    // {"責務":"文献の BibTeX 変換の要求を作る（項目は { } で囲んだ JSON のオブジェクトかを確かめる）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_crossref_to_bibtex: function (v, e) {
+      var item = needJsonObject("utility_crossref_to_bibtex", v, "item", e);
+      if (!item) { return {}; }
+      return { item: item };
     }
   };
 

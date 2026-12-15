@@ -79,3 +79,29 @@
 ## U3512 新しい補助機能の入力欄の検査（`tools/gui/test_utility_fields_r10.js`）
 
 > 根拠: U3501〜U3508 の op を画面に出す時、入力欄の名前と型が `UTILITY_FIELDS` と一致することを確かめる。
+
+## U3513 第十陣の op の配線（`core/cmd/mods/train/assist_ops2.py`・`serve_main.py`）
+
+> 根拠: U3501〜U3508 の純粋関数を、学習画面から呼べる op として登録する。登録が無いと画面からは使えない。
+
+- `assist_ops2.OPS` に次の op を足す: `utility_musicxml_read`・`utility_crossref_query`・`utility_barcode_scan`・`utility_moe_gguf_plan`・`utility_interp_pipeline`・`utility_choreo_steps`・`utility_musicxml_to_abc`・`utility_crossref_to_bibtex`。
+- 入力は `_need_str`・`_need_list` などで検査し、不正な入力は `InputError` にする。
+- `serve_main.LEARN_OPS` に同じ名前を足す。試験で登録数を確かめる。
+
+## U3514 第十陣の入力欄と画面の試験（`gui/learn/utility_panel.js`・`tools/gui/test_utility_fields_r10.js`）
+
+> 根拠: 画面から上の 8 つの op を呼べるようにし、U3512 の試験の skip を無くす。
+
+- `UTILITY_OPS`・`UTILITY_TITLES`・`UTILITY_FIELDS` に 8 つの op を追加する。入力欄の名前は op の引数名と同じにする。
+- `tools/gui/test_utility_fields_r10.js` の skip を外し、8 つすべてが定義されていることを確かめる。
+
+## U3515 人物像の年齢の照合の設計書への反映（`docs/design/user-gaps-m.md`）
+
+> 根拠: U3511 で、年齢の行を持つ回だけを照合の対象にした。その判断と、シード化前の回の扱いを設計書に書く。
+
+- 照合の対象: `persona_ages_*.txt` に行がある回。行が一つも無い回（第 2〜6 回）は対象外とし、要確認にしない。
+- 検査の結果の読み方と、要確認の一覧の意味を書く。
+
+## U3516 通訳パイプラインの境界の試験（`core/cmd/mods/train/test_interp_pipeline.py`）
+
+> 根拠: 段が空の時、区間が空の時、段の例外が次の区間に影響しないことを確かめる試験を足す。

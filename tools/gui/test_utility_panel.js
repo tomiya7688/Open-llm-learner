@@ -1,5 +1,5 @@
 // 学習画面の補助機能（U2805）の入力の検査の試験。gui/learn/utility_panel.js の純粋な部品を確かめる（通信と画面は使わない）。
-// 確かめること: (a) 31 個の op の正常系で要求の形が既存の op の引数と合う、(b) 空の入力は 31 個すべてで拒否され画面の文言が出る、
+// 確かめること: (a) 39 個の op の正常系で要求の形が既存の op の引数と合う、(b) 空の入力は 39 個すべてで拒否され画面の文言が出る、
 // (c) 型や範囲の違いは errors に入り、要求は作られない、(d) 未知の op 名は拒否される、(e) 入力欄の定義と op の一覧が一致する。
 'use strict';
 const test = require('node:test');
@@ -92,6 +92,22 @@ const CASES = {
     values: { sentences: '["ab", "cdef"]', total_seconds: '6', max_chars: '10' },
     req: { sentences: ['ab', 'cdef'], total_seconds: 6, max_chars: 10 },
   },
+  // 第十陣の 8 個（U3514）。要求の形は core/cmd/mods/train/ の各モジュールの関数の引数名に合わせる
+  utility_musicxml_read: { values: { xml_text: '<score-partwise/>' }, req: { xml_text: '<score-partwise/>' } },
+  utility_crossref_query: {
+    values: { title: ' 小さな学習 ', author: '', rows: '5' }, req: { title: '小さな学習', author: '', rows: 5 },
+  },
+  utility_barcode_scan: { values: { gray: '[[255, 0], [0, 255]]' }, req: { gray: [[255, 0], [0, 255]] } },
+  utility_moe_gguf_plan: { values: { layer: '0', expert_count: '8' }, req: { layer: 0, expert_count: 8 } },
+  utility_interp_pipeline: { values: { segments: '["a", "b"]' }, req: { segments: ['a', 'b'] } },
+  utility_choreo_steps: { values: { text: '1 2 3 4 ターン' }, req: { text: '1 2 3 4 ターン' } },
+  utility_musicxml_to_abc: {
+    values: { notes: '[{"step": "C", "alter": 0, "octave": 4, "duration": 1, "rest": false}]' },
+    req: { notes: [{ step: 'C', alter: 0, octave: 4, duration: 1, rest: false }] },
+  },
+  utility_crossref_to_bibtex: {
+    values: { item: '{"title": "小さな学習", "year": 2026}' }, req: { item: { title: '小さな学習', year: 2026 } },
+  },
 };
 
 // 空の入力の検査で使う値（欄がすべて空の時の画面の値）
@@ -158,8 +174,8 @@ const BAD = [
   ['utility_code_check', { text: '' }, 'text'],
 ];
 
-test('(a) 31 個の op の正常系は既存の op の引数の形で要求を作る', () => {
-  assert.strictEqual(ops.length, 31);
+test('(a) 39 個の op の正常系は既存の op の引数の形で要求を作る', () => {
+  assert.strictEqual(ops.length, 39);
   for (const name of ops) {
     const c = CASES[name];
     assert.ok(c, `正常系の入力がある: ${name}`);
@@ -181,7 +197,7 @@ test('(a) 本文は前後の空白や改行を消さずに送る', () => {
   assert.strictEqual(chk.req.old, '\n a \n');
 });
 
-test('(b) 空の入力は 31 個すべてで拒否され、画面の文言が errors に入る', () => {
+test('(b) 空の入力は 39 個すべてで拒否され、画面の文言が errors に入る', () => {
   for (const name of ops) {
     const chk = panel.validateUtility(name, EMPTY);
     assert.strictEqual(chk.ok, false, `${name} は空を拒否する`);
@@ -219,7 +235,7 @@ test('(d) 未知の op 名は拒否される', () => {
   assert.strictEqual(panel.validateUtility('__proto__', {}).ok, false);
 });
 
-test('(e) 入力欄の定義は 31 個の op をすべて持ち、要求の項目と欄の名前が対応する', () => {
+test('(e) 入力欄の定義は 39 個の op をすべて持ち、要求の項目と欄の名前が対応する', () => {
   assert.deepStrictEqual(Object.keys(panel.UTILITY_FIELDS).sort(), ops.slice().sort());
   for (const name of ops) {
     const keys = panel.UTILITY_FIELDS[name].map((f) => f.key);
