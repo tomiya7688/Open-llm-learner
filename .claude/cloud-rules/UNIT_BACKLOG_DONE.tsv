@@ -627,3 +627,5 @@ U3001	3001	450	実装: 対訳表の整合（translation_glossary.py）	docs/desi
 U3002	3002	400	実装: 表記ゆれの検出（notation_variants.py）	docs/design/user-utilities-5.md
 U3003	3003	350	実装: 分量の人数換算（serving_scale.py）	docs/design/user-utilities-5.md
 U2908	2908	200	実装: 画面の注釈の描画をチャットの画像に組み込む（annotation_draw.js を app.js から使い、画像の上に枠と文字を描く。U2904 の残り）	docs/design/user-gaps-m.md
+U3102	3102	400	実装: 反復練習の日程（spaced_review.py）	docs/design/user-utilities-6.md
+U3105	3105	350	実装: Markdown の目次の作成（markdown_toc.py）	docs/design/user-utilities-6.md
