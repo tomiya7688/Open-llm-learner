@@ -1,0 +1,377 @@
+# 補助機能の第八陣（U3301・U3304・U3305）の純粋な関数を、学習の要求の op として呼べるようにする入口。
+# {"責務":{"module":"買い物・単語帳・締め切り・目次・読みやすさ・表の検査・長文の分割・JSONL 検査・説明文・損失の傾き・反復の間隔・プリセットの案内・文献の検索と書式・検査番号を、要求の辞書から呼べる op にまとめる。学習の状態や資源には触れない",
+#  "処理":["要求の型と範囲を検査する","部品の関数に渡し、結果を JSON にできる dict で返す","部品の ValueError は trainer.InputError にして、400 の error として返す"],
+#  "引数":{"req":"各 op の要求の辞書（op ごとの形は各 *_op の説明を参照）"},
+#  "戻り値":{"各 op":"結果の dict（各 op の戻り値の説明を参照）"},
+#  "副作用":{"ファイル":"なし","通信":"なし。利用者の文章は引数と戻り値の中だけで扱う"},
+#  "エラー":"入力の誤りは trainer.InputError（ValueError の派生）"}
+import math
+
+import biblio_format
+import biblio_search
+import chunking
+import code_check
+import deadline_days
+import flashcards
+import jsonl_check
+import loss_trend
+import markdown_table_check
+import markdown_toc
+import model_card
+import preset_guide
+import readability
+import shopping_list
+import spaced_review
+import trainer
+
+# 資源の区分の境目（GB）。RAM は 16・32、VRAM は 8・16 を境にする（これ未満は小、未満は中、それ以上は大）
+RAM_BORDERS = (16, 32)
+VRAM_BORDERS = (8, 16)
+
+
+# {"責務":{"_need_str":"要求の項目が文字列かを検査する"},
+#  "処理":["項目の値が str かを確かめる"],
+#  "引数":{"req":"要求の辞書","key":"項目の名前"},
+#  "戻り値":"検査を通った文字列",
+#  "副作用":"なし",
+#  "エラー":"文字列でない時は trainer.InputError"}
+def _need_str(req, key):
+    value = req.get(key)
+    if not isinstance(value, str):
+        raise trainer.InputError(f"{key} は文字列で指定してください")
+    return value
+
+
+# {"責務":{"_need_list":"要求の項目が列（list）かを検査する"},
+#  "処理":["項目の値が list かを確かめる"],
+#  "引数":{"req":"要求の辞書","key":"項目の名前"},
+#  "戻り値":"検査を通った list",
+#  "副作用":"なし",
+#  "エラー":"list でない時は trainer.InputError"}
+def _need_list(req, key):
+    value = req.get(key)
+    if not isinstance(value, list):
+        raise trainer.InputError(f"{key} は列で指定してください")
+    return value
+
+
+# {"責務":{"_need_str_list":"要求の項目が、文字列だけの列かを検査する"},
+#  "処理":["list であることを確かめる","各要素が str であることを確かめる"],
+#  "引数":{"req":"要求の辞書","key":"項目の名前"},
+#  "戻り値":"検査を通った文字列の list",
+#  "副作用":"なし",
+#  "エラー":"list でない、または文字列でない要素があれば trainer.InputError"}
+def _need_str_list(req, key):
+    value = _need_list(req, key)
+    if not all(isinstance(x, str) for x in value):
+        raise trainer.InputError(f"{key} は文字列の列で指定してください")
+    return value
+
+
+# {"責務":{"_need_dict":"要求の項目が辞書（dict）かを検査する"},
+#  "処理":["項目の値が dict かを確かめる"],
+#  "引数":{"req":"要求の辞書","key":"項目の名前"},
+#  "戻り値":"検査を通った dict",
+#  "副作用":"なし",
+#  "エラー":"dict でない時は trainer.InputError"}
+def _need_dict(req, key):
+    value = req.get(key)
+    if not isinstance(value, dict):
+        raise trainer.InputError(f"{key} は辞書で指定してください")
+    return value
+
+
+# {"責務":{"_need_number":"要求の項目が数（真偽値を除く）かを検査する"},
+#  "処理":["項目の値が int か float で、bool でないかを確かめる"],
+#  "引数":{"req":"要求の辞書","key":"項目の名前"},
+#  "戻り値":"検査を通った数",
+#  "副作用":"なし",
+#  "エラー":"数でない時は trainer.InputError"}
+def _need_number(req, key):
+    value = req.get(key)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise trainer.InputError(f"{key} は数で指定してください")
+    return value
+
+
+# {"責務":{"_need_int":"要求の項目が整数（真偽値を除く）かを検査する"},
+#  "処理":["項目の値が int で、bool でないかを確かめる"],
+#  "引数":{"req":"要求の辞書","key":"項目の名前"},
+#  "戻り値":"検査を通った整数",
+#  "副作用":"なし",
+#  "エラー":"整数でない時は trainer.InputError"}
+def _need_int(req, key):
+    value = req.get(key)
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise trainer.InputError(f"{key} は整数で指定してください")
+    return value
+
+
+# {"責務":{"_need_bool":"要求の項目が真偽値かを検査する"},
+#  "処理":["項目の値が bool かを確かめる"],
+#  "引数":{"req":"要求の辞書","key":"項目の名前"},
+#  "戻り値":"検査を通った真偽値",
+#  "副作用":"なし",
+#  "エラー":"真偽値でない時は trainer.InputError"}
+def _need_bool(req, key):
+    value = req.get(key)
+    if not isinstance(value, bool):
+        raise trainer.InputError(f"{key} は真偽値で指定してください")
+    return value
+
+
+# {"責務":{"_call":"部品の関数を呼び、ValueError を trainer.InputError に言い換える"},
+#  "処理":["関数を引数つきで呼ぶ","ValueError は同じ文言の trainer.InputError にして送出する"],
+#  "引数":{"func":"呼ぶ部品の関数","args":"関数に渡す引数"},
+#  "戻り値":"関数の戻り値",
+#  "副作用":"部品の副作用に従う（この関数自身は何もしない）",
+#  "エラー":"ValueError を trainer.InputError に言い換える"}
+def _call(func, *args):
+    try:
+        return func(*args)
+    except trainer.InputError:
+        raise
+    except ValueError as exc:
+        raise trainer.InputError(str(exc))
+
+
+# {"責務":{"_tier":"数の値を、境目に沿って 小・中・大 のどれかにする"},
+#  "処理":["境目の小さい方より小さければ 小","次の境目より小さければ 中","それ以外は 大"],
+#  "引数":{"value":"GB の数（0 以上の有限の数）","borders":"境目の二つの組（小さい順）"},
+#  "戻り値":"資源の区分の文字列（小・中・大）",
+#  "副作用":"なし",
+#  "エラー":"なし"}
+def _tier(value, borders):
+    if value < borders[0]:
+        return "小"
+    if value < borders[1]:
+        return "中"
+    return "大"
+
+
+# {"責務":{"_resource_level":"RAM と VRAM の GB から、suggest_preset に渡す資源の区分を決める"},
+#  "処理":["RAM と VRAM をそれぞれ区分にする","低い方の区分を返す（片方が足りない時に重い既定を選ばないため）"],
+#  "引数":{"ram_gb":"RAM の GB（0 以上）","vram_gb":"VRAM の GB（0 以上）"},
+#  "戻り値":"資源の区分（小・中・大）",
+#  "副作用":"なし",
+#  "エラー":"なし"}
+def _resource_level(ram_gb, vram_gb):
+    ram_tier = _tier(ram_gb, RAM_BORDERS)
+    vram_tier = _tier(vram_gb, VRAM_BORDERS)
+    return min(ram_tier, vram_tier, key=preset_guide.RESOURCE_LEVELS.index)
+
+
+# {"責務":{"utility_shopping_op":"複数のレシピの材料を、名前と単位ごとに合計した買い物リストにする（op: utility_shopping）"},
+#  "処理":["recipes が列かを検査する","shopping_list.aggregate_shopping に渡す"],
+#  "引数":{"req":"recipes（レシピの列。各レシピは name・amount・unit を持つ材料の列）"},
+#  "戻り値":{"items":"[{name, amount, unit}] の列（名前の昇順）"},
+#  "副作用":"なし",
+#  "エラー":"列でない・材料の形や分量の誤りは trainer.InputError"}
+def utility_shopping_op(req):
+    recipes = _need_list(req, "recipes")
+    return {"items": _call(shopping_list.aggregate_shopping, recipes)}
+
+
+# {"責務":{"utility_flashcards_parse_op":"単語帳の CSV の文字列から、カードと不備の行を取り出す（op: utility_flashcards_parse）"},
+#  "処理":["text が文字列かを検査する","flashcards.parse_flashcards_csv に渡す"],
+#  "引数":{"req":"text（CSV の文字列。1 行目は見出し）"},
+#  "戻り値":{"cards":"[{front, back, note}] の列","problems":"[{line, reason}] の列"},
+#  "副作用":"なし",
+#  "エラー":"文字列でない・見出しが無い時は trainer.InputError"}
+def utility_flashcards_parse_op(req):
+    text = _need_str(req, "text")
+    return _call(flashcards.parse_flashcards_csv, text)
+
+
+# {"責務":{"utility_flashcards_write_op":"単語帳のカードを、見出し付きの CSV の文字列にする（op: utility_flashcards_write）"},
+#  "処理":["cards が列かを検査する","flashcards.write_flashcards_csv に渡す"],
+#  "引数":{"req":"cards（[{front, back, note}] の列。note は省略可）"},
+#  "戻り値":{"csv_text":"見出し付きの CSV の文字列（改行は LF）"},
+#  "副作用":"なし",
+#  "エラー":"列でない・カードの形が違う時は trainer.InputError"}
+def utility_flashcards_write_op(req):
+    cards = _need_list(req, "cards")
+    return {"csv_text": _call(flashcards.write_flashcards_csv, cards)}
+
+
+# {"責務":{"utility_deadline_op":"今日から締め切りまでの暦日数と営業日数を数える（op: utility_deadline）"},
+#  "処理":["today・deadline が文字列かを検査する","holidays が列かを検査する","deadline_days.deadline_counts に渡す"],
+#  "引数":{"req":"today・deadline（YYYY-MM-DD の文字列）と holidays（YYYY-MM-DD の列）"},
+#  "戻り値":{"counts":"{calendar_days, business_days}。締め切りが前なら両方負"},
+#  "副作用":"なし",
+#  "エラー":"日付の形の誤り・存在しない日付・列でない時は trainer.InputError"}
+def utility_deadline_op(req):
+    today = _need_str(req, "today")
+    deadline = _need_str(req, "deadline")
+    holidays = _need_list(req, "holidays")
+    return {"counts": _call(deadline_days.deadline_counts, today, deadline, holidays)}
+
+
+# {"責務":{"utility_toc_op":"Markdown の見出しから目次の一覧と目次の Markdown 文字列を作る（op: utility_toc）"},
+#  "処理":["markdown が文字列かを検査する","markdown_toc.build_toc に渡し、組の戻り値を二つの項目にする"],
+#  "引数":{"req":"markdown（Markdown の文字列）"},
+#  "戻り値":{"entries":"[{level, title, anchor}] の列","toc":"目次の Markdown 文字列"},
+#  "副作用":"なし",
+#  "エラー":"文字列でない時は trainer.InputError"}
+def utility_toc_op(req):
+    markdown = _need_str(req, "markdown")
+    entries, toc = _call(markdown_toc.build_toc, markdown)
+    return {"entries": entries, "toc": toc}
+
+
+# {"責務":{"utility_readability_op":"文章から文の数・平均と最長の字数・漢字とカタカナの割合を数える（op: utility_readability）"},
+#  "処理":["text が文字列かを検査する","readability.readability_stats に渡す"],
+#  "引数":{"req":"text（文章の文字列）"},
+#  "戻り値":"指標の辞書（sentences・avg_chars・max_chars・kanji_ratio・katakana_ratio）",
+#  "副作用":"なし",
+#  "エラー":"文字列でない時は trainer.InputError"}
+def utility_readability_op(req):
+    text = _need_str(req, "text")
+    return _call(readability.readability_stats, text)
+
+
+# {"責務":{"utility_table_check_op":"Markdown の表の列数の食い違いを見つける（op: utility_table_check）"},
+#  "処理":["markdown が文字列かを検査する","markdown_table_check.check_markdown_tables に渡す"],
+#  "引数":{"req":"markdown（Markdown の文字列）"},
+#  "戻り値":{"problems":"[{line, expected, actual}] の列（line は 1 始まり）"},
+#  "副作用":"なし",
+#  "エラー":"文字列でない時は trainer.InputError"}
+def utility_table_check_op(req):
+    markdown = _need_str(req, "markdown")
+    return {"problems": _call(markdown_table_check.check_markdown_tables, markdown)}
+
+
+# {"責務":{"utility_chunks_op":"長文を文の境界で区切り、上限以下の区間にして、重ねの字数ぶん隣と重ねる（op: utility_chunks）"},
+#  "処理":["text が文字列、max_chars と overlap が整数かを検査する","chunking.split_chunks に渡す"],
+#  "引数":{"req":"text（文字列）、max_chars（1 以上の整数）、overlap（0 以上で max_chars 未満の整数）"},
+#  "戻り値":{"chunks":"区間の列（文字列の列）"},
+#  "副作用":"なし",
+#  "エラー":"型や範囲の誤りは trainer.InputError"}
+def utility_chunks_op(req):
+    text = _need_str(req, "text")
+    max_chars = _need_int(req, "max_chars")
+    overlap = _need_int(req, "overlap")
+    return {"chunks": _call(chunking.split_chunks, text, max_chars, overlap)}
+
+
+# {"責務":{"utility_jsonl_op":"JSONL の各行が JSON オブジェクトで、必須キーの値が文字列かつ上限以内かを確かめる（op: utility_jsonl）"},
+#  "処理":["text と required_keys（文字列の列）と max_chars（整数）を検査する","jsonl_check.check_jsonl に渡す"],
+#  "引数":{"req":"text（JSONL の文字列）、required_keys（必須キーの文字列の列）、max_chars（値の文字数の上限、1 以上の整数）"},
+#  "戻り値":{"ok_lines":"正しい行数","problems":"[{line, reason}] の列"},
+#  "副作用":"なし",
+#  "エラー":"型や範囲の誤りは trainer.InputError"}
+def utility_jsonl_op(req):
+    text = _need_str(req, "text")
+    required_keys = _need_str_list(req, "required_keys")
+    max_chars = _need_int(req, "max_chars")
+    return _call(jsonl_check.check_jsonl, text, required_keys, max_chars)
+
+
+# {"責務":{"utility_model_card_op":"学習の設定と評価結果から、配布用の Markdown の説明文を作る（op: utility_model_card）"},
+#  "処理":["config と metrics が辞書かを検査する","model_card.build_model_card に渡し、markdown の項目にする"],
+#  "引数":{"req":"config（学習の設定の辞書。name は必須）と metrics（評価結果の辞書。値は数）"},
+#  "戻り値":{"markdown":"説明文の Markdown（末尾は改行 1 つ）"},
+#  "副作用":"なし",
+#  "エラー":"辞書でない・name が無い・値が数でない時は trainer.InputError"}
+def utility_model_card_op(req):
+    config = _need_dict(req, "config")
+    metrics = _need_dict(req, "metrics")
+    return {"markdown": _call(model_card.build_model_card, config, metrics)}
+
+
+# {"責務":{"utility_loss_trend_op":"損失の列の直近の平均と前の平均を比べ、傾向の判定と傾きを返す（op: utility_loss_trend）"},
+#  "処理":["losses が列、window が整数、flat_ratio が数かを検査する","loss_trend.judge_loss_trend に渡す"],
+#  "引数":{"req":"losses（数の列）、window（平均を取る個数、1 以上の整数）、flat_ratio（止まったとみなす相対的な変化の上限、0 より大きい数）"},
+#  "戻り値":{"verdict":"判定の文字列","recent_mean":"直近の平均","slope":"傾き"},
+#  "副作用":"なし",
+#  "エラー":"型や範囲の誤りは trainer.InputError"}
+def utility_loss_trend_op(req):
+    losses = _need_list(req, "losses")
+    window = _need_int(req, "window")
+    flat_ratio = _need_number(req, "flat_ratio")
+    return _call(loss_trend.judge_loss_trend, losses, window, flat_ratio)
+
+
+# {"責務":{"utility_spaced_op":"直前の間隔・正答・連続正答数から、次の復習の間隔と新しい連続正答数を返す（op: utility_spaced）"},
+#  "処理":["prev_interval と streak が整数、correct が真偽値かを検査する","spaced_review.next_review に渡す"],
+#  "引数":{"req":"prev_interval（直前の間隔の日数、初回は 0）、correct（正答なら true）、streak（今日までの連続正答数）"},
+#  "戻り値":{"interval_days":"次の間隔（整数）","streak":"新しい連続正答数（整数）"},
+#  "副作用":"なし",
+#  "エラー":"型や範囲の誤りは trainer.InputError"}
+def utility_spaced_op(req):
+    prev_interval = _need_int(req, "prev_interval")
+    correct = _need_bool(req, "correct")
+    streak = _need_int(req, "streak")
+    return _call(spaced_review.next_review, prev_interval, correct, streak)
+
+
+# {"責務":{"utility_preset_op":"用途の文と RAM・VRAM の GB から、おすすめのプリセットの名前と理由を返す（op: utility_preset）"},
+#  "処理":["use が文字列、ram_gb と vram_gb が 0 以上の有限の数かを検査する","RAM と VRAM を資源の区分にし、低い方を使う","preset_guide.suggest_preset に渡す"],
+#  "引数":{"req":"use（利用者の用途の文字列）、ram_gb（RAM の GB）、vram_gb（VRAM の GB）"},
+#  "戻り値":{"preset":"presets.py の項目の名前","reason":"選んだ理由の一文"},
+#  "副作用":"なし",
+#  "エラー":"型や範囲の誤り、用途が空の時は trainer.InputError"}
+def utility_preset_op(req):
+    use = _need_str(req, "use")
+    ram_gb = _need_number(req, "ram_gb")
+    vram_gb = _need_number(req, "vram_gb")
+    if not (math.isfinite(ram_gb) and math.isfinite(vram_gb)) or ram_gb < 0 or vram_gb < 0:
+        raise trainer.InputError("ram_gb と vram_gb は 0 以上の有限の数で指定してください")
+    resource = _resource_level(ram_gb, vram_gb)
+    return _call(preset_guide.suggest_preset, resource, use)
+
+
+# {"責務":{"utility_biblio_search_op":"BibTeX または CSV の文字列から、検索語を欄の値に含む文献を返す（op: utility_biblio_search）"},
+#  "処理":["text・query・field が文字列かを検査する","biblio_search.search_biblio に渡す"],
+#  "引数":{"req":"text（BibTeX または CSV の全文）、query（検索語）、field（title・author・year のどれか）"},
+#  "戻り値":{"items":"一致した文献の列 [{key, title, author, year}]（無ければ空の列）"},
+#  "副作用":"なし",
+#  "エラー":"文字列でない・検索語が空・欄の名前の誤りは trainer.InputError"}
+def utility_biblio_search_op(req):
+    text = _need_str(req, "text")
+    query = _need_str(req, "query")
+    field = _need_str(req, "field")
+    return {"items": _call(biblio_search.search_biblio, text, query, field)}
+
+
+# {"責務":{"utility_biblio_format_op":"文献の項目から、「著者（年）．題名．掲載先．」の一行の参考文献を作る（op: utility_biblio_format）"},
+#  "処理":["item が辞書かを検査する","biblio_format.format_reference に渡し、reference の項目にする"],
+#  "引数":{"req":"item（{title, authors（文字列の列）, year（4 桁の数）, venue（省略可）} の辞書）"},
+#  "戻り値":{"reference":"参考文献の一行"},
+#  "副作用":"なし",
+#  "エラー":"辞書でない・題名や年の誤りは trainer.InputError"}
+def utility_biblio_format_op(req):
+    item = _need_dict(req, "item")
+    return {"reference": _call(biblio_format.format_reference, item)}
+
+
+# {"責務":{"utility_code_check_op":"EAN-13 または ISBN-13 の番号の桁数と検査番号を確かめる（op: utility_code_check）"},
+#  "処理":["text が文字列かを検査する","code_check.check_code に渡す"],
+#  "引数":{"req":"text（番号の文字列。ハイフンと空白を含んでよい）"},
+#  "戻り値":{"digits":"数字 13 桁の文字列","kind":"EAN-13 か ISBN-13","valid":"検査番号が合えば true"},
+#  "副作用":"なし",
+#  "エラー":"文字列でない・数字でない・13 桁でない時は trainer.InputError"}
+def utility_code_check_op(req):
+    text = _need_str(req, "text")
+    return _call(code_check.check_code, text)
+
+
+# 補助機能の第八陣の op の登録（名前 → 関数）。serve_main が trainer.OPS に setdefault で足す。
+OPS = {
+    "utility_shopping": utility_shopping_op,
+    "utility_flashcards_parse": utility_flashcards_parse_op,
+    "utility_flashcards_write": utility_flashcards_write_op,
+    "utility_deadline": utility_deadline_op,
+    "utility_toc": utility_toc_op,
+    "utility_readability": utility_readability_op,
+    "utility_table_check": utility_table_check_op,
+    "utility_chunks": utility_chunks_op,
+    "utility_jsonl": utility_jsonl_op,
+    "utility_model_card": utility_model_card_op,
+    "utility_loss_trend": utility_loss_trend_op,
+    "utility_spaced": utility_spaced_op,
+    "utility_preset": utility_preset_op,
+    "utility_biblio_search": utility_biblio_search_op,
+    "utility_biblio_format": utility_biblio_format_op,
+    "utility_code_check": utility_code_check_op,
+}

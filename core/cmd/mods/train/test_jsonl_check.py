@@ -105,5 +105,34 @@ class JsonlCheckTest(unittest.TestCase):
                 jsonl_check.check_jsonl("{}", ["q"], max_chars)
 
 
+    def test_only_blank_lines(self):
+        # 空行と空白だけの行だけの入力は、正しい行も問題も 0 になることを確かめる
+        self.assertEqual(jsonl_check.check_jsonl("\n\n   \n", ["q"], 5), {"ok_lines": 0, "problems": []})
+
+    def test_empty_required_keys_ignores_length(self):
+        # 必須キーが空なら、値の文字数の上限も確かめないことを確かめる
+        result = jsonl_check.check_jsonl('{"q":"toolong"}\n', [], 1)
+        self.assertEqual(result, {"ok_lines": 1, "problems": []})
+
+    def test_bool_value_and_non_json_lines(self):
+        # 真偽値の値は文字列でないとして問題になり、JSON でない行も別の理由で報告されることを確かめる
+        text = '{"q":true}\n[]\nnot json\n'
+        result = jsonl_check.check_jsonl(text, ["q"], 5)
+        self.assertEqual(result["ok_lines"], 0)
+        self.assertEqual(
+            result["problems"],
+            [
+                {"line": 1, "reason": "値が文字列でない: q"},
+                {"line": 2, "reason": "JSON オブジェクトでない"},
+                {"line": 3, "reason": "JSON として読めない"},
+            ],
+        )
+
+    def test_deep_nesting_is_unreadable(self):
+        # 極端に深い入れ子は RecursionError ではなく「JSON として読めない」として報告されることを確かめる
+        result = jsonl_check.check_jsonl("[" * 100000, ["q"], 5)
+        self.assertEqual(result, {"ok_lines": 0, "problems": [{"line": 1, "reason": "JSON として読めない"}]})
+
+
 if __name__ == "__main__":
     unittest.main()

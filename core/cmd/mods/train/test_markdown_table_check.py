@@ -104,5 +104,29 @@ class MarkdownTableCheckTest(unittest.TestCase):
                     markdown_table_check.check_markdown_tables(bad)
 
 
+    def test_table_without_separator_three_rows_no_report(self):
+        # 区切り行が一つも無い「|」の行は表とみなさず、列数が違っても報告しないことを確かめる
+        md = "| a | b |\n| 1 | 2 | 3 |\n| 4 |\n"
+        self.assertEqual(markdown_table_check.check_markdown_tables(md), [])
+
+    def test_missing_end_pipes_mismatch_reported(self):
+        # 末尾の「|」が無い表でも列数を比べ、食い違う行を行番号つきで報告することを確かめる
+        md = "| a | b\n|---|---\n| 1 | 2 | 3\n"
+        self.assertEqual(
+            markdown_table_check.check_markdown_tables(md),
+            [{"line": 3, "expected": 2, "actual": 3}],
+        )
+
+    def test_code_fence_with_info_string_is_not_read(self):
+        # 言語名つきの ``` の中の表らしい行も読まないことを確かめる
+        md = "```markdown\n| a |\n|---|\n| 1 | 2 |\n```\n"
+        self.assertEqual(markdown_table_check.check_markdown_tables(md), [])
+
+    def test_five_column_consistent_table_has_no_problems(self):
+        # 五列の表（左・中央・右寄せの区切りを含む）で列数が揃っていれば報告がないことを確かめる
+        md = "| a | b | c | d | e |\n|:-|:-:|-|-|--:|\n| 1 | 2 | 3 | 4 | 5 |\n| 6 | 7 | 8 | 9 | 0 |\n"
+        self.assertEqual(markdown_table_check.check_markdown_tables(md), [])
+
+
 if __name__ == "__main__":
     unittest.main()

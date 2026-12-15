@@ -31,6 +31,7 @@ import idle_window  # 時間枠の形式の検査（U930）
 import time_split  # 時間枠ごとの判定（U573・U930）
 import resource_modes
 import checkpoint_retention
+import checkpoint_limit  # 保持数と合計容量の上限で削る保存を選ぶ（U3303）
 import timing
 import target_json
 import bpe_fast
@@ -119,6 +120,7 @@ DEFAULTS = {
     "checkpoint_every": 0,
     "checkpoint_keep_last": 3,  # 定期保存の世代を残す最新の個数（1 以上。U441）
     "checkpoint_max_bytes": 0,  # 保存先の checkpoint の合計容量の上限バイト（0 は上限なし。U441）
+    "keep_checkpoints": None,  # 定期保存で残す保存の個数（1 以上の整数。省略は個数の上限なし。U3303）
     "checkpoint_keep_best": True,  # 損失が最良の世代を消さない（U441）
     "checkpoint_min_free_bytes": 0,  # 保存の直前に必要な保存先の空きバイト（0 は検査なし。U441）
     "resume": False,
@@ -265,6 +267,22 @@ def merge_recipe(req):
     return {**part, **rest}
 
 
+# {"責務":{"_check_checkpoint_limits":"利用者が明示した保持数（keep_checkpoints）と合計容量（checkpoint_max_bytes）の上限を検査する（U3303）"},
+#  "処理":["どちらも要求に無いか None なら、省略として何もしない","指定されていれば、bool を除く 1 以上の整数だけを通す"],
+#  "引数":{"req":"マージ後の要求（辞書）"},"戻り値":"なし（不正なら InputError）",
+#  "エラー":"bool・0 以下・整数でない値は InputError（省略すると上限なし）",
+#  "補足":"checkpoint_max_bytes の既定値 0（上限なし）は cfg に入るが、要求に明示された 0 はここで拒否する"}
+def _check_checkpoint_limits(req):
+    # 省略（要求に無い、または None）は上限なしとして通す
+    for key in ("keep_checkpoints", "checkpoint_max_bytes"):
+        if key not in req or req[key] is None:
+            continue
+        value = req[key]
+        # 真偽値は整数として扱わない。0 以下は「上限なし」と混同しないよう拒否する
+        if not is_int(value) or value < 1:
+            fail(f"{key} は 1 以上の整数で指定してください（省略すると上限なし）")
+
+
 # {"責務":{"settings":"要求と Recipe から、学習の設定を作って検査する"},
 #  "処理":["Recipe の設定を合わせる","既定の値で埋め、要求の値で上書きする","各値の範囲を検査する"],
 #  "引数":{"req":"入力（辞書）"},"戻り値":{"cfg":"検査済みの設定（辞書）"},"エラー":{"InputError":"設定の値が範囲外の時"}}
@@ -366,6 +384,7 @@ def settings(req):
             fail(f"{key} は 0 以上の整数で指定してください（0 は検査しない）")
     if not isinstance(cfg["checkpoint_keep_best"], bool):
         fail("checkpoint_keep_best は真偽で指定してください")
+    _check_checkpoint_limits(req)  # 明示された上限（U3303）。省略は従来どおり上限なし
     if not is_int(cfg["lora_rank"]) or not (0 <= cfg["lora_rank"] <= cfg["d_model"]):
         fail("lora_rank は 0（LoRA を使わない）から d_model までの整数で指定してください")
     if cfg["lora_target"] not in ("head", "all"):
@@ -1286,6 +1305,51 @@ def checkpoint_need_bytes(model, opt):
     return total
 
 
+# {"責務":{"apply_checkpoint_limit":"定期保存のたびに、保存済みの世代を checkpoint_limit.select_checkpoints で選び、残さないものを消す（U3303）"},
+#  "処理":["keep_checkpoints と checkpoint_max_bytes が両方とも省略（None か 0）なら何もしない","世代の一覧を作り、損失が最小の世代を最良の印にする（keep_best の時だけ）","select_checkpoints で残す名前と削る名前を決める","最新の世代は削る対象から外す（学習を再開できるよう守る）","削る世代を消す。消せなくても学習は止めず、警告を返す"],
+#  "引数":{"out_dir":"保存先（この直下の世代ファイルだけを対象にする）","cfg":"学習の設定（keep_checkpoints と checkpoint_max_bytes を読む）","losses":"反復数から損失への辞書","keep_best":"最良の世代を残すか"},
+#  "戻り値":{"warnings":"警告の文字列の一覧（無ければ空）"},
+#  "副作用":{"ファイル":"保存先の世代ファイルを消す。それ以外には触れない"},
+#  "エラー":"消せない世代は警告にする（例外にしない）",
+#  "補足":"cfg の checkpoint_max_bytes は既定で 0 が入るが、0 は上限なしとして扱う（要求で明示された 0 は settings で拒否済み）"}
+def apply_checkpoint_limit(out_dir, cfg, losses, keep_best):
+    warnings = []
+    keep_count = cfg.get("keep_checkpoints")
+    max_bytes = cfg.get("checkpoint_max_bytes") or 0
+    if keep_count is None and not max_bytes:
+        return warnings
+
+    gens = checkpoint_retention.list_generations(out_dir)
+    if not gens:
+        return warnings
+    steps = [g[0] for g in gens]
+    latest_name = os.path.basename(gens[-1][1])  # 一覧は反復数の昇順なので、最後が最新
+
+    # 損失が分かっている中で最小の世代を最良の印にする（同値なら新しい方。protected_steps と同じ規則）
+    best_step = None
+    if keep_best:
+        known = [(losses[s], -s) for s in steps
+                 if isinstance(losses.get(s), (int, float)) and not isinstance(losses.get(s), bool)]
+        if known:
+            best_step = -min(known)[1]
+
+    items = [{"name": os.path.basename(path), "order": step, "bytes": size, "best": step == best_step}
+             for step, path, size, _ in gens]
+    # 上限が省略された側は、全部が収まる値にして無効化する
+    limit_count = keep_count if keep_count is not None else len(items)
+    limit_bytes = max_bytes if max_bytes else sum(it["bytes"] for it in items)
+    chosen = checkpoint_limit.select_checkpoints(items, limit_count, limit_bytes)
+
+    for name in chosen["drop"]:
+        if name == latest_name:  # 最新は選択の結果によらず残す
+            continue
+        try:
+            os.remove(os.path.join(out_dir, name))
+        except OSError as e:
+            warnings.append(f"世代 {name} を消せませんでした（{e}）")  # 学習は止めず、警告だけ残す
+    return warnings
+
+
 # {"責務":{"save_periodic_checkpoint":"定期保存を世代ファイルとして書き、最新の保存を更新し、保持上限を守る（U441）。退避の hook があれば保存の直前に書く先を決める（U481）"},
 #  "処理":["hook があれば before_save(checkpoint, 見込み) を呼び、返った警告を checkpoint_warning として出す","保存の直前に空きの下限を確かめ、足りなければ古い世代を消す","世代ファイルを（退避時は退避先に）書き、checkpoint.pt を同じ実体にして置き換える","個数と合計容量の上限を超えた古い世代を消す","SpillError は学習を止めず、警告を出して保存を見送る","警告は warnings に足し、学習は止めない"],
 #  "引数":{"out_dir":"保存先","ckpt_path":"最新の保存のパス","cfg":"設定","losses":"反復数から損失への辞書（更新する）","warnings":"警告の一覧（更新する）","model":"モデル","opt":"最適化器","step":"反復","curve":"損失の曲線","gen":"乱数","sig":"構造の署名","early":"早期終了の状態","hook":"CapacityHook か None（既定 None は従来どおり）","valid_loss":"この反復で測った検証の損失（U548）。有限の数なら最良の判定に使い、None なら学習の曲線の最後の損失を使う","thick":"分厚い検証（U571）の関数 thick(step, valid_loss) -> 報告の辞書、または None（既定。従来どおり何もしない）","thick_best":"真かつ報告が不合格の時、その反復を最良の候補から外す（U718）。既定 False は従来どおり"},
@@ -1313,6 +1377,7 @@ def save_periodic_checkpoint(out_dir, ckpt_path, cfg, losses, warnings, model, o
         post = checkpoint_retention.enforce_retention(out_dir, cfg["checkpoint_keep_last"], cfg["checkpoint_max_bytes"],
                                                       keep_best, losses)
         new += post["warnings"]
+        new += apply_checkpoint_limit(out_dir, cfg, losses, keep_best)  # 明示された上限（U3303）。省略時は何もしない
     except Exception as e:  # 退避の失敗は学習を止めず、保存を見送る（hook が無い時は従来どおり例外を返す）
         if hook is None or not _is_spill_failure(e):
             raise

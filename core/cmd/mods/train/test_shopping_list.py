@@ -148,5 +148,30 @@ class TestAggregateShopping(unittest.TestCase):
             aggregate_shopping([[{"name": "  ", "amount": 1, "unit": "個"}]])
 
 
+    # 材料が 0 件のレシピだけ、または空のレシピが混ざっても、集計は空の結果か残りの材料だけになる
+    def test_empty_ingredient_lists(self):
+        self.assertEqual(aggregate_shopping([[], []]), [])
+        self.assertEqual(
+            aggregate_shopping([[], [{"name": "卵", "amount": 1, "unit": "個"}]]),
+            [{"name": "卵", "amount": 1, "unit": "個"}],
+        )
+
+    # 分量 0 の材料は行として残り、0 同士や 0.0 との合計も 0 になることを確かめる
+    def test_zero_amount_is_kept_and_summed(self):
+        recipes = [
+            [{"name": "塩", "amount": 0, "unit": "g"}],
+            [{"name": "塩", "amount": 0.0, "unit": "g"}],
+        ]
+        self.assertEqual(aggregate_shopping(recipes), [{"name": "塩", "amount": 0, "unit": "g"}])
+
+    # 単位の前後の空白は無視して同じ行にまとまり、名前の前後の改行や空白も除かれることを確かめる
+    def test_unit_and_name_outer_whitespace_merge(self):
+        recipes = [
+            [{"name": "\tApple\n", "amount": 1, "unit": "g "}],
+            [{"name": "apple", "amount": 2, "unit": "g"}],
+        ]
+        self.assertEqual(aggregate_shopping(recipes), [{"name": "Apple", "amount": 3, "unit": "g"}])
+
+
 if __name__ == "__main__":
     unittest.main()

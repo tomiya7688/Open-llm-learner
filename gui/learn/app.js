@@ -882,7 +882,7 @@
 
   // ---- 進捗と経過時間（U1202・O7）: EVENT 行の progress から、経過・残り・損失と損失の推移の折れ線を出す ----
 
-  // {"責務":"今の学習の EVENT 行（trainEvents）から、経過時間・残り・損失・step の一行と、損失の推移の折れ線を描く","処理":["最後の progress の数値だけを一行にする（無ければ空）","損失の推移は OllLearnOps.lossPoints の点を polyline に入れる"],"副作用":"train-elapsed の表示と loss-line の points を書き換える"}
+  // {"責務":"今の学習の EVENT 行（trainEvents）から、経過時間・残り・損失・step の一行と、損失の推移の折れ線を描く","処理":["最後の progress の数値だけを一行にする（無ければ空）","一行の末尾に損失の傾き（LossTrendLabel.trendText、U3306）を足す。読み込まれていなければ足さない","損失の推移は OllLearnOps.lossPoints の点を polyline に入れる"],"副作用":"train-elapsed の表示と loss-line の points を書き換える"}
   function renderMetrics() {
     var last = null;
     trainEvents.forEach(function (ev) { if (ev && ev.name === "progress" && ev.data) { last = ev.data; } });
@@ -893,6 +893,8 @@
       if (typeof last.eta_seconds === "number") { parts.push("残り約 " + OllLearnOps.formatElapsed(last.eta_seconds)); }
       if (typeof last.loss === "number") { parts.push("損失 " + fmt(last.loss)); }
       if (typeof last.step === "number" && typeof last.steps === "number") { parts.push("step " + last.step + " / " + last.steps); }
+      // 損失の傾き（U3306）。既に画面にある損失の列だけから作る。読み込まれていない時は従来の行のまま
+      if (typeof LossTrendLabel !== "undefined") { parts.push(LossTrendLabel.trendText(trainEvents)); }
       el.textContent = parts.join(" / ");
     }
     var line = document.getElementById("loss-line");

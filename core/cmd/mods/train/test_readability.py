@@ -94,5 +94,29 @@ class ReadabilityTest(unittest.TestCase):
                     readability.readability_stats(bad)
 
 
+    def test_only_sentence_mark_has_no_sentence(self):
+        # 句点だけの文章は、空の文として数えず 0 文・全部 0 になることを確かめる
+        got = readability.readability_stats("。")
+        self.assertEqual(got["sentences"], 0)
+        self.assertEqual(got["avg_chars"], 0.0)
+        self.assertEqual(got["max_chars"], 0)
+
+    def test_ascii_letters_only(self):
+        # 英字だけの文は字数として数え、漢字とカタカナの割合は 0 になることを確かめる
+        got = readability.readability_stats("abc.")
+        self.assertEqual(got["sentences"], 1)
+        self.assertEqual(got["avg_chars"], 3.0)
+        self.assertEqual(got["max_chars"], 3)
+        self.assertEqual(got["kanji_ratio"], 0.0)
+        self.assertEqual(got["katakana_ratio"], 0.0)
+
+    def test_mixed_fullwidth_and_halfwidth_marks_in_one_text(self):
+        # 全角の句点と半角のピリオドが混ざっても、同じ区切りとして三文に分かれることを確かめる
+        got = readability.readability_stats("ab．cd.ef")
+        self.assertEqual(got["sentences"], 3)
+        self.assertEqual(got["avg_chars"], 2.0)
+        self.assertEqual(got["max_chars"], 2)
+
+
 if __name__ == "__main__":
     unittest.main()

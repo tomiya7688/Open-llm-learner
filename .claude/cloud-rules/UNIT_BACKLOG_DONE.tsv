@@ -638,3 +638,11 @@ U3201	3201	400	実装: 長文の分割（文の境界で区切り、前の区間
 U3202	3202	450	実装: 学習データの JSONL 検査（行ごとに必須キー・型・長さを検査する、jsonl_check.py）	docs/design/user-utilities-7.md
 U3203	3203	400	実装: 学習済みモデルの説明文の作成（学習設定と評価結果から Markdown を作る、model_card.py）	docs/design/user-utilities-7.md
 U3204	3204	300	実装: 学習の損失の傾きの判定（移動平均と直近の傾きで、下がっている・止まった・上がっているを判定する、loss_trend.py）	docs/design/user-utilities-7.md
+U3301	3301	800	実装: 第五〜第七陣の純粋関数の op 登録（assist_ops2.py と LEARN_OPS への追加）	docs/design/user-utilities-8.md
+U3302	3302	700	実装: 補助機能の画面の入力欄（utility_panel.js に U3301 の 11 件を追加し、node 試験を足す）	docs/design/user-utilities-8.md
+U3303	3303	600	実装: チェックポイントの保持数と容量の上限を学習の保存に配線（checkpoint_limit）	docs/design/user-utilities-8.md
+U3304	3304	400	実装: プリセットの提案の op と画面（preset_guide.suggest_preset）	docs/design/user-utilities-8.md
+U3305	3305	500	実装: 文献・検査番号の op 登録と画面（biblio_search・biblio_format・code_check）	docs/design/user-utilities-8.md
+U3306	3306	400	実装: 学習の損失の傾きの表示（学習の進み具合の画面に loss_trend を配線）	docs/design/user-utilities-8.md
+U3307	3307	350	実装: 補助機能の結果の書き出し（表を CSV・Markdown の文字列にし、画面で保存・コピーできる、utility_export.py と画面の配線）	docs/design/user-utilities-8.md
+U3308	3308	400	試験の拡充: 第五〜第七陣と U3301 の純粋関数の境界値（空・一件・上限・型違い）	docs/design/user-utilities-8.md

@@ -93,5 +93,22 @@ class ChunkingTest(unittest.TestCase):
             chunking.split_chunks("abc", 5, 6)
 
 
+    def test_overlap_one_less_than_max(self):
+        # 重ねが上限より 1 少ない時は、一字ずつずれた区間になることを確かめる
+        result = chunking.split_chunks("abcdefghij", 4, 3)
+        self.assertEqual(result, ["abcd", "bcde", "cdef", "defg", "efgh", "fghi", "ghij"])
+        for prev, nxt in zip(result, result[1:]):
+            self.assertLessEqual(len(nxt), 4)
+            self.assertTrue(nxt.startswith(prev[-3:]))
+
+    def test_newlines_only_gives_empty_list(self):
+        # 改行だけの文章は空白だけの区間として捨て、区間を返さないことを確かめる
+        self.assertEqual(chunking.split_chunks("\n\n\n", 5, 1), [])
+
+    def test_newline_inside_text_is_kept(self):
+        # 文の途中の空行は区間の中に残り、上限内なら一区間になることを確かめる
+        self.assertEqual(chunking.split_chunks("a\n\nb", 10, 0), ["a\n\nb"])
+
+
 if __name__ == "__main__":
     unittest.main()

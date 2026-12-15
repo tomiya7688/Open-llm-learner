@@ -68,5 +68,20 @@ class SpacedReviewTest(unittest.TestCase):
                 next_review(1, True, bad)
 
 
+    # 連続正答数が大きくても、間隔と連続数が整数のまま正しく増えることを確かめる
+    def test_large_streak(self):
+        self.assertEqual(next_review(10, True, 10**6), {"interval_days": 25, "streak": 1000001})
+
+    # 直前の間隔が 1 や 2 のときの切り上げ（2.5 倍の結果が整数になる境界）を確かめる
+    def test_small_prev_interval_rounds_up(self):
+        self.assertEqual(next_review(1, True, 2), {"interval_days": 3, "streak": 3})
+        self.assertEqual(next_review(2, True, 2), {"interval_days": 5, "streak": 3})
+
+    # 誤答なら、連続数が 0 でも大きくても、連続数は 0 と間隔 1 日に戻ることを確かめる
+    def test_wrong_answer_resets_streak_to_zero(self):
+        self.assertEqual(next_review(7, False, 0), {"interval_days": 1, "streak": 0})
+        self.assertEqual(next_review(1, False, 100), {"interval_days": 1, "streak": 0})
+
+
 if __name__ == "__main__":
     unittest.main()

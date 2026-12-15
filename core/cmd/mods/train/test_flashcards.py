@@ -105,6 +105,29 @@ class TestParseFlashcardsCsv(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     parse_flashcards_csv(value)
 
+    # 見出しだけの入力（本文が空）は、カードも不備も無い結果になることを確かめる
+    def test_empty_body_gives_no_cards(self):
+        for text in ["表,裏,メモ\n", "表,裏", "表,裏,メモ"]:
+            with self.subTest(text=text):
+                self.assertEqual(parse_flashcards_csv(text), {"cards": [], "problems": []})
+
+    # データ行がメモの欄より短い場合、メモは空になり、カードとして読めることを確かめる
+    def test_short_row_gives_empty_note(self):
+        result = parse_flashcards_csv("表,裏,メモ\napple,りんご\n")
+        self.assertEqual(result["cards"], [{"front": "apple", "back": "りんご", "note": ""}])
+        self.assertEqual(result["problems"], [])
+
+    # 引用符で囲まれた項目の中の二重引用符が一つに戻ることを確かめる
+    def test_quote_inside_field_is_unescaped(self):
+        result = parse_flashcards_csv('表,裏\n"say ""hi""",訳\n')
+        self.assertEqual(result["cards"], [{"front": 'say "hi"', "back": "訳", "note": ""}])
+
+    # 空白だけの表は前後の空白を除いて空と同じ扱いになり、不備として行番号つきで記録されることを確かめる
+    def test_whitespace_only_front_is_problem(self):
+        result = parse_flashcards_csv("表,裏,メモ\n  ,x,a\n")
+        self.assertEqual(result["cards"], [])
+        self.assertEqual(result["problems"], [{"line": 2, "reason": "表が空です"}])
+
 
 # {
 #   "責務": {"TestWriteFlashcardsCsv": "write_flashcards_csv の書き出しと読み直しの一致を確かめる"},
@@ -169,6 +192,22 @@ class TestWriteFlashcardsCsv(unittest.TestCase):
             write_flashcards_csv(["apple"])
         with self.assertRaises(ValueError):
             write_flashcards_csv([{"front": 1, "back": "x"}])
+
+
+    # カードが空の列なら見出しだけを書き、読み直しても空の結果になることを確かめる
+    def test_empty_cards_write_header_only(self):
+        text = write_flashcards_csv([])
+        self.assertEqual(text, "表,裏,メモ\n")
+        self.assertEqual(parse_flashcards_csv(text), {"cards": [], "problems": []})
+
+    # 引用符・改行・カンマ・メモの特殊文字を含むカードを書いて読み直しても一致することを確かめる
+    def test_round_trip_with_special_characters_in_note(self):
+        cards = [
+            {"front": "x,y", "back": '"q"\nz', "note": 'a"b'},
+            {"front": "犬", "back": "dog", "note": "改行\n含む"},
+        ]
+        result = parse_flashcards_csv(write_flashcards_csv(cards))
+        self.assertEqual(result, {"cards": cards, "problems": []})
 
 
 if __name__ == "__main__":

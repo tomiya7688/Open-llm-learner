@@ -441,7 +441,7 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
 
   <section aria-labelledby="util-h">
     <h2 id="util-h">補助機能</h2>
-    <p class="status">単位換算・和暦・表記の検査・伏せ字・差分・写真の位置の削除・年表・GeoJSON と STL の要約・発言の区間・片手の操作・注釈の配置を呼べます。入力は送る前に検査します。結果は読むだけで、学習の状態は変わりません。</p>
+    <p class="status">単位換算・和暦・表記の検査・伏せ字・差分・写真の位置の削除・年表・GeoJSON と STL の要約・発言の区間・片手の操作・注釈の配置を呼べます。加えて、買い物リスト・単語帳・締め切り・目次・読みやすさ・表の検査・長文の分割・JSONL の検査・説明文・損失の傾き・反復練習の間隔・プリセットの提案・文献の検索と書式・番号の検査を呼べます。入力は送る前に検査します。結果は読むだけで、学習の状態は変わりません。</p>
     <div class="grid" role="group" aria-label="補助機能の選択">
       <label for="util-op">補助機能</label>
       <select id="util-op"></select>
@@ -453,6 +453,11 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     <p id="util-status" class="status" role="status" aria-live="polite"></p>
     <pre id="util-out" class="result-text" aria-label="補助機能の結果" style="white-space:pre-wrap"></pre>
     <div id="util-table" class="result-text"></div>
+    <div id="util-export" class="toolbar" role="group" aria-label="結果の書き出し" hidden>
+      <button id="util-csv" type="button">CSV で保存</button>
+      <button id="util-md" type="button" hidden>Markdown でコピー</button>
+      <p id="util-export-status" class="status" role="status" aria-live="polite"></p>
+    </div>
   </section>
 
   <section aria-labelledby="art-h">
@@ -463,6 +468,8 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
   </section>
 </main>
 <script src="/learn/static/operations.js"></script>
+<script src="/learn/static/utility_export.js"></script>
+<script src="/learn/static/loss_trend_label.js"></script>
 <script src="/learn/static/utility_panel.js"></script>
 <script src="/learn/static/app.js"></script>
 <script src="/learn/static/tasks.js"></script>

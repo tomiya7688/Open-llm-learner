@@ -104,5 +104,30 @@ class LossTrendTest(unittest.TestCase):
         self.assertIsInstance(result["slope"], float)
 
 
+    # window が 1 のとき、同じ値の列は「止まった」、傾きは 0 になることを確かめる
+    def test_window_one_flat(self):
+        result = lt.judge_loss_trend([2, 2, 2], 1, 0.1)
+        self.assertEqual(result["verdict"], lt.VERDICT_FLAT)
+        self.assertEqual(result["slope"], 0.0)
+
+    # window が 3 で長さがちょうど 2 * window の時に判定でき、傾きが 1.0 になることを確かめる
+    def test_window_three_exact_length(self):
+        result = lt.judge_loss_trend([1, 1, 1, 4, 4, 4], 3, 0.1)
+        self.assertEqual(result["verdict"], lt.VERDICT_UP)
+        self.assertEqual(result["recent_mean"], 4.0)
+        self.assertEqual(result["slope"], 1.0)
+
+    # 長さが 2 * window より 1 少ない時は、データ不足になることを確かめる
+    def test_one_short_of_two_windows(self):
+        result = lt.judge_loss_trend([1, 1, 1, 4, 4], 3, 0.1)
+        self.assertEqual(result, {"verdict": lt.VERDICT_INSUFFICIENT, "recent_mean": 0.0, "slope": 0.0})
+
+    # 相対変化がちょうど flat_ratio（0.5）の時は「止まった」、わずかに小さい値なら「下がっている」を確かめる
+    def test_flat_ratio_exact_half_boundary(self):
+        losses = [4, 4, 2, 2]
+        self.assertEqual(lt.judge_loss_trend(losses, 2, 0.5)["verdict"], lt.VERDICT_FLAT)
+        self.assertEqual(lt.judge_loss_trend(losses, 2, 0.4999)["verdict"], lt.VERDICT_DOWN)
+
+
 if __name__ == "__main__":
     unittest.main()

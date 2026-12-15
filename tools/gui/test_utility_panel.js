@@ -1,5 +1,5 @@
 // 学習画面の補助機能（U2805）の入力の検査の試験。gui/learn/utility_panel.js の純粋な部品を確かめる（通信と画面は使わない）。
-// 確かめること: (a) 12 個の op の正常系で要求の形が既存の op の引数と合う、(b) 空の入力は 12 個すべてで拒否され画面の文言が出る、
+// 確かめること: (a) 28 個の op の正常系で要求の形が既存の op の引数と合う、(b) 空の入力は 28 個すべてで拒否され画面の文言が出る、
 // (c) 型や範囲の違いは errors に入り、要求は作られない、(d) 未知の op 名は拒否される、(e) 入力欄の定義と op の一覧が一致する。
 'use strict';
 const test = require('node:test');
@@ -36,6 +36,53 @@ const CASES = {
     values: { width: '800', height: '600', annotations: '[{"id": "a", "x": 10, "y": 10, "w": 100, "h": 40}]' },
     req: { width: 800, height: 600, annotations: [{ id: 'a', x: 10, y: 10, w: 100, h: 40 }] },
   },
+  // 第八陣の 16 個（U3301・U3304・U3305）。要求の形は assist_ops2.py の各 *_op に合わせる
+  utility_shopping: {
+    values: { recipes: '[[{"name": "卵", "amount": 2, "unit": "個"}]]' },
+    req: { recipes: [[{ name: '卵', amount: 2, unit: '個' }]] },
+  },
+  utility_flashcards_parse: { values: { text: '表,裏,メモ\nhello,こんにちは,' }, req: { text: '表,裏,メモ\nhello,こんにちは,' } },
+  utility_flashcards_write: {
+    values: { cards: '[{"front": "hello", "back": "こんにちは"}]' }, req: { cards: [{ front: 'hello', back: 'こんにちは' }] },
+  },
+  utility_deadline: {
+    values: { today: '2026-12-14', deadline: '2026-12-18', holidays: '[]' },
+    req: { today: '2026-12-14', deadline: '2026-12-18', holidays: [] },
+  },
+  utility_toc: { values: { markdown: '# A\n## B\n' }, req: { markdown: '# A\n## B\n' } },
+  utility_readability: { values: { text: '今日は晴れです。' }, req: { text: '今日は晴れです。' } },
+  utility_table_check: { values: { markdown: '|a|b|\n|-|-|\n|1|2|' }, req: { markdown: '|a|b|\n|-|-|\n|1|2|' } },
+  utility_chunks: {
+    values: { text: '一文目です。二文目です。', max_chars: '8', overlap: '2' },
+    req: { text: '一文目です。二文目です。', max_chars: 8, overlap: 2 },
+  },
+  utility_jsonl: {
+    values: { text: '{"q": "a"}', required_keys: '["q"]', max_chars: '10' },
+    req: { text: '{"q": "a"}', required_keys: ['q'], max_chars: 10 },
+  },
+  utility_model_card: {
+    values: { config: '{"name": "m1"}', metrics: '{"acc": 0.9}' },
+    req: { config: { name: 'm1' }, metrics: { acc: 0.9 } },
+  },
+  utility_loss_trend: {
+    values: { losses: '[5, 4, 3, 2]', window: '2', flat_ratio: '0.01' },
+    req: { losses: [5, 4, 3, 2], window: 2, flat_ratio: 0.01 },
+  },
+  utility_spaced: {
+    values: { prev_interval: '0', correct: 'true', streak: '0' }, req: { prev_interval: 0, correct: true, streak: 0 },
+  },
+  utility_preset: {
+    values: { use: '文章の要約', ram_gb: '16', vram_gb: '8' }, req: { use: '文章の要約', ram_gb: 16, vram_gb: 8 },
+  },
+  utility_biblio_search: {
+    values: { text: '@article{k1, title={Deep}}', query: 'deep', field: 'title' },
+    req: { text: '@article{k1, title={Deep}}', query: 'deep', field: 'title' },
+  },
+  utility_biblio_format: {
+    values: { title: '題名', authors: '["山田"]', year: '2020', venue: '誌' },
+    req: { item: { title: '題名', authors: ['山田'], year: 2020, venue: '誌' } },
+  },
+  utility_code_check: { values: { text: '4006381333931' }, req: { text: '4006381333931' } },
 };
 
 // 空の入力の検査で使う値（欄がすべて空の時の画面の値）
@@ -62,10 +109,38 @@ const BAD = [
   ['utility_one_hand_order', { actions: '[{"name": "保存", "priority": 1.5}]', handedness: 'right' }, 'actions'],
   ['utility_annotation_layout', { width: '0', height: '600', annotations: '[{"id": "a", "x": 1, "y": 1, "w": 1, "h": 1}]' }, 'width'],
   ['utility_annotation_layout', { width: '800', height: '600', annotations: '[{"id": "a", "x": 1, "y": 1, "w": 1, "h": 1}, {"id": "a", "x": 2, "y": 2, "w": 1, "h": 1}]' }, 'annotations'],
+  // 第八陣の 16 個の型違いと範囲の誤り（assist_ops2.py の InputError に対応する画面の検査）
+  ['utility_shopping', { recipes: '[["x"]]' }, 'recipes'],
+  ['utility_flashcards_write', { cards: '[{"front": 1, "back": "b"}]' }, 'cards'],
+  ['utility_deadline', { today: '2026-02-30', deadline: '2026-12-18', holidays: '[]' }, 'today'],
+  ['utility_deadline', { today: '2026-12-14', deadline: '2026-12-18', holidays: '{}' }, 'holidays'],
+  ['utility_toc', { markdown: '  ' }, 'markdown'],
+  ['utility_readability', { text: '' }, 'text'],
+  ['utility_table_check', { markdown: '' }, 'markdown'],
+  ['utility_chunks', { text: 'a', max_chars: '8', overlap: '8' }, 'overlap'],
+  ['utility_chunks', { text: 'a', max_chars: '0', overlap: '0' }, 'max_chars'],
+  ['utility_jsonl', { text: '{}', required_keys: '[1]', max_chars: '10' }, 'required_keys'],
+  ['utility_jsonl', { text: '{}', required_keys: '["q"]', max_chars: 'x' }, 'max_chars'],
+  ['utility_model_card', { config: '{"base": "x"}', metrics: '{"acc": 0.9}' }, 'config'],
+  ['utility_model_card', { config: '{"name": "m"}', metrics: '{"acc": "x"}' }, 'metrics'],
+  ['utility_model_card', { config: '[1]', metrics: '{}' }, 'config'],
+  ['utility_loss_trend', { losses: '[1, "x"]', window: '2', flat_ratio: '0.1' }, 'losses'],
+  ['utility_loss_trend', { losses: '[1, 2]', window: '0', flat_ratio: '0.1' }, 'window'],
+  ['utility_loss_trend', { losses: '[1, 2]', window: '2', flat_ratio: '0' }, 'flat_ratio'],
+  ['utility_spaced', { prev_interval: '-1', correct: 'true', streak: '0' }, 'prev_interval'],
+  ['utility_spaced', { prev_interval: '0', correct: 'maybe', streak: '0' }, 'correct'],
+  ['utility_preset', { use: '  ', ram_gb: '16', vram_gb: '8' }, 'use'],
+  ['utility_preset', { use: '要約', ram_gb: '-1', vram_gb: '8' }, 'ram_gb'],
+  ['utility_biblio_search', { text: 'x', query: '  ', field: 'title' }, 'query'],
+  ['utility_biblio_search', { text: 'x', query: 'a', field: 'isbn' }, 'field'],
+  ['utility_biblio_format', { title: '', authors: '[]', year: '2020' }, 'title'],
+  ['utility_biblio_format', { title: 't', authors: '[1]', year: '2020' }, 'authors'],
+  ['utility_biblio_format', { title: 't', authors: '[]', year: '20' }, 'year'],
+  ['utility_code_check', { text: '' }, 'text'],
 ];
 
-test('(a) 12 個の op の正常系は既存の op の引数の形で要求を作る', () => {
-  assert.strictEqual(ops.length, 12);
+test('(a) 28 個の op の正常系は既存の op の引数の形で要求を作る', () => {
+  assert.strictEqual(ops.length, 28);
   for (const name of ops) {
     const c = CASES[name];
     assert.ok(c, `正常系の入力がある: ${name}`);
@@ -87,7 +162,7 @@ test('(a) 本文は前後の空白や改行を消さずに送る', () => {
   assert.strictEqual(chk.req.old, '\n a \n');
 });
 
-test('(b) 空の入力は 12 個すべてで拒否され、画面の文言が errors に入る', () => {
+test('(b) 空の入力は 28 個すべてで拒否され、画面の文言が errors に入る', () => {
   for (const name of ops) {
     const chk = panel.validateUtility(name, EMPTY);
     assert.strictEqual(chk.ok, false, `${name} は空を拒否する`);
@@ -125,7 +200,7 @@ test('(d) 未知の op 名は拒否される', () => {
   assert.strictEqual(panel.validateUtility('__proto__', {}).ok, false);
 });
 
-test('(e) 入力欄の定義は 12 個の op をすべて持ち、要求の項目と欄の名前が対応する', () => {
+test('(e) 入力欄の定義は 28 個の op をすべて持ち、要求の項目と欄の名前が対応する', () => {
   assert.deepStrictEqual(Object.keys(panel.UTILITY_FIELDS).sort(), ops.slice().sort());
   for (const name of ops) {
     const keys = panel.UTILITY_FIELDS[name].map((f) => f.key);

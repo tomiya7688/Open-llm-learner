@@ -139,5 +139,48 @@ class TestDeadlineCounts(unittest.TestCase):
             deadline_counts("2026-12-15", "2026-12-20", ["2026-02-30"])
 
 
+    # 締め切りが今日と同じ日で、その日が休日や土曜でも両方 0 のままになることを確かめる
+    def test_same_day_on_holiday_or_weekend_is_zero(self):
+        # 2026-12-19 は土曜日
+        self.assertEqual(
+            deadline_counts("2026-12-19", "2026-12-19", ["2026-12-19"]),
+            {"calendar_days": 0, "business_days": 0},
+        )
+
+    # 締め切りが過去で、範囲が土日をまたぐ場合に、負の符号で営業日を数えることを確かめる
+    def test_past_deadline_across_weekend(self):
+        # 範囲は 2026-12-20（日）と 2026-12-21（月）。営業日は月曜の 1 日だけ
+        self.assertEqual(
+            deadline_counts("2026-12-21", "2026-12-19", []),
+            {"calendar_days": -2, "business_days": -1},
+        )
+
+    # 金曜から翌週の金曜までの 7 日間で、土日の 2 日を除いて 5 営業日になることを確かめる
+    def test_week_spanning_full_week(self):
+        self.assertEqual(
+            deadline_counts("2026-12-18", "2026-12-25", []),
+            {"calendar_days": 7, "business_days": 5},
+        )
+
+    # 休日の列が空（list も tuple も）なら休日は無いものとして数えることを確かめる
+    def test_empty_holiday_sequences(self):
+        expected = {"calendar_days": 2, "business_days": 2}
+        self.assertEqual(deadline_counts("2026-12-15", "2026-12-17", []), expected)
+        self.assertEqual(deadline_counts("2026-12-15", "2026-12-17", ()), expected)
+
+    # うるう年の 2 月 29 日は、うるう年なら有効、平年なら拒否されることを確かめる
+    def test_leap_day_validity(self):
+        # 2028 年はうるう年。2028-02-29 は火曜日
+        self.assertEqual(
+            deadline_counts("2028-02-28", "2028-02-29", []),
+            {"calendar_days": 1, "business_days": 1},
+        )
+        # 2026 年は平年なので 2026-02-29 は存在しない
+        with self.assertRaises(ValueError):
+            deadline_counts("2026-02-29", "2026-12-20", [])
+        with self.assertRaises(ValueError):
+            deadline_counts("2026-12-15", "2026-02-29", [])
+
+
 if __name__ == "__main__":
     unittest.main()

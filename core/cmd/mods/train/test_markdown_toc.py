@@ -76,5 +76,23 @@ class MarkdownTocTest(unittest.TestCase):
                 build_toc(bad)
 
 
+    # # の後が空白だけの行は見出しにせず、次の正しい見出しだけを残すことを確かめる
+    def test_heading_with_only_spaces_is_skipped(self):
+        entries, toc = build_toc("# \n##   \n### 次\n")
+        self.assertEqual(entries, [{"level": 3, "title": "次", "anchor": "次"}])
+        # 段 3 は字下げが 2 段ぶん（4 文字）になる
+        self.assertEqual(toc, "    - [次](#次)")
+
+    # 言語名つきの ``` の区間の中も見出しにしないことを確かめる
+    def test_fence_with_info_string_is_skipped(self):
+        entries, _ = build_toc("```python\n# 中\n```\n# 外\n")
+        self.assertEqual([e["title"] for e in entries], ["外"])
+
+    # 同じ見出しが 3 回並ぶと、基本名・-1・-2 の順にアンカーが付くことを確かめる
+    def test_three_same_headings_numbered(self):
+        entries, _ = build_toc("# a\n# a\n# a\n")
+        self.assertEqual([e["anchor"] for e in entries], ["a", "a-1", "a-2"])
+
+
 if __name__ == "__main__":
     unittest.main()

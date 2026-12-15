@@ -1,0 +1,121 @@
+# 補助機能の第八陣の op（U3301・U3304・U3305）の試験。各 op の正常系、型違いで trainer.InputError になること、資源の区分の写し方、許可リストと登録の両方に名前があることを確かめる。
+# {"責務":{"test_assist_ops2":"16 個の op を部品の関数の結果と、学習の要求の許可リスト（LEARN_OPS）と登録（OPS）の両方で確かめる"},
+#  "処理":["各 op を正しい要求で呼び、結果の形と中身を確かめる","型違いの要求で trainer.InputError になることを確かめる","資源の区分の写し方と、LEARN_OPS と OPS の名前の一致を確かめる"],
+#  "引数":[],"戻り値":[],"副作用":{"ファイル":"なし"}}
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import assist_ops2  # noqa: E402
+import serve_main  # noqa: E402
+import trainer  # noqa: E402
+
+# 正常系の入力と、期待する結果の形（op の名前 → (要求, 結果の判定用の値)）
+NORMAL = {
+    "utility_shopping": {"recipes": [[{"name": "卵", "amount": 2, "unit": "個"}], [{"name": "卵", "amount": 1, "unit": "個"}]]},
+    "utility_flashcards_parse": {"text": "表,裏,メモ\nhello,こんにちは,\n"},
+    "utility_flashcards_write": {"cards": [{"front": "a", "back": "b"}]},
+    "utility_deadline": {"today": "2026-12-14", "deadline": "2026-12-18", "holidays": []},
+    "utility_toc": {"markdown": "# A\n## B b\n"},
+    "utility_readability": {"text": "今日は晴れです。明日は雨です。"},
+    "utility_table_check": {"markdown": "|a|b|\n|-|-|\n|1|2|3|\n"},
+    "utility_chunks": {"text": "一文目です。二文目です。三文目です。", "max_chars": 8, "overlap": 2},
+    "utility_jsonl": {"text": '{"q": "a"}\n{"x": 1}\n', "required_keys": ["q"], "max_chars": 10},
+    "utility_model_card": {"config": {"name": "m1"}, "metrics": {"acc": 0.9}},
+    "utility_loss_trend": {"losses": [5, 4, 3, 2, 1, 1], "window": 2, "flat_ratio": 0.01},
+    "utility_spaced": {"prev_interval": 0, "correct": True, "streak": 0},
+    "utility_preset": {"use": "文章の要約", "ram_gb": 64, "vram_gb": 24},
+    "utility_biblio_search": {"text": "@article{k1, title={Deep Learning}, author={A}, year={2020}}", "query": "deep", "field": "title"},
+    "utility_biblio_format": {"item": {"title": "題名", "authors": ["山田"], "year": 2020, "venue": "誌"}},
+    "utility_code_check": {"text": "4006381333931"},
+}
+
+# 型違いの要求（op の名前 → 誤った要求）。どれも trainer.InputError になる
+BAD = {
+    "utility_shopping": {"recipes": "卵"},
+    "utility_flashcards_parse": {"text": 1},
+    "utility_flashcards_write": {"cards": None},
+    "utility_deadline": {"today": "2026-12-14", "deadline": "2026-12-18", "holidays": "x"},
+    "utility_toc": {"markdown": None},
+    "utility_readability": {"text": ["x"]},
+    "utility_table_check": {"markdown": 3},
+    "utility_chunks": {"text": "a", "max_chars": True, "overlap": 0},
+    "utility_jsonl": {"text": "{}", "required_keys": [1], "max_chars": 10},
+    "utility_model_card": {"config": "name", "metrics": {}},
+    "utility_loss_trend": {"losses": [1, 2], "window": 1.5, "flat_ratio": 0.1},
+    "utility_spaced": {"prev_interval": 0, "correct": 1, "streak": 0},
+    "utility_preset": {"use": "文章", "ram_gb": "16", "vram_gb": 8},
+    "utility_biblio_search": {"text": "x", "query": "", "field": "title"},
+    "utility_biblio_format": {"item": ["題名"]},
+    "utility_code_check": {"text": 4006381333931},
+}
+
+
+class AssistOps2Test(unittest.TestCase):
+    # {"責務":{"AssistOps2Test":"16 個の op の正常系と、型違いの拒否を確かめる"},"処理":["正常系を各 op に一件ずつ呼ぶ","型違いの要求で InputError になることを確かめる"],"引数":{},"戻り値":{},"副作用":{}}
+
+    def test_every_op_normal_case(self):
+        # {"責務":{"test_every_op_normal_case":"各 op の正常系の結果の中身を確かめる"},"処理":["各 op を正常系の要求で呼ぶ","結果の値を期待する値と比べる"],"引数":{},"戻り値":{},"副作用":{}}
+        expect = {
+            "utility_shopping": {"items": [{"name": "卵", "amount": 3, "unit": "個"}]},
+            "utility_flashcards_write": {"csv_text": "表,裏,メモ\na,b,\n"},
+            "utility_deadline": {"counts": {"calendar_days": 4, "business_days": 4}},
+            "utility_table_check": {"problems": [{"line": 3, "expected": 2, "actual": 3}]},
+            "utility_chunks": {"chunks": ["一文目です。", "す。二文目です。", "す。三文目です。"]},
+            "utility_jsonl": {"ok_lines": 1, "problems": [{"line": 2, "reason": "必須キーがない: q"}]},
+            "utility_spaced": {"interval_days": 1, "streak": 1},
+            "utility_biblio_format": {"reference": "山田（2020）．題名．誌．"},
+            "utility_code_check": {"digits": "4006381333931", "kind": "EAN-13", "valid": True},
+        }
+        for name, req in NORMAL.items():
+            with self.subTest(op=name):
+                res = assist_ops2.OPS[name](req)
+                self.assertIsInstance(res, dict)
+                if name in expect:
+                    self.assertEqual(res, expect[name])
+
+    def test_toc_and_loss_trend_shapes(self):
+        # {"責務":{"test_toc_and_loss_trend_shapes":"組の戻り値を項目に分けた目次と、損失の判定の中身を確かめる"},"処理":["目次の entries と toc を見る","損失の判定が下がっているかを見る"],"引数":{},"戻り値":{},"副作用":{}}
+        toc = assist_ops2.utility_toc_op(NORMAL["utility_toc"])
+        self.assertEqual(toc["entries"], [{"level": 1, "title": "A", "anchor": "a"}, {"level": 2, "title": "B b", "anchor": "b-b"}])
+        self.assertIn("[A](#a)", toc["toc"])
+        trend = assist_ops2.utility_loss_trend_op(NORMAL["utility_loss_trend"])
+        self.assertEqual(trend["verdict"], "下がっている")
+
+    def test_bad_types_raise_input_error(self):
+        # {"責務":{"test_bad_types_raise_input_error":"型違いの要求が trainer.InputError になることを確かめる"},"処理":["op ごとに誤った要求を渡す","InputError が出ることを確かめる"],"引数":{},"戻り値":{},"副作用":{}}
+        for name, req in BAD.items():
+            with self.subTest(op=name):
+                with self.assertRaises(trainer.InputError):
+                    assist_ops2.OPS[name](req)
+
+    def test_valueerror_from_part_becomes_input_error(self):
+        # {"責務":{"test_valueerror_from_part_becomes_input_error":"部品の ValueError（日付の形の誤り）が InputError に変わることを確かめる"},"処理":["誤った日付で締め切りを数える","InputError になることを確かめる"],"引数":{},"戻り値":{},"副作用":{}}
+        with self.assertRaises(trainer.InputError):
+            assist_ops2.utility_deadline_op({"today": "2026-13-01", "deadline": "2026-12-18", "holidays": []})
+
+    def test_preset_resource_level(self):
+        # {"責務":{"test_preset_resource_level":"RAM と VRAM の低い方の区分で資源の区分が決まることを確かめる"},"処理":["区分の境目の値を渡し、低い方の区分が使われるかを見る"],"引数":{},"戻り値":{},"副作用":{}}
+        self.assertEqual(assist_ops2._resource_level(8, 4), "小")
+        self.assertEqual(assist_ops2._resource_level(64, 8), "中")
+        self.assertEqual(assist_ops2._resource_level(32, 16), "大")
+        self.assertEqual(assist_ops2._resource_level(64, 0), "小")
+
+    def test_preset_rejects_negative_and_nan(self):
+        # {"責務":{"test_preset_rejects_negative_and_nan":"負の数と有限でない数の資源が拒否されることを確かめる"},"処理":["負の RAM を渡す","NaN の VRAM を渡す"],"引数":{},"戻り値":{},"副作用":{}}
+        with self.assertRaises(trainer.InputError):
+            assist_ops2.utility_preset_op({"use": "要約", "ram_gb": -1, "vram_gb": 8})
+        with self.assertRaises(trainer.InputError):
+            assist_ops2.utility_preset_op({"use": "要約", "ram_gb": 8, "vram_gb": float("nan")})
+
+    def test_registered_in_learn_ops_and_ops(self):
+        # {"責務":{"test_registered_in_learn_ops_and_ops":"16 個の名前が学習の許可リストに入り、登録の辞書にもあることを確かめる"},"処理":["LEARN_OPS と assist_ops2.OPS の名前を比べる"],"引数":{},"戻り値":{},"副作用":{}}
+        self.assertEqual(set(assist_ops2.OPS), set(NORMAL))
+        for name in assist_ops2.OPS:
+            self.assertIn(name, serve_main.LEARN_OPS)
+        self.assertEqual(len(assist_ops2.OPS), 16)
+
+
+if __name__ == "__main__":
+    unittest.main()
