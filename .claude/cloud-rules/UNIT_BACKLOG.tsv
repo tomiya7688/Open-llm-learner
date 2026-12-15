@@ -1,13 +1,5 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U3501	1	400	MusicXML の音符の読み取り	docs/design/user-utilities-10.md
-U3502	2	400	書誌検索の要求と応答の解析（通信なし）	docs/design/user-utilities-10.md
-U3503	3	400	二値画像からの EAN-13 行の切り出し	docs/design/user-utilities-10.md
-U3504	4	400	MoE の GGUF テンソル名と書き出し計画の検査	docs/design/user-utilities-10.md
-U3505	5	400	同時通訳パイプラインの契約と実行器	docs/design/user-utilities-10.md
-U3506	6	350	振付のステップ列の読み取り	docs/design/user-utilities-10.md
-U3507	7	350	MusicXML から ABC への変換	docs/design/user-utilities-10.md
-U3508	8	350	書誌の応答から BibTeX への変換	docs/design/user-utilities-10.md
-U3509	9	250	EAN-13 読み取りの結合試験	docs/design/user-utilities-10.md
-U3510	10	200	MoE 書き出し計画の検査の拡充	docs/design/user-utilities-10.md
-U3511	11	200	人物像の年齢の照合の自動化	docs/design/user-utilities-10.md
 U3512	12	300	新しい補助機能の入力欄の検査（画面の試験）	docs/design/user-utilities-10.md
+U3514	14	250	第十陣の入力欄と画面の試験（utility_panel・試験の skip を外す）	docs/design/user-utilities-10.md
+U3515	15	150	年齢の照合の設計書への反映（シード化前の回の扱い）	docs/design/user-utilities-10.md
+U3516	16	200	通訳パイプラインの境界の試験	docs/design/user-utilities-10.md

@@ -654,3 +654,15 @@ U2904	2904	300	実装: 画面の注釈の描画（gui/chat/annotation_draw.js。
 U3313	3313	300	実装: M16〜M18 の op 登録と画面（assist_ops2・utility_panel.js・試験）	docs/design/user-utilities-8.md
 U3401	3401	250	試験: 補助機能の 19 件をブラウザで入力・実行して確かめる（tools/gui/utility_ops_browser_check.js）	docs/design/user-utilities-9.md
 U3403	3403	450	実装: MoE の expert の束ね（llama.cpp の形の一次元の列と形、moe_stack.py と試験）	docs/design/user-utilities-9.md
+U3501	1	400	MusicXML の音符の読み取り	docs/design/user-utilities-10.md
+U3502	2	400	書誌検索の要求と応答の解析（通信なし）	docs/design/user-utilities-10.md
+U3503	3	400	二値画像からの EAN-13 行の切り出し	docs/design/user-utilities-10.md
+U3504	4	400	MoE の GGUF テンソル名と書き出し計画の検査	docs/design/user-utilities-10.md
+U3505	5	400	同時通訳パイプラインの契約と実行器	docs/design/user-utilities-10.md
+U3506	6	350	振付のステップ列の読み取り	docs/design/user-utilities-10.md
+U3507	7	350	MusicXML から ABC への変換	docs/design/user-utilities-10.md
+U3508	8	350	書誌の応答から BibTeX への変換	docs/design/user-utilities-10.md
+U3509	9	250	EAN-13 読み取りの結合試験	docs/design/user-utilities-10.md
+U3510	10	200	MoE 書き出し計画の検査の拡充	docs/design/user-utilities-10.md
+U3511	11	200	人物像の年齢の照合の自動化	docs/design/user-utilities-10.md
+U3513	13	250	第十陣の op の配線（assist_ops2・serve_main）	docs/design/user-utilities-10.md
