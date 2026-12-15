@@ -115,5 +115,74 @@ class RunPipelineTest(unittest.TestCase):
             interp_pipeline.run_pipeline([("a", interrupt)], [1])
 
 
+# {"責務":"run_pipeline の境界（段が空・区間が空・区間ごとの例外）の挙動を確かめる"}
+class RunPipelineBoundaryTest(unittest.TestCase):
+
+    # {"責務":{"test_empty_stages_and_segments":"段も区間も空なら、results・errors・stats がすべて空の list になることを確かめる"}}
+    def test_empty_stages_and_segments(self):
+        out = interp_pipeline.run_pipeline([], [])
+        self.assertEqual(out, {"results": [], "errors": [], "stats": []})
+
+    # {"責務":{"test_empty_stages_tuple_segments_pass_through":"段が空で区間が tuple のとき、区間の値が list の results に入り、errors と stats が空になることを確かめる"}}
+    def test_empty_stages_tuple_segments_pass_through(self):
+        out = interp_pipeline.run_pipeline((), (1, "a", None))
+        self.assertEqual(out["results"], [1, "a", None])
+        self.assertEqual(out["errors"], [])
+        self.assertEqual(out["stats"], [])
+
+    # {"責務":{"test_empty_segments_stats_are_zero":"区間が空のとき、段ごとの name は残り、count は 0、seconds は 0.0 になることを確かめる"}}
+    def test_empty_segments_stats_are_zero(self):
+        out = interp_pipeline.run_pipeline([("a", lambda x: x), ("b", lambda x: x)], [])
+        self.assertEqual([s["name"] for s in out["stats"]], ["a", "b"])
+        self.assertEqual([s["count"] for s in out["stats"]], [0, 0])
+        self.assertEqual([s["seconds"] for s in out["stats"]], [0.0, 0.0])
+
+    # {"責務":{"test_empty_segments_call_no_stage":"区間が空のとき、どの段の関数も呼ばれないことを確かめる"}}
+    def test_empty_segments_call_no_stage(self):
+        calls = []
+        stages = [("a", _counter(calls, "a", lambda x: x)), ("b", _counter(calls, "b", lambda x: x))]
+        out = interp_pipeline.run_pipeline(stages, ())
+        self.assertEqual(calls, [])
+        self.assertEqual(out["results"], [])
+
+    # {"責務":{"test_exception_in_first_segment_rest_run_all_stages":"最初の区間で段が例外を投げても、次の区間は全段を通って処理されることを確かめる"}}
+    def test_exception_in_first_segment_rest_run_all_stages(self):
+        calls = []
+
+        def fail_on_zero(x):
+            if x == 0:
+                raise RuntimeError("先頭の区間")
+            return x * 10
+        stages = [("f", fail_on_zero), ("g", _counter(calls, "g", lambda x: x + 1))]
+        out = interp_pipeline.run_pipeline(stages, [0, 1, 2])
+        self.assertEqual(out["results"], [None, 11, 21])
+        self.assertEqual(out["errors"], [{"segment": 0, "stage": "f", "error": "RuntimeError: 先頭の区間"}])
+        # 失敗した区間の後続の段 g は呼ばれず、次の二つの区間では呼ばれる
+        self.assertEqual(calls, ["g", "g"])
+        self.assertEqual([s["count"] for s in out["stats"]], [2, 2])
+
+    # {"責務":{"test_exceptions_in_several_segments_each_recorded":"複数の区間で例外が起きても、それぞれが区間ごとに記録され、間の区間は処理されることを確かめる"}}
+    def test_exceptions_in_several_segments_each_recorded(self):
+        def fail_on_even(x):
+            if x % 2 == 0:
+                raise ValueError("偶数")
+            return x * 10
+        out = interp_pipeline.run_pipeline([("f", fail_on_even)], [1, 2, 3, 4])
+        self.assertEqual(out["results"], [10, None, 30, None])
+        self.assertEqual([e["segment"] for e in out["errors"]], [1, 3])
+        self.assertEqual([s["count"] for s in out["stats"]], [2])
+
+    # {"責務":{"test_exception_in_last_segment_keeps_earlier_results":"最後の区間で例外が起きても、それより前の区間の結果が失われないことを確かめる"}}
+    def test_exception_in_last_segment_keeps_earlier_results(self):
+        def fail_on_two(x):
+            if x == 2:
+                raise KeyError("末尾")
+            return x * 10
+        out = interp_pipeline.run_pipeline([("f", fail_on_two)], [1, 2])
+        self.assertEqual(out["results"], [10, None])
+        self.assertEqual(len(out["errors"]), 1)
+        self.assertEqual(out["errors"][0]["segment"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
