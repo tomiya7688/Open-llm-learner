@@ -43,6 +43,9 @@ label { font-size: var(--font-size-sm); color: var(--color-muted); }
 .msg pre code { padding: 0; background: none; white-space: pre; }
 .msg img, .msg canvas { max-width: 100%; height: auto; image-rendering: pixelated; border: 1px solid var(--color-line); }
 .msg-actions { display: flex; gap: var(--space-2); margin-top: var(--space-2); }
+/* 画像の上の注釈（U2908）。枠の中で画像と canvas を重ね、canvas は画像と同じ大きさに伸ばす */
+.msg .annot-stack { position: relative; display: inline-block; max-width: 100%; }
+.msg .annot-stack canvas.annot-layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
 /* 色の違いを補う文字（U2011）。利用者と返答の背景の色の違いに、「あなた」「回答」の文字を足す */
 .msg.user::before { content: "あなた: "; font-weight: bold; }
 .msg.bot::before { content: "回答: "; font-weight: bold; }

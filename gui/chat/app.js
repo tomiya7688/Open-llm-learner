@@ -397,7 +397,7 @@
   function exchange(body, userText, kind, fresh, onDoc, previewUrl) {
     if (fresh) {
       var userEl = add("user", userText, kind);
-      if (previewUrl) { userEl.appendChild(sentImage(previewUrl)); log.scrollTop = log.scrollHeight; }
+      if (previewUrl) { userEl.appendChild(imageWithAnnotations(previewUrl)); log.scrollTop = log.scrollHeight; }
     }
     setBusy(true);
     showFailureHint(null);
@@ -860,6 +860,49 @@
     return im;
   }
 
+  var lastLayout = null; // 最後に成功した注釈の配置 {width, height, placements, labels}。画像の上の注釈の描画に使う
+  var annotLayers = []; // 画像の上に重ねた注釈の canvas の一覧（配置の結果が出た時に描き直す）
+
+  // {"責務":"送った画像と、その上に重ねる注釈の canvas を一つの枠にする（U2908）","処理":["画像と canvas を annot-stack の枠に入れる（canvas は CSS で画像の上に重ねる）","canvas を一覧に覚え、配置の結果が出た時に描き直せるようにする","描く内容は paintAnnotationLayer に任せる"],"引数":{"url":"画像の URL（blob）"},"戻り値":"枠の要素","副作用":"注釈の canvas を一覧に足す"}
+  function imageWithAnnotations(url) {
+    var stack = document.createElement("div");
+    stack.className = "annot-stack";
+    stack.appendChild(sentImage(url));
+    var c = document.createElement("canvas");
+    c.className = "annot-layer";
+    c.setAttribute("aria-hidden", "true");
+    annotLayers.push(c);
+    stack.appendChild(c);
+    paintAnnotationLayer(c);
+    return stack;
+  }
+
+  // {"責務":"注釈の canvas に、最後の配置の結果を描く（U2908）","処理":["配置の結果が無ければ canvas を隠す","画面の幅・高さを canvas の大きさにし、2D context が無い環境では描かずに戻る","annotationCommands で命令を作り、drawAnnotations で描く","配置できなかった id は描かず、状態の文に「配置できず: id」を textContent で出す"],"引数":{"c":"注釈を描く canvas"},"戻り値":"なし","副作用":"canvas の大きさと中身を変える。配置できなかった時は状態の文を変える","エラー":"命令の作成で誤りが出た時は、状態の文に理由を出して描かない"}
+  function paintAnnotationLayer(c) {
+    var draw = window.OLLAnnotationDraw;
+    if (!lastLayout || !draw) { c.hidden = true; return; }
+    c.hidden = false;
+    c.width = lastLayout.width;
+    c.height = lastLayout.height;
+    var ctx = typeof c.getContext === "function" ? c.getContext("2d") : null;
+    if (!ctx) { return; }
+    var res;
+    try {
+      res = draw.annotationCommands(lastLayout.width, lastLayout.height, lastLayout.placements, lastLayout.labels);
+    } catch (e) {
+      status.textContent = "注釈を描けませんでした: " + String(e.message || e);
+      return;
+    }
+    draw.drawAnnotations(ctx, res.commands);
+    if (res.unplaced.length > 0) { status.textContent = "配置できず: " + res.unplaced.join(", "); }
+  }
+
+  // {"責務":"注釈の一覧（画面に残っている canvas）を、最後の配置の結果で描き直す（U2908）","処理":["外れた canvas を一覧から消す","残りの canvas をそれぞれ paintAnnotationLayer で描く"],"引数":{},"戻り値":"なし","副作用":"canvas の中身を変える"}
+  function repaintAnnotationLayers() {
+    annotLayers = annotLayers.filter(function (c) { return c.isConnected; });
+    annotLayers.forEach(paintAnnotationLayer);
+  }
+
   // {"責務":"画像の説明（image_describe の応答）を表示する","引数":{"doc":"応答の辞書"},"副作用":"履歴と画面に説明を足す"}
   function showDescription(doc) {
     add("bot", "画像の説明: " + String(doc.text !== undefined ? doc.text : ""));
@@ -1277,6 +1320,18 @@
         body.appendChild(tr);
       });
       table.hidden = false;
+      // 配置の結果を画像の上の注釈に使う（id から {w, h, text} への辞書。text が無い注釈は id を文字にする）
+      var labels = {};
+      chk.req.annotations.forEach(function (ann) {
+        labels[ann.id] = { w: ann.w, h: ann.h, text: typeof ann.text === "string" ? ann.text : ann.id };
+      });
+      lastLayout = {
+        width: chk.req.width,
+        height: chk.req.height,
+        placements: Array.isArray(doc && doc.placed) ? doc.placed : [],
+        labels: labels
+      };
+      repaintAnnotationLayers();
       out.textContent = "完了しました";
     }).catch(function (e) { out.textContent = "失敗しました: " + String(e.message || e); });
   }

@@ -1,3 +1,2 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U2904	2904	300	実装: 画面の注釈の描画（gui/chat/annotation_draw.js。canvas と純粋な命令の列）	docs/design/user-gaps-m.md
-U2908	2908	200	実装: 画面の注釈の描画をチャットの画像に組み込む（annotation_draw.js を app.js から使い、画像の上に枠と文字を描く。U2904 の残り）	docs/design/user-gaps-m.md
