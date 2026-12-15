@@ -32,6 +32,14 @@ NORMAL = {
     "utility_barcode": {"bits": [1,0,1,0,0,0,1,1,0,1,0,1,0,0,1,1,1,0,1,0,1,1,1,1,0,1,1,1,1,0,1,0,0,0,1,0,0,1,0,1,1,0,0,1,1,0,1,0,1,0,1,0,0,0,0,1,0,1,0,0,0,0,1,0,1,0,0,0,0,1,0,1,1,1,0,1,0,0,1,0,0,0,0,1,0,1,1,0,0,1,1,0,1,0,1]},
     "utility_transpose": {"text": "CDEF", "semitones": 2},
     "utility_captions": {"sentences": ["ab", "cdef"], "total_seconds": 6, "max_chars": 10},
+    "utility_musicxml_read": {"xml_text": "<score-partwise><part id=\"P1\"><measure><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration></note></measure></part></score-partwise>"},
+    "utility_crossref_query": {"title": "Deep Learning", "author": "Smith", "rows": 5},
+    "utility_barcode_scan": {"gray": [[255] * 120]},
+    "utility_moe_gguf_plan": {"plan": {"n_layer": 1, "expert_count": 2, "tensors": []}},
+    "utility_interp_pipeline": {"stages": ["asr", "mt"], "segments": ["a", "b"]},
+    "utility_choreo_steps": {"text": "1 2 3 4 ターン"},
+    "utility_musicxml_to_abc": {"notes": [{"step": "C", "alter": 0, "octave": 4, "duration": 1, "rest": False}]},
+    "utility_crossref_to_bibtex": {"item": {"title": "Deep", "authors": ["Smith, J"], "year": 2020}},
 }
 
 # 型違いの要求（op の名前 → 誤った要求）。どれも trainer.InputError になる
@@ -126,12 +134,50 @@ class AssistOps2Test(unittest.TestCase):
         new_names = {"utility_barcode", "utility_transpose", "utility_captions"}  # serve_main 未変更のため、許可リストの確認は下の別の試験で扱う
         for name in set(assist_ops2.OPS) - new_names:
             self.assertIn(name, serve_main.LEARN_OPS)
-        self.assertEqual(len(assist_ops2.OPS), 19)
+        self.assertEqual(len(assist_ops2.OPS), 27)  # 第十陣の八つ（U3513）を足した数
 
     def test_new_ops_registered_in_learn_ops(self):
         # {"責務":{"test_new_ops_registered_in_learn_ops":"utility_barcode・utility_transpose・utility_captions が学習の許可リストに入ることを確かめる（serve_main 変更後に有効化する）"},"処理":["三つの名前が LEARN_OPS にあるかを見る"],"引数":{},"戻り値":{},"副作用":{}}
         for name in ("utility_barcode", "utility_transpose", "utility_captions"):
             self.assertIn(name, serve_main.LEARN_OPS)
+
+    def test_tenth_batch_registered_in_ops_and_learn_ops(self):
+        # {"責務":{"test_tenth_batch_registered_in_ops_and_learn_ops":"第十陣の八つの名前が登録（OPS）と学習の許可リスト（LEARN_OPS）の両方にあることを確かめる"},"処理":["八つの名前を順に、OPS と LEARN_OPS にあるかを見る"],"引数":{},"戻り値":{},"副作用":{}}
+        tenth = (
+            "utility_musicxml_read", "utility_crossref_query", "utility_barcode_scan", "utility_moe_gguf_plan",
+            "utility_interp_pipeline", "utility_choreo_steps", "utility_musicxml_to_abc", "utility_crossref_to_bibtex",
+        )
+        for name in tenth:
+            with self.subTest(op=name):
+                self.assertIn(name, assist_ops2.OPS)
+                self.assertIn(name, serve_main.LEARN_OPS)
+
+    def test_tenth_batch_normal_results(self):
+        # {"責務":{"test_tenth_batch_normal_results":"第十陣の正常な入力で、部品の関数と同じ結果の形が返ることを確かめる"},"処理":["MusicXML を読み、ABC と BibTeX に変換する","検索の問い合わせと読み取り・計画・通訳・振付を正常な入力で呼ぶ","バーコードの一行を読み、95 要素の 0/1 から EAN-13 を得る"],"引数":{},"戻り値":{},"副作用":{}}
+        xml = "<score-partwise><part id=\"P1\"><measure><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration></note><note><rest/><duration>1</duration></note></measure></part></score-partwise>"
+        notes = assist_ops2.utility_musicxml_read_op({"xml_text": xml})["notes"]
+        self.assertEqual(len(notes), 2)
+        self.assertEqual(assist_ops2.utility_musicxml_to_abc_op({"notes": notes}), {"abc": "Cz"})
+        self.assertEqual(
+            assist_ops2.utility_crossref_query_op({"title": "Deep Learning", "author": "Smith", "rows": 5}),
+            {"query": "query.bibliographic=Deep+Learning&query.author=Smith&rows=5"},
+        )
+        pipe = assist_ops2.utility_interp_pipeline_op({"stages": ["asr", "mt"], "segments": ["a", "b"]})
+        self.assertEqual(pipe["results"], ["a", "b"])
+        self.assertEqual(pipe["errors"], [])
+        self.assertEqual([s["count"] for s in pipe["stats"]], [2, 2])
+        steps = assist_ops2.utility_choreo_steps_op({"text": "1 2 3 4 ターン"})
+        self.assertEqual((steps["beats"], steps["steps"]), (10, ["ターン"]))
+        bib = assist_ops2.utility_crossref_to_bibtex_op({"item": {"title": "Deep", "authors": ["Smith, J"], "year": 2020}})
+        self.assertTrue(bib["bibtex"].startswith("@article{Smith2020,"))
+        plan = assist_ops2.utility_moe_gguf_plan_op({"plan": {"n_layer": 1, "expert_count": 2, "tensors": []}})
+        self.assertTrue(plan["problems"])  # 名前の欠けは一覧で返る
+        # 一行ぶんの 0/1 の列を、黒（1）の画素が 0 の輝度にして読む。EAN-13 の 4006381333931 が読める
+        bits = [1,0,1,0,0,0,1,1,0,1,0,1,0,0,1,1,1,0,1,0,1,1,1,1,0,1,1,1,1,0,1,0,0,0,1,0,0,1,0,1,1,0,0,1,1,0,1,0,1,0,1,0,0,0,0,1,0,1,0,0,0,0,1,0,1,0,0,0,0,1,0,1,1,1,0,1,0,0,1,0,0,0,0,1,0,1,1,0,0,1,1,0,1,0,1]
+        gray = [[0 if b else 255 for b in bits]]
+        scan = assist_ops2.utility_barcode_scan_op({"gray": gray})
+        self.assertTrue(scan["ok"])
+        self.assertEqual(scan["code"], "4006381333931")
 
 
 if __name__ == "__main__":

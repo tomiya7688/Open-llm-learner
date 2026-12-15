@@ -8,18 +8,26 @@
 import math
 
 import barcode_read
+import barcode_scan
 import biblio_format
 import biblio_search
 import caption_timing
+import choreo_steps
 import chunking
 import code_check
+import crossref_query
+import crossref_to_bibtex
 import deadline_days
 import flashcards
+import interp_pipeline
 import jsonl_check
 import loss_trend
 import markdown_table_check
 import markdown_toc
 import model_card
+import moe_gguf_plan
+import musicxml_read
+import musicxml_to_abc
 import preset_guide
 import readability
 import score_transpose
@@ -395,6 +403,129 @@ def utility_captions_op(req):
     return {"captions": _call(caption_timing.plan_captions, sentences, total_seconds, max_chars)}
 
 
+# {"責務":{"_call_checked":"部品の関数を呼び、ValueError と TypeError を trainer.InputError に言い換える"},
+#  "処理":["関数を引数つきで呼ぶ","ValueError・TypeError は同じ文言の trainer.InputError にして送出する"],
+#  "引数":{"func":"呼ぶ部品の関数","args":"関数に渡す引数"},
+#  "戻り値":"関数の戻り値",
+#  "副作用":"部品の副作用に従う（この関数自身は何もしない）",
+#  "エラー":"ValueError・TypeError を trainer.InputError に言い換える"}
+def _call_checked(func, *args):
+    try:
+        return func(*args)
+    except trainer.InputError:
+        raise
+    except (ValueError, TypeError) as exc:
+        raise trainer.InputError(str(exc))
+
+
+# {"責務":{"_pass_through":"入力をそのまま返す段（名前だけの段の実行に使う）"},
+#  "処理":["入力を変えずに返す"],
+#  "引数":{"x":"区間の入力"},
+#  "戻り値":"入力と同じ値",
+#  "副作用":"なし",
+#  "エラー":"なし"}
+def _pass_through(x):
+    return x
+
+
+# {"責務":{"utility_musicxml_read_op":"MusicXML の文字列から音符と休符の列を読む（op: utility_musicxml_read）"},
+#  "処理":["xml_text が文字列かを検査する","musicxml_read.read_notes に渡し、notes の項目にする"],
+#  "引数":{"req":"xml_text（MusicXML の文字列）"},
+#  "戻り値":{"notes":"[{step, alter, octave, duration, rest}] の列"},
+#  "副作用":"なし",
+#  "エラー":"型の誤りや不正な MusicXML は trainer.InputError"}
+def utility_musicxml_read_op(req):
+    xml_text = _need_str(req, "xml_text")
+    return {"notes": _call_checked(musicxml_read.read_notes, xml_text)}
+
+
+# {"責務":{"utility_crossref_query_op":"書誌の題名と著者から検索の問い合わせ文字列を作り、json_text があれば応答を項目の列にする（op: utility_crossref_query）"},
+#  "処理":["title が文字列、author が文字列（省略は空）、rows が整数かを検査する","crossref_query.build_query で問い合わせ文字列を作る","json_text があれば crossref_query.parse_response で項目の列を作る"],
+#  "引数":{"req":"title（題名）、author（著者名、省略可）、rows（取得件数。1 から 100）、json_text（Crossref の応答の文字列、省略可）"},
+#  "戻り値":{"query":"問い合わせ文字列","items":"json_text がある時だけ、項目 {title, authors, year, doi} の列"},
+#  "副作用":"なし（通信はしない）",
+#  "エラー":"型や範囲の誤りは trainer.InputError"}
+def utility_crossref_query_op(req):
+    title = _need_str(req, "title")
+    author = req.get("author", "")
+    if not isinstance(author, str):
+        raise trainer.InputError("author は文字列で指定してください")
+    rows = _need_int(req, "rows")
+    result = {"query": _call_checked(crossref_query.build_query, title, author, rows)}
+    if "json_text" in req:
+        json_text = _need_str(req, "json_text")
+        result["items"] = _call_checked(crossref_query.parse_response, json_text)
+    return result
+
+
+# {"責務":{"utility_barcode_scan_op":"輝度の二次元配列から EAN-13 の行を探す（op: utility_barcode_scan）"},
+#  "処理":["gray が列かを検査する","barcode_scan.scan_rows に渡し、結果の辞書をそのまま返す"],
+#  "引数":{"req":"gray（行の列。各要素は 0 から 255 の整数の列）"},
+#  "戻り値":{"ok":"成功なら true（row・bits・code を持つ）、失敗なら false（reason を持つ）"},
+#  "副作用":"なし",
+#  "エラー":"形や値が不正な時は trainer.InputError。読めないことは ok を false にして返す"}
+def utility_barcode_scan_op(req):
+    gray = _need_list(req, "gray")
+    return _call_checked(barcode_scan.scan_rows, gray)
+
+
+# {"責務":{"utility_moe_gguf_plan_op":"MoE の書き出し計画の名前と形を検査し、問題の一覧を返す（op: utility_moe_gguf_plan）"},
+#  "処理":["plan が辞書かを検査する","moe_gguf_plan.check_plan に渡し、問題の一覧を problems の項目にする"],
+#  "引数":{"req":"plan（n_layer・expert_count・tensors を持つ辞書）"},
+#  "戻り値":{"problems":"問題を説明する文字列の列（問題が無ければ空）"},
+#  "副作用":"なし（書き出しはしない）",
+#  "エラー":"型や範囲の誤りは trainer.InputError"}
+def utility_moe_gguf_plan_op(req):
+    plan = _need_dict(req, "plan")
+    return {"problems": _call_checked(moe_gguf_plan.check_plan, plan)}
+
+
+# {"責務":{"utility_interp_pipeline_op":"段の名前の列に区間の列を順に流し、区間ごとの結果・失敗・段ごとの時間と件数を返す（op: utility_interp_pipeline）"},
+#  "処理":["stages（段の名前の列）と segments（区間の文字列の列）を検査する","各段名に、入力をそのまま返す段（_pass_through）を組む","interp_pipeline.run_pipeline に渡し、結果の辞書をそのまま返す"],
+#  "引数":{"req":"stages（段の名前の列。空でない文字列）、segments（区間の文字列の列）"},
+#  "戻り値":{"dict":"results（区間ごとの出力）、errors（区間ごとの失敗）、stats（段ごとの name・seconds・count）"},
+#  "副作用":"なし（外部の認識・翻訳・音声の実装は持たず、段は入力を返すだけ）",
+#  "エラー":"型や形の誤りは trainer.InputError"}
+def utility_interp_pipeline_op(req):
+    names = _need_str_list(req, "stages")
+    segments = _need_str_list(req, "segments")
+    stages = [(name, _pass_through) for name in names]
+    return _call_checked(interp_pipeline.run_pipeline, stages, segments)
+
+
+# {"責務":{"utility_choreo_steps_op":"空白区切りの振付の語を、拍とステップ名に分ける（op: utility_choreo_steps）"},
+#  "処理":["text が文字列かを検査する","choreo_steps.parse_steps に渡し、結果の辞書をそのまま返す"],
+#  "引数":{"req":"text（数字とステップ名を空白で区切った文字列）"},
+#  "戻り値":{"beats":"拍の合計","steps":"ステップ名の列","items":"{type, value} の列"},
+#  "副作用":"なし",
+#  "エラー":"型の誤りや未知の語は trainer.InputError"}
+def utility_choreo_steps_op(req):
+    text = _need_str(req, "text")
+    return _call_checked(choreo_steps.parse_steps, text)
+
+
+# {"責務":{"utility_musicxml_to_abc_op":"MusicXML の音符の列を ABC 記法の文字列にする（op: utility_musicxml_to_abc）"},
+#  "処理":["notes が列かを検査する","musicxml_to_abc.to_abc に渡し、abc の項目にする"],
+#  "引数":{"req":"notes（musicxml_read の音符の辞書の列）"},
+#  "戻り値":{"abc":"ABC 記法の文字列"},
+#  "副作用":"なし",
+#  "エラー":"型の誤りや不正な音符は trainer.InputError"}
+def utility_musicxml_to_abc_op(req):
+    notes = _need_list(req, "notes")
+    return {"abc": _call_checked(musicxml_to_abc.to_abc, notes)}
+
+
+# {"責務":{"utility_crossref_to_bibtex_op":"書誌の項目を BibTeX の一件の文字列にする（op: utility_crossref_to_bibtex）"},
+#  "処理":["item が辞書かを検査する","crossref_to_bibtex.to_bibtex に渡し、bibtex の項目にする"],
+#  "引数":{"req":"item（title・authors・year・doi を持つ辞書）"},
+#  "戻り値":{"bibtex":"@article{鍵, ...} の文字列"},
+#  "副作用":"なし",
+#  "エラー":"型や値の誤りは trainer.InputError"}
+def utility_crossref_to_bibtex_op(req):
+    item = _need_dict(req, "item")
+    return {"bibtex": _call_checked(crossref_to_bibtex.to_bibtex, item)}
+
+
 # 補助機能の第八陣の op の登録（名前 → 関数）。serve_main が trainer.OPS に setdefault で足す。
 OPS = {
     "utility_shopping": utility_shopping_op,
@@ -416,4 +547,12 @@ OPS = {
     "utility_barcode": utility_barcode_op,
     "utility_transpose": utility_transpose_op,
     "utility_captions": utility_captions_op,
+    "utility_musicxml_read": utility_musicxml_read_op,
+    "utility_crossref_query": utility_crossref_query_op,
+    "utility_barcode_scan": utility_barcode_scan_op,
+    "utility_moe_gguf_plan": utility_moe_gguf_plan_op,
+    "utility_interp_pipeline": utility_interp_pipeline_op,
+    "utility_choreo_steps": utility_choreo_steps_op,
+    "utility_musicxml_to_abc": utility_musicxml_to_abc_op,
+    "utility_crossref_to_bibtex": utility_crossref_to_bibtex_op,
 }
