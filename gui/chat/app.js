@@ -775,7 +775,6 @@
   var genBtn = document.getElementById("image-gen");
   var DEFAULT_IMAGE_SIDE = 32; // 画像を送る時の既定の一辺（画素）。patch の倍数で、本文の上限（64 KiB）に収まる大きさ
   var imageSide = DEFAULT_IMAGE_SIDE; // 画像を送る時の一辺。capabilities の image_size があればそれに合わせる（U454）
-  var MAX_IMAGE_FILE = 10 * 1024 * 1024; // 読み込む画像ファイルの上限（バイト）
   var imageCaps = { image_describe: false, image_generate: false, image_channels: 1, image_patch: 4 };
 
   // {"責務":"capabilities の image_size から、画像を送る時の一辺（画素）を決める","処理":["image_size が 1〜256 の整数で、image_patch の倍数の時はそれを使う","それ以外（無い・不正・null）は既定の 32 にする"],"引数":{"caps":"capabilities の辞書（null 可）"},"戻り値":"一辺（画素）"}
@@ -922,8 +921,10 @@
     var file = fileInput.files && fileInput.files[0];
     fileInput.value = "";
     if (!file || busy) { return; }
-    if (!/^image\//.test(file.type) || file.size > MAX_IMAGE_FILE) {
-      status.textContent = "画像ファイル（10 MB 以下）を選んでください。";
+    // 送る前に添付の検査を行う（U3723）。拒否された時は送らず、理由を表示する
+    var att = window.OLLImageAttach ? window.OLLImageAttach.checkImageAttach(file.name, file.size, file.type) : { ok: false, reason: "画像の検査を読み込めませんでした。" };
+    if (!att.ok) {
+      status.textContent = "画像を送れません: " + att.reason;
       return;
     }
     imagePixels(file, imageCaps.image_channels === 3 ? 3 : 1).then(function (pixels) {
