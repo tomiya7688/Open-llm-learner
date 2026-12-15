@@ -246,3 +246,57 @@ test('(i) 発言の区間の表示: 区間の形でない結果は null にな�
   assert.strictEqual(panel.speakerTurnRows(null), null);
   assert.strictEqual(panel.speakerTurnRows(undefined), null);
 });
+
+// 試験用の最小の文書（要素は子の一覧と textContent だけを持つ。HTML は解釈しない）
+function fakeDoc() {
+  return {
+    createElement(tag) {
+      const el = { tagName: tag, children: [], text: '' };
+      el.appendChild = (c) => { el.children.push(c); return c; };
+      Object.defineProperty(el, 'textContent', {
+        get() { return el.text; },
+        set(v) { el.text = v; if (v === '') { el.children = []; } },
+      });
+      return el;
+    },
+  };
+}
+
+test('(j) 結果の表示: 表の形の結果は見出しと行の数が正しい表になる', () => {
+  const doc = fakeDoc();
+  const box = doc.createElement('div');
+  const payload = [
+    { name: 'a', n: 1 },
+    { name: 'b', n: null },
+    { name: '<img src=x>', n: true },
+  ];
+  assert.strictEqual(panel.renderResultTable(doc, box, payload), true);
+  assert.strictEqual(box.children.length, 1, '箱の中の表は 1 つ');
+  const table = box.children[0];
+  assert.strictEqual(table.tagName, 'table');
+  const [thead, tbody] = table.children;
+  assert.deepStrictEqual(thead.children[0].children.map((th) => th.textContent), ['name', 'n']);
+  assert.strictEqual(tbody.children.length, 3, '行数は結果の件数と同じ');
+  assert.deepStrictEqual(tbody.children[1].children.map((td) => td.textContent), ['b', '']);
+  assert.deepStrictEqual(tbody.children[2].children.map((td) => td.textContent), ['<img src=x>', 'true']);
+});
+
+test('(k) 結果の表示: 表の形でない結果では表が空のままになる', () => {
+  const doc = fakeDoc();
+  const box = doc.createElement('div');
+  const notTables = [{ turns: [] }, [], [1, 2], [{ a: { b: 1 } }], null, 'text'];
+  for (const payload of notTables) {
+    assert.strictEqual(panel.renderResultTable(doc, box, payload), false, JSON.stringify(payload));
+    assert.strictEqual(box.children.length, 0, `表が出ない: ${JSON.stringify(payload)}`);
+    assert.strictEqual(box.textContent, '');
+  }
+});
+
+test('(l) 結果の表示: 表の形でない結果が来たら、前の表は消えて空になる', () => {
+  const doc = fakeDoc();
+  const box = doc.createElement('div');
+  assert.strictEqual(panel.renderResultTable(doc, box, [{ x: 1 }]), true);
+  assert.strictEqual(box.children.length, 1);
+  assert.strictEqual(panel.renderResultTable(doc, box, { value: 1 }), false);
+  assert.strictEqual(box.children.length, 0, '前の表は残らない');
+});

@@ -646,3 +646,7 @@ U3305	3305	500	実装: 文献・検査番号の op 登録と画面（biblio_sear
 U3306	3306	400	実装: 学習の損失の傾きの表示（学習の進み具合の画面に loss_trend を配線）	docs/design/user-utilities-8.md
 U3307	3307	350	実装: 補助機能の結果の書き出し（表を CSV・Markdown の文字列にし、画面で保存・コピーできる、utility_export.py と画面の配線）	docs/design/user-utilities-8.md
 U3308	3308	400	試験の拡充: 第五〜第七陣と U3301 の純粋関数の境界値（空・一件・上限・型違い）	docs/design/user-utilities-8.md
+U3310	3310	450	実装: バーコードの読み取り（EAN-13 を一行の 0/1 の列から読む、barcode_read.py）	docs/design/user-utilities-8.md
+U3311	3311	450	実装: 楽譜の移調と音符の一覧（ABC 記法の文字列から、半音単位で移調する、score_transpose.py）	docs/design/user-utilities-8.md
+U3312	3312	350	実装: 字幕の時間割り（訳文の文の列を時間と行の長さに割り当てる、caption_timing.py）	docs/design/user-utilities-8.md
+U3314	3314	300	実装: 補助機能の結果を表で表示する（util-out を、列と行の表として画面に出す。表でない結果は JSON のまま）	docs/design/user-utilities-8.md

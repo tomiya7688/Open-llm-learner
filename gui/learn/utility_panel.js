@@ -621,6 +621,48 @@
     try { return tableFromPayload(JSON.parse(outEl.textContent)); } catch (e) { return null; }
   }
 
+  // {"責務":"結果の表を表示用の箱（util-table）に、textContent で組んで入れる。表の形でなければ箱を空のままにする","処理":["箱を空にする","tableFromPayload で表の形かを確かめる（表の形でなければ false を返す）","thead に列の見出し（th）、tbody に行（td）を作って箱に入れる"],"引数":{"doc":"要素を作る文書","box":"表を入れる要素（util-table）","payload":"JSON として読んだ結果の値"},"戻り値":"表を出したら真、出さなかったら偽","副作用":{"画面":"box の中身を作り直す"},"エラー":"なし（表の形でない時は偽を返し、箱は空のまま）"}
+  function renderResultTable(doc, box, payload) {
+    box.textContent = "";
+    var t = tableFromPayload(payload);
+    if (!t) { return false; }
+    var table = doc.createElement("table");
+    var thead = doc.createElement("thead");
+    var headRow = doc.createElement("tr");
+    // 列の見出しは文字として入れる（HTML として解釈させない）
+    t.columns.forEach(function (c) {
+      var th = doc.createElement("th");
+      th.scope = "col";
+      th.textContent = c;
+      headRow.appendChild(th);
+    });
+    thead.appendChild(headRow);
+    table.appendChild(thead);
+    var tbody = doc.createElement("tbody");
+    t.rows.forEach(function (cells) {
+      var tr = doc.createElement("tr");
+      cells.forEach(function (c) {
+        var td = doc.createElement("td");
+        td.textContent = c;
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    box.appendChild(table);
+    return true;
+  }
+
+  // {"責務":"util-out の JSON が表の形なら util-table に表として出し、JSON の欄は隠す。表の形でなければ JSON の欄をそのまま残す","処理":["util-out が見えていて中身がある時だけ動く（隠れている時は app.js の区間の表などに任せる）","JSON を読み、renderResultTable で表にする","表になれば util-out を隠す。表にならなければ util-table は空のままにする"],"引数":{},"戻り値":"なし","副作用":{"画面":"util-table の中身と util-out の表示を切り替える"},"エラー":"JSON が読めない時は表にしない（util-out はそのまま）"}
+  function renderResult() {
+    var outEl = doc.getElementById("util-out");
+    var box = doc.getElementById("util-table");
+    if (!outEl || outEl.hidden || !outEl.textContent) { return; }
+    var payload;
+    try { payload = JSON.parse(outEl.textContent); } catch (e) { box.textContent = ""; return; }
+    if (renderResultTable(doc, box, payload)) { outEl.hidden = true; } else { box.textContent = ""; }
+  }
+
   // {"責務":"書き出しの文言を状態の欄に出す","引数":{"text":"文言","isError":"誤りの時は真"},"戻り値":"なし","副作用":{"画面":"util-export-status の文を更新する"}}
   function exportStatus(text, isError) {
     var el = doc.getElementById("util-export-status");
@@ -671,10 +713,12 @@
     doc.getElementById("util-csv").addEventListener("click", saveCsv);
     doc.getElementById("util-md").addEventListener("click", copyMarkdown);
     // 結果の欄が変わるたびに、表の形かを見直す（app.js は変えず、欄の変化を見る）
-    var observer = new MutationObserver(refreshExport);
+    // 表の形なら util-table に表を出してから、書き出しの箱を見直す（表の出し直しは結果の欄の変化で動く）
+    var observer = new MutationObserver(function () { renderResult(); refreshExport(); });
     ["util-out", "util-table"].forEach(function (id) {
       observer.observe(doc.getElementById(id), { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["hidden"] });
     });
+    renderResult();
     refreshExport();
   }
 
@@ -686,7 +730,8 @@
     validateUtility: validateUtility,
     speakerTurnRow: speakerTurnRow,
     speakerTurnRows: speakerTurnRows,
-    tableFromPayload: tableFromPayload
+    tableFromPayload: tableFromPayload,
+    renderResultTable: renderResultTable
   };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; }
   if (root) { root.OllUtilityPanel = api; }

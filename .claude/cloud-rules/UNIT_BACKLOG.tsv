@@ -1,7 +1,3 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U2904	2904	300	実装: 画面の注釈の描画（gui/chat/annotation_draw.js。canvas と純粋な命令の列）	docs/design/user-gaps-m.md
-U3310	3310	450	実装: バーコードの読み取り（EAN-13 を一行の 0/1 の列から読む、barcode_read.py）	docs/design/user-utilities-8.md
-U3311	3311	450	実装: 楽譜の移調と音符の一覧（ABC 記法の文字列から、半音単位で移調する、score_transpose.py）	docs/design/user-utilities-8.md
-U3312	3312	350	実装: 字幕の時間割り（訳文の文の列を時間と行の長さに割り当てる、caption_timing.py）	docs/design/user-utilities-8.md
 U3313	3313	300	実装: M16〜M18 の op 登録と画面（assist_ops2・utility_panel.js・試験）	docs/design/user-utilities-8.md
-U3314	3314	300	実装: 補助機能の結果を表で表示する（util-out を、列と行の表として画面に出す。表でない結果は JSON のまま）	docs/design/user-utilities-8.md
