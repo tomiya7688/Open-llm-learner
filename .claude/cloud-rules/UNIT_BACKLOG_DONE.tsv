@@ -686,3 +686,6 @@ U3612	12	150	観測の記録と未観測の一覧	docs/design/user-utilities-11.
 U3608	8	180	練習の距離と時間の集計	docs/design/user-utilities-11.md
 U3609	9	200	修理の記録と期限の一覧	docs/design/user-utilities-11.md
 U3610	10	170	読書の一覧	docs/design/user-utilities-11.md
+U3615	15	130	発注が必要な品目の一覧	docs/design/user-utilities-11.md
+U3616	16	150	売上の期間集計（前の期間との差）	docs/design/user-utilities-11.md
+U3617	17	120	注文の一覧と合計	docs/design/user-utilities-11.md
