@@ -1455,6 +1455,7 @@
   // {"責務":"話者ごとの区間の表を消し、結果の JSON 欄を見える状態に戻す","引数":{},"戻り値":"なし","副作用":{"画面":"util-table を空にし、util-out を表示に戻す"}}
   function clearUtilityTable() {
     document.getElementById("util-table").textContent = "";
+    document.getElementById("util-lr-table").textContent = "";
     document.getElementById("util-out").hidden = false;
   }
 
@@ -1534,6 +1535,9 @@
         showUtilityTable(rows);
       } else {
         outEl.textContent = JSON.stringify(payload, null, 2);
+      }
+      if (op === "utility_lr_pick") { // 学習率の比較は JSON の下に小さな表も出す（U3905）
+        UP.renderResultTable(document, document.getElementById("util-lr-table"), UP.lrResultRows(payload));
       }
       statusEl.textContent = "結果を表示しました";
     }).catch(function (e) {

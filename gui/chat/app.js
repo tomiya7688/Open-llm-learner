@@ -502,6 +502,25 @@
     status.textContent = "履歴を消しました。";
   });
 
+  // {"責務":"現在の会話を JSON のファイルとして端末に保存する（U3906）。通信はしない","処理":["history の発言を role と content の辞書に写す","OLLChatSave.conversationToJson で JSON の文字列にする","Blob を作り、object URL を a 要素の href にして click する（download は conversation.json）","object URL を後で解放する"],"引数":{},"戻り値":"なし","副作用":{"画面":"status の文を更新する","ファイル":"利用者の端末へ JSON を保存する"},"エラー":"保存の失敗は status に文言を出す"}
+  function saveConversation() {
+    var text;
+    try {
+      text = window.OLLChatSave.conversationToJson(history.map(function (m) { return { role: m.role, content: m.text }; }));
+    } catch (e) { status.textContent = "保存できませんでした: " + e.message; return; }
+    var blob = new Blob([text], { type: "application/json;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "conversation.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    status.textContent = "会話を保存しました。";
+  }
+  document.getElementById("chat-save").addEventListener("click", saveConversation);
+
   // ---- 定型文（U1801）。入力欄の近くに置き、名前で保存・呼び出し・削除する。文は textContent で出す ----
   var snippetName = document.getElementById("snippet-name");
   var snippetSave = document.getElementById("snippet-save");

@@ -1132,7 +1132,21 @@
     refreshExport();
   }
 
+  // {"責務":"学習率の比較の結果（lr_pick の result）を、表の行の一覧（学習率・点数・最良の 3 項目の平らなオブジェクト）にする。点数の小さい順（小さいほど良い）","処理":["scores が項目を持つオブジェクトかを確かめる。違えば空の一覧","有限の数の点数だけを残し、点数の小さい順に並べる","各行の最良の欄は、学習率が best_lr と同じ時だけ「最良」にする"],"引数":{"result":"lr_pick の result（{best_lr, scores} を期待する）"},"戻り値":"平らなオブジェクトの配列（空なら表にしない）","副作用":"なし","エラー":"なし（形が合わない時は空の配列を返す）"}
+  function lrResultRows(result) {
+    var r = result && typeof result === "object" ? result : {};
+    var scores = r.scores;
+    if (!isPlainObject(scores)) { return []; }
+    var keys = Object.keys(scores).filter(function (k) { return isFiniteNumber(scores[k]); });
+    keys.sort(function (a, b) { return scores[a] - scores[b]; });
+    return keys.map(function (k) {
+      var isBest = isFiniteNumber(r.best_lr) && Number(k) === r.best_lr;
+      return { "学習率": k, "点数": String(scores[k]), "最良": isBest ? "最良" : "" };
+    });
+  }
+
   var api = {
+    lrResultRows: lrResultRows,
     UTILITY_OPS: UTILITY_OPS,
     UTILITY_TITLES: UTILITY_TITLES,
     UTILITY_FIELDS: UTILITY_FIELDS,

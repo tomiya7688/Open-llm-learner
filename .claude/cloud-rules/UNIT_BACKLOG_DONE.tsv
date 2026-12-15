@@ -728,3 +728,11 @@ U3812	12	400	llama.cpp による書き出しモデルの応答確認	docs/design
 U3813	13	300	時間帯・退避の境界の試験の拡充	docs/design/user-utilities-13.md
 U3814	14	450	人物像の第二十三回（P2301〜P2400）	docs/design/user-utilities-13.md
 U3815	15	250	利用者向けの CLI の使い方	docs/design/user-utilities-13.md
+U3901	1	500	フォルダ内の文書から学習データを作る	docs/design/user-utilities-13.md
+U3902	2	400	コード用の学習データの整形	docs/design/user-utilities-13.md
+U3903	3	400	文書ルールの学習データの生成	docs/design/user-utilities-13.md
+U3904	4	300	翻訳データの検査と結合	docs/design/user-utilities-13.md
+U3905	5	300	自動調整の結果の画面表示	docs/design/user-utilities-13.md
+U3906	6	400	チャット画面のモデル切替と会話の保存	docs/design/user-utilities-13.md
+U3907	7	200	取得の進捗表示	docs/design/user-utilities-13.md
+U3908	8	300	Ollama の実起動の確認	docs/design/user-utilities-13.md
