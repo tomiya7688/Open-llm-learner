@@ -17,6 +17,7 @@
 - 入力: MusicXML の文字列（part・measure・note）。
 - 出力: 音符の列 `{"step", "alter", "octave", "duration", "rest"}`。休符は `rest: True`。
 - 不正な XML と必須要素の欠落は `ValueError`。
+- 必須要素は part の中の measure。measure が一つも無い part は `ValueError`。measure はあるが音符が無い場合は空の列を返す。
 
 ## U3502 書誌検索の要求の組立と応答の解析（`core/cmd/mods/train/crossref_query.py`）
 
@@ -105,3 +106,11 @@
 ## U3516 通訳パイプラインの境界の試験（`core/cmd/mods/train/test_interp_pipeline.py`）
 
 > 根拠: 段が空の時、区間が空の時、段の例外が次の区間に影響しないことを確かめる試験を足す。
+
+## U3517 画像の行の切り出しの境界の試験（`core/cmd/mods/train/test_barcode_scan.py`）
+
+> 根拠: 全部白・全部黒・閾値の境界（同じ輝度）・行が一つの画像で、scan_rows が黙って誤った番号を返さず、`ok: False` を返すことを確かめる。
+
+## U3518 MusicXML の読み取りの不正入力の試験（`core/cmd/mods/train/test_musicxml_read.py`）
+
+> 根拠: 空の文字列、音符の無い part、duration が無い音符（grace を除く）、知らない step の時に、ValueError で止まることを確かめる。

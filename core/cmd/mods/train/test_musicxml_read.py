@@ -120,5 +120,39 @@ class ReadNotesTest(unittest.TestCase):
             musicxml_read.read_notes(xml)
 
 
+# {"責務":{"ReadNotesInvalidInputTest":"空の文字列・音符の無い part・duration の無い音符・知らない step が ValueError になることを確かめる"}}
+class ReadNotesInvalidInputTest(unittest.TestCase):
+
+    # {"責務":{"test_empty_string_raises":"空の文字列が ValueError になることを確かめる"}}
+    def test_empty_string_raises(self):
+        with self.assertRaises(ValueError):
+            musicxml_read.read_notes("")
+
+    # {"責務":{"test_whitespace_only_raises":"空白だけの文字列が ValueError になることを確かめる"}}
+    def test_whitespace_only_raises(self):
+        with self.assertRaises(ValueError):
+            musicxml_read.read_notes("   \n")
+
+    # {"責務":{"test_empty_part_raises":"音符の無い空の part（measure が無い）が ValueError になることを確かめる"}}
+    def test_empty_part_raises(self):
+        xml = '<score-partwise version="3.1"><part-list/><part id="P1"/></score-partwise>'
+        with self.assertRaises(ValueError):
+            musicxml_read.read_notes(xml)
+
+    # {"責務":{"test_rest_without_duration_raises":"duration の無い休符（grace でない）が ValueError になることを確かめる"}}
+    def test_rest_without_duration_raises(self):
+        xml = _doc('<note><rest/></note>')
+        with self.assertRaises(ValueError):
+            musicxml_read.read_notes(xml)
+
+    # {"責務":{"test_unknown_step_raises":"A から G の一字でない step（小文字・空・二文字・数字）が ValueError になることを確かめる"}}
+    def test_unknown_step_raises(self):
+        for step in ("c", "H", "Do", "", "1"):
+            with self.subTest(step=step):
+                xml = _doc('<note><pitch><step>%s</step><octave>4</octave></pitch><duration>1</duration></note>' % step)
+                with self.assertRaises(ValueError):
+                    musicxml_read.read_notes(xml)
+
+
 if __name__ == "__main__":
     unittest.main()

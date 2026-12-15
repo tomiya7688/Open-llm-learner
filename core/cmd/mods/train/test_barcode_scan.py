@@ -131,5 +131,81 @@ class ScanRowsTest(unittest.TestCase):
                     barcode_scan.scan_rows(gray)
 
 
+# {"責務":{"OtsuBoundaryTest":"大津の閾値が境界の画像（全部白・全部黒・同じ輝度・一行）で 0 から 255 の int になることを確かめる"}}
+class OtsuBoundaryTest(unittest.TestCase):
+
+    # {"責務":{"test_all_white_returns_255":"全部白の画像の閾値が 255 の int になることを確かめる"}}
+    def test_all_white_returns_255(self):
+        t = barcode_scan.otsu_threshold([[255] * 8 for _ in range(4)])
+        self.assertIsInstance(t, int)
+        self.assertEqual(t, 255)
+
+    # {"責務":{"test_all_black_returns_0":"全部黒の画像の閾値が 0 の int になることを確かめる"}}
+    def test_all_black_returns_0(self):
+        t = barcode_scan.otsu_threshold([[0] * 8 for _ in range(4)])
+        self.assertIsInstance(t, int)
+        self.assertEqual(t, 0)
+
+    # {"責務":{"test_uniform_any_level_returns_it":"同じ輝度の画像は、端の値を含むどの輝度もそのまま閾値になることを確かめる"}}
+    def test_uniform_any_level_returns_it(self):
+        for v in (0, 1, 128, 254, 255):
+            with self.subTest(v=v):
+                t = barcode_scan.otsu_threshold([[v] * 5])
+                self.assertIsInstance(t, int)
+                self.assertEqual(t, v)
+
+    # {"責務":{"test_single_row_in_range":"行が一つだけの画像の閾値が 0 から 255 の int であることを確かめる"}}
+    def test_single_row_in_range(self):
+        t = barcode_scan.otsu_threshold([[0, 50, 200, 255]])
+        self.assertIsInstance(t, int)
+        self.assertTrue(0 <= t <= 255)
+
+
+# {"責務":{"ScanRowsBoundaryTest":"全部白・全部黒・同じ輝度・一行だけの画像で、scan_rows が誤った番号を返さず ok False を返すことを確かめる"}}
+class ScanRowsBoundaryTest(unittest.TestCase):
+
+    # {"責務":{"test_all_white_gives_not_ok":"全部白の画像が ok False になり、row を返さないことを確かめる"}}
+    def test_all_white_gives_not_ok(self):
+        res = barcode_scan.scan_rows([[255] * 115 for _ in range(3)])
+        self.assertFalse(res["ok"])
+        self.assertIn("reason", res)
+        self.assertNotIn("row", res)
+
+    # {"責務":{"test_all_black_gives_not_ok":"全部黒の画像が ok False になり、row を返さないことを確かめる"}}
+    def test_all_black_gives_not_ok(self):
+        res = barcode_scan.scan_rows([[0] * 115 for _ in range(3)])
+        self.assertFalse(res["ok"])
+        self.assertIn("reason", res)
+        self.assertNotIn("row", res)
+
+    # {"責務":{"test_uniform_gray_gives_not_ok":"全画素が同じ輝度の画像が、どの輝度でも ok False になることを確かめる"}}
+    def test_uniform_gray_gives_not_ok(self):
+        for v in (1, 128, 200, 254):
+            with self.subTest(v=v):
+                res = barcode_scan.scan_rows([[v] * 115 for _ in range(3)])
+                self.assertFalse(res["ok"])
+                self.assertNotIn("row", res)
+
+    # {"責務":{"test_single_blank_row_gives_not_ok":"行が一つだけで白の画像が ok False になることを確かめる"}}
+    def test_single_blank_row_gives_not_ok(self):
+        res = barcode_scan.scan_rows([[255] * 115])
+        self.assertFalse(res["ok"])
+        self.assertNotIn("row", res)
+
+    # {"責務":{"test_single_short_row_gives_not_ok":"行が一つだけで 95 要素に満たない画像が ok False になることを確かめる"}}
+    def test_single_short_row_gives_not_ok(self):
+        res = barcode_scan.scan_rows([[0, 255] * 10])
+        self.assertFalse(res["ok"])
+        self.assertNotIn("row", res)
+
+    # {"責務":{"test_single_barcode_row_gives_row_zero":"行が一つだけで EAN-13 の行なら、番号 0 の行として読めることを確かめる"}}
+    def test_single_barcode_row_gives_row_zero(self):
+        code = "5901234123457"
+        res = barcode_scan.scan_rows([_row_from_bits(_encode(code))])
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["row"], 0)
+        self.assertEqual(res["code"], code)
+
+
 if __name__ == "__main__":
     unittest.main()
