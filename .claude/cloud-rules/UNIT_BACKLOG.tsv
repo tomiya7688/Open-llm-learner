@@ -4,8 +4,6 @@ U2908	2908	200	実装: 画面の注釈の描画をチャットの画像に組み
 U3001	3001	450	実装: 対訳表の整合（translation_glossary.py）	docs/design/user-utilities-5.md
 U3002	3002	400	実装: 表記ゆれの検出（notation_variants.py）	docs/design/user-utilities-5.md
 U3003	3003	350	実装: 分量の人数換算（serving_scale.py）	docs/design/user-utilities-5.md
-U3004	3004	500	実装: 家計の集計（household_summary.py）	docs/design/user-utilities-5.md
-U3005	3005	400	実装: 学習時間の見積もり（train_time_estimate.py）	docs/design/user-utilities-5.md
 U3006	3006	450	実装: 学習データの重複の検出（dedupe_check.py）	docs/design/user-utilities-5.md
 U3007	3007	250	実装: 学習データの文字の統計（text_stats.py）	docs/design/user-utilities-5.md
 U3008	3008	350	実装: テキストの品質の規則（text_quality.py）	docs/design/user-utilities-5.md
