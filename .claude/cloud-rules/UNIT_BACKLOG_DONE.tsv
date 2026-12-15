@@ -670,3 +670,5 @@ U3512	12	300	新しい補助機能の入力欄の検査（画面の試験）	doc
 U3514	14	250	第十陣の入力欄と画面の試験（utility_panel・試験の skip を外す）	docs/design/user-utilities-10.md
 U3515	15	150	年齢の照合の設計書への反映（シード化前の回の扱い）	docs/design/user-utilities-10.md
 U3516	16	200	通訳パイプラインの境界の試験	docs/design/user-utilities-10.md
+U3517	17	120	画像の行の切り出しの境界の試験	docs/design/user-utilities-10.md
+U3518	18	120	MusicXML の不正入力の試験	docs/design/user-utilities-10.md
