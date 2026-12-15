@@ -713,3 +713,18 @@ U3721	21	300	時間帯外の学習の停止と再開	docs/design/user-utilities-
 U3722	22	300	VRAM・RAM の退避の判定	docs/design/user-utilities-12.md
 U3723	23	250	チャット画面の画像送信の配線	docs/design/user-utilities-12.md
 U3724	24	300	Hugging Face 取得の CLI	docs/design/user-utilities-12.md
+U3801	1	400	時間帯の判定を学習ループに組み込む	docs/design/user-utilities-13.md
+U3802	2	300	VRAM 退避の判定を学習開始前に呼ぶ	docs/design/user-utilities-13.md
+U3803	3	300	HF の CLI を配布スクリプトに入れる	docs/design/user-utilities-13.md
+U3804	4	300	Ollama 向け Modelfile の画面操作	docs/design/user-utilities-13.md
+U3805	5	250	モデルカードの画面操作	docs/design/user-utilities-13.md
+U3806	6	400	チェックポイント上限を保存処理に組み込む	docs/design/user-utilities-13.md
+U3807	7	350	学習率の候補比較を画面に出す	docs/design/user-utilities-13.md
+U3808	8	300	学習途中の安定性の検証を画面に出す	docs/design/user-utilities-13.md
+U3809	9	250	HF トークンをログから隠す	docs/design/user-utilities-13.md
+U3810	10	300	第十二陣の設計書の補完	docs/design/user-utilities-12.md
+U3811	11	500	HF のモデル本体の再開できる取得	docs/design/user-utilities-13.md
+U3812	12	400	llama.cpp による書き出しモデルの応答確認	docs/design/user-utilities-13.md
+U3813	13	300	時間帯・退避の境界の試験の拡充	docs/design/user-utilities-13.md
+U3814	14	450	人物像の第二十三回（P2301〜P2400）	docs/design/user-utilities-13.md
+U3815	15	250	利用者向けの CLI の使い方	docs/design/user-utilities-13.md

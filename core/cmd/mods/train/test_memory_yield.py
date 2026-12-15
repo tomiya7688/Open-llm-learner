@@ -65,6 +65,22 @@ class MemoryYieldTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             my.plan_yield(self._jobs([("a", 1, -5)]), 1, 0)
 
+    # {"責務":{"test_need_equal_to_free_pauses_nothing":"必要量と空き量が等しい時に何も退避しないことを確かめる"},
+    #  "処理":["必要量 4000 と空き 4000 で空の一覧になるか確かめる"],"引数":{},"戻り値":[]}
+    def test_need_equal_to_free_pauses_nothing(self):
+        jobs = self._jobs([("train", 1, 6000)])
+        self.assertEqual(my.plan_yield(jobs, 4000, 4000), [])
+
+    # {"責務":{"test_need_over_total_of_jobs_raises":"必要量が全作業の合計と空き量を超える時に ValueError になることを確かめる"},
+    #  "処理":["合計 3000 の作業と空き 1000 で、必要量 4001 は ValueError、必要量 4000 は全作業の退避になるか確かめる"],"引数":{},"戻り値":[]}
+    def test_need_over_total_of_jobs_raises(self):
+        jobs = self._jobs([("a", 1, 1000), ("b", 2, 2000)])
+        # 空き 1000 と全作業 3000 の合計 4000 に届かないので拒否する
+        with self.assertRaises(ValueError):
+            my.plan_yield(jobs, 4001, 1000)
+        # 合計ちょうどの 4000 は全作業の退避で届く
+        self.assertEqual(my.plan_yield(jobs, 4000, 1000), ["a", "b"])
+
     # {"責務":{"test_rejects_duplicate_names":"作業の名前の重複を拒否することを確かめる"},
     #  "処理":["同じ名前の作業を含む一覧で ValueError を得るか確かめる"],"引数":{},"戻り値":[]}
     def test_rejects_duplicate_names(self):

@@ -52,7 +52,7 @@ class AssistOps3Test(unittest.TestCase):
 
     def test_registered_in_ops_and_learn_ops(self):
         # {"責務":{"test_registered_in_ops_and_learn_ops":"九つの名前が登録（OPS）と学習の許可リスト（LEARN_OPS）の両方にあることを確かめる"},"処理":["OPS の名前の集合を比べる","九つの名前が LEARN_OPS にあるかを見る"],"引数":{},"戻り値":{},"副作用":{}}
-        self.assertEqual(set(assist_ops3.OPS), set(NAMES))
+        self.assertTrue(set(NAMES) <= set(assist_ops3.OPS))
         for name in NAMES:
             with self.subTest(op=name):
                 self.assertIn(name, serve_main.LEARN_OPS)

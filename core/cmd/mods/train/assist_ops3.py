@@ -6,15 +6,22 @@
 #  "副作用":{"ファイル":"なし","通信":"なし。利用者の文章や表は引数と戻り値の中だけで扱う"},
 #  "エラー":"入力の誤りは trainer.InputError（ValueError の派生）"}
 import attendance_tally
+import lr_search
+import model_card_md
+import ollama_modelfile
 import period_span
 import repair_log
 import serial_numbers
 import setlist_tools
 import sport_pace
+import training_checks
 import wind_tools
 import win_record
 import yield_rate
 from assist_ops2 import _call_checked, _need_dict, _need_int, _need_list, _need_number, _need_str
+
+# 学習画面の既定の最大長の比率（training_checks.stability_report の既定と同じ値）
+_STABILITY_DEFAULT_RATIO = 3.0
 
 
 # {"責務":{"utility_win_record_op":"勝敗の列から件数・勝率・最長連勝を求める（op: utility_win_record）"},
@@ -125,8 +132,88 @@ def utility_repair_log_op(req):
     return _call_checked(repair_log.summarize_repairs, rows, as_of)
 
 
+# {"責務":{"utility_modelfile_op":"GGUF のパスと任意の SYSTEM・パラメータから、Ollama 向け Modelfile の文面を作る（op: utility_modelfile）"},
+#  "処理":["gguf_path が str かを検査する","system_prompt と parameters は有る時だけ渡す","ollama_modelfile.modelfile_text に渡す"],
+#  "引数":{"req":"gguf_path（GGUF のパス）、system_prompt（任意の SYSTEM の文）、parameters（任意のパラメータの dict）"},
+#  "戻り値":{"dict":"text（Modelfile の文面。末尾に改行あり）"},
+#  "副作用":"なし（Ollama の起動やファイルの書込みはしない）",
+#  "エラー":"パスの誤り・パラメータの名前や値の誤りは trainer.InputError"}
+def utility_modelfile_op(req):
+    gguf_path = _need_str(req, "gguf_path")
+    system_prompt = req.get("system_prompt")
+    parameters = req.get("parameters")
+    text = _call_checked(ollama_modelfile.modelfile_text, gguf_path, system_prompt, parameters)
+    return {"text": text}
+
+
+# {"責務":{"utility_model_card_md_op":"学習したモデルの項目の辞書から、モデルカードの Markdown を作る（op: utility_model_card_md）"},
+#  "処理":["info が dict かを検査する","model_card_md.model_card_md に渡す"],
+#  "引数":{"req":"info（name・base_model・purpose・data_summary・limits を持つ、値が空でない文字列の dict）"},
+#  "戻り値":{"dict":"markdown（モデルカードの Markdown。末尾に改行あり）"},
+#  "副作用":"なし",
+#  "エラー":"info が dict でない、項目が無い・空の時は trainer.InputError"}
+def utility_model_card_md_op(req):
+    info = _need_dict(req, "info")
+    return {"markdown": _call_checked(model_card_md.model_card_md, info)}
+
+
+# {"責務":{"_score_table":"要求の点数の辞書（キーは学習率の文字列）を、学習率の実数をキーにした辞書に直す"},
+#  "処理":["各キーを float にする（読めなければ ValueError）","有限な実数でないキーは拒否する"],
+#  "引数":{"scores":"学習率の文字列をキー、点数を値にした dict"},
+#  "戻り値":{"table":"学習率（float）をキー、点数を値にした dict"},
+#  "副作用":{"対象":"なし"},
+#  "エラー":{"ValueError":"キーが数として読めない、または有限でない時"}}
+def _score_table(scores):
+    table = {}
+    for key, value in scores.items():
+        try:
+            lr = float(key)
+        except (TypeError, ValueError):
+            raise ValueError(f"scores のキー {key!r} は学習率の数にしてください")
+        # 無限大や NaN の学習率は候補にならないので拒否する
+        if lr != lr or lr in (float("inf"), float("-inf")):
+            raise ValueError(f"scores のキー {key!r} は有限な数にしてください")
+        table[lr] = value
+    return table
+
+
+# {"責務":{"utility_lr_pick_op":"学習率の候補と、学習率ごとの点数の表から、点数が最も小さい学習率を選ぶ（op: utility_lr_pick）"},
+#  "処理":["candidates が列、scores が dict かを検査する","scores を学習率の実数の表にする（_score_table）","表を引く評価関数を作り、lr_search.pick_lr に渡す（表に無い候補は ValueError）"],
+#  "引数":{"req":"candidates（学習率の数の列。最大 8 件）、scores（学習率の文字列をキー、点数を値にした dict）"},
+#  "戻り値":{"dict":"best_lr（最良の学習率）、scores（str(学習率) をキーにした点数の dict）"},
+#  "副作用":"なし（評価は要求の表を引くだけで、学習はしない）",
+#  "エラー":"候補の誤り・表に無い候補・点数の誤りは trainer.InputError"}
+def utility_lr_pick_op(req):
+    candidates = _need_list(req, "candidates")
+    table = _score_table(_need_dict(req, "scores"))
+
+    # 表に無い学習率は点数が決まらないので拒否する
+    def evaluate(lr):
+        if lr not in table:
+            raise ValueError(f"学習率 {lr} の点数が scores にありません")
+        return table[lr]
+
+    return _call_checked(lr_search.pick_lr, candidates, evaluate)
+
+
+# {"責務":{"utility_stability_op":"同じ prompt の出力の一覧から、空の出力の数・長さの最大と最小・安定かどうかを求める（op: utility_stability）"},
+#  "処理":["outputs が列かを検査する","max_len_ratio が有れば数かを検査し、無ければ既定の 3.0 を使う","training_checks.stability_report に渡す"],
+#  "引数":{"req":"outputs（出力の文字列の列）、max_len_ratio（任意。最大長が最小長の何倍まで許すか、正の数）"},
+#  "戻り値":{"dict":"empty（空の数）、max_len、min_len（文字数）、ok（安定なら真）"},
+#  "副作用":"なし",
+#  "エラー":"出力が列でない・空・文字列でない、比率が正の数でない時は trainer.InputError"}
+def utility_stability_op(req):
+    outputs = _need_list(req, "outputs")
+    ratio = _need_number(req, "max_len_ratio") if "max_len_ratio" in req else _STABILITY_DEFAULT_RATIO
+    return _call_checked(training_checks.stability_report, outputs, ratio)
+
+
 # 第十一陣の op の名前と関数の対応。serve_main は OPS の名前を許可リスト（LEARN_OPS）と照らして登録する
 OPS = {
+    "utility_modelfile": utility_modelfile_op,
+    "utility_model_card_md": utility_model_card_md_op,
+    "utility_lr_pick": utility_lr_pick_op,
+    "utility_stability": utility_stability_op,
     "utility_win_record": utility_win_record_op,
     "utility_wind": utility_wind_op,
     "utility_attendance": utility_attendance_op,

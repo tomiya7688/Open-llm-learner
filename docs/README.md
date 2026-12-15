@@ -126,6 +126,7 @@ Core・MOD・保存形式など、機械的に扱う仕様です。ドラフト�
 | [一般の人向けの導入手順](guides/install-general-users.md) | Windows・macOS・Linux ごとの導入から、学習を始めるまでの手順 |
 | [画面操作（GUI）](jp/画面操作.md) | GUIでの操作手順 |
 | [コマンド操作（Shell / CLI）](jp/コマンド操作.md) | CLIでの操作手順 |
+| [利用者向けの CLI の使い方（補助機能と取得の手順）](design/user-cli-guide.md) | 実際に動く CLI の引数の読み方と、その結果の見方 |
 | [用語集](jp/用語集.md) | 利用者向けの用語 |
 | [User Documentation（English）](en/README.md) | English entry for users |
 | [GUI Guide](en/gui.md) | GUI operation guide in English |

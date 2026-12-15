@@ -6,6 +6,21 @@ import json
 import urllib.error
 import urllib.request
 
+from hf_token_source import redact
+
+
+# {"責務":{"_raise_redacted":"例外文からトークンの値を伏せ字にしてから ValueError を送出する"},
+#  "処理":["token が空でなければ、文中のトークンを redact で *** に置き換える","ValueError を送出し、元の例外の連鎖は切る"],
+#  "引数":{"message":"例外文（トークンを含みうる）","token":"送信に使ったトークン（None なら伏せない）"},
+#  "戻り値":"なし（必ず例外を送出する）",
+#  "副作用":{"ファイル":"なし","ネットワーク":"なし"},
+#  "エラー":{"ValueError":"常に送出する（文はトークンを含まない）"}}
+def _raise_redacted(message, token):
+    # トークンを送った時は、例外文に値が残らないように伏せる
+    if token:
+        message = redact(message, token)
+    raise ValueError(message) from None
+
 
 # {"責務":{"_build_url":"リポジトリ名と版から config.json の取得 URL を組み立てる"},
 #  "処理":["repo と revision を URL のパスに入れる","config.json のパスを末尾に付ける"],
@@ -48,10 +63,10 @@ def fetch_config(repo, revision="main", token=None, timeout=20):
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             body = resp.read()
     except urllib.error.HTTPError as e:
-        raise ValueError(_map_http_error(e.code, repo)) from None
+        _raise_redacted(_map_http_error(e.code, repo), token)
     except urllib.error.URLError as e:
-        raise ValueError(f"Hugging Face への接続に失敗しました: {e.reason}") from None
+        _raise_redacted(f"Hugging Face への接続に失敗しました: {e.reason}", token)
     try:
         return json.loads(body.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError):
-        raise ValueError(f"{repo} の config.json を JSON として読めません") from None
+        _raise_redacted(f"{repo} の config.json を JSON として読めません", token)

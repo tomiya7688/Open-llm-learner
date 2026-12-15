@@ -32,6 +32,8 @@ import time_split  # 時間枠ごとの判定（U573・U930）
 import resource_modes
 import checkpoint_retention
 import checkpoint_limit  # 保持数と合計容量の上限で削る保存を選ぶ（U3303）
+import schedule_gate  # 時間帯による実行・停止の判定（U3801）
+import checkpoint_limits  # 保持数・容量の上限で削る名前の判定（U3806）
 import timing
 import target_json
 import bpe_fast
@@ -122,6 +124,9 @@ DEFAULTS = {
     "checkpoint_max_bytes": 0,  # 保存先の checkpoint の合計容量の上限バイト（0 は上限なし。U441）
     "keep_checkpoints": None,  # 定期保存で残す保存の個数（1 以上の整数。省略は個数の上限なし。U3303）
     "checkpoint_keep_best": True,  # 損失が最良の世代を消さない（U441）
+    "run_window": None,  # 学習を動かす時間帯 {"start": 時, "end": 時}（0〜23。省略は時間帯なしで従来どおり。U3801）
+    "plan_keep_max_count": None,  # 保存後に plan_keep で残す世代の件数（1 以上。省略は何もしない。U3806）
+    "plan_keep_max_bytes": None,  # 保存後に plan_keep で残す世代の合計バイト（1 以上。省略は何もしない。U3806）
     "checkpoint_min_free_bytes": 0,  # 保存の直前に必要な保存先の空きバイト（0 は検査なし。U441）
     "resume": False,
     "lora_rank": 0,
@@ -385,6 +390,7 @@ def settings(req):
     if not isinstance(cfg["checkpoint_keep_best"], bool):
         fail("checkpoint_keep_best は真偽で指定してください")
     _check_checkpoint_limits(req)  # 明示された上限（U3303）。省略は従来どおり上限なし
+    _check_gate_keys(cfg)  # 時間帯の判定と plan_keep の上限（U3801・U3806）。省略は従来どおり
     if not is_int(cfg["lora_rank"]) or not (0 <= cfg["lora_rank"] <= cfg["d_model"]):
         fail("lora_rank は 0（LoRA を使わない）から d_model までの整数で指定してください")
     if cfg["lora_target"] not in ("head", "all"):
@@ -1350,6 +1356,74 @@ def apply_checkpoint_limit(out_dir, cfg, losses, keep_best):
     return warnings
 
 
+# {"責務":{"_check_gate_keys":"run_window・plan_keep_max_count・plan_keep_max_bytes の形を検査する（U3801・U3806）"},
+#  "処理":["run_window が None でなければ start・end が 0〜23 の int か確かめる","上限は None でなければ 1 以上の int か確かめる"],
+#  "引数":{"cfg":"学習設定（辞書）"},"戻り値":"なし（不正なら InputError）","エラー":{"InputError":"形・範囲が正しくない"}}
+def _check_gate_keys(cfg):
+    win = cfg.get("run_window")
+    if win is not None:
+        if not isinstance(win, dict) or set(win) != {"start", "end"}:
+            fail("run_window は start と end（時）を持つ辞書で指定してください")
+        for k in ("start", "end"):
+            if not is_int(win[k]) or not 0 <= win[k] <= 23:
+                fail(f"run_window.{k} は 0〜23 の整数で指定してください")
+        if win["start"] == win["end"]:
+            fail("run_window の start と end は別の時にしてください")
+    for key in ("plan_keep_max_count", "plan_keep_max_bytes"):
+        v = cfg.get(key)
+        if v is not None and (not is_int(v) or v < 1):
+            fail(f"{key} は 1 以上の整数で指定してください（省略すると何もしません）")
+
+
+# {"責務":{"read_gate_hour":"時間帯の判定に使う今の時（0〜23）を返す（U3801）"},
+#  "戻り値":{"hour":"ローカル時刻の時"},"補足":"試験では差し替えて時計を固定する"}
+def read_gate_hour():
+    return time.localtime().tm_hour
+
+
+# {"責務":{"gate_should_pause":"run_window があれば schedule_gate.action_for で、実行中の学習を止めるべきか返す（U3801）"},
+#  "処理":["run_window が無ければ False（従来どおり）","running=True として判定し pause なら True"],
+#  "引数":{"cfg":"学習設定","hour":"今の時（0〜23）"},"戻り値":{"pause":"止めるなら True"},"副作用":{"対象":"なし"}}
+def gate_should_pause(cfg, hour):
+    win = cfg.get("run_window")
+    if win is None:
+        return False
+    return schedule_gate.action_for(hour, win["start"], win["end"], True) == "pause"
+
+
+# {"責務":{"apply_plan_keep":"保存後に checkpoint_limits.plan_keep で削る世代を決め、記録してから保存先の中だけで消す（U3806）"},
+#  "処理":["上限が両方とも None なら何もしない","世代の一覧から plan_keep で削除名を得る","削除名を emit で記録する","一覧にあり、保存先の直下にある実ファイルだけを消す"],
+#  "引数":{"out_dir":"保存先","cfg":"学習設定"},"戻り値":{"deleted":"消した名前の一覧"},
+#  "副作用":{"ファイル":"out_dir 直下の世代ファイルを消す","出力":"checkpoint_plan_keep を出す"},
+#  "エラー":"消せない時は学習を止めず無視する"}
+def apply_plan_keep(out_dir, cfg):
+    max_count, max_bytes = cfg.get("plan_keep_max_count"), cfg.get("plan_keep_max_bytes")
+    if max_count is None and max_bytes is None:
+        return []
+    gens = checkpoint_retention.list_generations(out_dir)
+    items = [{"name": os.path.basename(path), "step": step, "bytes": size} for step, path, size, _ in gens]
+    # 省略された側は全部が収まる値にして無効化する
+    names = checkpoint_limits.plan_keep(items, max_count if max_count is not None else len(items) + 1,
+                                        max_bytes if max_bytes is not None else sum(i["bytes"] for i in items) + 1)
+    if not names:
+        return []
+    emit("checkpoint_plan_keep", {"delete": names})  # 削除の前に記録する
+    root = os.path.realpath(out_dir)
+    known = {i["name"] for i in items}
+    deleted = []
+    for name in names:
+        path = os.path.join(out_dir, name)
+        # 一覧にある名前で、実体が保存先の直下にあるものだけを消す
+        if name not in known or os.path.dirname(os.path.realpath(path)) != root:
+            continue
+        try:
+            os.remove(path)
+            deleted.append(name)
+        except OSError:
+            pass
+    return deleted
+
+
 # {"責務":{"save_periodic_checkpoint":"定期保存を世代ファイルとして書き、最新の保存を更新し、保持上限を守る（U441）。退避の hook があれば保存の直前に書く先を決める（U481）"},
 #  "処理":["hook があれば before_save(checkpoint, 見込み) を呼び、返った警告を checkpoint_warning として出す","保存の直前に空きの下限を確かめ、足りなければ古い世代を消す","世代ファイルを（退避時は退避先に）書き、checkpoint.pt を同じ実体にして置き換える","個数と合計容量の上限を超えた古い世代を消す","SpillError は学習を止めず、警告を出して保存を見送る","警告は warnings に足し、学習は止めない"],
 #  "引数":{"out_dir":"保存先","ckpt_path":"最新の保存のパス","cfg":"設定","losses":"反復数から損失への辞書（更新する）","warnings":"警告の一覧（更新する）","model":"モデル","opt":"最適化器","step":"反復","curve":"損失の曲線","gen":"乱数","sig":"構造の署名","early":"早期終了の状態","hook":"CapacityHook か None（既定 None は従来どおり）","valid_loss":"この反復で測った検証の損失（U548）。有限の数なら最良の判定に使い、None なら学習の曲線の最後の損失を使う","thick":"分厚い検証（U571）の関数 thick(step, valid_loss) -> 報告の辞書、または None（既定。従来どおり何もしない）","thick_best":"真かつ報告が不合格の時、その反復を最良の候補から外す（U718）。既定 False は従来どおり"},
@@ -1378,6 +1452,7 @@ def save_periodic_checkpoint(out_dir, ckpt_path, cfg, losses, warnings, model, o
                                                       keep_best, losses)
         new += post["warnings"]
         new += apply_checkpoint_limit(out_dir, cfg, losses, keep_best)  # 明示された上限（U3303）。省略時は何もしない
+        apply_plan_keep(out_dir, cfg)  # plan_keep の上限（U3806）。省略時は何もしない
     except Exception as e:  # 退避の失敗は学習を止めず、保存を見送る（hook が無い時は従来どおり例外を返す）
         if hook is None or not _is_spill_failure(e):
             raise
@@ -1949,6 +2024,13 @@ def _train_body(req, stop_event):
     live_seen = resource_modes.live_version()  # 学習の開始前に発行された値は読まない（U831）
     loop_started = time.monotonic()  # 1 ステップの秒の見積もり（時間枠の判定、U930）に使う
     for step in range(start, cfg["steps"] + 1):
+        if gate_should_pause(cfg, read_gate_hour()):
+            # 時間帯の外（U3801）。直前までの状態を保存してから、きれいに止める
+            save_checkpoint(ckpt_path, model, opt, step - 1, curve, gen, sig,
+                            early={"best_loss": best_loss, "best_step": best_step, "bad": bad, "best_state": best_state})
+            emit("paused_by_gate", {"step": step - 1, "steps": cfg["steps"]})
+            return {"out_dir": out_dir, "arch": cfg["arch"], "steps": cfg["steps"], "paused": True,
+                    "paused_by_gate": True, "paused_step": step - 1, "checkpoint": ckpt_path, "limits": limits}
         if w_offloader is not None:
             try:
                 w_offloader.restore()  # 反復の最初に、退避した重み・勾配を戻す（U722）

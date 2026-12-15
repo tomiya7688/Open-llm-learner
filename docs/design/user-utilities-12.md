@@ -16,12 +16,175 @@
 - op 名: `utility_win_record`・`utility_wind`・`utility_attendance`・`utility_period_span`・`utility_setlist`・`utility_serial`・`utility_yield`・`utility_sport_pace`・`utility_repair_log`。
 - 入力の名前は関数の引数名と揃える。試験で、9 件すべてが OPS に登録され、正常な入力で結果が返ることを確かめる。
 
+### 入出力キー（U3701 の 9 件）
+
+入力は `req` の辞書のキーです。型は `assist_ops2` の `_need_*` の検査に合わせ、必須は検査で必ず読むキーです。出力は各 op の戻り値の dict のキーです。
+
+#### utility_win_record
+
+| 向き | キー | 型 | 必須・省略可 | 内容 |
+| --- | --- | --- | --- | --- |
+| 入力 | results | 列（"win"・"loss"・"draw"） | 必須 | 勝敗の列 |
+| 出力 | games・wins・losses・draws | 整数 | — | 件数 |
+| 出力 | win_rate | 数（％）または None | — | 勝率 |
+| 出力 | longest_win_streak | 整数 | — | 最長連勝 |
+
+#### utility_wind
+
+| 向き | キー | 型 | 必須・省略可 | 内容 |
+| --- | --- | --- | --- | --- |
+| 入力 | deg | 数 | 必須 | 風向の度数（0 が北、時計回り） |
+| 入力 | ms | 数 | 必須 | 風速（m/s、0 以上） |
+| 出力 | direction | 文字列 | — | 16 方位の名前 |
+| 出力 | beaufort | 整数 | — | 風力階級（0〜12） |
+
+#### utility_attendance
+
+| 向き | キー | 型 | 必須・省略可 | 内容 |
+| --- | --- | --- | --- | --- |
+| 入力 | records | 辞書（名前から出欠の列） | 必須 | 出欠の記録 |
+| 出力 | sessions | 整数 | — | 回の数 |
+| 出力 | participants | 辞書 | — | 名前ごとの attended と rate |
+| 出力 | per_session | 列 | — | 回ごとの出席人数 |
+
+#### utility_period_span
+
+| 向き | キー | 型 | 必須・省略可 | 内容 |
+| --- | --- | --- | --- | --- |
+| 入力 | start | 文字列（YYYY-MM-DD） | 必須 | 開始日 |
+| 入力 | end | 文字列（YYYY-MM-DD） | 必須 | 終了日（開始日以降） |
+| 出力 | days・years・months・remainder_days | 整数 | — | 日数と年月日の差 |
+| 出力 | start_wareki・end_wareki・text | 文字列 | — | 和暦と表示文 |
+
+#### utility_setlist
+
+| 向き | キー | 型 | 必須・省略可 | 内容 |
+| --- | --- | --- | --- | --- |
+| 入力 | songs | 列（[曲名, 季節, 分数]） | 必須 | 曲目（季節は春・夏・秋・冬） |
+| 出力 | songs | 列 | — | 季節順の曲 |
+| 出力 | total_minutes・hours・rest_minutes | 数 | — | 合計時間 |
+| 出力 | text | 文字列 | — | 合計の表示文 |
+| 出力 | duplicates | 列（文字列） | — | 重複した曲名 |
+
+#### utility_serial
+
+| 向き | キー | 型 | 必須・省略可 | 内容 |
+| --- | --- | --- | --- | --- |
+| 入力 | items | 列（文字列） | 必須 | 番号（例 "A-0012"） |
+| 入力 | width | 整数（1 以上） | 必須 | ゼロ埋めの桁数 |
+| 出力 | duplicates | 列 | — | 重複した番号 |
+| 出力 | gaps | 列 | — | 欠番 |
+| 出力 | next | 文字列 | — | 次の空き番号 |
+
+#### utility_yield
+
+| 向き | キー | 型 | 必須・省略可 | 内容 |
+| --- | --- | --- | --- | --- |
+| 入力 | items | 列（[投入量, 産出量]、1 行が 1 日） | 必須 | 投入と産出 |
+| 出力 | yield_percent | 数（％） | — | 歩留まり |
+| 出力 | total_input・total_output | 数 | — | 合計 |
+| 出力 | daily_average | 数 | — | 一日の平均 |
+
+#### utility_sport_pace
+
+| 向き | キー | 型 | 必須・省略可 | 内容 |
+| --- | --- | --- | --- | --- |
+| 入力 | rows | 列（date・event・minutes・meters） | 必須 | 練習の行（meters は省略可） |
+| 出力 | by_event | 辞書 | — | 種目ごとの minutes・meters・pace_min_per_100m |
+| 出力 | by_week | 辞書 | — | "YYYY-Www" ごとの minutes・meters |
+
+#### utility_repair_log
+
+| 向き | キー | 型 | 必須・省略可 | 内容 |
+| --- | --- | --- | --- | --- |
+| 入力 | rows | 列（date・target・content・cost・warranty_until は省略可） | 必須 | 修理の行 |
+| 入力 | as_of | 文字列（YYYY-MM-DD） | 必須 | 基準日（今日の日付は使わない） |
+| 出力 | by_target | 辞書 | — | 対象ごとの count と cost |
+| 出力 | warranty | 辞書 | — | expired・expiring_soon の列 |
+
 ## U3702 U3610〜U3617 の op（`core/cmd/mods/train/assist_ops4.py`）
 
 > 根拠: 読書の一覧・額の外寸・観測の記録・校正・工程・発注・売上・注文の 8 関数を、学習画面から呼べるようにする。
 
 - op 名: `utility_reading_list`・`utility_frame_size`・`utility_observation_log`・`utility_proof_log`・`utility_process_log`・`utility_reorder_list`・`utility_sales_period`・`utility_order_slip`。
 - 試験で、8 件すべてが OPS に登録され、正常な入力で結果が返ることを確かめる。
+
+### 入出力キー（U3702 の 8 件）
+
+入力は `req` の辞書のキーです。型は `assist_ops2` の `_need_*` の検査に合わせ、必須は検査で必ず読むキーです。出力は各 op の戻り値の dict のキーです。
+
+#### utility_reading_list
+
+| 向き | キー | 型 | 必須・省略可 | 内容 |
+| --- | --- | --- | --- | --- |
+| 入力 | text | 文字列（CSV、1 行目は見出し） | 必須 | 見出しは「書名」「著者」が必要、「読了日」は省略可 |
+| 出力 | duplicate_titles | 列 | — | 重複した書名 |
+| 出力 | books | 列（{書名, 著者}） | — | 重複を除いた一覧 |
+| 出力 | by_author | 辞書 | — | 著者ごとの件数 |
+| 出力 | read_count | 整数 | — | 読了日のある行の数 |
+
+#### utility_frame_size
+
+| 向き | キー | 型 | 必須・省略可 | 内容 |
+| --- | --- | --- | --- | --- |
+| 入力 | work_w_mm・work_h_mm | 数（mm） | 必須 | 作品の幅と高さ |
+| 入力 | mat_mm | 数（mm） | 必須 | マットの幅 |
+| 入力 | face_mm | 数（mm） | 必須 | 見付けの幅 |
+| 入力 | bar_mm | 数（mm） | 必須 | 材料の長さ |
+| 入力 | kerf_mm | 数（mm） | 省略可（省略時 0） | 切断の刃の幅 |
+| 出力 | outer_w_mm・outer_h_mm | 数（mm） | — | 額の外寸 |
+| 出力 | pieces_mm | 列 | — | 四辺の材料の長さ |
+| 出力 | bars・cuts・kerf_loss_mm・bar_layout | — | — | 必要な本数、切断、切り損失、配置 |
+
+#### utility_observation_log
+
+| 向き | キー | 型 | 必須・省略可 | 内容 |
+| --- | --- | --- | --- | --- |
+| 入力 | rows | 列（[日付, 対象名, 天候]） | 必須 | 観測の行 |
+| 入力 | targets | 列（文字列） | 必須 | 確かめたい対象名 |
+| 出力 | counts | 辞書 | — | 対象ごとの count と last |
+| 出力 | unobserved | 列（文字列） | — | 観測の無い対象名 |
+
+#### utility_proof_log
+
+| 向き | キー | 型 | 必須・省略可 | 内容 |
+| --- | --- | --- | --- | --- |
+| 入力 | rows | 列（[行番号, 指摘, 状態]） | 必須 | 校正の指摘 |
+| 出力 | table | 列（辞書） | — | 行番号順の表 |
+| 出力 | open | 列（辞書） | — | 未対応の指摘 |
+
+#### utility_process_log
+
+| 向き | キー | 型 | 必須・省略可 | 内容 |
+| --- | --- | --- | --- | --- |
+| 入力 | rows | 列（[工程名, 所要時間（分）]） | 必須 | 空の列は不可 |
+| 出力 | table | 列（工程名・minutes・share） | — | 工程ごとの表 |
+| 出力 | total_minutes | 数 | — | 合計 |
+| 出力 | total | 辞書（hours・minutes） | — | 合計の時間 |
+
+#### utility_reorder_list
+
+| 向き | キー | 型 | 必須・省略可 | 内容 |
+| --- | --- | --- | --- | --- |
+| 入力 | rows | 列（[品目, 在庫数, 最低在庫, 発注の単位]） | 必須 | 在庫の行 |
+| 出力 | items | 列（辞書） | — | 品目・在庫数・最低在庫・発注の単位・発注数 |
+
+#### utility_sales_period
+
+| 向き | キー | 型 | 必須・省略可 | 内容 |
+| --- | --- | --- | --- | --- |
+| 入力 | rows | 列（[日付, 店, 金額]） | 必須 | 売上の行 |
+| 入力 | current | 列（[開始日, 終了日]） | 必須 | 今の期間 |
+| 入力 | previous | 列（[開始日, 終了日]） | 必須 | 前の期間 |
+| 出力 | items | 列（辞書） | — | 店・current・previous・diff |
+
+#### utility_order_slip
+
+| 向き | キー | 型 | 必須・省略可 | 内容 |
+| --- | --- | --- | --- | --- |
+| 入力 | rows | 列（[注文の番号, 日付, 品目, 数量]） | 必須 | 注文の行 |
+| 出力 | totals | 列（辞書） | — | 日付・品目ごとの数量 |
+| 出力 | duplicate_orders | 列（文字列） | — | 重複した注文の番号 |
 
 ## U3703 画面の入力欄（`gui/learn/utility_panel.js`）
 

@@ -106,5 +106,35 @@ class HfCliArgsTest(unittest.TestCase):
             ha.parse_args("--repo a/b", {})
 
 
+# {"責務":{"HfCliMainTest":"main が repo・revision・out_dir・token_set の四行だけを出し、トークンの値と通信を出さないことを確かめる"}}
+class HfCliMainTest(unittest.TestCase):
+    # {"責務":{"test_prints_four_lines_without_token":"成功時は四行だけを出し、トークンの値が無く、urlopen を呼ばないことを確かめる"},
+    #  "処理":["HF_TOKEN を設定して main を呼び、標準出力を集める","四行の形と token_set=True を確かめる","urlopen が呼ばれないことを確かめる"],"引数":{},"戻り値":[]}
+    def test_prints_four_lines_without_token(self):
+        import contextlib
+        import io
+        from unittest import mock
+        buf = io.StringIO()
+        with mock.patch("urllib.request.urlopen") as net, contextlib.redirect_stdout(buf):
+            code = ha.main(["--repo", "a/b"], {"HF_TOKEN": _SECRET})
+        self.assertEqual(code, 0)
+        self.assertFalse(net.called)
+        lines = buf.getvalue().splitlines()
+        self.assertEqual(lines, ["repo=a/b", "revision=main", "out_dir=hf_out", "token_set=True"])
+        self.assertNotIn(_SECRET, buf.getvalue())
+
+    # {"責務":{"test_error_is_redacted_and_exit_2":"引数の誤りは標準エラーに出て終了コード 2 になり、トークンの値を含まないことを確かめる"},
+    #  "処理":["不明な引数を渡し、標準エラーの文を集める","終了コードが 2 で、トークンの値が無いか確かめる"],"引数":{},"戻り値":[]}
+    def test_error_is_redacted_and_exit_2(self):
+        import contextlib
+        import io
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = ha.main(["--repo", "a/b", "--bogus", _SECRET], {"HF_TOKEN": _SECRET})
+        self.assertEqual(code, 2)
+        self.assertEqual(out.getvalue(), "")
+        self.assertNotIn(_SECRET, err.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

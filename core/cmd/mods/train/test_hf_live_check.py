@@ -119,6 +119,37 @@ class TestHfLiveCheck(unittest.TestCase):
                 hf_live_check.fetch_config("gpt2")
 
 
+# {"責務":{"TestHfLiveCheckRedact":"エラーの文にトークンの値が出ないことを、HTTP・通信・JSON の三つの失敗で確かめる"},
+#  "処理":["トークンを送って失敗させ、ValueError の文に値が無いか確かめる","伏せ字の *** が入ることを確かめる"],
+#  "引数":{},"戻り値":{},
+#  "副作用":{"ファイル":"なし","ネットワーク":"なし（urlopen をモックする）"}}
+class TestHfLiveCheckRedact(unittest.TestCase):
+    _SECRET = "hf_SECRETVALUE_987654"
+
+    # 認証の失敗（401）の文にトークンが出ないことを確かめる
+    def test_http_error_message_has_no_token(self):
+        with mock.patch("urllib.request.urlopen", side_effect=_http_error(401)):
+            with self.assertRaises(ValueError) as cm:
+                hf_live_check.fetch_config("gpt2", token=self._SECRET)
+        self.assertNotIn(self._SECRET, str(cm.exception))
+
+    # 通信の失敗の文に、理由の中のトークンも出ないことを確かめる
+    def test_url_error_message_has_no_token(self):
+        err = urllib.error.URLError(f"reset by peer {self._SECRET}")
+        with mock.patch("urllib.request.urlopen", side_effect=err):
+            with self.assertRaises(ValueError) as cm:
+                hf_live_check.fetch_config("gpt2", token=self._SECRET)
+        self.assertNotIn(self._SECRET, str(cm.exception))
+        self.assertIn("***", str(cm.exception))
+
+    # JSON として読めない時の文にもトークンが出ないことを確かめる
+    def test_json_error_message_has_no_token(self):
+        with mock.patch("urllib.request.urlopen", return_value=_FakeResponse(b"not json")):
+            with self.assertRaises(ValueError) as cm:
+                hf_live_check.fetch_config("gpt2", token=self._SECRET)
+        self.assertNotIn(self._SECRET, str(cm.exception))
+
+
 # {"責務":{"TestHfLiveCheckLive":"実際の Hugging Face から gpt2 の config.json を取得する試験"},
 #  "処理":["環境変数 OLL_LIVE が 1 のときだけ実行する","model_type が含まれることを確かめる"],
 #  "引数":{},"戻り値":{},

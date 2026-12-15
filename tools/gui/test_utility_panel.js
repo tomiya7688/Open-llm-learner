@@ -10,6 +10,22 @@ const ops = panel.UTILITY_OPS;
 
 // 12 個の op の正常系の入力（欄の値は画面と同じく文字列）と、期待する要求の形
 const CASES = {
+  utility_modelfile: {
+    values: { gguf_path: '/m/out.gguf', system_prompt: '簡潔に', parameters: '{"temperature": 0.7}' },
+    req: { gguf_path: '/m/out.gguf', system_prompt: '簡潔に', parameters: { temperature: 0.7 } },
+  },
+  utility_model_card_md: {
+    values: { name: 'm', base_model: 'gpt2', purpose: '文の作成', data_summary: '文例', limits: '長文は不可' },
+    req: { info: { name: 'm', base_model: 'gpt2', purpose: '文の作成', data_summary: '文例', limits: '長文は不可' } },
+  },
+  utility_lr_pick: {
+    values: { candidates: '[0.001, 0.0003]', scores: '{"0.001": 0.42, "0.0003": 0.37}' },
+    req: { candidates: [0.001, 0.0003], scores: { '0.001': 0.42, '0.0003': 0.37 } },
+  },
+  utility_stability: {
+    values: { outputs: '["はい", "はい。"]', max_len_ratio: '' },
+    req: { outputs: ['はい', 'はい。'] },
+  },
   utility_unit: { values: { value: '1', src: 'inch', dst: 'cm' }, req: { value: 1, src: 'inch', dst: 'cm' } },
   utility_wareki: {
     values: { era: '', year: '2026', month: '12', day: '14' }, req: { year: 2026, month: 12, day: 14 },
@@ -221,8 +237,8 @@ const BAD = [
   ['utility_code_check', { text: '' }, 'text'],
 ];
 
-test('(a) 56 個の op の正常系は既存の op の引数の形で要求を作る', () => {
-  assert.strictEqual(ops.length, 56);
+test('(a) 60 個の op の正常系は既存の op の引数の形で要求を作る', () => {
+  assert.strictEqual(ops.length, 60);
   for (const name of ops) {
     const c = CASES[name];
     assert.ok(c, `正常系の入力がある: ${name}`);
@@ -244,7 +260,7 @@ test('(a) 本文は前後の空白や改行を消さずに送る', () => {
   assert.strictEqual(chk.req.old, '\n a \n');
 });
 
-test('(b) 空の入力は 56 個すべてで拒否され、画面の文言が errors に入る', () => {
+test('(b) 空の入力は 60 個すべてで拒否され、画面の文言が errors に入る', () => {
   for (const name of ops) {
     const chk = panel.validateUtility(name, EMPTY);
     assert.strictEqual(chk.ok, false, `${name} は空を拒否する`);
@@ -282,7 +298,7 @@ test('(d) 未知の op 名は拒否される', () => {
   assert.strictEqual(panel.validateUtility('__proto__', {}).ok, false);
 });
 
-test('(e) 入力欄の定義は 56 個の op をすべて持ち、要求の項目と欄の名前が対応する', () => {
+test('(e) 入力欄の定義は 60 個の op をすべて持ち、要求の項目と欄の名前が対応する', () => {
   assert.deepStrictEqual(Object.keys(panel.UTILITY_FIELDS).sort(), ops.slice().sort());
   for (const name of ops) {
     const keys = panel.UTILITY_FIELDS[name].map((f) => f.key);

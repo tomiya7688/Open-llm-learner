@@ -19,6 +19,7 @@
 
   // 31 個の補助機能の op の名前（utility_ops.OPS・assist_ops.OPS・assist_ops2.OPS と serve_main の許可リストに対応する）
   var UTILITY_OPS = [
+    "utility_modelfile", "utility_model_card_md", "utility_lr_pick", "utility_stability",
     "utility_unit", "utility_wareki", "utility_terms", "utility_redact", "utility_diff", "utility_exif",
     "utility_timeline", "utility_geojson", "utility_stl", "utility_speaker_turns", "utility_one_hand_order",
     "utility_annotation_layout",
@@ -44,6 +45,8 @@
 
   // 選択欄に出す名前（op の名前ごとに、利用者に分かる短い名前）
   var UTILITY_TITLES = {
+    utility_modelfile: "Ollama 向け Modelfile", utility_model_card_md: "モデルカードの Markdown",
+    utility_lr_pick: "学習率の候補比較", utility_stability: "出力の安定性の検査",
     utility_unit: "単位換算", utility_wareki: "和暦と西暦", utility_terms: "禁止語の検査", utility_redact: "伏せ字",
     utility_diff: "差分", utility_exif: "写真の位置の削除", utility_timeline: "年表", utility_geojson: "GeoJSON の要約",
     utility_stl: "STL の要約", utility_speaker_turns: "発言の区間", utility_one_hand_order: "片手の操作の順",
@@ -68,6 +71,26 @@
 
   // 入力欄の定義。画面はこの一覧から入力欄を作り、検査（validateUtility）は同じ key と label を使う
   var UTILITY_FIELDS = {
+    utility_modelfile: [
+      field("gguf_path", "GGUF ファイルのパス", "text", { placeholder: "例: /models/out.gguf" }),
+      field("system_prompt", "SYSTEM の文（省略可）", "textarea", { placeholder: "例: 簡潔に答えてください" }),
+      field("parameters", "パラメータ（省略可。JSON のオブジェクト。名前は小文字とアンダースコア）", "json", { placeholder: "例: {\"temperature\": 0.7}" })
+    ],
+    utility_model_card_md: [
+      field("name", "モデルの名前", "text", { placeholder: "例: my-model" }),
+      field("base_model", "ベースのモデル", "text", { placeholder: "例: gpt2" }),
+      field("purpose", "用途", "text", { placeholder: "例: 短い文の作成" }),
+      field("data_summary", "データの概要", "text", { placeholder: "例: 社内の文例 1000 件" }),
+      field("limits", "制限", "text", { placeholder: "例: 長文には向かない" })
+    ],
+    utility_lr_pick: [
+      field("candidates", "学習率の候補（JSON の数の列。最大 8 件）", "json", { placeholder: "例: [0.001, 0.0003, 0.003]" }),
+      field("scores", "学習率ごとの点数（JSON のオブジェクト。キーは学習率、値は小さいほど良い数）", "json", { placeholder: "例: {\"0.001\": 0.42}" })
+    ],
+    utility_stability: [
+      field("outputs", "同じ問いへの出力（JSON の文字列の列）", "json", { placeholder: "例: [\"はい、できます\", \"はい\"]" }),
+      field("max_len_ratio", "最大長の比率の上限（省略可。既定は 3）", "number", { placeholder: "例: 3" })
+    ],
     utility_unit: [
       field("value", "値", "number", { placeholder: "例: 1" }),
       field("src", "元の単位", "text", { placeholder: "例: inch" }),
@@ -391,6 +414,49 @@
 
   // 31 個の op ごとの要求の作り方。誤りは e に入れ、要求は返す（誤りが無い時だけ使う）
   var BUILDERS = {
+    // {"責務":"Modelfile の要求を作る（SYSTEM とパラメータは入力がある時だけ送る）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_modelfile: function (v, e) {
+      var req = { gguf_path: needText("utility_modelfile", v, "gguf_path", e).trim() };
+      var system = v && typeof v.system_prompt === "string" ? v.system_prompt : "";
+      // SYSTEM の文は改行を含むので、空白だけの時を除いて本文のまま送る
+      if (system.trim() !== "") { req.system_prompt = system; }
+      if (strOf(v, "parameters") !== "") {
+        var params = needJsonObject("utility_modelfile", v, "parameters", e);
+        if (params) { req.parameters = params; }
+      }
+      return req;
+    },
+    // {"責務":"モデルカードの要求を作る（五つの項目はすべて空でない文字列）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_model_card_md: function (v, e) {
+      var info = {};
+      ["name", "base_model", "purpose", "data_summary", "limits"].forEach(function (k) {
+        info[k] = needText("utility_model_card_md", v, k, e).trim();
+      });
+      return { info: info };
+    },
+    // {"責務":"学習率の候補比較の要求を作る（候補は数の列で 8 件以下、点数は数のオブジェクト）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_lr_pick: function (v, e) {
+      var candidates = needJsonList("utility_lr_pick", v, "candidates", e);
+      if (candidates && !candidates.every(isFiniteNumber)) { e.candidates = "学習率の候補は数で入力してください"; }
+      if (candidates && candidates.length > 8) { e.candidates = "学習率の候補は 8 件以下で入力してください"; }
+      var scores = needJsonObject("utility_lr_pick", v, "scores", e);
+      if (scores && !Object.keys(scores).every(function (k) { return isFiniteNumber(scores[k]); })) {
+        e.scores = "点数は数で入力してください";
+      }
+      return { candidates: candidates, scores: scores };
+    },
+    // {"責務":"出力の安定性の要求を作る（出力は文字列の列。比率は入力がある時だけ送り、正の数であることを確かめる）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_stability: function (v, e) {
+      var outputs = needJsonList("utility_stability", v, "outputs", e);
+      if (outputs && !outputs.every(function (x) { return typeof x === "string"; })) { e.outputs = "出力は文字列の列で入力してください"; }
+      var req = { outputs: outputs };
+      if (strOf(v, "max_len_ratio") !== "") {
+        var ratio = needNumber("utility_stability", v, "max_len_ratio", e);
+        if (ratio !== null && !(ratio > 0)) { e.max_len_ratio = "比率は正の数で入力してください"; }
+        req.max_len_ratio = ratio;
+      }
+      return req;
+    },
     // {"責務":"単位換算の要求を作る","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
     utility_unit: function (v, e) {
       var value = needNumber("utility_unit", v, "value", e);

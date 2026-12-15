@@ -50,6 +50,28 @@ class ScheduleGateTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             sg.action_for(True, 22, 6, False)
 
+    # {"責務":{"test_window_across_midnight_stopped":"22 時から 6 時の跨ぎの時間帯で、止まっている時の判定を確かめる"},
+    #  "処理":["21 時は時間帯の外で keep、22 時と 5 時は中で run、6 時は外で keep になるか確かめる"],"引数":{},"戻り値":[]}
+    def test_window_across_midnight_stopped(self):
+        # 開始の前の 21 時は時間帯の外なので、止まったままにする
+        self.assertEqual(sg.action_for(21, 22, 6, False), "keep")
+        # 開始の 22 時と、深夜の 5 時は時間帯の中なので、動かす
+        self.assertEqual(sg.action_for(22, 22, 6, False), "run")
+        self.assertEqual(sg.action_for(5, 22, 6, False), "run")
+        # 終了の 6 時ちょうどは時間帯の外なので、止まったままにする
+        self.assertEqual(sg.action_for(6, 22, 6, False), "keep")
+
+    # {"責務":{"test_window_across_midnight_running":"22 時から 6 時の跨ぎの時間帯で、動いている時の判定を確かめる"},
+    #  "処理":["21 時と 6 時は時間帯の外で pause、22 時と 5 時は中で keep になるか確かめる"],"引数":{},"戻り値":[]}
+    def test_window_across_midnight_running(self):
+        # 開始の前の 21 時は時間帯の外なので、止める
+        self.assertEqual(sg.action_for(21, 22, 6, True), "pause")
+        # 開始の 22 時と深夜の 5 時は時間帯の中なので、動かし続ける
+        self.assertEqual(sg.action_for(22, 22, 6, True), "keep")
+        self.assertEqual(sg.action_for(5, 22, 6, True), "keep")
+        # 終了の 6 時ちょうどは時間帯の外なので、止める
+        self.assertEqual(sg.action_for(6, 22, 6, True), "pause")
+
 
 if __name__ == "__main__":
     unittest.main()
