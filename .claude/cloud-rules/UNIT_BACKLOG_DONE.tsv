@@ -629,3 +629,5 @@ U3003	3003	350	実装: 分量の人数換算（serving_scale.py）	docs/design/u
 U2908	2908	200	実装: 画面の注釈の描画をチャットの画像に組み込む（annotation_draw.js を app.js から使い、画像の上に枠と文字を描く。U2904 の残り）	docs/design/user-gaps-m.md
 U3102	3102	400	実装: 反復練習の日程（spaced_review.py）	docs/design/user-utilities-6.md
 U3105	3105	350	実装: Markdown の目次の作成（markdown_toc.py）	docs/design/user-utilities-6.md
+U3106	3106	350	実装: 文章の読みやすさの指標（readability.py）	docs/design/user-utilities-6.md
+U3107	3107	250	実装: Markdown の表の検査（markdown_table_check.py）	docs/design/user-utilities-6.md

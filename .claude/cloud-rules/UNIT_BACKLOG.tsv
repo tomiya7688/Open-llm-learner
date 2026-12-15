@@ -3,5 +3,3 @@ U2904	2904	300	実装: 画面の注釈の描画（gui/chat/annotation_draw.js。
 U3101	3101	350	実装: 買い物リストの集計（shopping_list.py）	docs/design/user-utilities-6.md
 U3103	3103	350	実装: 単語帳の読み書き（flashcards.py）	docs/design/user-utilities-6.md
 U3104	3104	350	実装: 締め切りの残り日数と営業日（deadline_days.py）	docs/design/user-utilities-6.md
-U3106	3106	350	実装: 文章の読みやすさの指標（readability.py）	docs/design/user-utilities-6.md
-U3107	3107	250	実装: Markdown の表の検査（markdown_table_check.py）	docs/design/user-utilities-6.md
