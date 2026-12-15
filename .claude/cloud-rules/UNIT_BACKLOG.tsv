@@ -11,3 +11,11 @@ U3709	9	120	引っ越しの箱の中身の一覧	docs/design/user-utilities-12.m
 U3710	10	120	貸出の返却期限	docs/design/user-utilities-12.md
 U3711	11	200	Hugging Face からの実取得試験	docs/design/user-utilities-12.md
 U3712	12	250	llama.cpp による GGUF の実読込試験	docs/design/user-utilities-12.md
+U3713	13	300	保持数と容量の上限の入力欄	docs/design/user-utilities-12.md
+U3714	14	300	時間帯の指定の入力欄	docs/design/user-utilities-12.md
+U3715	15	250	Ollama 向け Modelfile の書き出し	docs/design/user-utilities-12.md
+U3716	16	250	モデルカードの Markdown 書き出し	docs/design/user-utilities-12.md
+U3717	17	400	チャット画面の画像の添付と表示	docs/design/user-utilities-12.md
+U3718	18	250	Hugging Face 取得の補助スクリプト	docs/design/user-utilities-12.md
+U3719	19	400	学習率の候補比較による自動調整	docs/design/user-utilities-12.md
+U3720	20	400	学習途中の予測以外の検証	docs/design/user-utilities-12.md
