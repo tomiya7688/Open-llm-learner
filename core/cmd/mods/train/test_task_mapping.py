@@ -29,7 +29,7 @@ class TaskMappingTest(unittest.TestCase):
         got = task_mapping.recommend_presets({"name": "検索", "input_kind": "text_pair", "output_kind": "ranking"})
         self.assertEqual(got, ["search-fast", "search-standard", "search-careful"])
         got = task_mapping.recommend_presets({"name": "判断", "input_kind": "text", "output_kind": "label"})
-        self.assertEqual(got, ["classify-short", "judgment-fast", "judgment-standard", "judgment-careful"])
+        self.assertEqual(got, ["classify-short", "game-help", "judgment-fast", "judgment-standard", "judgment-careful"])
 
     # {"責務":{"test_recommend_empty_when_no_match":"種類は正しいが一致するプリセットが無い時、推薦は空になることを確かめる"},"引数":[],"戻り値":"なし","副作用":{}}
     def test_recommend_empty_when_no_match(self):
