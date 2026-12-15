@@ -672,3 +672,6 @@ U3515	15	150	年齢の照合の設計書への反映（シード化前の回の�
 U3516	16	200	通訳パイプラインの境界の試験	docs/design/user-utilities-10.md
 U3517	17	120	画像の行の切り出しの境界の試験	docs/design/user-utilities-10.md
 U3518	18	120	MusicXML の不正入力の試験	docs/design/user-utilities-10.md
+U3601	1	180	対局・試合の勝敗の集計	docs/design/user-utilities-11.md
+U3602	2	150	風向と風速の表示	docs/design/user-utilities-11.md
+U3603	3	170	出席の集計	docs/design/user-utilities-11.md
