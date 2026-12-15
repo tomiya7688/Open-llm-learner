@@ -634,3 +634,5 @@ U3107	3107	250	実装: Markdown の表の検査（markdown_table_check.py）	doc
 U3101	3101	350	実装: 買い物リストの集計（shopping_list.py）	docs/design/user-utilities-6.md
 U3103	3103	350	実装: 単語帳の読み書き（flashcards.py）	docs/design/user-utilities-6.md
 U3104	3104	350	実装: 締め切りの残り日数と営業日（deadline_days.py）	docs/design/user-utilities-6.md
+U3201	3201	400	実装: 長文の分割（文の境界で区切り、前の区間と重なりを持たせる、chunking.py）	docs/design/user-utilities-7.md
+U3202	3202	450	実装: 学習データの JSONL 検査（行ごとに必須キー・型・長さを検査する、jsonl_check.py）	docs/design/user-utilities-7.md
