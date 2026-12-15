@@ -105,6 +105,8 @@ Weight Export / Runtime Export / AI Package
 - [利用者の操作と画面の設計](user-operations.md)
 - [未実装の要素（M 記号）の実装設計](user-gaps-m.md)
 - [想定する利用者 P101〜P200（二周目）](user-personas-2.md)
+- [想定する利用者 P1901〜P2000（第十九回）](user-personas-19.md)
+- [想定する利用者 P2001〜P2100（第二十回）](user-personas-20.md)
 - [想定する利用者 P201〜P300（三周目）](user-personas-3.md)
 - [想定する利用者 P301〜P400（四周目）](user-personas-4.md)
 - [想定する利用者 P401〜P500](user-personas-5.md)

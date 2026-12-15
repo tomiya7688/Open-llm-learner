@@ -1,0 +1,81 @@
+# 利用者の補助機能（第十陣）と足りない要素の実装
+
+> 目的: 第二十回の想定利用者（P2001〜P2100）の「足りない要素」のうち、この環境で純粋な関数として作れる部分を実装する。外部サービスへの通信、実機、GPU は含めない。
+> 状態: 設計中。各項目の実装と試験は、作業単位ごとに小さなモジュールとして追加する。
+
+## 方針
+
+- 入力と出力は標準ライブラリだけで扱える形（文字列、整数の列、辞書）にする。
+- 通信・画像の読み込み・ファイルの書き込みは、関数の中では行わない。呼び出し側に渡す。
+- 不正な入力は例外または `{"ok": False, "reason": ...}` で返し、黙って既定値にしない。
+- 試験は同じモジュール名の `test_*.py` に書く（`python3 -m unittest <module> -q` で通ること）。
+
+## U3501 MusicXML の音符の読み取り（`core/cmd/mods/train/musicxml_read.py`）
+
+> 根拠: P2001〜P2100 の楽譜の読み取り（M17）。入力形式は MusicXML に限る。画像の楽譜は読まない。
+
+- 入力: MusicXML の文字列（part・measure・note）。
+- 出力: 音符の列 `{"step", "alter", "octave", "duration", "rest"}`。休符は `rest: True`。
+- 不正な XML と必須要素の欠落は `ValueError`。
+
+## U3502 書誌検索の要求の組立と応答の解析（`core/cmd/mods/train/crossref_query.py`）
+
+> 根拠: P2001〜P2100 の書誌検索（M15）。通信は行わず、要求の文字列と応答の解析だけを作る。
+
+- `build_query(title, author, rows)`: 検索語の検査（空、長すぎ、制御文字を拒否）と URL の問い合わせ文字列を返す。利用者のメールアドレスは含めない。
+- `parse_response(json_text)`: 応答の `message.items` から `{"title", "authors", "year", "doi"}` の列を作る。欠けた項目は空として扱う。
+
+## U3503 二値画像からの EAN-13 行の切り出し（`core/cmd/mods/train/barcode_scan.py`）
+
+> 根拠: P2001〜P2100 のバーコードの読み取り（M16）。画像の読み込みは含めず、輝度の二次元配列を入力にする。
+
+- `otsu_threshold(gray)`: 0〜255 の輝度の二次元配列から大津の閾値を返す。
+- `scan_rows(gray)`: 各行を二値化し、EAN-13 の両端のガードが見つかる行を優先して、`barcode_read.read_ean13` に渡せる 0/1 の列を返す。見つからない時は `ok: False`。
+
+## U3504 MoE の GGUF テンソル名と書き出し計画の検査（`core/cmd/mods/train/moe_gguf_plan.py`）
+
+> 根拠: P2001〜P2100 の hybrid・MoE の GGUF 書き出し（M26）。書き出しはせず、名前と形の計画だけを作る。
+
+- `expert_tensor_names(layer, expert_count)`: `moe_stack` の expert の名前を、llama.cpp の MoE の名前（`ffn_gate_exps` など）に対応させた計画を返す。
+- `check_plan(plan)`: 形の不一致、同じ名前の重複、欠けた層を検出し、問題の一覧を返す。
+
+## U3505 同時通訳パイプラインの契約と実行器（`core/cmd/mods/train/interp_pipeline.py`）
+
+> 根拠: P2001〜P2100 の同時通訳と音声での対話（M18）。音声認識・翻訳・音声合成の実装は外部サービスに依存するため、段の契約と実行器だけを作る。
+
+- 段は `(name, fn)` の列。`run_pipeline(stages, segments)` は各段の出力を次の段へ渡し、段ごとの時間と件数を返す。
+- 段が例外を投げた時は、その区間だけを `error` として記録し、次の区間に進む。
+
+## U3506 振付のステップ列の読み取り（`core/cmd/mods/train/choreo_steps.py`）
+
+> 根拠: P2001〜P2100 の振付・手本（M17）。入力は「1 2 3 4 ターン」のような、数え上げとステップ名の並びのテキストに限る。
+
+- `parse_steps(text)`: 空白区切りの語を、数字（拍）とステップ名に分け、拍の合計と順序を返す。未知の語は `ValueError`。
+
+## U3507 MusicXML の音符から ABC 記法への変換（`core/cmd/mods/train/musicxml_to_abc.py`）
+
+> 根拠: U3501 の出力を、既存の `score_transpose` が扱える ABC 記法にする。
+
+- `to_abc(notes)`: 音名・臨時記号・オクターブ・長さを ABC の表記にする。休符は `z`。
+
+## U3508 書誌の応答から BibTeX への変換（`core/cmd/mods/train/crossref_to_bibtex.py`）
+
+> 根拠: U3502 の出力を、既存の `biblio_format` と同じ形の BibTeX にする。
+
+- `to_bibtex(item)`: 鍵を「著者の姓と年」から作り、項目を欠けない形で書く。波括弧の入った値は検査して拒否する。
+
+## U3509 画像から EAN-13 行の読み取りの結合試験（`core/cmd/mods/train/test_barcode_pipeline.py`）
+
+> 根拠: U3503 と既存の `barcode_read` が一連でつながることを確かめる試験。
+
+## U3510 MoE の書き出し計画の検査の拡充（`core/cmd/mods/train/test_moe_gguf_plan.py`）
+
+> 根拠: U3504 の拒否の条件（形の不一致、重複、欠けた層）を、境界の値で確かめる試験。
+
+## U3511 人物像の年齢の照合の自動化（`tools/cloud/check_persona_gaps.py` の拡張）
+
+> 根拠: 人物像の年齢が `persona_ages_*.txt` と一致することを、検査の中で確かめる。年齢の範囲は 10〜80 歳。
+
+## U3512 新しい補助機能の入力欄の検査（`tools/gui/test_utility_fields_r10.js`）
+
+> 根拠: U3501〜U3508 の op を画面に出す時、入力欄の名前と型が `UTILITY_FIELDS` と一致することを確かめる。
