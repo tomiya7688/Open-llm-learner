@@ -675,3 +675,5 @@ U3518	18	120	MusicXML の不正入力の試験	docs/design/user-utilities-10.md
 U3601	1	180	対局・試合の勝敗の集計	docs/design/user-utilities-11.md
 U3602	2	150	風向と風速の表示	docs/design/user-utilities-11.md
 U3603	3	170	出席の集計	docs/design/user-utilities-11.md
+U3604	4	150	期間の日数と年月の差（和暦付き）	docs/design/user-utilities-11.md
+U3605	5	150	曲目の並べ替えと合計時間	docs/design/user-utilities-11.md
