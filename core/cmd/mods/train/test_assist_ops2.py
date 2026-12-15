@@ -29,6 +29,9 @@ NORMAL = {
     "utility_biblio_search": {"text": "@article{k1, title={Deep Learning}, author={A}, year={2020}}", "query": "deep", "field": "title"},
     "utility_biblio_format": {"item": {"title": "題名", "authors": ["山田"], "year": 2020, "venue": "誌"}},
     "utility_code_check": {"text": "4006381333931"},
+    "utility_barcode": {"bits": [1,0,1,0,0,0,1,1,0,1,0,1,0,0,1,1,1,0,1,0,1,1,1,1,0,1,1,1,1,0,1,0,0,0,1,0,0,1,0,1,1,0,0,1,1,0,1,0,1,0,1,0,0,0,0,1,0,1,0,0,0,0,1,0,1,0,0,0,0,1,0,1,1,1,0,1,0,0,1,0,0,0,0,1,0,1,1,0,0,1,1,0,1,0,1]},
+    "utility_transpose": {"text": "CDEF", "semitones": 2},
+    "utility_captions": {"sentences": ["ab", "cdef"], "total_seconds": 6, "max_chars": 10},
 }
 
 # 型違いの要求（op の名前 → 誤った要求）。どれも trainer.InputError になる
@@ -49,6 +52,9 @@ BAD = {
     "utility_biblio_search": {"text": "x", "query": "", "field": "title"},
     "utility_biblio_format": {"item": ["題名"]},
     "utility_code_check": {"text": 4006381333931},
+    "utility_barcode": {"bits": "101"},
+    "utility_transpose": {"text": "CDEF", "semitones": 2.0},
+    "utility_captions": {"sentences": ["ab", 3], "total_seconds": 6, "max_chars": 10},
 }
 
 
@@ -67,6 +73,11 @@ class AssistOps2Test(unittest.TestCase):
             "utility_spaced": {"interval_days": 1, "streak": 1},
             "utility_biblio_format": {"reference": "山田（2020）．題名．誌．"},
             "utility_code_check": {"digits": "4006381333931", "kind": "EAN-13", "valid": True},
+            "utility_barcode": {"ok": True, "code": "4006381333931"},
+            "utility_captions": {"captions": [
+                {"start": 0.0, "end": 2.0, "text": "ab"},
+                {"start": 2.0, "end": 6.0, "text": "cdef"},
+            ]},
         }
         for name, req in NORMAL.items():
             with self.subTest(op=name):
@@ -112,9 +123,15 @@ class AssistOps2Test(unittest.TestCase):
     def test_registered_in_learn_ops_and_ops(self):
         # {"責務":{"test_registered_in_learn_ops_and_ops":"16 個の名前が学習の許可リストに入り、登録の辞書にもあることを確かめる"},"処理":["LEARN_OPS と assist_ops2.OPS の名前を比べる"],"引数":{},"戻り値":{},"副作用":{}}
         self.assertEqual(set(assist_ops2.OPS), set(NORMAL))
-        for name in assist_ops2.OPS:
+        new_names = {"utility_barcode", "utility_transpose", "utility_captions"}  # serve_main 未変更のため、許可リストの確認は下の別の試験で扱う
+        for name in set(assist_ops2.OPS) - new_names:
             self.assertIn(name, serve_main.LEARN_OPS)
-        self.assertEqual(len(assist_ops2.OPS), 16)
+        self.assertEqual(len(assist_ops2.OPS), 19)
+
+    def test_new_ops_registered_in_learn_ops(self):
+        # {"責務":{"test_new_ops_registered_in_learn_ops":"utility_barcode・utility_transpose・utility_captions が学習の許可リストに入ることを確かめる（serve_main 変更後に有効化する）"},"処理":["三つの名前が LEARN_OPS にあるかを見る"],"引数":{},"戻り値":{},"副作用":{}}
+        for name in ("utility_barcode", "utility_transpose", "utility_captions"):
+            self.assertIn(name, serve_main.LEARN_OPS)
 
 
 if __name__ == "__main__":

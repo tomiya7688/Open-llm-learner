@@ -7,8 +7,10 @@
 #  "エラー":"入力の誤りは trainer.InputError（ValueError の派生）"}
 import math
 
+import barcode_read
 import biblio_format
 import biblio_search
+import caption_timing
 import chunking
 import code_check
 import deadline_days
@@ -20,6 +22,7 @@ import markdown_toc
 import model_card
 import preset_guide
 import readability
+import score_transpose
 import shopping_list
 import spaced_review
 import trainer
@@ -356,6 +359,42 @@ def utility_code_check_op(req):
     return _call(code_check.check_code, text)
 
 
+# {"責務":{"utility_barcode_op":"一行ぶんの 0/1 の列から EAN-13 の数字を読み取る（op: utility_barcode）"},
+#  "処理":["bits が列かを検査する","barcode_read.read_ean13 に渡し、結果の辞書をそのまま返す"],
+#  "引数":{"req":"bits（0 と 1 の整数の列。最低 95 要素）"},
+#  "戻り値":{"ok":"読めたら true、読めなければ false","code":"読めた時の 13 桁の文字列","reason":"読めなかった理由（ok が false の時）"},
+#  "副作用":"なし",
+#  "エラー":"列でない・0/1 でない要素・長さ不足は trainer.InputError。検査数字の不一致は ok を false にして返す"}
+def utility_barcode_op(req):
+    bits = _need_list(req, "bits")
+    return _call(barcode_read.read_ean13, bits)
+
+
+# {"責務":{"utility_transpose_op":"ABC 記法の文字列を指定の半音数だけ移調し、音符の一覧と移調後の ABC を返す（op: utility_transpose）"},
+#  "処理":["text が文字列、semitones が整数かを検査する","score_transpose.transpose_abc に渡し、結果の辞書をそのまま返す"],
+#  "引数":{"req":"text（ABC 記法の文字列）、semitones（移調の半音数。-24 から 24 の整数）"},
+#  "戻り値":{"notes":"[{pitch, octave, midi}] の列","abc":"移調後の ABC の文字列"},
+#  "副作用":"なし",
+#  "エラー":"型の誤りや範囲外・未対応の音名は trainer.InputError"}
+def utility_transpose_op(req):
+    text = _need_str(req, "text")
+    semitones = _need_int(req, "semitones")
+    return _call(score_transpose.transpose_abc, text, semitones)
+
+
+# {"責務":{"utility_captions_op":"訳文の文の列を、総時間と一行の最大文字数に合わせて字幕の行の時間割りにする（op: utility_captions）"},
+#  "処理":["sentences が文字列の列、total_seconds が数、max_chars が整数かを検査する","caption_timing.plan_captions に渡し、結果を captions の項目にする"],
+#  "引数":{"req":"sentences（文字列の列）、total_seconds（総時間の秒。0 より大きい有限の数）、max_chars（一行の最大文字数。1 以上の整数）"},
+#  "戻り値":{"captions":"[{start, end, text}] の列（start・end は秒）"},
+#  "副作用":"なし",
+#  "エラー":"型や範囲の誤りは trainer.InputError"}
+def utility_captions_op(req):
+    sentences = _need_str_list(req, "sentences")
+    total_seconds = _need_number(req, "total_seconds")
+    max_chars = _need_int(req, "max_chars")
+    return {"captions": _call(caption_timing.plan_captions, sentences, total_seconds, max_chars)}
+
+
 # 補助機能の第八陣の op の登録（名前 → 関数）。serve_main が trainer.OPS に setdefault で足す。
 OPS = {
     "utility_shopping": utility_shopping_op,
@@ -374,4 +413,7 @@ OPS = {
     "utility_biblio_search": utility_biblio_search_op,
     "utility_biblio_format": utility_biblio_format_op,
     "utility_code_check": utility_code_check_op,
+    "utility_barcode": utility_barcode_op,
+    "utility_transpose": utility_transpose_op,
+    "utility_captions": utility_captions_op,
 }

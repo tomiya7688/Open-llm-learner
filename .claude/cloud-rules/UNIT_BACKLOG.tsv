@@ -1,3 +1,1 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-U2904	2904	300	実装: 画面の注釈の描画（gui/chat/annotation_draw.js。canvas と純粋な命令の列）	docs/design/user-gaps-m.md
-U3313	3313	300	実装: M16〜M18 の op 登録と画面（assist_ops2・utility_panel.js・試験）	docs/design/user-utilities-8.md

@@ -1,5 +1,5 @@
 // 学習画面の補助機能（U2805）の入力の検査と、要求の作成の純粋な部品。
-// 28 個の op（utility_unit ほか。第八陣の 16 個を含む）の入力欄の定義（UTILITY_FIELDS）と、入力の値から要求を作る validateUtility を持つ。
+// 31 個の op（utility_unit ほか。第八陣の 16 個と U3310〜U3312 の 3 個を含む）の入力欄の定義（UTILITY_FIELDS）と、入力の値から要求を作る validateUtility を持つ。
 // 画面（app.js）と試験（tools/gui/test_utility_panel.js）の両方から使う。通信には触れない。
 // 検査は画面の入力の段階で行い、誤りは errors に画面の文言で入れる。要求の形は utility_ops.py の各 *_op に合わせる。
 // 末尾の書き出しボタン（U3307）は、結果が表の形の時だけ CSV の保存と Markdown のコピーを出す。画面に要素がある時だけ DOM に触れる。
@@ -17,7 +17,7 @@
   var DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/; // YYYY-MM-DD
   var BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/; // base64 の文字だけで、末尾の = は二つまで
 
-  // 28 個の補助機能の op の名前（utility_ops.OPS・assist_ops.OPS・assist_ops2.OPS と serve_main の許可リストに対応する）
+  // 31 個の補助機能の op の名前（utility_ops.OPS・assist_ops.OPS・assist_ops2.OPS と serve_main の許可リストに対応する）
   var UTILITY_OPS = [
     "utility_unit", "utility_wareki", "utility_terms", "utility_redact", "utility_diff", "utility_exif",
     "utility_timeline", "utility_geojson", "utility_stl", "utility_speaker_turns", "utility_one_hand_order",
@@ -25,7 +25,8 @@
     "utility_shopping", "utility_flashcards_parse", "utility_flashcards_write", "utility_deadline", "utility_toc",
     "utility_readability", "utility_table_check", "utility_chunks", "utility_jsonl", "utility_model_card",
     "utility_loss_trend", "utility_spaced", "utility_preset", "utility_biblio_search", "utility_biblio_format",
-    "utility_code_check"
+    "utility_code_check",
+    "utility_barcode", "utility_transpose", "utility_captions"
   ];
 
   // {"責務":"op ごとの入力欄の定義を作る小さな関数。key・label・kind・placeholder を一つの形にそろえる","引数":{"key":"要求の項目の名前","label":"画面の名前","kind":"text・textarea・number・json・select のどれか","extra":"placeholder や options など追加の項目"},"戻り値":"入力欄の定義の辞書","副作用":"なし","エラー":"なし"}
@@ -46,7 +47,8 @@
     utility_table_check: "表の検査", utility_chunks: "長文の分割", utility_jsonl: "JSONL の検査",
     utility_model_card: "説明文の作成", utility_loss_trend: "損失の傾き", utility_spaced: "反復練習の間隔",
     utility_preset: "プリセットの提案", utility_biblio_search: "文献の検索", utility_biblio_format: "参考文献の書式",
-    utility_code_check: "番号の検査"
+    utility_code_check: "番号の検査",
+    utility_barcode: "バーコードの読取", utility_transpose: "楽譜の移調", utility_captions: "字幕の時間割り"
   };
 
   // 入力欄の定義。画面はこの一覧から入力欄を作り、検査（validateUtility）は同じ key と label を使う
@@ -164,6 +166,18 @@
     ],
     utility_code_check: [
       field("text", "EAN-13 または ISBN-13 の番号", "text", { placeholder: "例: 4006381333931" })
+    ],
+    utility_barcode: [
+      field("bits", "一行の明暗（0 と 1 の JSON の列。黒が 1、95 個以上）", "json", { placeholder: "例: [1, 0, 1, ...]" })
+    ],
+    utility_transpose: [
+      field("text", "ABC 記法の楽譜（音符の部分）", "textarea", { placeholder: "例: CDEF" }),
+      field("semitones", "移調の半音数（-24 から 24）", "integer", { placeholder: "例: 2" })
+    ],
+    utility_captions: [
+      field("sentences", "訳文の一覧（JSON の文字列の列）", "json", { placeholder: "例: [\"ab\", \"cdef\"]" }),
+      field("total_seconds", "総時間（秒、0 より大きい数）", "number", { placeholder: "例: 6" }),
+      field("max_chars", "一行の最大文字数（1 以上）", "integer", { placeholder: "例: 10" })
     ]
   };
 
@@ -259,7 +273,7 @@
     return parsed;
   }
 
-  // 28 個の op ごとの要求の作り方。誤りは e に入れ、要求は返す（誤りが無い時だけ使う）
+  // 31 個の op ごとの要求の作り方。誤りは e に入れ、要求は返す（誤りが無い時だけ使う）
   var BUILDERS = {
     // {"責務":"単位換算の要求を作る","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
     utility_unit: function (v, e) {
@@ -539,6 +553,35 @@
     // {"責務":"番号の検査の要求を作る（本文は前後の空白を消さずに送る）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
     utility_code_check: function (v, e) {
       return { text: needText("utility_code_check", v, "text", e) };
+    },
+    // {"責務":"バーコードの読取の要求を作る（一行の明暗の列を取り、0 と 1 以外の要素を拒否する）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_barcode: function (v, e) {
+      var bits = needJsonList("utility_barcode", v, "bits", e);
+      if (bits && bits.some(function (x) { return x !== 0 && x !== 1; })) {
+        e.bits = "明暗の列は 0 と 1 だけで入力してください";
+      }
+      return { bits: bits };
+    },
+    // {"責務":"楽譜の移調の要求を作る（音名の文字列と、-24 から 24 の整数の半音数を確かめる）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_transpose: function (v, e) {
+      var text = needText("utility_transpose", v, "text", e);
+      var semitones = needInteger("utility_transpose", v, "semitones", e);
+      if (semitones !== null && (semitones < -24 || semitones > 24)) {
+        e.semitones = "移調の半音数は -24 から 24 の整数で入力してください";
+      }
+      return { text: text, semitones: semitones };
+    },
+    // {"責務":"字幕の時間割りの要求を作る（訳文は文字列の列、総時間は 0 より大きい数、一行の最大文字数は 1 以上の整数）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_captions: function (v, e) {
+      var sentences = needJsonList("utility_captions", v, "sentences", e);
+      if (sentences && sentences.some(function (x) { return typeof x !== "string"; })) {
+        e.sentences = "訳文は文字列の一覧（[ ]で囲む）で入力してください";
+      }
+      var total = needNumber("utility_captions", v, "total_seconds", e);
+      if (total !== null && total <= 0) { e.total_seconds = "総時間は 0 より大きい数で入力してください"; }
+      var maxChars = needInteger("utility_captions", v, "max_chars", e);
+      if (maxChars !== null && maxChars < 1) { e.max_chars = "一行の最大文字数は 1 以上で入力してください"; }
+      return { sentences: sentences, total_seconds: total, max_chars: maxChars };
     }
   };
 
