@@ -689,3 +689,23 @@ U3610	10	170	読書の一覧	docs/design/user-utilities-11.md
 U3615	15	130	発注が必要な品目の一覧	docs/design/user-utilities-11.md
 U3616	16	150	売上の期間集計（前の期間との差）	docs/design/user-utilities-11.md
 U3617	17	120	注文の一覧と合計	docs/design/user-utilities-11.md
+U3706	6	120	郵便の重さ区分と料金の目安	docs/design/user-utilities-12.md
+U3707	7	120	ゴミの収集日の一覧	docs/design/user-utilities-12.md
+U3708	8	120	支払期日の残り日数の区分	docs/design/user-utilities-12.md
+U3709	9	120	引っ越しの箱の中身の一覧	docs/design/user-utilities-12.md
+U3710	10	120	貸出の返却期限	docs/design/user-utilities-12.md
+U3711	11	200	Hugging Face からの実取得試験	docs/design/user-utilities-12.md
+U3712	12	250	llama.cpp による GGUF の実読込試験	docs/design/user-utilities-12.md
+U3701	1	350	9 関数の op（assist_ops3）	docs/design/user-utilities-12.md
+U3702	2	300	8 関数の op（assist_ops4）	docs/design/user-utilities-12.md
+U3703	3	350	17 件の画面の入力欄と試験	docs/design/user-utilities-12.md
+U3704	4	60	LEARN_OPS への登録	docs/design/user-utilities-12.md
+U3705	5	400	第二十二回の想定利用者（P2201〜P2300）	docs/design/user-utilities-12.md
+U3713	13	300	保持数と容量の上限の入力欄	docs/design/user-utilities-12.md
+U3714	14	300	時間帯の指定の入力欄	docs/design/user-utilities-12.md
+U3715	15	250	Ollama 向け Modelfile の書き出し	docs/design/user-utilities-12.md
+U3716	16	250	モデルカードの Markdown 書き出し	docs/design/user-utilities-12.md
+U3717	17	400	チャット画面の画像の添付と表示	docs/design/user-utilities-12.md
+U3718	18	250	Hugging Face 取得の補助スクリプト	docs/design/user-utilities-12.md
+U3719	19	400	学習率の候補比較による自動調整	docs/design/user-utilities-12.md
+U3720	20	400	学習途中の予測以外の検証	docs/design/user-utilities-12.md

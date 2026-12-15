@@ -28,7 +28,11 @@
     "utility_code_check",
     "utility_barcode", "utility_transpose", "utility_captions",
     "utility_musicxml_read", "utility_crossref_query", "utility_barcode_scan", "utility_moe_gguf_plan",
-    "utility_interp_pipeline", "utility_choreo_steps", "utility_musicxml_to_abc", "utility_crossref_to_bibtex"
+    "utility_interp_pipeline", "utility_choreo_steps", "utility_musicxml_to_abc", "utility_crossref_to_bibtex",
+    "utility_win_record", "utility_wind", "utility_attendance", "utility_period_span", "utility_setlist",
+    "utility_serial", "utility_yield", "utility_sport_pace", "utility_repair_log",
+    "utility_reading_list", "utility_frame_size", "utility_observation_log", "utility_proof_log",
+    "utility_process_log", "utility_reorder_list", "utility_sales_period", "utility_order_slip"
   ];
 
   // {"責務":"op ごとの入力欄の定義を作る小さな関数。key・label・kind・placeholder を一つの形にそろえる","引数":{"key":"要求の項目の名前","label":"画面の名前","kind":"text・textarea・number・json・select のどれか","extra":"placeholder や options など追加の項目"},"戻り値":"入力欄の定義の辞書","副作用":"なし","エラー":"なし"}
@@ -53,7 +57,13 @@
     utility_barcode: "バーコードの読取", utility_transpose: "楽譜の移調", utility_captions: "字幕の時間割り",
     utility_musicxml_read: "楽譜の音符の読取", utility_crossref_query: "文献の検索要求", utility_barcode_scan: "バーコードの行の切出し",
     utility_moe_gguf_plan: "MoE の書出し計画", utility_interp_pipeline: "同時通訳の段の実行", utility_choreo_steps: "振付の手順の読取",
-    utility_musicxml_to_abc: "楽譜の ABC 変換", utility_crossref_to_bibtex: "文献の BibTeX 変換"
+    utility_musicxml_to_abc: "楽譜の ABC 変換", utility_crossref_to_bibtex: "文献の BibTeX 変換",
+    utility_win_record: "勝敗の集計", utility_wind: "風向と風力階級", utility_attendance: "出席の集計",
+    utility_period_span: "期間の日数と年月の差", utility_setlist: "曲目の並べ替え", utility_serial: "番号の検査と採番",
+    utility_yield: "歩留まりの集計", utility_sport_pace: "練習のペース", utility_repair_log: "修理の記録と保証期限",
+    utility_reading_list: "読書の一覧", utility_frame_size: "額の外寸と材料", utility_observation_log: "観測の記録",
+    utility_proof_log: "校正の指摘の一覧", utility_process_log: "工程ごとの時間", utility_reorder_list: "発注が必要な品目",
+    utility_sales_period: "売上の期間集計", utility_order_slip: "注文の一覧と合計"
   };
 
   // 入力欄の定義。画面はこの一覧から入力欄を作り、検査（validateUtility）は同じ key と label を使う
@@ -211,6 +221,69 @@
     ],
     utility_crossref_to_bibtex: [
       field("item", "文献の項目（JSON のオブジェクト）", "json", { placeholder: "例: {\"title\": \"小さな学習\", \"authors\": [\"山田太郎\"], \"year\": 2026}" })
+    ],
+    utility_win_record: [
+      field("results", "勝敗の列（JSON。\"win\"・\"loss\"・\"draw\" の列）", "json", { placeholder: "例: [\"win\", \"loss\", \"win\"]" })
+    ],
+    utility_wind: [
+      field("deg", "風向の度数（0 が北で時計回り、0 から 360）", "number", { placeholder: "例: 90" }),
+      field("ms", "風速（m/s、0 以上）", "number", { placeholder: "例: 5" })
+    ],
+    utility_attendance: [
+      field("records", "出欠（JSON のオブジェクト。名前から \"o\"・\"x\" の列へ）", "json", { placeholder: "例: {\"A\": [\"o\", \"x\"]}" })
+    ],
+    utility_period_span: [
+      field("start", "開始日（YYYY-MM-DD）", "text", { placeholder: "例: 2024-01-05" }),
+      field("end", "終了日（YYYY-MM-DD、開始日以降）", "text", { placeholder: "例: 2024-03-01" })
+    ],
+    utility_setlist: [
+      field("songs", "曲目（JSON の列。[曲名, 季節, 分数] の列）", "json", { placeholder: "例: [[\"夏の歌\", \"夏\", 3]]" })
+    ],
+    utility_serial: [
+      field("items", "番号（JSON の文字列の列）", "json", { placeholder: "例: [\"A-0001\", \"A-0002\"]" }),
+      field("width", "ゼロ埋めの桁数（1 以上の整数）", "integer", { placeholder: "例: 4" })
+    ],
+    utility_yield: [
+      field("items", "投入量と産出量（JSON の列。[投入量, 産出量] の列）", "json", { placeholder: "例: [[100, 80], [50, 40]]" })
+    ],
+    utility_sport_pace: [
+      field("rows", "練習の行（JSON の列。date・event・minutes・meters を持つオブジェクトの列）", "json", { placeholder: "例: [{\"date\": \"2026-01-05\", \"event\": \"走\", \"minutes\": 10, \"meters\": 1000}]" })
+    ],
+    utility_repair_log: [
+      field("rows", "修理の行（JSON の列。date・target・content・cost・warranty_until を持つオブジェクトの列）", "json", { placeholder: "例: [{\"date\": \"2026-01-01\", \"target\": \"機械\", \"content\": \"修理\", \"cost\": 1000}]" }),
+      field("as_of", "基準日（YYYY-MM-DD）", "text", { placeholder: "例: 2026-01-15" })
+    ],
+    utility_reading_list: [
+      field("text", "読書の一覧（CSV。1 行目は「書名」「著者」の見出し）", "textarea", { placeholder: "例: 書名,著者,読了日" })
+    ],
+    utility_frame_size: [
+      field("work_w_mm", "作品の幅（mm）", "number", { placeholder: "例: 200" }),
+      field("work_h_mm", "作品の高さ（mm）", "number", { placeholder: "例: 100" }),
+      field("mat_mm", "マットの幅（mm、各辺）", "number", { placeholder: "例: 10" }),
+      field("face_mm", "見付けの幅（mm、各辺）", "number", { placeholder: "例: 5" }),
+      field("bar_mm", "材料の長さ（mm）", "number", { placeholder: "例: 1000" }),
+      field("kerf_mm", "切断の刃の幅（mm。0 でよい）", "number", { placeholder: "例: 0" })
+    ],
+    utility_observation_log: [
+      field("rows", "観測の行（JSON の列。[日付, 対象名, 天候] の列）", "json", { placeholder: "例: [[\"2026-01-01\", \"鳥\", \"晴\"]]" }),
+      field("targets", "確かめたい対象（JSON の文字列の列）", "json", { placeholder: "例: [\"鳥\", \"猫\"]" })
+    ],
+    utility_proof_log: [
+      field("rows", "指摘の行（JSON の列。[行番号, 指摘, 状態] の列。状態は done か open）", "json", { placeholder: "例: [[1, \"誤字\", \"open\"]]" })
+    ],
+    utility_process_log: [
+      field("rows", "工程の行（JSON の列。[工程名, 所要時間（分）] の列）", "json", { placeholder: "例: [[\"設計\", 30], [\"実装\", 70]]" })
+    ],
+    utility_reorder_list: [
+      field("rows", "在庫の行（JSON の列。[品目, 在庫数, 最低在庫, 発注の単位] の列）", "json", { placeholder: "例: [[\"ねじ\", 3, 10, 5]]" })
+    ],
+    utility_sales_period: [
+      field("rows", "売上の行（JSON の列。[日付, 店, 金額] の列）", "json", { placeholder: "例: [[\"2026-01-02\", \"本店\", 100]]" }),
+      field("current", "今の期間（JSON の列。[開始日, 終了日]）", "json", { placeholder: "例: [\"2026-01-01\", \"2026-01-31\"]" }),
+      field("previous", "前の期間（JSON の列。[開始日, 終了日]）", "json", { placeholder: "例: [\"2025-12-01\", \"2025-12-31\"]" })
+    ],
+    utility_order_slip: [
+      field("rows", "注文の行（JSON の列。[番号, 日付, 品目, 数量] の列）", "json", { placeholder: "例: [[\"A1\", \"2026-01-02\", \"りんご\", 2]]" })
     ]
   };
 
@@ -304,6 +377,16 @@
       return null;
     }
     return parsed;
+  }
+
+  // {"責務":"行の列が、どの行も n 個の要素の配列かを確かめる","処理":["各行が配列で、要素数が n かを見る"],"引数":{"list":"行の列","n":"各行の要素数"},"戻り値":"真偽（全行が合えば真）","副作用":"なし","エラー":"なし"}
+  function rowsShaped(list, n) {
+    return list.every(function (r) { return Array.isArray(r) && r.length === n; });
+  }
+
+  // {"責務":"行の列が、どの行もオブジェクト（{ }）かを確かめる","処理":["各行が null でない、配列でないオブジェクトかを見る"],"引数":{"list":"行の列"},"戻り値":"真偽（全行が合えば真）","副作用":"なし","エラー":"なし"}
+  function objectRows(list) {
+    return list.every(function (r) { return !!r && typeof r === "object" && !Array.isArray(r); });
   }
 
   // 31 個の op ごとの要求の作り方。誤りは e に入れ、要求は返す（誤りが無い時だけ使う）
@@ -676,6 +759,130 @@
       var item = needJsonObject("utility_crossref_to_bibtex", v, "item", e);
       if (!item) { return {}; }
       return { item: item };
+    },
+    // {"責務":"勝敗の集計の要求を作る（勝敗は win・loss・draw の列かを確かめる）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_win_record: function (v, e) {
+      var results = needJsonList("utility_win_record", v, "results", e);
+      if (results && results.some(function (x) { return ["win", "loss", "draw"].indexOf(x) < 0; })) {
+        e.results = "勝敗は \"win\"・\"loss\"・\"draw\" のいずれかで入力してください";
+      }
+      return { results: results };
+    },
+    // {"責務":"風向と風力階級の要求を作る（風向は 0 から 360 の数、風速は 0 以上の数かを確かめる）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_wind: function (v, e) {
+      var deg = needNumber("utility_wind", v, "deg", e);
+      if (deg !== null && (deg < 0 || deg > 360)) { e.deg = "風向は 0 から 360 の数で入力してください"; }
+      var ms = needNumber("utility_wind", v, "ms", e);
+      if (ms !== null && ms < 0) { e.ms = "風速は 0 以上の数で入力してください"; }
+      return { deg: deg, ms: ms };
+    },
+    // {"責務":"出席の集計の要求を作る（出欠は { } で囲んだ JSON のオブジェクトかを確かめる）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_attendance: function (v, e) {
+      return { records: needJsonObject("utility_attendance", v, "records", e) };
+    },
+    // {"責務":"期間の日数と年月の差の要求を作る（開始日と終了日は実在する日付で、終了日は開始日以降かを確かめる）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_period_span: function (v, e) {
+      var start = needText("utility_period_span", v, "start", e).trim();
+      var end = needText("utility_period_span", v, "end", e).trim();
+      if (start !== "" && !isRealDate(start)) { e.start = "開始日は実在する YYYY-MM-DD の日付で入力してください"; }
+      if (end !== "" && !isRealDate(end)) { e.end = "終了日は実在する YYYY-MM-DD の日付で入力してください"; }
+      if (!e.start && !e.end && end < start) { e.end = "終了日は開始日以降で入力してください"; }
+      return { start: start, end: end };
+    },
+    // {"責務":"曲目の並べ替えの要求を作る（各曲は [曲名, 季節, 分数] の三つの要素かを確かめる）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_setlist: function (v, e) {
+      var songs = needJsonList("utility_setlist", v, "songs", e);
+      if (songs && !rowsShaped(songs, 3)) { e.songs = "曲は [曲名, 季節, 分数] の列で入力してください"; }
+      return { songs: songs };
+    },
+    // {"責務":"番号の検査と採番の要求を作る（番号は文字列の列、桁数は 1 以上の整数かを確かめる）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_serial: function (v, e) {
+      var items = needJsonList("utility_serial", v, "items", e);
+      if (items && items.some(function (x) { return typeof x !== "string"; })) { e.items = "番号は文字列の一覧で入力してください"; }
+      var width = needInteger("utility_serial", v, "width", e);
+      if (width !== null && width < 1) { e.width = "桁数は 1 以上の整数で入力してください"; }
+      return { items: items, width: width };
+    },
+    // {"責務":"歩留まりの集計の要求を作る（各行は [投入量, 産出量] の二つの数かを確かめる）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_yield: function (v, e) {
+      var items = needJsonList("utility_yield", v, "items", e);
+      if (items && !rowsShaped(items, 2)) { e.items = "投入量と産出量は [投入量, 産出量] の数の列で入力してください"; }
+      return { items: items };
+    },
+    // {"責務":"練習のペースの要求を作る（各行は { } で囲んだオブジェクトかを確かめる）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_sport_pace: function (v, e) {
+      var rows = needJsonList("utility_sport_pace", v, "rows", e);
+      if (rows && !objectRows(rows)) { e.rows = "練習の行は { } で囲んだオブジェクトの列で入力してください"; }
+      return { rows: rows };
+    },
+    // {"責務":"修理の記録と保証期限の要求を作る（行はオブジェクトの列、基準日は実在する日付かを確かめる）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_repair_log: function (v, e) {
+      var rows = needJsonList("utility_repair_log", v, "rows", e);
+      if (rows && !objectRows(rows)) { e.rows = "修理の行は { } で囲んだオブジェクトの列で入力してください"; }
+      var asOf = needText("utility_repair_log", v, "as_of", e).trim();
+      if (asOf !== "" && !isRealDate(asOf)) { e.as_of = "基準日は実在する YYYY-MM-DD の日付で入力してください"; }
+      return { rows: rows, as_of: asOf };
+    },
+    // {"責務":"読書の一覧の要求を作る（CSV の本文は前後の空白を消さずに送る）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_reading_list: function (v, e) {
+      return { text: needText("utility_reading_list", v, "text", e) };
+    },
+    // {"責務":"額の外寸と材料の要求を作る（作品・マット・見付け・材料は 0 より大きい数、刃の幅は 0 以上の数かを確かめる）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_frame_size: function (v, e) {
+      var op = "utility_frame_size";
+      var workW = needNumber(op, v, "work_w_mm", e);
+      var workH = needNumber(op, v, "work_h_mm", e);
+      var mat = needNumber(op, v, "mat_mm", e);
+      var face = needNumber(op, v, "face_mm", e);
+      var bar = needNumber(op, v, "bar_mm", e);
+      var kerf = needNumber(op, v, "kerf_mm", e);
+      [["work_w_mm", workW], ["work_h_mm", workH], ["mat_mm", mat], ["face_mm", face], ["bar_mm", bar]].forEach(function (p) {
+        if (p[1] !== null && p[1] <= 0) { e[p[0]] = labelOf(op, p[0]) + "は 0 より大きい数で入力してください"; }
+      });
+      if (kerf !== null && kerf < 0) { e.kerf_mm = "切断の刃の幅は 0 以上の数で入力してください"; }
+      return { work_w_mm: workW, work_h_mm: workH, mat_mm: mat, face_mm: face, bar_mm: bar, kerf_mm: kerf };
+    },
+    // {"責務":"観測の記録の要求を作る（観測は [日付, 対象名, 天候] の列、確かめたい対象は文字列の列かを確かめる）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_observation_log: function (v, e) {
+      var rows = needJsonList("utility_observation_log", v, "rows", e);
+      if (rows && !rowsShaped(rows, 3)) { e.rows = "観測の行は [日付, 対象名, 天候] の列で入力してください"; }
+      var targets = needJsonList("utility_observation_log", v, "targets", e);
+      if (targets && targets.some(function (x) { return typeof x !== "string"; })) { e.targets = "確かめたい対象は文字列の一覧で入力してください"; }
+      return { rows: rows, targets: targets };
+    },
+    // {"責務":"校正の指摘の一覧の要求を作る（各行は [行番号, 指摘, 状態] の三つの要素かを確かめる）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_proof_log: function (v, e) {
+      var rows = needJsonList("utility_proof_log", v, "rows", e);
+      if (rows && !rowsShaped(rows, 3)) { e.rows = "指摘の行は [行番号, 指摘, 状態] の列で入力してください"; }
+      return { rows: rows };
+    },
+    // {"責務":"工程ごとの時間の要求を作る（各行は [工程名, 所要時間（分）] の二つの要素かを確かめる）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_process_log: function (v, e) {
+      var rows = needJsonList("utility_process_log", v, "rows", e);
+      if (rows && !rowsShaped(rows, 2)) { e.rows = "工程の行は [工程名, 所要時間（分）] の列で入力してください"; }
+      return { rows: rows };
+    },
+    // {"責務":"発注が必要な品目の要求を作る（各行は [品目, 在庫数, 最低在庫, 発注の単位] の四つの要素かを確かめる）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_reorder_list: function (v, e) {
+      var rows = needJsonList("utility_reorder_list", v, "rows", e);
+      if (rows && !rowsShaped(rows, 4)) { e.rows = "在庫の行は [品目, 在庫数, 最低在庫, 発注の単位] の列で入力してください"; }
+      return { rows: rows };
+    },
+    // {"責務":"売上の期間集計の要求を作る（行は [日付, 店, 金額]、期間は [開始日, 終了日] の列かを確かめる）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_sales_period: function (v, e) {
+      var rows = needJsonList("utility_sales_period", v, "rows", e);
+      if (rows && !rowsShaped(rows, 3)) { e.rows = "売上の行は [日付, 店, 金額] の列で入力してください"; }
+      var current = needJsonList("utility_sales_period", v, "current", e);
+      if (current && !rowsShaped([current], 2)) { e.current = "今の期間は [開始日, 終了日] で入力してください"; }
+      var previous = needJsonList("utility_sales_period", v, "previous", e);
+      if (previous && !rowsShaped([previous], 2)) { e.previous = "前の期間は [開始日, 終了日] で入力してください"; }
+      return { rows: rows, current: current, previous: previous };
+    },
+    // {"責務":"注文の一覧と合計の要求を作る（各行は [番号, 日付, 品目, 数量] の四つの要素かを確かめる）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_order_slip: function (v, e) {
+      var rows = needJsonList("utility_order_slip", v, "rows", e);
+      if (rows && !rowsShaped(rows, 4)) { e.rows = "注文の行は [番号, 日付, 品目, 数量] の列で入力してください"; }
+      return { rows: rows };
     }
   };
 
