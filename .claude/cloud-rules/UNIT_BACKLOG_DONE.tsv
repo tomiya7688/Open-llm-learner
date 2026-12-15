@@ -623,3 +623,6 @@ U3006	3006	450	実装: 学習データの重複の検出（dedupe_check.py）	do
 U3007	3007	250	実装: 学習データの文字の統計（text_stats.py）	docs/design/user-utilities-5.md
 U3008	3008	350	実装: テキストの品質の規則（text_quality.py）	docs/design/user-utilities-5.md
 U3009	3009	400	実装: CSV の列の型の推定と欠損（csv_profile.py）	docs/design/user-utilities-5.md
+U3001	3001	450	実装: 対訳表の整合（translation_glossary.py）	docs/design/user-utilities-5.md
+U3002	3002	400	実装: 表記ゆれの検出（notation_variants.py）	docs/design/user-utilities-5.md
+U3003	3003	350	実装: 分量の人数換算（serving_scale.py）	docs/design/user-utilities-5.md
