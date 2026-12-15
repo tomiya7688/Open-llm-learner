@@ -1,1 +1,13 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
+U3701	1	350	9 関数の op（assist_ops3）	docs/design/user-utilities-12.md
+U3702	2	300	8 関数の op（assist_ops4）	docs/design/user-utilities-12.md
+U3703	3	350	17 件の画面の入力欄と試験	docs/design/user-utilities-12.md
+U3704	4	60	LEARN_OPS への登録	docs/design/user-utilities-12.md
+U3705	5	400	第二十二回の想定利用者（P2201〜P2300）	docs/design/user-utilities-12.md
+U3706	6	120	郵便の重さ区分と料金の目安	docs/design/user-utilities-12.md
+U3707	7	120	ゴミの収集日の一覧	docs/design/user-utilities-12.md
+U3708	8	120	支払期日の残り日数の区分	docs/design/user-utilities-12.md
+U3709	9	120	引っ越しの箱の中身の一覧	docs/design/user-utilities-12.md
+U3710	10	120	貸出の返却期限	docs/design/user-utilities-12.md
+U3711	11	200	Hugging Face からの実取得試験	docs/design/user-utilities-12.md
+U3712	12	250	llama.cpp による GGUF の実読込試験	docs/design/user-utilities-12.md
