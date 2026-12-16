@@ -1,2 +1,27 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U4132	48	250	雛形と表の画面の試験	docs/design/user-utilities-14.md
+U4301	74	220	薬の在庫の残り日数の関数と試験	docs/design/user-utilities-16.md
+U4302	75	220	電気・ガス・水道の前月との差の関数と試験	docs/design/user-utilities-16.md
+U4303	76	220	通帳の入出金の月別合計の関数と試験	docs/design/user-utilities-16.md
+U4304	77	220	献立の材料の買い物リストの関数と試験	docs/design/user-utilities-16.md
+U4305	78	220	予約の重なりの確認の関数と試験	docs/design/user-utilities-16.md
+U4306	79	220	行事の出欠の未回答の関数と試験	docs/design/user-utilities-16.md
+U4307	80	220	生まれた日からの学年の関数と試験	docs/design/user-utilities-16.md
+U4308	81	220	写真の撮影日順の関数と試験	docs/design/user-utilities-16.md
+U4309	82	220	法事の日取りの関数と試験	docs/design/user-utilities-16.md
+U4310	83	220	介護の記録の日別集計の関数と試験	docs/design/user-utilities-16.md
+U4311	84	220	作業の工程の順序の関数と試験	docs/design/user-utilities-16.md
+U4312	85	220	材料の歩留まりと必要量の関数と試験	docs/design/user-utilities-16.md
+U4313	86	220	布の必要量の関数と試験	docs/design/user-utilities-16.md
+U4314	87	220	当番の回し順の関数と試験	docs/design/user-utilities-16.md
+U4315	88	220	回覧の既読確認の関数と試験	docs/design/user-utilities-16.md
+U4316	89	220	郵便番号の整形の関数と試験	docs/design/user-utilities-16.md
+U4317	90	220	会費の未払い一覧の関数と試験	docs/design/user-utilities-16.md
+U4318	91	220	道具の貸出と返却期限の関数と試験	docs/design/user-utilities-16.md
+U4319	92	220	総当たり戦の勝敗表の関数と試験	docs/design/user-utilities-16.md
+U4320	93	220	漢字の画数の合計の関数と試験	docs/design/user-utilities-16.md
+U4321	94	220	俳句の音数の確認の関数と試験	docs/design/user-utilities-16.md
+U4322	95	220	点数の平均と分布の関数と試験	docs/design/user-utilities-16.md
+U4323	96	220	希釈の計算の関数と試験	docs/design/user-utilities-16.md
+U4324	97	220	荷物の重量と積載の関数と試験	docs/design/user-utilities-16.md
+U4325	98	220	乗り継ぎの待ち時間の関数と試験	docs/design/user-utilities-16.md
