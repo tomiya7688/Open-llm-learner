@@ -754,3 +754,7 @@ V4116	10	300	GGUF 応答の複数回生成の試験	docs/design/user-verificatio
 V4117	11	250	チェックポイント保持の境界試験	docs/design/user-verification-2.md
 V4118	12	200	時間帯の境界試験	docs/design/user-verification-2.md
 V4119	13	200	利用者向けの取得手順の実行確認	docs/design/user-verification-2.md
+V4120	1	200	チャットの画像添付の境界試験	docs/design/user-verification-2.md
+V4121	2	200	学習結果 CSV の列検査	docs/design/user-verification-2.md
+V4122	3	200	作業表の完了行の整合検査	docs/design/user-verification-2.md
+V4123	4	200	補助機能 op の登録漏れ検査	docs/design/user-verification-2.md
