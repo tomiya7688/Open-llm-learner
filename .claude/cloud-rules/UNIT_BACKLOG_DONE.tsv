@@ -767,3 +767,12 @@ V4112	12	250	結果表の画面の試験の拡充	docs/design/user-verification-
 V4124	1	200	CSV の文字列欠損を空欄にする	docs/design/user-verification-2.md
 V4125	2	200	補助機能の必須入力の検査	docs/design/user-verification-2.md
 V4126	3	200	学習結果の表示の欠損の試験	docs/design/user-verification-2.md
+V4127	1	200	集計系の境界試験	docs/design/user-verification-2.md
+V4128	2	200	日付系の境界試験	docs/design/user-verification-2.md
+V4129	3	200	単位換算の境界試験	docs/design/user-verification-2.md
+V4130	4	200	文字列系の境界試験	docs/design/user-verification-2.md
+V4131	5	200	文書分割の境界試験	docs/design/user-verification-2.md
+V4132	6	200	JSONL 検査の不正行試験	docs/design/user-verification-2.md
+V4133	7	200	点字・楽譜の不正入力試験	docs/design/user-verification-2.md
+V4134	8	200	EAN-13 の検査桁の試験	docs/design/user-verification-2.md
+V4135	9	200	時間帯の不正書式の試験	docs/design/user-verification-2.md

@@ -2,7 +2,7 @@
 import re
 
 # "HH:MM-HH:MM" の形（時は 2 桁、分は 2 桁）
-_WINDOW_PATTERN = re.compile(r"(\d{2}):(\d{2})-(\d{2}):(\d{2})")
+_WINDOW_PATTERN = re.compile(r"([0-9]{2}):([0-9]{2})-([0-9]{2}):([0-9]{2})")
 
 
 # {"責務":{"_check_hour":"時が 0〜23 の int であることを確かめる"},
