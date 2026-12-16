@@ -37,18 +37,31 @@ def check_result(result):
 
 def format_row(rank, row):
     # {"責務":{"format_row":"比較表の一行を、順位付きの CSV の値の並びにする"},
-    #  "処理":["困惑度と損失は repr で表す（丸めない）","件数・文章の指紋・成果物のフォルダは文字列にする"],
+    #  "処理":["困惑度と損失は repr で表す（丸めない）","件数は文字列にする","文字列の列（成果物のフォルダ・文章の指紋）は None を空欄にする"],
     #  "引数":{"rank":"1 から始まる順位","row":"比較表の一行"},
     #  "戻り値":"CSV の一行分の値の並び",
     #  "エラー":"数に変換できない値は ValueError（呼び出し側で trainer.InputError に変える）"}
     return [
         rank,
-        str(row["model_dir"]),
+        text_cell(row["model_dir"]),
         repr(float(row["perplexity"])),
         repr(float(row["loss"])),
         str(row["count"]),
-        str(row["dataset_sha256"]),
+        text_cell(row["dataset_sha256"]),
     ]
+
+
+def text_cell(value):
+    # {"責務":{"text_cell":"文字列の列の値を CSV の欄にする（None は空欄にする）"},
+    #  "処理":["None なら空の文字列を返す","それ以外は str で文字列にする"],
+    #  "引数":{"value":"文字列の列の値（None を含みうる）"},
+    #  "戻り値":"CSV の欄に書く文字列",
+    #  "副作用":"無し",
+    #  "エラー":"無し"}
+    # None は "None" と書くと表計算で誤読されるため、空欄にする
+    if value is None:
+        return ""
+    return str(value)
 
 
 def rows_to_csv(result):

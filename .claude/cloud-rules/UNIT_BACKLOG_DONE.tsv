@@ -758,3 +758,12 @@ V4120	1	200	チャットの画像添付の境界試験	docs/design/user-verifica
 V4121	2	200	学習結果 CSV の列検査	docs/design/user-verification-2.md
 V4122	3	200	作業表の完了行の整合検査	docs/design/user-verification-2.md
 V4123	4	200	補助機能 op の登録漏れ検査	docs/design/user-verification-2.md
+V4101	1	150	全件試験の再実行と結果の記録	docs/design/user-verification-2.md
+V4108	8	450	人物像の第二十四回（P2401〜P2500）	docs/design/user-verification-2.md
+V4109	9	300	作業表と検査の一括実行スクリプト	docs/design/user-verification-2.md
+V4110	10	200	利用者向け CLI の手順の拡充	docs/design/user-verification-2.md
+V4111	11	300	データ整形の境界試験の拡充	docs/design/user-verification-2.md
+V4112	12	250	結果表の画面の試験の拡充	docs/design/user-verification-2.md
+V4124	1	200	CSV の文字列欠損を空欄にする	docs/design/user-verification-2.md
+V4125	2	200	補助機能の必須入力の検査	docs/design/user-verification-2.md
+V4126	3	200	学習結果の表示の欠損の試験	docs/design/user-verification-2.md
