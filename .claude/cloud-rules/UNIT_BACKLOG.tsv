@@ -1,2 +1,27 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U4132	48	250	雛形と表の画面の試験	docs/design/user-utilities-14.md
+U4701	174	220	肥料の量（利用者の補助機能 第二十陣）	docs/design/user-utilities-20.md
+U4702	175	220	蜂蜜の在庫換算（利用者の補助機能 第二十陣）	docs/design/user-utilities-20.md
+U4703	176	220	漬け床の塩分（利用者の補助機能 第二十陣）	docs/design/user-utilities-20.md
+U4704	177	220	味噌の仕込み量（利用者の補助機能 第二十陣）	docs/design/user-utilities-20.md
+U4705	178	220	猫砂の交換周期（利用者の補助機能 第二十陣）	docs/design/user-utilities-20.md
+U4706	179	220	公共料金の振替日（利用者の補助機能 第二十陣）	docs/design/user-utilities-20.md
+U4707	180	220	手取り額の概算（利用者の補助機能 第二十陣）	docs/design/user-utilities-20.md
+U4708	181	220	家賃の割合（利用者の補助機能 第二十陣）	docs/design/user-utilities-20.md
+U4709	182	220	水道代の見積もり（利用者の補助機能 第二十陣）	docs/design/user-utilities-20.md
+U4710	183	220	部活の練習時間の集計（利用者の補助機能 第二十陣）	docs/design/user-utilities-20.md
+U4711	184	220	服薬の時刻表（利用者の補助機能 第二十陣）	docs/design/user-utilities-20.md
+U4712	185	220	登山の所要時間（利用者の補助機能 第二十陣）	docs/design/user-utilities-20.md
+U4713	186	220	陶土の焼き上がり寸法（利用者の補助機能 第二十陣）	docs/design/user-utilities-20.md
+U4714	187	220	単語の復習日（利用者の補助機能 第二十陣）	docs/design/user-utilities-20.md
+U4715	188	220	弁当のご飯の量（利用者の補助機能 第二十陣）	docs/design/user-utilities-20.md
+U4716	189	220	紙の枚数換算（利用者の補助機能 第二十陣）	docs/design/user-utilities-20.md
+U4717	190	220	灌水量の見積もり（利用者の補助機能 第二十陣）	docs/design/user-utilities-20.md
+U4718	191	220	釉薬の調合（利用者の補助機能 第二十陣）	docs/design/user-utilities-20.md
+U4719	192	220	パン種の量（利用者の補助機能 第二十陣）	docs/design/user-utilities-20.md
+U4720	193	220	煎茶の湯量と湯温（利用者の補助機能 第二十陣）	docs/design/user-utilities-20.md
+U4721	194	220	夜勤の回数集計（利用者の補助機能 第二十陣）	docs/design/user-utilities-20.md
+U4722	195	220	精米の歩合（利用者の補助機能 第二十陣）	docs/design/user-utilities-20.md
+U4723	196	220	木材の体積（利用者の補助機能 第二十陣）	docs/design/user-utilities-20.md
+U4724	197	220	字幕の文字数換算（利用者の補助機能 第二十陣）	docs/design/user-utilities-20.md
+U4725	198	220	荷物の個数集計（利用者の補助機能 第二十陣）	docs/design/user-utilities-20.md
