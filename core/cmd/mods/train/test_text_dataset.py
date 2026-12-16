@@ -71,5 +71,28 @@ class TextDatasetTest(unittest.TestCase):
             text_dataset.chunks_from_files("abc", 4, 1)
 
 
+    def test_empty_file_list_gives_no_chunks(self):
+        # 文書の列が空なら、区間も空になる（境界: 入力が空）
+        self.assertEqual(text_dataset.chunks_from_files([]), [])
+
+    def test_very_long_text_is_split_within_limit(self):
+        # 長い本文（1万字）は、上限1000字以内の区間に分かれ、最後の区間は本文の末尾で終わる
+        text = "あ" * 10000
+        result = text_dataset.chunks_from_files([{"name": "long.txt", "text": text}], 1000, 100)
+        self.assertTrue(all(len(c["text"]) <= 1000 for c in result))
+        self.assertEqual(len(result[0]["text"]), 1000)
+        self.assertEqual(result[-1]["text"], text[-len(result[-1]["text"]):])
+        self.assertEqual([c["index"] for c in result], list(range(len(result))))
+
+    def test_invalid_types_are_rejected(self):
+        # 文書の列が list でない、文書が dict でない、本文がない、数値の引数が int でない時は ValueError
+        with self.assertRaises(ValueError):
+            text_dataset.chunks_from_files(None, 4, 1)
+        with self.assertRaises(ValueError):
+            text_dataset.chunks_from_files([{"name": "a"}], 4, 1)
+        with self.assertRaises(ValueError):
+            text_dataset.chunks_from_files([{"name": "a", "text": "abc"}], 4.0, 1)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -33,6 +33,7 @@ import resource_modes
 import checkpoint_retention
 import checkpoint_limit  # 保持数と合計容量の上限で削る保存を選ぶ（U3303）
 import schedule_gate  # 時間帯による実行・停止の判定（U3801）
+import gguf_support_table  # GGUF に書ける構造の対応表（V4105）
 import checkpoint_limits  # 保持数・容量の上限で削る名前の判定（U3806）
 import timing
 import target_json
@@ -3183,16 +3184,7 @@ def llama_tensor_names(layers):
 
 
 # GGUF に書けない構造と、その理由（U721。黙って誤った GGUF を書かないため、理由付きで拒否する）
-GGUF_UNSUPPORTED_ARCH = {
-    "transformer": "出力層に bias があり、学習した値は llama.cpp の gpt2 構造に書けない（GELU の近似も未照合）",
-    "lstm": "再帰の構造は llama.cpp に対応する構造が無い",
-    "gru": "再帰の構造は llama.cpp に対応する構造が無い",
-    "hybrid": "線形状態の層は llama.cpp の構造に無い",
-    "moe": "専門家（expert）の重みの並びと router の名前が llama.cpp の MoE と未照合",
-    "ssm": "状態空間の層（a_raw・B・C）は llama.cpp の mamba の名前と形に一致せず、写せない（U922）",
-    "small_encoder": "双方向の符号化器で、因果の言語モデルではない。llama.cpp の対象外（U922）",
-    "diffusion": "テキストの拡散（マスク拡散）の双方向の符号化器で、因果の言語モデルではない。llama.cpp の対象外（U923）",
-}
+GGUF_UNSUPPORTED_ARCH = {k: v["reason"] for k, v in gguf_support_table.SUPPORTED.items() if not v["writable"]}  # 理由は対応表が正本（V4105）
 
 
 # {"責務":{"_load_sparse_dense":"疎な保存（sparse.pt）を読み、密な重みの辞書に戻す（U925）"},
@@ -3227,9 +3219,13 @@ def export_gguf(req):
         fail("書き出し先のフォルダがありません")
     with open(os.path.join(model_dir, "config.json"), encoding="utf-8") as f:
         cfg = json.load(f)
-    if cfg.get("arch") != "llama":
-        why = GGUF_UNSUPPORTED_ARCH.get(cfg.get("arch"), "llama.cpp に対応する構造が分からない")
-        fail(f"GGUF の書き出しは arch が llama の成果物だけです（arch: {cfg.get('arch')!r}。{why}）")
+    arch = cfg.get("arch")
+    try:
+        verdict = gguf_support_table.check_writable(arch)  # 対応表で判定（V4105）。書く前・model.pt を読む前に拒否する
+    except ValueError:
+        verdict = {"ok": False, "reason": "llama.cpp に対応する構造が分からない"}
+    if not verdict["ok"]:
+        fail(f"GGUF の書き出しは arch が llama の成果物だけです（arch: {arch!r}。{verdict['reason']}）")
     if os.path.isfile(weights_path):
         state = torch.load(weights_path, map_location="cpu", weights_only=True)
     else:

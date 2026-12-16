@@ -93,3 +93,90 @@ token_set=True
 
 - [利用者の補助機能の配線（第十二陣）](user-utilities-12.md)
 - [Hugging Face 取得の CLI（利用者のトークン入力）](user-utilities-12.md)（U3724 の節）
+
+## この単位で実際に動かしたコマンド（第二・V4110）
+
+画面を使わない利用者や確認する人が、同じコマンドを自分の環境で動かせるようにしました。下の出力は、この単位で実際に動かした結果を切り詰めたものです。作業フォルダはリポジトリの最上位です（`core/cmd/mods/train` の試験だけ、その中で動かします）。
+
+### 1. GPU の空き容量を読む試験
+
+```text
+cd core/cmd/mods/train && python3 -m unittest test_gpu_yield_read -q
+```
+
+出力（末尾 3 行）:
+
+```text
+Ran 7 tests in 0.000s
+
+OK
+```
+
+### 2. Strata の接続口の試験
+
+```text
+cd core/cmd/mods/train && python3 -m unittest test_strata_contract -q
+```
+
+出力（末尾 3 行）:
+
+```text
+Ran 7 tests in 0.000s
+
+OK
+```
+
+### 3. 人物像の足りない要素と年齢の照合
+
+```text
+python3 tools/cloud/check_persona_gaps.py
+```
+
+出力（末尾 3 行）:
+
+```text
+user-personas-24.md M26: OK
+合計 92 件: OK 92、要確認 0、リンク切れ 0
+年齢の照合: 1800 人中、一致 1800 人（要確認は上の一覧に含む）
+```
+
+### 4. 作業表・設計書・人物像・リンクの一括検査
+
+```text
+bash tools/cloud/run_all_checks.sh
+```
+
+出力（末尾 3 行）:
+
+```text
+PASS 人物像（check_persona_gaps.py）
+PASS リンク（変更した設計書 4 件）
+合計: PASS 4 件、FAIL 0 件
+```
+
+### 5. 接続口の文書のリンク検査
+
+```text
+python3 tools/check_links.py docs/design/strata-connection.md
+```
+
+出力（先頭 3 行）:
+
+```text
+[
+  {
+    "document": "docs/design/strata-connection.md",
+```
+
+### 6. 学習率の比較の表の試験（JavaScript）
+
+```text
+cd tools/gui && node --test test_lr_result_table.js
+```
+
+出力（抜粋: 結果の行）:
+
+```text
+# pass 8
+# fail 0
+```

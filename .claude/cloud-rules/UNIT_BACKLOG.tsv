@@ -1,1 +1,14 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
+V4101	1	150	全件試験の再実行と結果の記録	docs/design/user-verification-2.md
+V4102	2	450	学習ループの小さな CPU 学習の実走	docs/design/user-verification-2.md
+V4103	3	400	GPU の退避の判定と nvidia-smi の読取り	docs/design/user-verification-2.md
+V4104	4	500	Strata への接続口の仕様と純粋版	docs/design/user-verification-2.md
+V4105	5	600	llama.cpp 読込の対象の拡大（構造の対応表）	docs/design/user-verification-2.md
+V4106	6	500	チャット画面の実操作試験	docs/design/user-verification-2.md
+V4107	7	500	学習画面の補助機能の実操作試験	docs/design/user-verification-2.md
+V4108	8	450	人物像の第二十四回（P2401〜P2500）	docs/design/user-verification-2.md
+V4109	9	300	作業表と検査の一括実行スクリプト	docs/design/user-verification-2.md
+V4110	10	200	利用者向け CLI の手順の拡充	docs/design/user-verification-2.md
+V4111	11	300	データ整形の境界試験の拡充	docs/design/user-verification-2.md
+V4112	12	250	結果表の画面の試験の拡充	docs/design/user-verification-2.md
+V4113	13	500	学習の途中の保存と再開の実走	docs/design/user-verification-2.md

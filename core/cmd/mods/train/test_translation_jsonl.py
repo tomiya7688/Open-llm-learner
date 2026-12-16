@@ -63,5 +63,30 @@ class TranslationJsonlTest(unittest.TestCase):
             translation_jsonl.merge_pairs(None, [])
 
 
+    def test_check_empty_input_and_very_long_line(self):
+        # 空の入力は ok 0 件・問題なしになる。10万字の src を持つ行は正しい行として数える（境界）
+        self.assertEqual(translation_jsonl.check_pairs([]), {"ok": 0, "errors": []})
+        long_line = '{"src": "%s", "dst": "b"}' % ("a" * 100000)
+        self.assertEqual(translation_jsonl.check_pairs([long_line]), {"ok": 1, "errors": []})
+
+    def test_merge_many_pairs_keeps_order_and_dedupes(self):
+        # 3000 件の同じ組は一件だけ残り、残りの組は並びの順を保つ（境界: 大量の入力）
+        same = [{"src": "a", "dst": "b"}] * 3000
+        self.assertEqual(translation_jsonl.merge_pairs(same, []), [{"src": "a", "dst": "b"}])
+        self.assertEqual(
+            translation_jsonl.merge_pairs([{"src": "x", "dst": "1"}], [{"src": "y", "dst": "2"}]),
+            [{"src": "x", "dst": "1"}, {"src": "y", "dst": "2"}],
+        )
+
+    def test_invalid_types_are_rejected(self):
+        # 行の要素が None・数値の時は ValueError、結合の組が dict でない時も ValueError
+        with self.assertRaises(ValueError):
+            translation_jsonl.check_pairs([None])
+        with self.assertRaises(ValueError):
+            translation_jsonl.check_pairs([5])
+        with self.assertRaises(ValueError):
+            translation_jsonl.merge_pairs([5], [])
+
+
 if __name__ == "__main__":
     unittest.main()

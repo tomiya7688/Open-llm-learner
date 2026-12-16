@@ -64,5 +64,24 @@ class CodeDatasetTest(unittest.TestCase):
             code_dataset.code_records({"path": "a.py", "text": "x"})
 
 
+    def test_empty_file_list_and_very_long_text(self):
+        # 空の列は空を返し、20万字の本文は切らずに一件のレコードとして残す（境界: 空と極端に長い入力）
+        self.assertEqual(code_dataset.code_records([]), [])
+        long_text = "x = 1\n" * 30000
+        result = code_dataset.code_records([{"path": "big.py", "text": long_text}])
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["language"], "python")
+        self.assertEqual(len(result[0]["text"]), len(long_text))
+
+    def test_invalid_types_are_rejected(self):
+        # 入力の要素が dict でない、パスが無い、パスが str でない時は ValueError
+        with self.assertRaises(ValueError):
+            code_dataset.code_records(["a.py"])
+        with self.assertRaises(ValueError):
+            code_dataset.code_records([{"text": "x"}])
+        with self.assertRaises(ValueError):
+            code_dataset.code_records([{"path": None, "text": "x"}])
+
+
 if __name__ == "__main__":
     unittest.main()

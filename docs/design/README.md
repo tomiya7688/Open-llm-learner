@@ -61,6 +61,7 @@ Weight Export / Runtime Export / AI Package
 - [Model Size / Resource Budget](model-size-and-budget.md)
 - [容量軽量化の手法と投入段階](footprint-reduction-methods.md)
 - [Strata連携Runtime MOD（導入機）](strata-runtime-adapter.md)
+- [Strata への接続口の仕様（要求と応答の形）](strata-connection.md)
 - [GGUF量子化の配布設定](gguf-quantization-distribution.md)
 
 ## 2. Model Builder
@@ -111,6 +112,7 @@ Weight Export / Runtime Export / AI Package
 - [想定する利用者 P2101〜P2200（第二十一回）](user-personas-21.md)
 - [想定する利用者 P2201〜P2300（第二十二回）](user-personas-22.md)
 - [想定する利用者 P2301〜P2400（第二十三回）](user-personas-23.md)
+- [想定する利用者 P2401〜P2500（第二十四回）](user-personas-24.md)
 - [想定する利用者 P201〜P300（三周目）](user-personas-3.md)
 - [想定する利用者 P301〜P400（四周目）](user-personas-4.md)
 - [想定する利用者 P401〜P500](user-personas-5.md)

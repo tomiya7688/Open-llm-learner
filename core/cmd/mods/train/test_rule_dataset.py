@@ -60,5 +60,24 @@ class RuleDatasetTest(unittest.TestCase):
             rule_dataset.rule_pairs({"rule": "A", "examples": []})
 
 
+    def test_empty_examples_and_long_input(self):
+        # 空の規則の列の下で、10万字の入力を含む例文は一件の組として作る（境界: 極端に長い入力）
+        self.assertEqual(rule_dataset.rule_pairs([]), [])
+        long_input = "あ" * 100000
+        pairs = rule_dataset.rule_pairs([{"rule": "A", "examples": [{"input": long_input, "output": "b"}]}])
+        self.assertEqual(len(pairs), 1)
+        self.assertTrue(pairs[0]["prompt"].endswith(long_input))
+        self.assertEqual(pairs[0]["completion"], "b")
+
+    def test_invalid_types_are_rejected(self):
+        # 規則の要素が dict でない、例文の入力・出力が str でない、規則文が無い時は ValueError
+        with self.assertRaises(ValueError):
+            rule_dataset.rule_pairs([5])
+        with self.assertRaises(ValueError):
+            rule_dataset.rule_pairs([{"rule": "A", "examples": [{"input": 5, "output": "b"}]}])
+        with self.assertRaises(ValueError):
+            rule_dataset.rule_pairs([{"rule": None, "examples": [{"input": "a", "output": "b"}]}])
+
+
 if __name__ == "__main__":
     unittest.main()

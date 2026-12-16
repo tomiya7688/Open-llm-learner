@@ -44,3 +44,17 @@ test('lrResultRows: 元の結果の値を書き換えない', () => {
   panel.lrResultRows(result);
   assert.deepStrictEqual(result, { best_lr: 0.1, scores: { '0.1': 0.2 } });
 });
+
+test('lrResultRows: 点数が空（scores が空のオブジェクト）なら空の表になり、表の形も作らない', () => {
+  assert.deepStrictEqual(panel.lrResultRows({ best_lr: 0.1, scores: {} }), []);
+  assert.strictEqual(panel.tableFromPayload([]), null);
+});
+
+test('lrResultRows: 点数が 4 件のとき、点数の小さい順に並び、最良は点数が最小の一件だけ', () => {
+  const rows = panel.lrResultRows({
+    best_lr: 0.001,
+    scores: { '0.01': 0.5, '0.1': 0.9, '0.001': 0.2, '0.0001': 0.7 },
+  });
+  assert.deepStrictEqual(rows.map((r) => r['点数']), ['0.2', '0.5', '0.7', '0.9']);
+  assert.deepStrictEqual(rows.map((r) => r['最良']), ['最良', '', '', '']);
+});
