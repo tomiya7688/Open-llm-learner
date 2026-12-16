@@ -776,3 +776,20 @@ V4132	6	200	JSONL 検査の不正行試験	docs/design/user-verification-2.md
 V4133	7	200	点字・楽譜の不正入力試験	docs/design/user-verification-2.md
 V4134	8	200	EAN-13 の検査桁の試験	docs/design/user-verification-2.md
 V4135	9	200	時間帯の不正書式の試験	docs/design/user-verification-2.md
+U4101	1	220	ひな形（保護者への連絡）	docs/design/user-utilities-14.md
+U4102	2	220	ひな形（案内文）	docs/design/user-utilities-14.md
+U4103	3	220	ひな形（依頼状）	docs/design/user-utilities-14.md
+U4104	4	220	ひな形（思い出の文）	docs/design/user-utilities-14.md
+U4105	5	220	ひな形（手紙）	docs/design/user-utilities-14.md
+U4106	6	220	ひな形（報告の文）	docs/design/user-utilities-14.md
+U4107	7	220	記録の表（Markdown）	docs/design/user-utilities-14.md
+U4108	8	220	記録の表（CSV）	docs/design/user-utilities-14.md
+U4109	9	220	列の選択と並べ替え	docs/design/user-utilities-14.md
+U4110	10	220	欠損と特殊文字の試験	docs/design/user-utilities-14.md
+U4115	15	220	CLI の手順	docs/design/user-utilities-14.md
+U4116	16	220	人物像の第二十五回	docs/design/user-utilities-14.md
+U4117	17	220	人物像の照合と不足の整理	docs/design/user-utilities-14.md
+U4118	18	220	ひな形の型検査	docs/design/user-utilities-14.md
+U4119	19	220	表の見出し重複検査	docs/design/user-utilities-14.md
+U4121	21	220	ひな形と表の境界試験	docs/design/user-utilities-14.md
+U4123	23	220	ひな形の利用者向け説明	docs/design/user-utilities-14.md

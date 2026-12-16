@@ -58,11 +58,14 @@ class TemplateTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             templates.render(None, {})
 
-    # 一覧の件数が三つで、名前が議事録・報告書・お礼状であることを確かめる
+    # 一覧の件数が九つで、既存の三件と U4101〜U4106 の六件の名前が揃っていることを確かめる
     def test_list_names_count_and_content(self):
         names = templates.list_names()
-        self.assertEqual(len(names), 3)
-        self.assertEqual(set(names), {"議事録", "報告書", "お礼状"})
+        self.assertEqual(len(names), 9)
+        self.assertEqual(set(names), {
+            "議事録", "報告書", "お礼状",
+            "保護者への連絡", "案内文", "依頼状", "思い出の文", "手紙", "報告の文",
+        })
 
     # 各ひな形の差し込みの語が、本文の {語} と一致することを確かめる
     def test_declared_slots_match_body(self):

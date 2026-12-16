@@ -113,6 +113,7 @@ Weight Export / Runtime Export / AI Package
 - [想定する利用者 P2201〜P2300（第二十二回）](user-personas-22.md)
 - [想定する利用者 P2301〜P2400（第二十三回）](user-personas-23.md)
 - [想定する利用者 P2401〜P2500（第二十四回）](user-personas-24.md)
+- [想定する利用者 P2501〜P2600（第二十五回）](user-personas-25.md)
 - [想定する利用者 P201〜P300（三周目）](user-personas-3.md)
 - [想定する利用者 P301〜P400（四周目）](user-personas-4.md)
 - [想定する利用者 P401〜P500](user-personas-5.md)
