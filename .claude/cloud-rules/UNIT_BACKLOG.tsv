@@ -1,27 +1,2 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U4132	48	250	雛形と表の画面の試験	docs/design/user-utilities-14.md
-U5001	8	220	半田付けの温度と時間（利用者の補助機能 第二十二陣）	docs/design/user-utilities-22.md
-U5002	9	220	梅シロップの砂糖の量（利用者の補助機能 第二十二陣）	docs/design/user-utilities-22.md
-U5003	10	220	布の縮み率に合わせた寸法（利用者の補助機能 第二十二陣）	docs/design/user-utilities-22.md
-U5004	11	220	猫の餌の日割り（利用者の補助機能 第二十二陣）	docs/design/user-utilities-22.md
-U5005	12	220	干し草の梱数（利用者の補助機能 第二十二陣）	docs/design/user-utilities-22.md
-U5006	13	220	表札の文字の幅（利用者の補助機能 第二十二陣）	docs/design/user-utilities-22.md
-U5007	14	220	石膏ボードの枚数（利用者の補助機能 第二十二陣）	docs/design/user-utilities-22.md
-U5008	15	220	離乳食の量（利用者の補助機能 第二十二陣）	docs/design/user-utilities-22.md
-U5009	16	220	生垣の剪定の長さ（利用者の補助機能 第二十二陣）	docs/design/user-utilities-22.md
-U5010	17	220	プールの塩素量（利用者の補助機能 第二十二陣）	docs/design/user-utilities-22.md
-U5011	18	220	月齢（利用者の補助機能 第二十二陣）	docs/design/user-utilities-22.md
-U5012	19	220	リボンの長さ（利用者の補助機能 第二十二陣）	docs/design/user-utilities-22.md
-U5013	20	220	土の石灰の量（利用者の補助機能 第二十二陣）	docs/design/user-utilities-22.md
-U5014	21	220	ハンドベルの音程の並び（利用者の補助機能 第二十二陣）	docs/design/user-utilities-22.md
-U5015	22	220	パレットの段数（利用者の補助機能 第二十二陣）	docs/design/user-utilities-22.md
-U5016	23	220	ボイラー点検の周期（利用者の補助機能 第二十二陣）	docs/design/user-utilities-22.md
-U5017	24	220	カーペットの枚数（利用者の補助機能 第二十二陣）	docs/design/user-utilities-22.md
-U5018	25	220	球根の植える深さ（利用者の補助機能 第二十二陣）	docs/design/user-utilities-22.md
-U5019	26	220	塩水の濃度（利用者の補助機能 第二十二陣）	docs/design/user-utilities-22.md
-U5020	27	220	ボウリングのスコア（利用者の補助機能 第二十二陣）	docs/design/user-utilities-22.md
-U5021	28	220	ホップの量（利用者の補助機能 第二十二陣）	docs/design/user-utilities-22.md
-U5022	29	220	お年玉の袋の数（利用者の補助機能 第二十二陣）	docs/design/user-utilities-22.md
-U5023	30	220	酵母の継ぎ足しの量（利用者の補助機能 第二十二陣）	docs/design/user-utilities-22.md
-U5024	31	220	自転車のチェーン長（利用者の補助機能 第二十二陣）	docs/design/user-utilities-22.md
-U5025	32	220	紙ひもの長さ（利用者の補助機能 第二十二陣）	docs/design/user-utilities-22.md
