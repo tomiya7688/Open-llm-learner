@@ -809,3 +809,5 @@ U4137	59	250	大きな表の分割	docs/design/user-utilities-14.md
 U4138	60	220	表の列の幅の揃え	docs/design/user-utilities-14.md
 U4139	61	220	記録の欠損の集計	docs/design/user-utilities-14.md
 U4140	62	220	雛形の一覧の並べ替え	docs/design/user-utilities-14.md
+U4141	63	250	雛形の差し込みの既定値	docs/design/user-utilities-14.md
+U4142	64	250	表の行の絞り込み	docs/design/user-utilities-14.md
