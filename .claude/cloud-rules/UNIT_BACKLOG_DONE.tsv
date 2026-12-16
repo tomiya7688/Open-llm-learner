@@ -793,3 +793,11 @@ U4118	18	220	ひな形の型検査	docs/design/user-utilities-14.md
 U4119	19	220	表の見出し重複検査	docs/design/user-utilities-14.md
 U4121	21	220	ひな形と表の境界試験	docs/design/user-utilities-14.md
 U4123	23	220	ひな形の利用者向け説明	docs/design/user-utilities-14.md
+U4124	40	250	利用者の雛形の登録	docs/design/user-utilities-14.md
+U4125	41	250	記録の表の合計行	docs/design/user-utilities-14.md
+U4126	42	250	表の列の揃え	docs/design/user-utilities-14.md
+U4127	43	250	大きな文字の表示設定	docs/design/user-utilities-14.md
+U4128	44	250	雛形の一括差し込み	docs/design/user-utilities-14.md
+U4129	45	250	表の CSV の読み戻し	docs/design/user-utilities-14.md
+U4130	46	250	雛形の文字数	docs/design/user-utilities-14.md
+U4131	47	250	見出しの並べ替え順	docs/design/user-utilities-14.md
