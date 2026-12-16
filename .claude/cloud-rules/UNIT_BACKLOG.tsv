@@ -1,2 +1,27 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U4132	48	250	雛形と表の画面の試験	docs/design/user-utilities-14.md
+U4201	49	220	服薬の飲み忘れの確認	docs/design/user-utilities-15.md
+U4202	50	220	血圧・体温の平均と範囲	docs/design/user-utilities-15.md
+U4203	51	220	持ち物の確認表	docs/design/user-utilities-15.md
+U4204	52	220	年賀状・喪中の宛名一覧	docs/design/user-utilities-15.md
+U4205	53	220	封筒の宛名の書式	docs/design/user-utilities-15.md
+U4206	54	220	二地点の距離	docs/design/user-utilities-15.md
+U4207	55	220	水やり・肥料の次の日	docs/design/user-utilities-15.md
+U4208	56	220	回覧板の回し順	docs/design/user-utilities-15.md
+U4209	57	220	賞味期限の確認	docs/design/user-utilities-15.md
+U4210	58	220	寄付・会費の名前ごとの合計	docs/design/user-utilities-15.md
+U4211	59	220	練習の連続日数	docs/design/user-utilities-15.md
+U4212	60	220	通院の予定の一覧	docs/design/user-utilities-15.md
+U4213	61	220	検針の使用量	docs/design/user-utilities-15.md
+U4214	62	220	名札の並び	docs/design/user-utilities-15.md
+U4215	63	220	申込書の空欄確認	docs/design/user-utilities-15.md
+U4216	64	220	収穫の作物別合計	docs/design/user-utilities-15.md
+U4217	65	220	原稿用紙の字数	docs/design/user-utilities-15.md
+U4218	66	220	祭礼の日程表	docs/design/user-utilities-15.md
+U4219	67	220	会議の決定事項の抜き出し	docs/design/user-utilities-15.md
+U4220	68	220	ペットの体重の増減	docs/design/user-utilities-15.md
+U4221	69	220	作業日報の日ごとの合計	docs/design/user-utilities-15.md
+U4222	70	220	献立の栄養の目安	docs/design/user-utilities-15.md
+U4223	71	220	給食の数の集計	docs/design/user-utilities-15.md
+U4224	72	220	近い誕生日の一覧	docs/design/user-utilities-15.md
+U4225	73	220	班分けの表	docs/design/user-utilities-15.md
