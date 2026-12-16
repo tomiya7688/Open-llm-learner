@@ -27,8 +27,8 @@ U117	12	800	学習の再開と LoRA の組み合わせ: 再開の分岐（arch_s
 U110	5	1000	Dataset: 複数列の Contract（inputs・targets の列対応を JSONL から読み、Preflight の検査の対象にする）	docs/design/dataset-contracts.md
 U118	13	800	GGUF: 書き出しの境界値の試験を拡充する（版・未知の arch・テンソル名と次元の網羅・書き出し先の誤り）	docs/design/first-language-model-training.md
 U119	14	700	純正 Runtime: 生成と評価の結果が学習MODの結果と一致することを、複数の成果物（transformer・lstm・gru）で試験する	docs/design/runtime-native.md
-U120	15	700	Go 入口の試験の網羅: Go の handler に登録された op のうち、Go の入口から呼ぶ試験が無いもの（レポート系の ngram_report・linear_report・ssm_report・judgment_report）を試験する	docs/design/first-language-model-training.md	（確認の結果、既に ops_flow_test.go・ngram_test.go・linear_test.go・ssm_evaluate_test.go の Go 入口の試験で網羅済み。追加作業は不要）
-U121	16	700	評価の表の Go 入口の試験: eval_table を Go の入口から呼び、成果物の種類の見分けと表の順番が返ることを試験する	docs/design/first-language-model-training.md	（確認の結果、既に ops_flow_test.go・ngram_test.go・linear_test.go・ssm_evaluate_test.go の Go 入口の試験で網羅済み。追加作業は不要）
+U120	15	700	Go 入口の試験の網羅: Go の handler に登録された op のうち、Go の入口から呼ぶ試験が無いもの（レポート系の ngram_report・linear_report・ssm_report・judgment_report）を試験する docs/design/first-language-model-training.md	（確認の結果、既に ops_flow_test.go・ngram_test.go・linear_test.go・ssm_evaluate_test.go の Go 入口の試験で網羅済み。追加作業は不要）
+U121	16	700	評価の表の Go 入口の試験: eval_table を Go の入口から呼び、成果物の種類の見分けと表の順番が返ることを試験する docs/design/first-language-model-training.md	（確認の結果、既に ops_flow_test.go・ngram_test.go・linear_test.go・ssm_evaluate_test.go の Go 入口の試験で網羅済み。追加作業は不要）
 U123	18	800	画像入力の判断 Task（image-label）: 学習・予測・評価の境界値を試験する（空の画像・ラベルが一種類・画像の形の誤り・Runtime の矛盾）	docs/design/multimodal-tasks.md
 U111	6	800	Dataset: 画像付きデータの Contract（image_preflight の入力を Contract の inputs.image へ接続し、欠けと形式を検査する）	docs/design/dataset-contracts.md
 U122	17	600	判断 Task の矛盾の拒否を Go の入口でも試験する（画像入力を持たない Runtime に画像を渡すと INVALID_INPUT になる）	docs/design/multimodal-tasks.md
@@ -53,7 +53,6 @@ U152	32	150	配信の堅牢化（serve_common: 生成の枠が使用中は 429�
 U153	33	120	エージェントの道具の Go 入口の試験（dataset_check と eval_table の許可の外を Go から拒否する）	docs/design/agent-runner.md
 U160	34	500	学習しない Recipe（keyword・regex・template）: rule_build と rule_run（成果物 rule.json と Go の入口）	docs/design/rule-search-recipes.md
 U161	35	500	学習しない検索 Recipe（BM25）: bm25_build と bm25_search（文書頻度だけを数える・Go の入口）	docs/design/rule-search-recipes.md
-U164	37	300	エージェントの学習しない検索の道具（rule_run・bm25_search を model_dirs の中だけに許す）	docs/design/agent-runner.md
 U162	36	700	順位付けの Recipe（Linear Ranker）: 組の学習（ロジスティック）と順位・評価・成果物と試験	docs/design/rule-search-recipes.md
 U163	37	350	説明文（img2txt）の逐次配信: 字ごとの行で返す（img2txt_generate_iter と serve_caption）	docs/design/multimodal-tasks.md
 U164	38	300	生成の打ち切り条件（stop）: 停止の文字列で止め、ngram_generate と神経の配信に対応する	docs/design/runtime-native.md
@@ -70,8 +69,6 @@ U188	48	150	画像分類（image_label）に ViT の特徴（encoder=vit）を�
 U189	49	300	判断 Task を N-gram（ラベルごとの言語モデル）に結びつける（ngram-label・学習・予測・評価・task.json の一般化）	docs/design/model-tasks.md
 U191	10	260	判断 Task を Hybrid（CNN→GRU）に結びつける。Text CNN 判断と同じ形（判断 Task の検査・task.json の必須化・別のランタイムの拒否）で、Runtime hybrid-label を足す。試験と Go の入口を含む	docs/design/model-tasks.md
 U192	11	300	判断 Task を SSM（ラベルごとの状態空間モデル）に結びつける。学習はラベルごとに ssm_train を呼び、文の負の対数尤度の和で振り分ける。Runtime ssm-label を足し、語彙に無い文字は拒否する。試験と Go の入口を含む	docs/design/model-tasks.md
-U193	12	420	モデルパッケージ: 会話・画像生成・画像説明の成果物を役割に結びつけ、package_build と package_run で種類ごとに実行する（画像生成は会話モデルが指示文を書く）	docs/design/model-package.md
-U194	13	220	パッケージの HTTP 配信: ループバックの POST /package で種類を受け、画像は PGM の文字列で返す（保存先は指定させない）	docs/design/model-package.md
 U193	12	420	モデルパッケージ（会話・画像生成・画像説明の成果物を一つにまとめ、種類ごとに実行する）	docs/design/model-package.md
 U194	13	220	パッケージの HTTP 配信（ループバックの POST /package）	docs/design/model-package.md
 U196	14	260	エージェントの道具にパッケージを追加する（package_text・package_image。画像の保存先は道具の側で決める）	docs/design/model-package.md
@@ -169,16 +166,16 @@ U305	152	200	ids の成果物の token-id 推論: tokenizer が ids の成果物
 U306	153	80	ID の生成の Go 入口の試験: 語彙 256 の成果物を ids として、prompt_ids で生成し、文字列の prompt の拒否を Go の入口から確かめる。	docs/design/first-language-model-training.md
 U308	155	80	早期終了の Go 入口の試験: patience と eval_every を Go の入口から渡し、止めた段階と最良の段階が返ることを確かめる。	docs/design/first-language-model-training.md
 U309	156	80	int8 だけの成果物の Go 入口の試験: model_int8.pt だけの成果物を generate で読み、続きが返ることを Go の入口から確かめる。	docs/design/runtime-specific-training.md
-U307	154	400	HF の BPE トークナイザの読込と符号化・復号（バイトフォールバック）。試験 3 件（hf_tokenizer.py・test_hf_tokenizer.py）で確認。
-U310	157	80	HF の BPE 統合を、ヒープと連結リストで概ね線形にする。素朴な統合と同じ結果になることを試験で確かめる（hf_tokenizer.py・test_hf_tokenizer.py）。
-U311	158	300	tokenize / detokenize の op: tokenizer.json で文字列と ID を往復させる（trainer.py・main.go・op_entry_reject_test.go・test_tokenize_ops.py・tokenize_roundtrip_test.go）。
-U312	159	150	文字列の prompt での生成（ids の成果物）: HF の tokenizer.json で prompt を ID にし、続きを文字列で返す（trainer.py・hf_tokenizer.py・test_text_prompt_ids.py）。
-U313	160	150	stream での文字列の prompt（HF 語彙の成果物）: 増えた文字列を UTF-8 の切れ目で送り、本文が generate の続きと一致することを試験で確かめる（trainer.py・test_stream_text_prompt.py）。
-U314	161	250	学習データの種類の絞り込み（dataset_kinds）: Markdown とコードを含む既定の読込に加えて、種類を指定して読む（trainer.py・test_dataset_kinds.py）。
-U315	162	250	評価の固定表（bench_table）: 学習に入れていない固定の文章で損失と困惑度を測り、文章の sha256 を返す。同じ値が出ることを試験で確かめる（benchtable.py・test_bench_table.py）。生成の一致率は未実装。
-U316	163	250	生成の再現率と一致率（generation_agreement）: 固定の文頭で温度 0 の続きが二回とも同じかを見る。期待の続きがあれば一致率も返す（benchtable.py・test_bench_table.py）。
+U307	154	400	HF の BPE トークナイザの読込と符号化・復号（バイトフォールバック）。試験 3 件（hf_tokenizer.py・test_hf_tokenizer.py）で確認。	
+U310	157	80	HF の BPE 統合を、ヒープと連結リストで概ね線形にする。素朴な統合と同じ結果になることを試験で確かめる（hf_tokenizer.py・test_hf_tokenizer.py）。	
+U311	158	300	tokenize / detokenize の op: tokenizer.json で文字列と ID を往復させる（trainer.py・main.go・op_entry_reject_test.go・test_tokenize_ops.py・tokenize_roundtrip_test.go）。	
+U312	159	150	文字列の prompt での生成（ids の成果物）: HF の tokenizer.json で prompt を ID にし、続きを文字列で返す（trainer.py・hf_tokenizer.py・test_text_prompt_ids.py）。	
+U313	160	150	stream での文字列の prompt（HF 語彙の成果物）: 増えた文字列を UTF-8 の切れ目で送り、本文が generate の続きと一致することを試験で確かめる（trainer.py・test_stream_text_prompt.py）。	
+U314	161	250	学習データの種類の絞り込み（dataset_kinds）: Markdown とコードを含む既定の読込に加えて、種類を指定して読む（trainer.py・test_dataset_kinds.py）。	
+U315	162	250	評価の固定表（bench_table）: 学習に入れていない固定の文章で損失と困惑度を測り、文章の sha256 を返す。同じ値が出ることを試験で確かめる（benchtable.py・test_bench_table.py）。生成の一致率は未実装。	
+U316	163	250	生成の再現率と一致率（generation_agreement）: 固定の文頭で温度 0 の続きが二回とも同じかを見る。期待の続きがあれば一致率も返す（benchtable.py・test_bench_table.py）。	
 U320	167	700	llama.cpp との照合の実行: ビルドした llama-tokenize と llama-perplexity で tools/cloud/check_llama_cpp.py を実行し、トークン ID と損失の一致（または不一致の原因）を記録する。不一致なら export_gguf の対応を直し、試験を足す。	docs/design/first-language-model-training.md
-U322	169	500	Go 入口の generation_agreement・bench_table の拒否の往復試験（bench_roundtrip_test.go）。
+U322	169	500	Go 入口の generation_agreement・bench_table の拒否の往復試験（bench_roundtrip_test.go）。	
 U317	164	600	GGUF 書き出し（llama.cpp 互換）の最小実装: 重みの名前・形の対応表を作り、対応できない構造は拒否する。試験は対応表の形式と、対応外の構造の拒否を確かめる。	docs/design/first-language-model-training.md
 U318	165	500	既存モデルの取り込みの対応表: HF の構造（Llama 系）の名前と、この MOD の構造の対応を作り、一致しない部分は拒否する。試験は対応表の形式と拒否を確かめる。	docs/design/first-language-model-training.md
 U319	166	200	Strata 接続の検査: 接続先がループバックの http だけであることと、禁止ホストの拒否を、Strata の接続設定で確かめる。実機の接続は行わない。	docs/design/strata-runtime-adapter.md
@@ -488,7 +485,7 @@ U1318	1318	300	実装: 直近の学習の速度から待ち時間を推定する
 U1314	1314	300	実装: 人物像 100 件の資源を区分の判定に通し、期待の区分と一致することを試験で確かめる（user-personas.md「人物像の資源区分と既定の試験」）	docs/design/user-personas.md
 U1313	1313	300	実装: 取り込みの入口で check_import_capacity を呼び、収まらない時は取り込まず不足量と理由を返す。収まる時は従来どおり取り込む（user-personas.md「取り込みへの容量確認の配線」）	docs/design/user-personas.md
 U1319	1319	200	実装: serve_main の許可リストに一時停止と再開を足す。未知の名前は拒否する（user-personas.md「一時停止と再開の画面からの呼び出し」）	docs/design/user-personas.md
-U1320	1320	300	実装: oll の入口に一時停止と再開の副命令を足す。既存の副命令の作りに合わせる（user-personas.md「一時停止と再開の CLI 副命令」）	docs/design/user-personas.md	(U1324 に置き換え)
+U1320	1320	300	実装: oll の入口に一時停止と再開の副命令を足す。既存の副命令の作りに合わせる（user-personas.md「一時停止と再開の CLI 副命令」） docs/design/user-personas.md (U1324 に置き換え)	docs/design/user-personas.md
 U1317	1317	300	修正: 利用者が立てた一時停止の印を、常駐の idle 窓の判定が外さないようにする（user-personas.md「一時停止の印が外される問題の修正」）	docs/design/user-personas.md
 U1316	1316	300	実装: 学習の画面に、機密の判定の文言を表示する。外部へ送る設定が無い時は何も出さない（user-personas.md「機密の表示の画面への反映」）	docs/design/user-personas.md
 U1321	1321	300	実装: 人物像の表の四件（P071・P077・P081・P099）に VRAM の容量を書き、試験の除外を外す（user-personas.md「人物像の表に VRAM の容量を書き、除外の件を戻す」）	docs/design/user-personas.md
@@ -1026,3 +1023,33 @@ U5022	29	220	お年玉の袋の数（利用者の補助機能 第二十二陣）
 U5023	30	220	酵母の継ぎ足しの量（利用者の補助機能 第二十二陣）	docs/design/user-utilities-22.md
 U5024	31	220	自転車のチェーン長（利用者の補助機能 第二十二陣）	docs/design/user-utilities-22.md
 U5025	32	220	紙ひもの長さ（利用者の補助機能 第二十二陣）	docs/design/user-utilities-22.md
+U5101	1	220	層の連番シャードへのテンソルの書き出し（1層1シャード、目次の後置き）	docs/design/layer-shards.md
+U5102	2	220	層の連番シャードからの読み込み（目次の順、sha256 検査）	docs/design/layer-shards.md
+U5103	3	220	層の連番シャードの再開の実行（欠けた番号だけを実ファイルで作り直す）	docs/design/layer-shards.md
+U5104	4	220	層の連番シャードの容量上限の実行（派生の実ファイル削除と目次更新）	docs/design/layer-shards.md
+U5105	5	220	層の連番シャードの stale 判定の実行（正本ダイジェストの計算と照合）	docs/design/layer-shards.md
+U5201	6	220	食パンの一次発酵時間（利用者の補助機能 第二十三陣）	docs/design/user-utilities-23.md
+U5202	7	220	寿司飯の水加減（利用者の補助機能 第二十三陣）	docs/design/user-utilities-23.md
+U5203	8	220	草餅の餅米の量（利用者の補助機能 第二十三陣）	docs/design/user-utilities-23.md
+U5204	9	220	鯉のぼりの竿の高さ（利用者の補助機能 第二十三陣）	docs/design/user-utilities-23.md
+U5205	10	220	網戸の寸法（利用者の補助機能 第二十三陣）	docs/design/user-utilities-23.md
+U5206	11	220	壁紙の必要枚数（利用者の補助機能 第二十三陣）	docs/design/user-utilities-23.md
+U5207	12	220	畳の表替えの枚数（利用者の補助機能 第二十三陣）	docs/design/user-utilities-23.md
+U5208	13	220	花束の本数（利用者の補助機能 第二十三陣）	docs/design/user-utilities-23.md
+U5209	14	220	靴のサイズの換算（利用者の補助機能 第二十三陣）	docs/design/user-utilities-23.md
+U5210	15	220	犬の散歩の距離（利用者の補助機能 第二十三陣）	docs/design/user-utilities-23.md
+U5211	16	220	雨水タンクの貯まる量（利用者の補助機能 第二十三陣）	docs/design/user-utilities-23.md
+U5212	17	220	紅茶の蒸らし時間（利用者の補助機能 第二十三陣）	docs/design/user-utilities-23.md
+U5213	18	220	コーヒーの豆の量（利用者の補助機能 第二十三陣）	docs/design/user-utilities-23.md
+U5214	19	220	ヨーグルトの発酵時間（利用者の補助機能 第二十三陣）	docs/design/user-utilities-23.md
+U5215	20	220	石けんの苛性ソーダ量（利用者の補助機能 第二十三陣）	docs/design/user-utilities-23.md
+U5216	21	220	縄跳びの目標回数（利用者の補助機能 第二十三陣）	docs/design/user-utilities-23.md
+U5217	22	220	名刺の印刷枚数（利用者の補助機能 第二十三陣）	docs/design/user-utilities-23.md
+U5218	23	220	階段の蹴上げと踏面（利用者の補助機能 第二十三陣）	docs/design/user-utilities-23.md
+U5219	24	220	本棚の段数（利用者の補助機能 第二十三陣）	docs/design/user-utilities-23.md
+U5220	25	220	雪の重さの見積もり（利用者の補助機能 第二十三陣）	docs/design/user-utilities-23.md
+U5221	26	220	一キロメートルあたりのペース（利用者の補助機能 第二十三陣）	docs/design/user-utilities-23.md
+U5222	27	220	座席の配置表（利用者の補助機能 第二十三陣）	docs/design/user-utilities-23.md
+U5223	28	220	小型ボートの積載上限（利用者の補助機能 第二十三陣）	docs/design/user-utilities-23.md
+U5224	29	220	蚊取り線香の使用時間（利用者の補助機能 第二十三陣）	docs/design/user-utilities-23.md
+U5225	30	220	車のタイヤの空気圧の目安（利用者の補助機能 第二十三陣）	docs/design/user-utilities-23.md
