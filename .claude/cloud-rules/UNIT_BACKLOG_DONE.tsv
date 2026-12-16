@@ -741,3 +741,16 @@ U4002	2	400	コード・文書ルール・翻訳の学習データ化（画面�
 U4003	3	300	翻訳データの検査結果の表示	docs/design/user-utilities-13.md
 U4004	4	300	モデル取得の進捗イベントの出力	docs/design/user-utilities-13.md
 U4005	5	300	利用者向けの学習手順の文書	docs/design/user-utilities-13.md
+V4102	2	450	学習ループの小さな CPU 学習の実走	docs/design/user-verification-2.md
+V4103	3	400	GPU の退避の判定と nvidia-smi の読取り	docs/design/user-verification-2.md
+V4104	4	500	Strata への接続口の仕様と純粋版	docs/design/user-verification-2.md
+V4105	5	600	llama.cpp 読込の対象の拡大（構造の対応表）	docs/design/user-verification-2.md
+V4106	6	500	チャット画面の実操作試験	docs/design/user-verification-2.md
+V4107	7	500	学習画面の補助機能の実操作試験	docs/design/user-verification-2.md
+V4113	13	500	学習の途中の保存と再開の実走	docs/design/user-verification-2.md
+V4114	8	300	Ollama 用 Modelfile の文法検査	docs/design/user-verification-2.md
+V4115	9	250	HF トークンが記録・保存に残らないことの試験	docs/design/user-verification-2.md
+V4116	10	300	GGUF 応答の複数回生成の試験	docs/design/user-verification-2.md
+V4117	11	250	チェックポイント保持の境界試験	docs/design/user-verification-2.md
+V4118	12	200	時間帯の境界試験	docs/design/user-verification-2.md
+V4119	13	200	利用者向けの取得手順の実行確認	docs/design/user-verification-2.md

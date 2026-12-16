@@ -85,3 +85,93 @@ def modelfile_text(gguf_path, system_prompt=None, parameters=None):
                 raise ValueError(f"パラメータ名 {name!r} は ^[a-z_]+$ に一致する必要があります")
             lines.append(f"PARAMETER {name} {_format_value(name, value)}")
     return "\n".join(lines) + "\n"
+
+
+# Modelfile の命令のうち、この検査で既知として扱うもの（Ollama の文法の範囲）
+_KNOWN_COMMANDS = ("FROM", "PARAMETER", "TEMPLATE", "SYSTEM")
+
+
+# {"責務":{"_find_closing_quote":"一行の文字列の中で、エスケープされていない閉じの \" の位置を探す"},
+#  "処理":["開始位置から 1 文字ずつ読む","\\ があれば次の 1 文字を読み飛ばす","\" が見つかったらその位置を返す"],
+#  "引数":{"text":"検査する一行の文字列","start":"探し始める位置（開き引用符の次）"},
+#  "戻り値":{"index":"閉じ引用符の位置、無ければ -1"},
+#  "副作用":{"対象":"なし"},"エラー":"なし",
+#  "補足":["\\\" は引用符の一部として読み飛ばす"]}
+def _find_closing_quote(text, start):
+    index = start
+    while index < len(text):
+        ch = text[index]
+        # エスケープの次の文字は引用符として数えない
+        if ch == "\\":
+            index += 2
+            continue
+        if ch == '"':
+            return index
+        index += 1
+    return -1
+
+
+# {"責務":{"check_modelfile":"Modelfile の文面を行ごとに読み、FROM の有無・未知の命令・引用符の閉じ忘れを検査する（Ollama は使わない）"},
+#  "処理":["文字列か確かめる","空行と # で始まる行を読み飛ばす","命令名を大文字にして既知の命令か確かめる",
+#          "FROM は値（パス）が空でないか確かめ、有ればあるものとして記録する",
+#          "引数（PARAMETER は名前の次の部分）が \"\"\" で始まれば、同じ行か後の行で閉じているか確かめる",
+#          "引数が \" で始まれば、同じ行で閉じているか確かめる","最後に FROM が一つも無いか確かめる"],
+#  "引数":{"text":"Modelfile の文面（改行区切り）"},
+#  "戻り値":{"errors":"見つかった誤りの説明文の list。空の list は検査に通ったことを表す"},
+#  "副作用":{"対象":"なし"},
+#  "エラー":{"ValueError":"text が str でない時"},
+#  "補足":["誤りは行番号つきの文で返し、例外にはしない","SYSTEM と TEMPLATE の \"\"\" は複数行にまたがってよい"]}
+def check_modelfile(text):
+    if not isinstance(text, str):
+        raise ValueError("text は str である必要があります")
+    errors = []
+    lines = text.split("\n")
+    seen_from = False
+    index = 0
+    while index < len(lines):
+        line_no = index + 1
+        raw = lines[index].strip()
+        index += 1
+        # 空行と # の注釈行は命令ではないので読み飛ばす
+        if raw == "" or raw.startswith("#"):
+            continue
+        parts = raw.split(None, 1)
+        command = parts[0].upper()
+        value = parts[1] if len(parts) > 1 else ""
+        # 知らない命令は Ollama が読めないので誤りにする
+        if command not in _KNOWN_COMMANDS:
+            errors.append(f"{line_no}行目: 未知の命令 {parts[0]} です")
+            continue
+        if command == "FROM":
+            # FROM はパスが無いと基になるモデルが決まらない
+            if value == "":
+                errors.append(f"{line_no}行目: FROM にパスがありません")
+            else:
+                seen_from = True
+            continue
+        # PARAMETER は名前の次の部分が値なので、名前を除いた部分を引用符の検査の対象にする
+        argument = value
+        if command == "PARAMETER":
+            name_and_rest = value.split(None, 1)
+            argument = name_and_rest[1] if len(name_and_rest) > 1 else ""
+        # 三連引用符は複数行にまたがるので、閉じが現れるまで読み進める
+        if argument.startswith('"""'):
+            if '"""' in argument[3:]:
+                continue
+            closed = False
+            while index < len(lines):
+                if '"""' in lines[index]:
+                    closed = True
+                    index += 1
+                    break
+                index += 1
+            if not closed:
+                errors.append(f"{line_no}行目: \"\"\" が閉じていません")
+            continue
+        # 一重の引用符は同じ行で閉じている必要がある
+        if argument.startswith('"') and _find_closing_quote(argument, 1) < 0:
+            errors.append(f"{line_no}行目: 引用符が閉じていません")
+    # FROM が一つも無い Modelfile は Ollama が登録できない
+    if not seen_from and not any("FROM" in e and "パスがありません" in e for e in errors):
+        errors.insert(0, "FROM の行がありません")
+    return errors
