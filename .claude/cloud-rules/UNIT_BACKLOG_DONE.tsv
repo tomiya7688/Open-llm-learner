@@ -813,3 +813,9 @@ U4141	63	250	雛形の差し込みの既定値	docs/design/user-utilities-14.md
 U4142	64	250	表の行の絞り込み	docs/design/user-utilities-14.md
 U4143	65	250	表の複数の列での並べ替え	docs/design/user-utilities-14.md
 U4144	66	250	雛形の本文の段落分け	docs/design/user-utilities-14.md
+U4111	11	220	画面の op（ひな形）	docs/design/user-utilities-14.md
+U4112	12	220	画面の op（表）	docs/design/user-utilities-14.md
+U4113	13	220	画面の入力欄	docs/design/user-utilities-14.md
+U4114	14	220	画面の試験	docs/design/user-utilities-14.md
+U4120	20	220	ひな形の画面表示試験	docs/design/user-utilities-14.md
+U4122	22	220	表の画面の表示	docs/design/user-utilities-14.md

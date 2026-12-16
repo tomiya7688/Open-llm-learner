@@ -34,7 +34,14 @@
     "utility_serial", "utility_yield", "utility_sport_pace", "utility_repair_log",
     "utility_reading_list", "utility_frame_size", "utility_observation_log", "utility_proof_log",
     "utility_process_log", "utility_reorder_list", "utility_sales_period", "utility_order_slip",
-    "utility_text_chunks", "utility_code_records", "utility_rule_pairs", "utility_translation_check"
+    "utility_text_chunks", "utility_code_records", "utility_rule_pairs", "utility_translation_check",
+    "utility_template_render", "utility_template_names", "utility_records_table"
+  ];
+
+  // ひな形の名前の選択肢（templates.list_names() と同じ並び。試験で一致を確かめる）
+  var TEMPLATE_NAMES = [
+    "議事録", "報告書", "お礼状", "保護者への連絡", "案内文",
+    "依頼状", "思い出の文", "手紙", "報告の文"
   ];
 
   // {"責務":"op ごとの入力欄の定義を作る小さな関数。key・label・kind・placeholder を一つの形にそろえる","引数":{"key":"要求の項目の名前","label":"画面の名前","kind":"text・textarea・number・json・select のどれか","extra":"placeholder や options など追加の項目"},"戻り値":"入力欄の定義の辞書","副作用":"なし","エラー":"なし"}
@@ -69,7 +76,9 @@
     utility_proof_log: "校正の指摘の一覧", utility_process_log: "工程ごとの時間", utility_reorder_list: "発注が必要な品目",
     utility_sales_period: "売上の期間集計", utility_order_slip: "注文の一覧と合計",
     utility_text_chunks: "文書の区間分け（学習データ）", utility_code_records: "コードの学習データ化",
-    utility_rule_pairs: "ルールの組の作成", utility_translation_check: "翻訳データの検査"
+    utility_rule_pairs: "ルールの組の作成", utility_translation_check: "翻訳データの検査",
+    utility_template_render: "書式のひな形の差し込み", utility_template_names: "書式のひな形の一覧",
+    utility_records_table: "記録の表（Markdown・CSV）"
   };
 
   // 入力欄の定義。画面はこの一覧から入力欄を作り、検査（validateUtility）は同じ key と label を使う
@@ -324,6 +333,17 @@
     ],
     utility_translation_check: [
       field("lines", "翻訳の JSONL（1 行に 1 件の {\"src\", \"dst\"}）", "textarea", { placeholder: "{\"src\": \"猫\", \"dst\": \"cat\"}" })
+    ],
+    // 名前は選択肢（TEMPLATE_NAMES）、値は JSON のオブジェクト。一覧の op は入力欄が無い
+    utility_template_render: [
+      field("name", "ひな形", "select", { options: TEMPLATE_NAMES.map(function (n) { return [n, n]; }) }),
+      field("values", "差し込みの値（JSON のオブジェクト。例: 議事録なら日付・件名・出席者・決定事項・次回予定）", "json", { placeholder: "例: {\"日付\": \"1月5日\", \"件名\": \"会議\"}" })
+    ],
+    utility_template_names: [],
+    utility_records_table: [
+      field("records", "記録（JSON の配列。各件は {列の名前: 値} のオブジェクト）", "json", { placeholder: "例: [{\"name\": \"a\", \"n\": 1}]" }),
+      field("columns", "列の名前（JSON の配列。例: [\"name\", \"n\"]）", "json", { placeholder: "例: [\"name\", \"n\"]" }),
+      field("format", "形式", "select", { options: [["markdown", "Markdown の表"], ["csv", "CSV"]] })
     ]
   };
 
@@ -1001,6 +1021,33 @@
       var lines = raw.replace(/\r\n/g, "\n").split("\n");
       if (lines.length > 0 && lines[lines.length - 1] === "") { lines.pop(); }
       return { lines: lines };
+    },
+    // {"責務":"ひな形の差し込みの要求を作る（名前は選択肢の中か、値は文字列の値の辞書かを確かめる）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_template_render: function (v, e) {
+      var name = strOf(v, "name");
+      if (name === "") { e.name = "ひなを選んでください"; }
+      else if (TEMPLATE_NAMES.indexOf(name) < 0) { e.name = "ひなの名前が正しくありません"; }
+      var values = needJsonObject("utility_template_render", v, "values", e);
+      if (values && !Object.keys(values).every(function (k) { return typeof values[k] === "string"; })) {
+        e.values = "差し込みの値は文字列にしてください";
+      }
+      return { name: name, values: values };
+    },
+    // {"責務":"ひな形の名前の一覧の要求を作る（入力は無いので、空の要求を返す）","引数":{"v":"入力の値（使わない）","e":"エラーの辞書（使わない）"},"戻り値":"空の要求の辞書"}
+    utility_template_names: function () {
+      return {};
+    },
+    // {"責務":"記録の表の要求を作る（records は {列: 値} の列、columns は文字列の列、format は markdown か csv）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_records_table: function (v, e) {
+      var records = needJsonList("utility_records_table", v, "records", e);
+      if (records && !objectRows(records)) { e.records = "記録は {列の名前: 値} のオブジェクトの列で入力してください"; }
+      var columns = needJsonList("utility_records_table", v, "columns", e);
+      if (columns && !columns.every(function (c) { return typeof c === "string"; })) {
+        e.columns = "列の名前は文字列の列で入力してください";
+      }
+      var format = strOf(v, "format");
+      if (format !== "markdown" && format !== "csv") { e.format = "形式は Markdown か CSV で選んでください"; }
+      return { records: records, columns: columns, format: format };
     }
   };
 
@@ -1068,6 +1115,29 @@
   var doc = typeof document !== "undefined" && document.getElementById ? document : null;
   var exportBox = doc ? doc.getElementById("util-export") : null;
 
+  // {"責務":"Markdown の表の文字列を、表示用の表の形（同じ見出しの辞書の一覧）にする。区切りのパイプは \\| で書かれた値を戻す","処理":["行に分け、先頭の行を見出し、二行目を区切りとして確かめる","見出しの欄を取り出し、重複や空があれば null にする","各データ行を見出しの名前で辞書にし、足りない欄は空文字にする","データ行が無い・形が違う時は null"],"引数":{"text":"Markdown の表の文字列"},"戻り値":"辞書の一覧（値は文字列）。表でなければ null","副作用":"なし","エラー":"なし（形が違えば null）"}
+  function markdownTablePayload(text) {
+    if (typeof text !== "string") { return null; }
+    var lines = text.split("\n").filter(function (l) { return l.trim() !== ""; });
+    if (lines.length < 3 || !/^\|/.test(lines[0]) || !/^\|(\s*-+\s*\|)+\s*$/.test(lines[1])) { return null; }
+    // 見出しと行の欄は、パイプで分ける（\\| は欄の中のパイプ）
+    var splitRow = function (line) {
+      var body = line.trim().replace(/^\|/, "").replace(/(^|[^\\])\|$/, "$1");
+      return body.split(/(?<!\\)\|/).map(function (c) { return c.trim().replace(/\\\|/g, "|"); });
+    };
+    var columns = splitRow(lines[0]);
+    if (columns.length === 0 || columns.some(function (c) { return c === ""; })) { return null; }
+    if (new Set(columns).size !== columns.length) { return null; }
+    var rows = [];
+    for (var i = 2; i < lines.length; i++) {
+      var cells = splitRow(lines[i]);
+      var item = {};
+      columns.forEach(function (c, j) { item[c] = j < cells.length ? cells[j] : ""; });
+      rows.push(item);
+    }
+    return rows.length > 0 ? rows : null;
+  }
+
   // {"責務":"画面に出ている結果から表を取り出す（util-table の表を優先し、無ければ util-out の JSON を読む）","処理":["util-table の中の table があれば、見出しと本文の行を読む","なければ util-out が見えていて中身があれば JSON として読み、tableFromPayload に渡す","どちらでも無ければ null"],"引数":{},"戻り値":"{columns, rows} か null","副作用":"なし（画面の読み取りだけ）","エラー":"JSON が読めない時は null"}
   function currentTable() {
     var tbl = doc.querySelector("#util-table table");
@@ -1080,7 +1150,12 @@
     }
     var outEl = doc.getElementById("util-out");
     if (!outEl || outEl.hidden || !outEl.textContent) { return null; }
-    try { return tableFromPayload(JSON.parse(outEl.textContent)); } catch (e) { return null; }
+    try {
+      var parsed = JSON.parse(outEl.textContent);
+      // 表の Markdown の文字列（記録の表の結果）は、表の形に直してから使う
+      if (typeof parsed === "string") { parsed = markdownTablePayload(parsed); }
+      return tableFromPayload(parsed);
+    } catch (e) { return null; }
   }
 
   // {"責務":"結果の表を表示用の箱（util-table）に、textContent で組んで入れる。表の形でなければ箱を空のままにする","処理":["箱を空にする","tableFromPayload で表の形かを確かめる（表の形でなければ false を返す）","thead に列の見出し（th）、tbody に行（td）を作って箱に入れる"],"引数":{"doc":"要素を作る文書","box":"表を入れる要素（util-table）","payload":"JSON として読んだ結果の値"},"戻り値":"表を出したら真、出さなかったら偽","副作用":{"画面":"box の中身を作り直す"},"エラー":"なし（表の形でない時は偽を返し、箱は空のまま）"}
@@ -1122,6 +1197,8 @@
     if (!outEl || outEl.hidden || !outEl.textContent) { return; }
     var payload;
     try { payload = JSON.parse(outEl.textContent); } catch (e) { box.textContent = ""; return; }
+    // 表の Markdown の文字列は表として出す（表でなければ null になり、JSON の欄がそのまま残る）
+    if (typeof payload === "string") { payload = markdownTablePayload(payload); }
     if (renderResultTable(doc, box, payload)) { outEl.hidden = true; } else { box.textContent = ""; }
   }
 
@@ -1225,6 +1302,7 @@
     speakerTurnRow: speakerTurnRow,
     speakerTurnRows: speakerTurnRows,
     tableFromPayload: tableFromPayload,
+    markdownTablePayload: markdownTablePayload,
     renderResultTable: renderResultTable
   };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; }
