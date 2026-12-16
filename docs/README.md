@@ -70,6 +70,8 @@
 | 利用者の類型と設定項目 | 利用者の洗い出しと、設定の割り当て | [利用者の類型](design/user-profiles.md) | 設計中 | 2026-12-11 |
 | 利用者ごとのやりたいこと | 100 人の利用者ごとの、やりたいこと・必要な操作・足りない要素 | [利用者ごとのやりたいこと（100 人）](design/user-wants.md) | 設計中 | 2026-12-14 |
 | 想定する利用者 P601〜P700 | 100 人の利用者（P601〜P700）の職業・年齢・PC の環境と、足りない要素 | [想定する利用者 P601〜P700](design/user-personas-7.md) | 設計中 | 2026-12-14 |
+| 想定する利用者 P3301〜P3400 | 100 人の利用者（P3301〜P3400）の職業・年齢・PC の環境と、足りない要素 | [想定する利用者 P3301〜P3400](design/user-personas-33.md) | 設計中 | 2026-12-16 |
+| 利用者の補助機能（第二十二陣） | 利用者の足りない要素に挙がった 25 件の候補（U5001〜U5025） | [利用者の補助機能（第二十二陣）](design/user-utilities-22.md) | 設計中 | 2026-12-16 |
 | テキスト表現 | Tokenizerと入力表現 | [TokenizerとText Representation](design/tokenizer-and-text-representation.md) | 設計中 | 2026-12-04 |
 | 文脈と構造化入力 | 文脈情報と構造化された入力 | [Contextと構造化Input](design/context-and-structured-input.md) | 設計中 | 2026-12-04 |
 | 学習方式 | 学習の方法の種類と選び方 | [学習方式](design/training-methods.md) | 設計中 | 2026-12-04 |
@@ -93,6 +95,7 @@
 | モデルパッケージ | 会話・画像生成・画像説明の成果物を一つにまとめ、種類ごとに実行する | [モデルパッケージ](design/model-package.md) | 実装中 | 2026-12-09 |
 | 評価 | 学習後の評価設計 | [Evaluation](design/evaluation.md) | 設計中 | 2026-12-04 |
 | 成果物の寿命 | Model Artifactの生成から廃棄まで | [Model Artifact Lifecycle](design/model-artifact-lifecycle.md) | 設計中 | 2026-12-04 |
+| 層の連番シャード | 推論の順の連番ファイルと目次 | [Layer Shards](design/layer-shards.md) | 設計中 | 2026-12-16 |
 | 実行環境の能力 | Runtimeが満たす能力の契約 | [Runtime Capability Contract](design/runtime-capability-contracts.md) | 設計中 | 2026-12-04 |
 | テスト・互換性 | テストの方針と互換性の確認 | [Testing / Compatibility](design/testing-and-compatibility.md) | 設計中 | 2026-12-04 |
 

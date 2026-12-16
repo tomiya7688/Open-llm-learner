@@ -994,3 +994,10 @@ U4822	70	220	米俵の数（利用者の補助機能 第二十一陣）	docs/des
 U4823	71	220	綿の重さ（利用者の補助機能 第二十一陣）	docs/design/user-utilities-21.md
 U4824	72	220	発芽までの日数（利用者の補助機能 第二十一陣）	docs/design/user-utilities-21.md
 U4825	73	220	麺の生地の塩の量（利用者の補助機能 第二十一陣）	docs/design/user-utilities-21.md
+U4901	1	220	層の連番シャードの番号付けと計画（層の順、サイズ上限での分割）	docs/design/layer-shards.md
+U4902	2	220	層の連番シャードの目次の作成と検査（ハッシュ・順番）	docs/design/layer-shards.md
+U4903	3	220	層の連番シャードの一時ファイルからの置換（書き込みの手順）	docs/design/layer-shards.md
+U4904	4	220	層の連番シャードの再開判定（足りない番号だけを作り直す）	docs/design/layer-shards.md
+U4905	5	220	層の連番シャードの stale 判定（正本のダイジェスト照合）	docs/design/layer-shards.md
+U4906	6	220	層の連番シャードの容量上限と削除順（正本と目次のシャードは残す）	docs/design/layer-shards.md
+U4907	7	220	層の連番シャードの読み込み順の計画（先読み1件、使い終わりの解放）	docs/design/layer-shards.md

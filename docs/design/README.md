@@ -94,6 +94,7 @@ Weight Export / Runtime Export / AI Package
 
 - [Evaluation](evaluation.md)
 - [Model Artifact Lifecycle](model-artifact-lifecycle.md)
+- [層の連番シャード保存](layer-shards.md)
 - [Runtime Capability Contract](runtime-capability-contracts.md)
 - [Model Artifact Lifecycle](model-artifact-lifecycle.md)
 - [Testing / Compatibility](testing-and-compatibility.md)
@@ -121,6 +122,7 @@ Weight Export / Runtime Export / AI Package
 - [想定する利用者 P3001〜P3100（第三十回）](user-personas-30.md)
 - [想定する利用者 P3101〜P3200（第三十一回）](user-personas-31.md)
 - [想定する利用者 P3201〜P3300（第三十二回）](user-personas-32.md)
+- [想定する利用者 P3301〜P3400（第三十三回）](user-personas-33.md)
 - [想定する利用者 P201〜P300（三周目）](user-personas-3.md)
 - [想定する利用者 P301〜P400（四周目）](user-personas-4.md)
 - [想定する利用者 P401〜P500](user-personas-5.md)
@@ -149,6 +151,7 @@ Weight Export / Runtime Export / AI Package
 - [利用者の補助機能（第十九陣）: 暮らし・料理・身体・衣類などの候補](user-utilities-19.md)
 - [利用者の補助機能（第二十陣）: 暮らし・仕事・家事などの候補](user-utilities-20.md)
 - [利用者の補助機能（第二十一陣）: 暮らし・仕事・家事などの候補](user-utilities-21.md)
+- [利用者の補助機能（第二十二陣）: 暮らし・仕事・家事などの候補](user-utilities-22.md)
 - [想定する利用者 100 人](user-personas.md)
 - [利用者ごとのやりたいこと（100 人）](user-wants.md)
 - [用途特化モデルの例](specialized-model-examples.md)
