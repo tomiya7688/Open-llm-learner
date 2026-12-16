@@ -801,3 +801,8 @@ U4128	44	250	雛形の一括差し込み	docs/design/user-utilities-14.md
 U4129	45	250	表の CSV の読み戻し	docs/design/user-utilities-14.md
 U4130	46	250	雛形の文字数	docs/design/user-utilities-14.md
 U4131	47	250	見出しの並べ替え順	docs/design/user-utilities-14.md
+U4133	55	250	表の印刷用 HTML	docs/design/user-utilities-14.md
+U4134	56	250	雛形の一覧の検索	docs/design/user-utilities-14.md
+U4135	57	250	表の日付の表記	docs/design/user-utilities-14.md
+U4136	58	250	雛形の必須語の一覧	docs/design/user-utilities-14.md
+U4137	59	250	大きな表の分割	docs/design/user-utilities-14.md
