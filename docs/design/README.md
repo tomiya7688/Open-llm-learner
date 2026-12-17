@@ -81,6 +81,7 @@ Weight Export / Runtime Export / AI Package
 - [Dataset Pipeline](dataset-pipeline.md)
 - [TokenizerとText Representation](tokenizer-and-text-representation.md)
 - [構造化言語と言語特化の学習](structured-and-language-specific-models.md)
+- [TAH（Tomiya Adaptive Hybrid）: 資源の少ない利用者向けの効率化言語モデル手法](tah-adaptive-hybrid.md)
 
 ## 4. Training
 
