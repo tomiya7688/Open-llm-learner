@@ -127,3 +127,72 @@ Tomiya Language Neo は、単一の手法ではなく「手法を組み合わせ
 - 保存物: 保存名、分割数、サイズの表示、版の文字列の検査。
 - チャット: 発話の表示、停止理由の表示、画像の拡張子と大きさの検査。
 - 入力: 改行と空白、文字種の検査、長さの検査。
+
+## 13. 段階 3 の補助関数 第七陣（U8201〜U8260）
+> 目的: 学習の進み具合・モデルカード・データ・CLI の表示と検査に使う純粋関数を追加する。画面・学習ループへの組み込みは別単位で行う。
+> 共通: 型違い（bool を含む）は TypeError。範囲外は仕様どおり ValueError または {ok, problems}。本体は先頭に「# 判断:」行、公開関数の直前に JSON 風コメント。
+
+| ID | モジュール | 仕様 |
+| --- | --- | --- |
+| U8201 | `neo_grad_norm_text` | 勾配ノルム（float, 0 以上）を「勾配 0.123」（小数第3位）にする。負は ValueError |
+| U8202 | `neo_grad_clip_status_check` | 勾配ノルムと上限（ともに float, 上限は正）を受け、ノルムが上限を超えたら {ok:false, problems:["クリップ発動"]}、以下なら {ok:true, problems:[]} |
+| U8203 | `neo_warmup_step_text` | 残りのウォームアップ（int, 0 以上）を「残り 120 ステップ」にする。0 は「ウォームアップ完了」 |
+| U8204 | `neo_epoch_progress_text` | 現在のエポックと総数（int, 総数 1 以上, 現在 0 以上かつ総数以下）を「3/10 エポック」にする。範囲外は ValueError |
+| U8205 | `neo_batch_progress_text` | 現在のバッチと総数（int, 総数 1 以上, 現在 0 以上かつ総数以下）を「120/500 バッチ」にする。範囲外は ValueError |
+| U8206 | `neo_sample_rate_text` | 毎秒のサンプル数（float, 0 以上）を「12.5 サンプル/秒」（小数第1位）にする。負は ValueError |
+| U8207 | `neo_loss_history_trim` | 損失のリスト（float の list）と保持件数（int, 1 以上）を受け、末尾の保持件数だけを返す新しい list を返す。型違いは TypeError |
+| U8208 | `neo_best_ckpt_label` | チェックポイントが最良なら「最良」、そうでなければ「-」を返す。bool は TypeError |
+| U8209 | `neo_resume_step_check` | 再開ステップ（int）と総ステップ（int, 1 以上）を受け、0 以上 総ステップ以下なら {ok:true, problems:[]}、外れていれば {ok:false, problems:["再開位置が範囲外"]} |
+| U8210 | `neo_seed_text` | 乱数シード（int, 0 以上 2^32-1 以下）を「seed 42」にする。範囲外は ValueError |
+| U8211 | `neo_dataset_split_sum_check` | 分割比（float のリスト, 要素 2 件以上, 各 0 以上）の合計が 1.0 から 1e-6 以内なら {ok:true, problems:[]}、外れていれば {ok:false, problems:["分割比の合計が 1 ではない"]} |
+| U8212 | `neo_dataset_count_text` | データ件数（int, 0 以上）を「1,234 件」の 3 桁区切りにする。負は ValueError |
+| U8213 | `neo_token_count_text` | トークン数（int, 0 以上）を「12,345 トークン」にする。負は ValueError |
+| U8214 | `neo_vocab_size_check` | 語彙サイズ（int）が 256 以上 200000 以下なら {ok:true, problems:[]}、外れていれば {ok:false, problems:["語彙サイズが範囲外"]} |
+| U8215 | `neo_context_len_text` | 文脈長（int, 1 以上）を「2,048 トークン」にする。0 以下は ValueError |
+| U8216 | `neo_model_family_check` | 系統名（str）が "transformer" "gru" "ngram" "hybrid" のいずれかなら {ok:true, problems:[]}、他なら {ok:false, problems:["未知の系統"]}。str 以外は TypeError |
+| U8217 | `neo_precision_label` | 精度名（"fp32" "fp16" "bf16" のいずれか）を表示名「32 ビット浮動小数」「16 ビット浮動小数」「bf16」にする。未知は ValueError |
+| U8218 | `neo_device_label` | 実行先（"cpu" "gpu" のいずれか）を「CPU」「GPU」にする。未知は ValueError |
+| U8219 | `neo_offload_mode_check` | 退避モード（"none" "cpu" "disk" のいずれか）なら {ok:true, problems:[]}、他なら {ok:false, problems:["未知の退避モード"]}。str 以外は TypeError |
+| U8220 | `neo_time_window_label` | 開始時と終了時（int, 0〜23）を「02:00〜06:00」の文字列にする。範囲外は ValueError |
+| U8221 | `neo_window_open_check` | 現在時（int 0〜23）と開始・終了（int 0〜23）を受け、開始 ≦ 現在 < 終了 なら True、開始 > 終了（日をまたぐ）なら 現在 ≧ 開始 または 現在 < 終了 のとき True。戻り値は bool。範囲外は ValueError |
+| U8222 | `neo_idle_wait_text` | 待機秒（int, 0 以上）を「待機 1 分 30 秒」にする。負は ValueError |
+| U8223 | `neo_retention_summary_text` | 保持件数（int, 0 以上）と合計バイト（int, 0 以上）を「3 件・1.25 GB」にする（単位は 1024 進）。負は ValueError |
+| U8224 | `neo_checkpoint_age_text` | 作成からの経過分（int, 0 以上）を「12 分前」「3 時間前」「2 日前」にする（60 分未満は分、24 時間未満は時間、それ以外は日）。負は ValueError |
+| U8225 | `neo_card_title_text` | モデル名（str, 空でない）を「モデルカード: 名前」にする。空は ValueError |
+| U8226 | `neo_license_label` | ライセンス ID（"mit" "apache-2.0" "cc-by-4.0" "proprietary" のいずれか）を表示名にする。未知は ValueError |
+| U8227 | `neo_tag_list_check` | タグ（str の list）が 1 件以上 20 件以下、各要素が 1 文字以上 32 文字以下なら {ok:true, problems:[]}、外れていれば {ok:false, problems:["タグの件数か長さが範囲外"]}。型違いは TypeError |
+| U8228 | `neo_dataset_name_check` | データセット名（str）が 1 文字以上 64 文字以下で、英数字と「-」「_」「.」だけなら {ok:true, problems:[]}、他なら {ok:false, problems:["名前が不正"]} |
+| U8229 | `neo_prompt_template_check` | テンプレート（str）に "{input}" が 1 回以上含まれていれば {ok:true, problems:[]}、なければ {ok:false, problems:["{input} がない"]} |
+| U8230 | `neo_placeholder_fill_text` | テンプレート（str）中の "{name}" を値（str）で置換した結果を返す。値が含まれないキーは残す。型違いは TypeError |
+| U8231 | `neo_json_indent_check` | インデント幅（int）が 1 以上 8 以下なら {ok:true, problems:[]}、外れていれば {ok:false, problems:["インデント幅が範囲外"]} |
+| U8232 | `neo_yaml_key_check` | キー名（str）が英字で始まり英数字と「_」だけなら {ok:true, problems:[]}、他なら {ok:false, problems:["キー名が不正"]} |
+| U8233 | `neo_csv_header_check` | ヘッダ（str の list）に重複がなければ {ok:true, problems:[]}、重複があれば {ok:false, problems:["重複した列名"]}。空の list は ValueError |
+| U8234 | `neo_tsv_row_count_text` | 行数（int, 0 以上）を「3 行」にする（0 は「空」）。負は ValueError |
+| U8235 | `neo_ratio_clamp` | 値（float）を 0.0 以上 1.0 以下に丸めた float を返す。bool は TypeError |
+| U8236 | `neo_percent_round_text` | 割合（float, 0 以上 1 以下）を「73%」（整数に四捨五入）にする。範囲外は ValueError |
+| U8237 | `neo_duration_seconds_text` | 秒（int, 0 以上）を「1 分 30 秒」「2 時間 5 分」のように表示する（秒は 60 未満にする）。負は ValueError |
+| U8238 | `neo_bytes_per_token_text` | バイト数（int）とトークン数（int）を受け、トークン 1 件当たりのバイトを小数第1位の「4.2 バイト/トークン」にする。トークン数 0 は ValueError |
+| U8239 | `neo_throughput_compare_text` | 基準値と比較値（float, 基準は正）を受け、差の割合を「+12%」「-5%」（整数、0 は「±0%」）にする。基準 0 以下は ValueError |
+| U8240 | `neo_eval_metric_name_check` | 評価指標名（str）が "loss" "perplexity" "accuracy" のいずれかなら {ok:true, problems:[]}、他なら {ok:false, problems:["未知の指標"]} |
+| U8241 | `neo_best_metric_mode_check` | 最良の向き（"min" "max"）なら {ok:true, problems:[]}、他なら {ok:false, problems:["向きは min か max"]} |
+| U8242 | `neo_threshold_check` | 閾値（float）が 0.0 以上 1.0 以下なら {ok:true, problems:[]}、外れていれば {ok:false, problems:["閾値が範囲外"]} |
+| U8243 | `neo_label_count_check` | ラベル件数（int）が 2 以上なら {ok:true, problems:[]}、未満なら {ok:false, problems:["ラベルが 2 件未満"]} |
+| U8244 | `neo_confusion_cell_text` | 種類（"TP" "FP" "FN" "TN"）と件数（int, 0 以上）を「TP 12」にする。未知の種類は ValueError |
+| U8245 | `neo_precision_text` | 適合率（float, 0〜1）を「適合率 0.875」（小数第3位）にする。範囲外は ValueError |
+| U8246 | `neo_recall_text` | 再現率（float, 0〜1）を「再現率 0.800」（小数第3位）にする。範囲外は ValueError |
+| U8247 | `neo_f1_text` | F1（float, 0〜1）を「F1 0.833」（小数第3位）にする。範囲外は ValueError |
+| U8248 | `neo_rounding_digits_check` | 小数桁数（int）が 0 以上 6 以下なら {ok:true, problems:[]}、外れていれば {ok:false, problems:["桁数が範囲外"]} |
+| U8249 | `neo_cli_flag_name_check` | CLI のフラグ名（str）が「--」で始まり、英小文字・数字・「-」だけなら {ok:true, problems:[]}、他なら {ok:false, problems:["フラグ名が不正"]} |
+| U8250 | `neo_env_var_name_check` | 環境変数名（str）が英大文字で始まり英大文字・数字・「_」だけなら {ok:true, problems:[]}、他なら {ok:false, problems:["環境変数名が不正"]} |
+| U8251 | `neo_help_line_text` | フラグ名（str）と説明（str）を「--name  説明」の 1 行にする。どちらかが空なら ValueError |
+| U8252 | `neo_exit_code_text` | 終了コード（int）を "0" は「正常終了」、"1" は「一般エラー」、"2" は「使い方の誤り」、それ以外は「終了コード N」にする。負は ValueError |
+| U8253 | `neo_log_level_check` | ログレベル（"debug" "info" "warn" "error" のいずれか）なら {ok:true, problems:[]}、他なら {ok:false, problems:["未知のログレベル"]} |
+| U8254 | `neo_log_line_text` | 時刻（str, 空でない）・レベル（str）・文（str）を「[時刻] レベル 文」の 1 行にする。空の文は ValueError |
+| U8255 | `neo_port_range_check` | ポート番号（int）が 1024 以上 65535 以下なら {ok:true, problems:[]}、外れていれば {ok:false, problems:["ポートが範囲外"]} |
+| U8256 | `neo_url_scheme_check` | URL の先頭（str）が "http://" か "https://" で始まれば {ok:true, problems:[]}、他なら {ok:false, problems:["http か https のみ"]} |
+| U8257 | `neo_secret_mask_text` | 秘密文字列（str）を先頭 4 文字だけ残して「abcd****」にする。4 文字以下は「****」にする。空は ValueError |
+| U8258 | `neo_bearer_redact_text` | 文字列中の "Bearer " の後ろの英数字・記号の連続を "***" に置換する。含まなければそのまま返す。型違いは TypeError |
+| U8259 | `neo_retry_delay_text` | 再試行回数（int, 0 以上）から待ち秒を 2 の累乗（1, 2, 4, ...）で求め、「5 秒後に再試行」の文字列にする。負は ValueError |
+| U8260 | `neo_eta_hours_check` | 残り時間（float, 0 以上）が 240 時間以下なら {ok:true, problems:[]}、超えれば {ok:false, problems:["残り時間が長すぎる"]}。負は ValueError |
+
+> 第七陣の注記: U8210 は既存の `neo_seed_text.py`（`seed=N` 形式）と衝突するため `neo_seed_text_u8210.py` として作った。U8212 は既存の `neo_dataset_count_text.py`（「データ 1,234 件」形式）と衝突するため `neo_dataset_count_plain_text.py` として作った。関数名は表の仕様どおり。U8209 の bool の扱いは仕様の TypeError と判定値の整数 1/0 が矛盾するため、判定値を整数にする判断を補った。
