@@ -1,4 +1,2 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U4132	48	250	雛形と表の画面の試験	docs/design/user-utilities-14.md
-U6010	155	300	TAH の CPU 実験（H1・H2 の比較を、同じ条件で繰り返し、平均と標準偏差を記録）	docs/design/tah-adaptive-hybrid.md
-U6011	156	150	TAH の資源プランの評価（H4: 自動と手動の設定の損失比較を予算ごとに記録）	docs/design/tah-adaptive-hybrid.md
