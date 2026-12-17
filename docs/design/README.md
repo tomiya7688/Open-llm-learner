@@ -64,6 +64,8 @@ Weight Export / Runtime Export / AI Package
 - [Strata への接続口の仕様（要求と応答の形）](strata-connection.md)
 - [GGUF量子化の配布設定](gguf-quantization-distribution.md)
 
+- [文脈理解AI：能力別学習・外部知識統合](context-understanding.md)
+
 ## 2. Model Builder
 
 - [Model Builder](model-builder.md)
