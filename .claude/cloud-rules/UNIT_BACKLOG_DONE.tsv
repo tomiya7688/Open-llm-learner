@@ -1078,3 +1078,28 @@ U5322	52	220	利用者の補助機能（第二十四陣）: 郵便物の配達�
 U5323	53	220	利用者の補助機能（第二十四陣）: 犬のフードの量（pet_food_grams）	docs/design/user-utilities-24.md
 U5324	54	220	利用者の補助機能（第二十四陣）: 電池の持つ日数（battery_life_days）	docs/design/user-utilities-24.md
 U5325	55	220	利用者の補助機能（第二十四陣）: 水筒の補充の回数（bottle_refills）	docs/design/user-utilities-24.md
+U5401	56	220	犬の散歩の距離（walk_distance_km）の実装と試験	docs/design/user-utilities-25.md
+U5402	57	220	パン生地の発酵時間（dough_rise_minutes）の実装と試験	docs/design/user-utilities-25.md
+U5403	58	220	コーヒー豆の量（coffee_beans_grams）の実装と試験	docs/design/user-utilities-25.md
+U5404	59	220	梅干しの塩の量（ume_salt_grams）の実装と試験	docs/design/user-utilities-25.md
+U5405	60	220	ドレッシングの油と酢の比（dressing_oil_vinegar_ratio）の実装と試験	docs/design/user-utilities-25.md
+U5406	61	220	洗車の水の量（car_wash_liters）の実装と試験	docs/design/user-utilities-25.md
+U5407	62	220	写真の印刷費（photo_print_cost_yen）の実装と試験	docs/design/user-utilities-25.md
+U5408	63	220	畳の枚数（tatami_mat_count）の実装と試験	docs/design/user-utilities-25.md
+U5409	64	220	ジョギングのペース（pace_min_per_km）の実装と試験	docs/design/user-utilities-25.md
+U5410	65	220	ゴルフのハンディキャップ（golf_handicap_index）の実装と試験	docs/design/user-utilities-25.md
+U5411	66	220	目標の体重までの日数（days_to_target_weight）の実装と試験	docs/design/user-utilities-25.md
+U5412	67	220	植え付けの株数（planting_plant_count）の実装と試験	docs/design/user-utilities-25.md
+U5413	68	220	コピー用紙の束数（paper_ream_count）の実装と試験	docs/design/user-utilities-25.md
+U5414	69	220	草刈りの時間（mowing_minutes）の実装と試験	docs/design/user-utilities-25.md
+U5415	70	220	切り花の水替えの間隔（flower_water_change_days）の実装と試験	docs/design/user-utilities-25.md
+U5416	71	220	水槽の水の入れ替え量（aquarium_change_liters）の実装と試験	docs/design/user-utilities-25.md
+U5417	72	220	将棋の一手の持ち時間（shogi_seconds_per_move）の実装と試験	docs/design/user-utilities-25.md
+U5418	73	220	塾の月謝の月割（tuition_monthly_yen）の実装と試験	docs/design/user-utilities-25.md
+U5419	74	220	漢字の練習の日数（kanji_practice_days）の実装と試験	docs/design/user-utilities-25.md
+U5420	75	220	展示会の一日の来場者数（visitors_per_day）の実装と試験	docs/design/user-utilities-25.md
+U5421	76	220	年賀状の枚数（nengajo_count）の実装と試験	docs/design/user-utilities-25.md
+U5422	77	220	ボウリングの平均点（bowling_average）の実装と試験	docs/design/user-utilities-25.md
+U5423	78	220	体重の移動平均（weight_moving_average）の実装と試験	docs/design/user-utilities-25.md
+U5424	79	220	生ごみの堆肥の期間（compost_days）の実装と試験	docs/design/user-utilities-25.md
+U5425	80	220	登山の休憩の回数（hike_rest_stops）の実装と試験	docs/design/user-utilities-25.md
