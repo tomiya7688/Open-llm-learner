@@ -1252,3 +1252,33 @@ U7212	12	140	退避の予定の列から、読込と退避の回数、VRAM 枠�
 U7213	13	140	先読みの予定が、実際の使用順と合っている割合を計算する（`core/cmd/mods/train/neo_prefetch_check.py`）	docs/design/language-neo-orchestrator.md
 U7214	14	140	一歩の読込量と帯域から、一歩の秒数と一日の歩数を見積もる（`core/cmd/mods/train/neo_unit_cost.py`）	docs/design/language-neo-orchestrator.md
 U7215	15	140	資源の階層ごとの既定の組み立てが、組み立ての検査を通るかを確かめる（`core/cmd/mods/train/neo_default_check.py`）	docs/design/language-neo-orchestrator.md
+U7301	1	140	計画のコマンドの入口: 引数から計画を作り、説明の行を返す（`core/cmd/mods/train/neo_cmd_plan.py`）	docs/design/language-neo-orchestrator.md
+U7302	2	140	評価のコマンドの入口: 系列と基準から、判定の行を返す（`core/cmd/mods/train/neo_cmd_eval.py`）	docs/design/language-neo-orchestrator.md
+U7303	3	140	再開のコマンドの入口: 署名とチェックポイントから、再開の判断の辞書を返す（`core/cmd/mods/train/neo_cmd_resume.py`）	docs/design/language-neo-orchestrator.md
+U7304	4	140	手法のコマンドの入口: 登録から、表の Markdown を返す（`core/cmd/mods/train/neo_cmd_methods.py`）	docs/design/language-neo-orchestrator.md
+U7305	5	140	検査のコマンドの入口: 既定の組み立ての検査の結果を行にする（`core/cmd/mods/train/neo_cmd_check.py`）	docs/design/language-neo-orchestrator.md
+U7306	6	140	コマンドの名前から入口の名前を決める（未知の名前は拒否する）（`core/cmd/mods/train/neo_cmd_dispatch.py`）	docs/design/language-neo-orchestrator.md
+U7307	7	140	バイト数を、1000 進の単位（B・KB・MB・GB）の文字列にする（`core/cmd/mods/train/neo_mem_text.py`）	docs/design/language-neo-orchestrator.md
+U7308	8	140	資源の階層の符号を、日本語の名前にする（`core/cmd/mods/train/neo_tier_text.py`）	docs/design/language-neo-orchestrator.md
+U7309	9	140	チェックポイントの名前を、歩数から 0 埋めで作る（`core/cmd/mods/train/neo_checkpoint_name.py`）	docs/design/language-neo-orchestrator.md
+U7310	10	140	計画の辞書から、順序に依らない安定した指紋（SHA-256）を作る（`core/cmd/mods/train/neo_plan_hash.py`）	docs/design/language-neo-orchestrator.md
+U7311	11	140	計画の指紋と結果の要約から、実行の記録の辞書を作る（`core/cmd/mods/train/neo_run_log.py`）	docs/design/language-neo-orchestrator.md
+U7312	12	140	現在時刻から、次の実行枠の開始までの分数を求める（`core/cmd/mods/train/neo_window_next.py`）	docs/design/language-neo-orchestrator.md
+U7313	13	140	枠ごとの歩数の計画を、日本語の行にする（`core/cmd/mods/train/neo_step_budget_text.py`）	docs/design/language-neo-orchestrator.md
+U7314	14	140	退避の予定を検査し、同時に VRAM 枠を超えないかを確かめる（`core/cmd/mods/train/neo_offload_check.py`）	docs/design/language-neo-orchestrator.md
+U7315	15	140	評価の系列を検査し、基準が含まれ、数が有限かを確かめる（`core/cmd/mods/train/neo_series_check.py`）	docs/design/language-neo-orchestrator.md
+U7316	16	140	手法の登録から、既定の採用の可否と理由の一覧を作る（`core/cmd/mods/train/neo_method_reason.py`）	docs/design/language-neo-orchestrator.md
+U7317	17	140	署名の文字列を、キーと値の辞書に解析する（形式が違えば拒否）（`core/cmd/mods/train/neo_signature_parse.py`）	docs/design/language-neo-orchestrator.md
+U7318	18	140	設定の辞書を、日本語のラベル付きの行にする（`core/cmd/mods/train/neo_config_text.py`）	docs/design/language-neo-orchestrator.md
+U7319	19	140	計画の辞書から、要点（件数）の辞書を作る（`core/cmd/mods/train/neo_plan_summary.py`）	docs/design/language-neo-orchestrator.md
+U7320	20	140	評価の系列の名前を、基準を先頭にして並べる（`core/cmd/mods/train/neo_eval_order.py`）	docs/design/language-neo-orchestrator.md
+U7321	21	140	再開の判断の辞書を、日本語の行にする（`core/cmd/mods/train/neo_resume_text.py`）	docs/design/language-neo-orchestrator.md
+U7322	22	140	一歩の秒数と一日の歩数を、日本語の一行にする（`core/cmd/mods/train/neo_unit_text.py`）	docs/design/language-neo-orchestrator.md
+U7323	23	140	既知の問題の符号の一覧を、順序を決めて返す（`core/cmd/mods/train/neo_error_codes.py`）	docs/design/language-neo-orchestrator.md
+U7324	24	140	手法の登録の辞書を検査し、必須の項目が揃うかを確かめる（`core/cmd/mods/train/neo_registry_check.py`）	docs/design/language-neo-orchestrator.md
+U7325	25	140	先読みの的中率を、日本語の一行にする（`core/cmd/mods/train/neo_prefetch_text.py`）	docs/design/language-neo-orchestrator.md
+U7326	26	140	機器の数値（VRAM・RAM・GPU の有無）を、日本語の行にする（`core/cmd/mods/train/neo_machine_text.py`）	docs/design/language-neo-orchestrator.md
+U7327	27	140	分数を「N時間M分」の文字列にする（`core/cmd/mods/train/neo_minutes_text.py`）	docs/design/language-neo-orchestrator.md
+U7328	28	140	秒数を「N時間M分S秒」の文字列にする（`core/cmd/mods/train/neo_seconds_text.py`）	docs/design/language-neo-orchestrator.md
+U7329	29	140	真偽の値を、「はい」「いいえ」の文字列にする（`core/cmd/mods/train/neo_flag_text.py`）	docs/design/language-neo-orchestrator.md
+U7330	30	140	結果の辞書の ok から、終了の符号（0 か 1）を決める（`core/cmd/mods/train/neo_exit_code.py`）	docs/design/language-neo-orchestrator.md

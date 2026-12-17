@@ -74,3 +74,13 @@ Tomiya Language Neo は、単一の手法ではなく「手法を組み合わせ
 - **資源の余裕**: 余裕（既定 0.85）を残して収まるかを判定する（mem_fit）。CPU の使用、GPU の譲り（gpu_yield、cpu_pin）。
 - **評価**: 平均と標準偏差、結果の表、基準との判定（stats、eval_gate、report_table）。
 - **設定と説明**: 設定の検査と既定値（config_io）、モデルカードの材料（model_card）、ログで秘密を隠す（secret_mask）、CLI の引数（cli_args）、問題の説明文（error_text）。
+
+## 8. 段階 3 の補助関数（U7301〜U7336）
+
+> 目的: 手法オーケストレーションの入口（コマンド）と表示の部品を、純粋関数として揃える。外部接続・ファイル書き込み・GUI は含まない。
+
+- 入口の名前と表示: `neo_cmd_dispatch`・`neo_cmd_text`・`neo_cmd_methods`・`neo_cmd_check`・`neo_cmd_plan`・`neo_cmd_eval`。
+- 表示の部品: `neo_mem_text`・`neo_tier_text`・`neo_tier_help`・`neo_mode_text`・`neo_gpu_text`・`neo_cpu_text`・`neo_ratio_text`・`neo_minutes_text`・`neo_seconds_text`・`neo_flag_text`・`neo_unit_text`・`neo_resume_text`・`neo_prefetch_text`・`neo_machine_text`・`neo_exit_code`・`neo_config_text`・`neo_eval_order`。
+- 値の検査と記録: `neo_checkpoint_name`・`neo_plan_hash`・`neo_run_log`・`neo_window_next`・`neo_step_budget_text`・`neo_offload_check`・`neo_series_check`・`neo_method_reason`・`neo_signature_parse`・`neo_plan_summary`・`neo_error_codes`・`neo_registry_check`。
+
+各関数の仕様と「判断」の行は、それぞれのモジュール冒頭にあります。未確定の判断（例: `neo_seconds_text` の 3600 秒を「1時間0秒」とする）は、要望が出た時点で見直します。
