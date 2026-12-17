@@ -1469,3 +1469,33 @@ U8047	47	90	neo 補助関数（neo_image_ext_check）（`core/cmd/mods/train/neo
 U8048	48	90	neo 補助関数（neo_image_size_check）（`core/cmd/mods/train/neo_image_size_check.py`）	docs/design/language-neo-orchestrator.md
 U8049	49	90	neo 補助関数（neo_caption_text）（`core/cmd/mods/train/neo_caption_text.py`）	docs/design/language-neo-orchestrator.md
 U8050	50	90	neo 補助関数（neo_ctrl_char_strip_text）（`core/cmd/mods/train/neo_ctrl_char_strip_text.py`）	docs/design/language-neo-orchestrator.md
+U8101	80	30	実装: 学習の損失の差を文字列にする（`core/cmd/mods/train/neo_loss_delta_text.py`）	docs/design/language-neo-orchestrator.md
+U8102	80	30	実装: 傾きを矢印の文字列にする（`core/cmd/mods/train/neo_trend_arrow_text.py`）	docs/design/language-neo-orchestrator.md
+U8103	80	30	実装: 残り時間を分の文字列にする（`core/cmd/mods/train/neo_eta_minutes_text.py`）	docs/design/language-neo-orchestrator.md
+U8104	80	30	実装: チェックポイント名を作る（`core/cmd/mods/train/neo_checkpoint_name_text.py`）	docs/design/language-neo-orchestrator.md
+U8105	80	30	実装: 分割番号の範囲を検査する（`core/cmd/mods/train/neo_shard_index_check.py`）	docs/design/language-neo-orchestrator.md
+U8106	80	30	実装: サイズを棒の文字列にする（`core/cmd/mods/train/neo_size_bar_text.py`）	docs/design/language-neo-orchestrator.md
+U8107	80	30	実装: 版の番号を一つ上げる（`core/cmd/mods/train/neo_version_bump_text.py`）	docs/design/language-neo-orchestrator.md
+U8108	80	30	実装: 発話の幅の範囲を検査する（`core/cmd/mods/train/neo_bubble_width_check.py`）	docs/design/language-neo-orchestrator.md
+U8109	80	30	実装: 停止理由の表示名を返す（`core/cmd/mods/train/neo_stop_label_text.py`）	docs/design/language-neo-orchestrator.md
+U8110	80	30	実装: 画像の縦横比の範囲を検査する（`core/cmd/mods/train/neo_image_ratio_check.py`）	docs/design/language-neo-orchestrator.md
+U8111	80	30	実装: 改行の数を文字列にする（`core/cmd/mods/train/neo_newline_count_text.py`）	docs/design/language-neo-orchestrator.md
+U8112	80	30	実装: 文字種の混在を検査する（`core/cmd/mods/train/neo_char_class_check.py`）	docs/design/language-neo-orchestrator.md
+U8113	80	30	実装: 表示幅に収まるかを検査する（`core/cmd/mods/train/neo_text_fit_check.py`）	docs/design/language-neo-orchestrator.md
+U8114	80	30	実装: 停滞した区間の長さを文字列にする（`core/cmd/mods/train/neo_plateau_len_text.py`）	docs/design/language-neo-orchestrator.md
+U8115	80	30	実装: 最良値との差を文字列にする（`core/cmd/mods/train/neo_best_gap_text.py`）	docs/design/language-neo-orchestrator.md
+U8116	80	30	実装: 分割の合計サイズを文字列にする（`core/cmd/mods/train/neo_shard_total_text.py`）	docs/design/language-neo-orchestrator.md
+U8117	80	30	実装: 発話者の表示名を返す（`core/cmd/mods/train/neo_chat_role_label_text.py`）	docs/design/language-neo-orchestrator.md
+U8118	80	30	実装: ファイル名の基本部分を検査する（`core/cmd/mods/train/neo_file_stem_check.py`）	docs/design/language-neo-orchestrator.md
+U8119	80	30	実装: 平均の損失を文字列にする（`core/cmd/mods/train/neo_mean_loss_text.py`）	docs/design/language-neo-orchestrator.md
+U8120	80	30	実装: 毎秒のトークン数を文字列にする（`core/cmd/mods/train/neo_token_rate_text.py`）	docs/design/language-neo-orchestrator.md
+U8121	80	30	実装: 抽出の件数の範囲を検査する（`core/cmd/mods/train/neo_sample_pick_check.py`）	docs/design/language-neo-orchestrator.md
+U8122	80	30	実装: 学習と評価の差の範囲を検査する（`core/cmd/mods/train/neo_eval_gap_check.py`）	docs/design/language-neo-orchestrator.md
+U8123	80	30	実装: 消費電力の表示を作る（`core/cmd/mods/train/neo_power_text.py`）	docs/design/language-neo-orchestrator.md
+U8124	80	30	実装: ファン速度の範囲を検査する（`core/cmd/mods/train/neo_fan_percent_check.py`）	docs/design/language-neo-orchestrator.md
+U8125	80	30	実装: 空き容量を文字列にする（`core/cmd/mods/train/neo_disk_space_text.py`）	docs/design/language-neo-orchestrator.md
+U8126	80	30	実装: 入力文の長さの範囲を検査する（`core/cmd/mods/train/neo_prompt_len_check.py`）	docs/design/language-neo-orchestrator.md
+U8127	80	30	実装: 応答の長さを文字列にする（`core/cmd/mods/train/neo_reply_len_text.py`）	docs/design/language-neo-orchestrator.md
+U8128	80	30	実装: 文脈の使用量を文字列にする（`core/cmd/mods/train/neo_ctx_fill_text.py`）	docs/design/language-neo-orchestrator.md
+U8129	80	30	実装: ASCII の割合の範囲を検査する（`core/cmd/mods/train/neo_ascii_ratio_check.py`）	docs/design/language-neo-orchestrator.md
+U8130	80	30	実装: 改行コードが CRLF かを検査する（`core/cmd/mods/train/neo_crlf_check.py`）	docs/design/language-neo-orchestrator.md
