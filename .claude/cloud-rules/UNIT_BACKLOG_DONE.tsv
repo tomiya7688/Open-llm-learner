@@ -1237,3 +1237,18 @@ U7119	19	250	設定の辞書を検査し、既定値を補って正規化する�
 U7120	20	250	計画と評価の結果から、モデルカードの材料（日本語の行）を作る（`core/cmd/mods/train/neo_model_card.py`）	docs/design/language-neo-orchestrator.md
 U7121	21	250	ログの文字列から、トークンらしい値を伏せ字にする（`core/cmd/mods/train/neo_secret_mask.py`）	docs/design/language-neo-orchestrator.md
 U7122	22	250	コマンドラインの引数を、設定の辞書に変換する（`core/cmd/mods/train/neo_cli_args.py`）	docs/design/language-neo-orchestrator.md
+U7201	1	140	設定の検査から組み立ての検査・配置・退避の予定・実行枠までを一つの計画の辞書にまとめる（`core/cmd/mods/train/neo_plan_pipeline.py`）	docs/design/language-neo-orchestrator.md
+U7202	2	140	複数の結果の列から、統計・比較・判定・表を一度に作る（`core/cmd/mods/train/neo_eval_pipeline.py`）	docs/design/language-neo-orchestrator.md
+U7203	3	140	保存時の署名と現在の署名、チェックポイントの一覧から、再開の判断を作る（`core/cmd/mods/train/neo_resume_pipeline.py`）	docs/design/language-neo-orchestrator.md
+U7204	4	140	計画の辞書を、資源の説明文と問題の説明文の行にまとめる（`core/cmd/mods/train/neo_budget_report.py`）	docs/design/language-neo-orchestrator.md
+U7205	5	140	手法の登録の辞書を、既定の採用の可否つきの表の行にする（`core/cmd/mods/train/neo_method_table.py`）	docs/design/language-neo-orchestrator.md
+U7206	6	140	二つの計画の辞書を比べ、変わった鍵と値の一覧を返す（`core/cmd/mods/train/neo_plan_diff.py`）	docs/design/language-neo-orchestrator.md
+U7207	7	140	実行枠の並びを、日本語の時刻の文にする（`core/cmd/mods/train/neo_window_text.py`）	docs/design/language-neo-orchestrator.md
+U7208	8	140	チェックポイントの保持の結果を、件数と合計容量の要約にする（`core/cmd/mods/train/neo_checkpoint_summary.py`）	docs/design/language-neo-orchestrator.md
+U7209	9	140	コマンドラインの引数から設定を作り、計画の辞書を返す（画面や入出力はしない）（`core/cmd/mods/train/neo_cli_run.py`）	docs/design/language-neo-orchestrator.md
+U7210	10	140	評価の判定の結果を、利用者向けの日本語の行にする（`core/cmd/mods/train/neo_eval_text.py`）	docs/design/language-neo-orchestrator.md
+U7211	11	140	機器の数値の辞書（VRAM・RAM・GPU の有無）から、資源の階層と既定の設定を一度に決める（`core/cmd/mods/train/neo_tier_probe.py`）	docs/design/language-neo-orchestrator.md
+U7212	12	140	退避の予定の列から、読込と退避の回数、VRAM 枠の使用の割合を要約する（`core/cmd/mods/train/neo_offload_summary.py`）	docs/design/language-neo-orchestrator.md
+U7213	13	140	先読みの予定が、実際の使用順と合っている割合を計算する（`core/cmd/mods/train/neo_prefetch_check.py`）	docs/design/language-neo-orchestrator.md
+U7214	14	140	一歩の読込量と帯域から、一歩の秒数と一日の歩数を見積もる（`core/cmd/mods/train/neo_unit_cost.py`）	docs/design/language-neo-orchestrator.md
+U7215	15	140	資源の階層ごとの既定の組み立てが、組み立ての検査を通るかを確かめる（`core/cmd/mods/train/neo_default_check.py`）	docs/design/language-neo-orchestrator.md

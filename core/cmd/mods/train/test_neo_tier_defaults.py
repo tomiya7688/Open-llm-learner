@@ -10,8 +10,8 @@ class TierDefaultsTest(unittest.TestCase):
 
     # 試験名: 各階層が仕様どおりの層配置と実行モードを返す
     def test_each_tier_matches_spec(self):
-        # cpu_only は MW と idle
-        self.assertEqual(tier_defaults("cpu_only"), {"layers": "MW", "mode": "idle"})
+        # cpu_only は MMMG と idle（最後の層は全体注意）
+        self.assertEqual(tier_defaults("cpu_only"), {"layers": "MMMG", "mode": "idle"})
         # gpu_low と gpu_mid は同じ配置で idle
         self.assertEqual(tier_defaults("gpu_low"), {"layers": "MMMW MMMG", "mode": "idle"})
         self.assertEqual(tier_defaults("gpu_mid"), {"layers": "MMMW MMMG", "mode": "idle"})

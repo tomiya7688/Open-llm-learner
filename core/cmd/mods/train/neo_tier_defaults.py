@@ -4,7 +4,7 @@
 
 # 階層ごとの既定値の表。値は仕様の対応表と一致させる
 _TIER_TABLE = {
-    "cpu_only": {"layers": "MW", "mode": "idle"},
+    "cpu_only": {"layers": "MMMG", "mode": "idle"},
     "gpu_low": {"layers": "MMMW MMMG", "mode": "idle"},
     "gpu_mid": {"layers": "MMMW MMMG", "mode": "idle"},
     "gpu_high": {"layers": "MMMW MMMG MMMW MMMG", "mode": "full"},
