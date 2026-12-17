@@ -3,12 +3,7 @@ U4132	48	250	雛形と表の画面の試験	docs/design/user-utilities-14.md
 U6010	155	300	TAH の CPU 実験（H1・H2 の比較を、同じ条件で繰り返し、平均と標準偏差を記録）	docs/design/tah-adaptive-hybrid.md
 U6011	156	150	TAH の資源プランの評価（H4: 自動と手動の設定の損失比較を予算ごとに記録）	docs/design/tah-adaptive-hybrid.md
 U6012	157	150	TAH の結果レポート（実測の表を Markdown で書き出す）	docs/design/tah-adaptive-hybrid.md
-U6017	162	120	CPU のメモリ計測の補助（実行前後の最大 RSS を返す。Linux の resource モジュール）	docs/design/tah-adaptive-hybrid.md
-U6018	163	120	推論時間の計測の補助（中央値と四分位を返す）	docs/design/tah-adaptive-hybrid.md
 U6022	167	160	TAH の資源プランの表示（予算と選んだ設定と予測メモリを、利用者向けの文に変換）	docs/design/tah-adaptive-hybrid.md
 U6024	170	150	TAH の既定設定（JSON の既定値の読み込みと、利用者の上書きの合成。core/cmd/mods/train/tah_defaults.py）	docs/design/tah-adaptive-hybrid.md
 U6025	171	200	TAH の学習 op の引数検証（学習の入力を検査し、不正なら利用者向けの理由を返す。core/cmd/mods/train/tah_op_args.py）	docs/design/tah-adaptive-hybrid.md
-U6026	172	180	TAH の推論時の状態管理（M 層の状態を生成ごとに保持し、会話の切替で破棄する。core/cmd/mods/train/tah_state.py）	docs/design/tah-adaptive-hybrid.md
-U6028	174	150	TAH の結果の比較表（条件ごとの損失と KV の量を並べ、差を計算する。core/cmd/mods/train/tah_compare_table.py）	docs/design/tah-adaptive-hybrid.md
-U6029	175	180	TAH の学習の再開（チェックポイントに層配置と窓を保存し、配置が違う時は拒否する。core/cmd/mods/train/tah_resume_check.py）	docs/design/tah-adaptive-hybrid.md
 U6030	176	180	TAH の追加学習（既存モデルの配置の差分を計算し、差し替える層を示す。core/cmd/mods/train/tah_finetune_diff.py）	docs/design/tah-adaptive-hybrid.md

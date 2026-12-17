@@ -1187,3 +1187,8 @@ U6015	因果的な窓のマスク生成（窓の大きさと長さからブー�
 U6020	基準の全体注意モデルの設定（TAH とパラメータ数が近くなるように幅と層の数を決める）	docs/design/tah-adaptive-hybrid.md
 U6023	TAH の学習データの段階化（易しい順の並びを、段階ごとの文書数の表にする）	docs/design/tah-adaptive-hybrid.md
 U6031	TAH の H3 の計算量の見積もり（省いた層の数から計算量の比を返す。core/cmd/mods/train/tah_exit_cost.py）	docs/design/tah-adaptive-hybrid.md
+U6017	CPU のメモリ計測の補助（実行前後の最大 RSS を返す。Linux の resource モジュール）	docs/design/tah-adaptive-hybrid.md
+U6018	推論時間の計測の補助（中央値と四分位を返す）	docs/design/tah-adaptive-hybrid.md
+U6026	TAH の推論時の状態管理（M 層の状態を生成ごとに保持し、会話の切替で破棄する。core/cmd/mods/train/tah_state.py）	docs/design/tah-adaptive-hybrid.md
+U6028	TAH の結果の比較表（条件ごとの損失と KV の量を並べ、差を計算する。core/cmd/mods/train/tah_compare_table.py）	docs/design/tah-adaptive-hybrid.md
+U6029	TAH の学習の再開（チェックポイントに層配置と窓を保存し、配置が違う時は拒否する。core/cmd/mods/train/tah_resume_check.py）	docs/design/tah-adaptive-hybrid.md
