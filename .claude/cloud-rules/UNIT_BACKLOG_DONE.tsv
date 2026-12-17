@@ -1192,3 +1192,8 @@ U6018	推論時間の計測の補助（中央値と四分位を返す）	docs/de
 U6026	TAH の推論時の状態管理（M 層の状態を生成ごとに保持し、会話の切替で破棄する。core/cmd/mods/train/tah_state.py）	docs/design/tah-adaptive-hybrid.md
 U6028	TAH の結果の比較表（条件ごとの損失と KV の量を並べ、差を計算する。core/cmd/mods/train/tah_compare_table.py）	docs/design/tah-adaptive-hybrid.md
 U6029	TAH の学習の再開（チェックポイントに層配置と窓を保存し、配置が違う時は拒否する。core/cmd/mods/train/tah_resume_check.py）	docs/design/tah-adaptive-hybrid.md
+U6012	TAH の結果レポート（実測の表を Markdown で書き出す）	docs/design/tah-adaptive-hybrid.md
+U6022	TAH の資源プランの表示（予算と選んだ設定と予測メモリを、利用者向けの文に変換）	docs/design/tah-adaptive-hybrid.md
+U6024	TAH の既定設定（JSON の既定値の読み込みと、利用者の上書きの合成。core/cmd/mods/train/tah_defaults.py）	docs/design/tah-adaptive-hybrid.md
+U6025	TAH の学習 op の引数検証（学習の入力を検査し、不正なら利用者向けの理由を返す。core/cmd/mods/train/tah_op_args.py）	docs/design/tah-adaptive-hybrid.md
+U6030	TAH の追加学習（既存モデルの配置の差分を計算し、差し替える層を示す。core/cmd/mods/train/tah_finetune_diff.py）	docs/design/tah-adaptive-hybrid.md
