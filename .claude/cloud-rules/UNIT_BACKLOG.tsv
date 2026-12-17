@@ -6,13 +6,3 @@ U7333	33	100	既存の neo_config_io.normalize の未知キーの扱いを試験
 U7334	34	100	既存の neo_signature の順序保持を、層の並びが違う 2 件で試験に追加する（テスト拡充）（`core/cmd/mods/train/test_neo_signature_order.py`）	docs/design/language-neo-orchestrator.md
 U7335	35	100	既存の neo_checkpoint_keep の上限 0 と負の値の拒否を試験に追加する（テスト拡充）（`core/cmd/mods/train/test_neo_checkpoint_keep_edges.py`）	docs/design/language-neo-orchestrator.md
 U7336	36	100	既存の neo_window_budget の境界（枠 0 分）を試験に追加する（テスト拡充）（`core/cmd/mods/train/test_neo_window_budget_edges.py`）	docs/design/language-neo-orchestrator.md
-U7701	1	100	残りの時間（秒、int≥0）から『残り約 1時間2分3秒』の一行を作る（neo_seconds_text を使う）（`core/cmd/mods/train/neo_eta_hours_text.py`）	docs/design/language-neo-orchestrator.md
-U7702	2	100	二つの速さ（float>0）から『1.25 倍』の一行を作る（小数第 2 位）（`core/cmd/mods/train/neo_speed_ratio_text.py`）	docs/design/language-neo-orchestrator.md
-U7703	3	100	GPU の名前（str）を検査し {ok, problems} を返す（空、60 文字超、制御文字）（`core/cmd/mods/train/neo_gpu_name_check.py`）	docs/design/language-neo-orchestrator.md
-U7704	4	100	CPU のコア数（int）と名前（str）を検査し {ok, problems} を返す（コア数は 1 以上、名前は空でない）（`core/cmd/mods/train/neo_cpu_name_check.py`）	docs/design/language-neo-orchestrator.md
-U7705	5	100	必要な RAM（GB）と空き RAM（GB）から『RAM が足りる』『RAM が不足（不足 1.5GB）』の一行を作る（`core/cmd/mods/train/neo_ram_fit_text.py`）	docs/design/language-neo-orchestrator.md
-U7706	6	100	退避の上限（MB）と使用量（MB）から『退避 900MB / 上限 1000MB（90%）』の一行を作る（`core/cmd/mods/train/neo_offload_budget_text.py`）	docs/design/language-neo-orchestrator.md
-U7707	7	100	無応答の割合（0〜100 の数）から『待機 75%』の一行を作る（整数）（`core/cmd/mods/train/neo_idle_percent_text.py`）	docs/design/language-neo-orchestrator.md
-U7708	8	100	再試行の回数（int）を検査し {ok, problems} を返す（0〜10 の範囲）（`core/cmd/mods/train/neo_retry_count_check.py`）	docs/design/language-neo-orchestrator.md
-U7709	9	100	タイムアウトの秒数（float）を検査し {ok, problems} を返す（1〜3600 の範囲）（`core/cmd/mods/train/neo_timeout_check.py`）	docs/design/language-neo-orchestrator.md
-U7710	10	100	ファイル名（str）の拡張子が .safetensors・.json・.gguf のいずれかかを {ok, problems} で返す（`core/cmd/mods/train/neo_file_ext_check.py`）	docs/design/language-neo-orchestrator.md

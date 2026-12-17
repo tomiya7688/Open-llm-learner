@@ -1339,3 +1339,33 @@ U7617	17	100	時刻（文字列）とメッセージから『[時刻] メッセ�
 U7618	18	100	注意の符号（info, warn, error）と文面から『注意(warn): 文面』の行を作る（`core/cmd/mods/train/neo_notice_text.py`）	docs/design/language-neo-orchestrator.md
 U7619	19	100	真偽の値（bool）から『有効』『無効』の一語を作る（`core/cmd/mods/train/neo_yes_no_text.py`）	docs/design/language-neo-orchestrator.md
 U7620	20	100	二つの件数（int≥0）から『成功 3・失敗 1』の一行を作る（`core/cmd/mods/train/neo_count_pair_text.py`）	docs/design/language-neo-orchestrator.md
+U7701	1	100	残りの時間（秒、int≥0）から『残り約 1時間2分3秒』の一行を作る（neo_seconds_text を使う）（`core/cmd/mods/train/neo_eta_hours_text.py`）	docs/design/language-neo-orchestrator.md
+U7702	2	100	二つの速さ（float>0）から『1.25 倍』の一行を作る（小数第 2 位）（`core/cmd/mods/train/neo_speed_ratio_text.py`）	docs/design/language-neo-orchestrator.md
+U7703	3	100	GPU の名前（str）を検査し {ok, problems} を返す（空、60 文字超、制御文字）（`core/cmd/mods/train/neo_gpu_name_check.py`）	docs/design/language-neo-orchestrator.md
+U7704	4	100	CPU のコア数（int）と名前（str）を検査し {ok, problems} を返す（コア数は 1 以上、名前は空でない）（`core/cmd/mods/train/neo_cpu_name_check.py`）	docs/design/language-neo-orchestrator.md
+U7705	5	100	必要な RAM（GB）と空き RAM（GB）から『RAM が足りる』『RAM が不足（不足 1.5GB）』の一行を作る（`core/cmd/mods/train/neo_ram_fit_text.py`）	docs/design/language-neo-orchestrator.md
+U7706	6	100	退避の上限（MB）と使用量（MB）から『退避 900MB / 上限 1000MB（90%）』の一行を作る（`core/cmd/mods/train/neo_offload_budget_text.py`）	docs/design/language-neo-orchestrator.md
+U7707	7	100	無応答の割合（0〜100 の数）から『待機 75%』の一行を作る（整数）（`core/cmd/mods/train/neo_idle_percent_text.py`）	docs/design/language-neo-orchestrator.md
+U7708	8	100	再試行の回数（int）を検査し {ok, problems} を返す（0〜10 の範囲）（`core/cmd/mods/train/neo_retry_count_check.py`）	docs/design/language-neo-orchestrator.md
+U7709	9	100	タイムアウトの秒数（float）を検査し {ok, problems} を返す（1〜3600 の範囲）（`core/cmd/mods/train/neo_timeout_check.py`）	docs/design/language-neo-orchestrator.md
+U7710	10	100	ファイル名（str）の拡張子が .safetensors・.json・.gguf のいずれかかを {ok, problems} で返す（`core/cmd/mods/train/neo_file_ext_check.py`）	docs/design/language-neo-orchestrator.md
+U7811	1	120	neo 補助関数（neo_disk_free_text）（`core/cmd/mods/train/neo_disk_free_text.py`）	docs/design/language-neo-orchestrator.md
+U7812	2	120	neo 補助関数（neo_param_count_text）（`core/cmd/mods/train/neo_param_count_text.py`）	docs/design/language-neo-orchestrator.md
+U7813	3	120	neo 補助関数（neo_quant_bits_check）（`core/cmd/mods/train/neo_quant_bits_check.py`）	docs/design/language-neo-orchestrator.md
+U7814	4	120	neo 補助関数（neo_sample_count_check）（`core/cmd/mods/train/neo_sample_count_check.py`）	docs/design/language-neo-orchestrator.md
+U7815	5	120	neo 補助関数（neo_batch_size_check）（`core/cmd/mods/train/neo_batch_size_check.py`）	docs/design/language-neo-orchestrator.md
+U7816	6	120	neo 補助関数（neo_seq_len_check）（`core/cmd/mods/train/neo_seq_len_check.py`）	docs/design/language-neo-orchestrator.md
+U7817	7	120	neo 補助関数（neo_temperature_check）（`core/cmd/mods/train/neo_temperature_check.py`）	docs/design/language-neo-orchestrator.md
+U7818	8	120	neo 補助関数（neo_top_p_check）（`core/cmd/mods/train/neo_top_p_check.py`）	docs/design/language-neo-orchestrator.md
+U7819	9	120	neo 補助関数（neo_top_k_check）（`core/cmd/mods/train/neo_top_k_check.py`）	docs/design/language-neo-orchestrator.md
+U7820	10	120	neo 補助関数（neo_max_tokens_check）（`core/cmd/mods/train/neo_max_tokens_check.py`）	docs/design/language-neo-orchestrator.md
+U7821	11	120	neo 補助関数（neo_repeat_penalty_check）（`core/cmd/mods/train/neo_repeat_penalty_check.py`）	docs/design/language-neo-orchestrator.md
+U7822	12	120	neo 補助関数（neo_seed_check）（`core/cmd/mods/train/neo_seed_check.py`）	docs/design/language-neo-orchestrator.md
+U7823	13	120	neo 補助関数（neo_path_safe_check）（`core/cmd/mods/train/neo_path_safe_check.py`）	docs/design/language-neo-orchestrator.md
+U7824	14	120	neo 補助関数（neo_name_length_check）（`core/cmd/mods/train/neo_name_length_check.py`）	docs/design/language-neo-orchestrator.md
+U7825	15	120	neo 補助関数（neo_label_text）（`core/cmd/mods/train/neo_label_text.py`）	docs/design/language-neo-orchestrator.md
+U7826	16	120	neo 補助関数（neo_percent_text）（`core/cmd/mods/train/neo_percent_text.py`）	docs/design/language-neo-orchestrator.md
+U7827	17	120	neo 補助関数（neo_duration_text）（`core/cmd/mods/train/neo_duration_text.py`）	docs/design/language-neo-orchestrator.md
+U7828	18	120	neo 補助関数（neo_date_text）（`core/cmd/mods/train/neo_date_text.py`）	docs/design/language-neo-orchestrator.md
+U7829	19	120	neo 補助関数（neo_bytes_text）（`core/cmd/mods/train/neo_bytes_text.py`）	docs/design/language-neo-orchestrator.md
+U7830	20	120	neo 補助関数（neo_list_join_text）（`core/cmd/mods/train/neo_list_join_text.py`）	docs/design/language-neo-orchestrator.md
