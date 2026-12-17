@@ -1181,3 +1181,9 @@ U6016	モデルのパラメータ数の見積もり（設定から総数と層�
 U6019	繰り返し実行の集計（シードごとの結果を平均と標準偏差にまとめる）	docs/design/tah-adaptive-hybrid.md
 U6021	易しさの統計の選択（文字・語の統計から一つを設定で選ぶ。既定は統計）	docs/design/tah-adaptive-hybrid.md
 U6027	TAH の生成の停止条件（最大長と終了記号の判定の純粋関数。core/cmd/mods/train/tah_stop_rule.py）	docs/design/tah-adaptive-hybrid.md
+U6009	TAH のモデル組み立て（層配置から言語モデルを作り、損失と推論の経路を持つ）	docs/design/tah-adaptive-hybrid.md
+U6014	KV 量子化のシミュレータ（キーと値を別のビット数で丸め、誤差を返す。純粋関数）	docs/design/tah-adaptive-hybrid.md
+U6015	因果的な窓のマスク生成（窓の大きさと長さからブール行列を返す）	docs/design/tah-adaptive-hybrid.md
+U6020	基準の全体注意モデルの設定（TAH とパラメータ数が近くなるように幅と層の数を決める）	docs/design/tah-adaptive-hybrid.md
+U6023	TAH の学習データの段階化（易しい順の並びを、段階ごとの文書数の表にする）	docs/design/tah-adaptive-hybrid.md
+U6031	TAH の H3 の計算量の見積もり（省いた層の数から計算量の比を返す。core/cmd/mods/train/tah_exit_cost.py）	docs/design/tah-adaptive-hybrid.md
