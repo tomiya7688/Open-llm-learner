@@ -1319,3 +1319,23 @@ U7522	22	100	基底の URL（str）と経路（str）から、『基底/経路�
 U7523	23	100	バイト数のリスト（各 int≥0）の合計を『1.5GB』の形で返す。要素が不正なら ValueError。関数名 total_bytes_text(sizes: list) -> str（`core/cmd/mods/train/neo_bytes_sum.py`）	docs/design/language-neo-orchestrator.md
 U7524	24	100	割合（0〜100 の有限の数）と幅（int≥1）から『[####------]』の棒を作る。範囲外は ValueError。関数名 percent_bar(percent: float, width: int) -> str（`core/cmd/mods/train/neo_percent_bar.py`）	docs/design/language-neo-orchestrator.md
 U7525	25	100	乱数の種（int、0 以上 2^32 未満）から『seed=12345』の一行を作る。範囲外・bool は例外。関数名 seed_line(seed: int) -> str（`core/cmd/mods/train/neo_seed_text.py`）	docs/design/language-neo-orchestrator.md
+U7601	1	100	チェックポイントの大きさ（MB）と保持数から『合計 530MB（5 件）』の一行を作る（`core/cmd/mods/train/neo_checkpoint_size_text.py`）	docs/design/language-neo-orchestrator.md
+U7602	2	100	退避の順番（層の名前のリスト）を『1. 層A → 2. 層B』の行にする（`core/cmd/mods/train/neo_offload_order_text.py`）	docs/design/language-neo-orchestrator.md
+U7603	3	100	段階の件数（int≥1）から『段階 3 件』の一行を作る（`core/cmd/mods/train/neo_stage_count_text.py`）	docs/design/language-neo-orchestrator.md
+U7604	4	100	手法の候補（name と score のリスト）から、score が最大で採用可能な名前を返す。空は ValueError（`core/cmd/mods/train/neo_method_pick.py`）	docs/design/language-neo-orchestrator.md
+U7605	5	100	層の混成比（記号列 MMMG 等）から『M:3 G:1』の一行を作る（`core/cmd/mods/train/neo_mix_ratio_text.py`）	docs/design/language-neo-orchestrator.md
+U7606	6	100	記号列の長さ（1〜64）と最後の記号（G か A）を検査し {ok, problems} を返す（`core/cmd/mods/train/neo_layer_count_check.py`）	docs/design/language-neo-orchestrator.md
+U7607	7	100	隠れ層の次元（int）と頭の数（int）から、割り切れるかを検査し {ok, problems} を返す（`core/cmd/mods/train/neo_dim_check.py`）	docs/design/language-neo-orchestrator.md
+U7608	8	100	語彙の大きさ（int≥1）を検査し {ok, problems} を返す（上限 200000 を問題にする）（`core/cmd/mods/train/neo_vocab_check.py`）	docs/design/language-neo-orchestrator.md
+U7609	9	100	文脈の長さ（int）から『文脈 4096 トークン』の一行を作る（1024 の倍数の表示は省く）（`core/cmd/mods/train/neo_context_text.py`）	docs/design/language-neo-orchestrator.md
+U7610	10	100	学習率（float>0）から『学習率 0.0003』の一行を作る（有効桁は 4 桁）（`core/cmd/mods/train/neo_lr_text.py`）	docs/design/language-neo-orchestrator.md
+U7611	11	100	歩数（int≥0）から『12,000 歩』の一行を作る（3 桁区切り）（`core/cmd/mods/train/neo_steps_text.py`）	docs/design/language-neo-orchestrator.md
+U7612	12	100	残りの分数（int≥0）から『残り約 2 時間 5 分』の一行を作る（既存 neo_minutes_text を使う）（`core/cmd/mods/train/neo_time_left_text.py`）	docs/design/language-neo-orchestrator.md
+U7613	13	100	利用者の名前（str）を検査し {ok, problems} を返す（空、30 文字超、制御文字を問題にする）（`core/cmd/mods/train/neo_profile_name_check.py`）	docs/design/language-neo-orchestrator.md
+U7614	14	100	資源の階層（4 種）と VRAM（GB）から、その階層で足りるかを {ok, problems} で返す（`core/cmd/mods/train/neo_tier_fits.py`）	docs/design/language-neo-orchestrator.md
+U7615	15	100	手法の符号を『[TAH] 適応型ハイブリッド』の形で表示する（既知の 4 種）（`core/cmd/mods/train/neo_method_tag_text.py`）	docs/design/language-neo-orchestrator.md
+U7616	16	100	実行の名前（日付と連番 int）から『run-20261217-003』の名前を作る（`core/cmd/mods/train/neo_run_name.py`）	docs/design/language-neo-orchestrator.md
+U7617	17	100	時刻（文字列）とメッセージから『[時刻] メッセージ』の行を作る（空メッセージは ValueError）（`core/cmd/mods/train/neo_log_line.py`）	docs/design/language-neo-orchestrator.md
+U7618	18	100	注意の符号（info, warn, error）と文面から『注意(warn): 文面』の行を作る（`core/cmd/mods/train/neo_notice_text.py`）	docs/design/language-neo-orchestrator.md
+U7619	19	100	真偽の値（bool）から『有効』『無効』の一語を作る（`core/cmd/mods/train/neo_yes_no_text.py`）	docs/design/language-neo-orchestrator.md
+U7620	20	100	二つの件数（int≥0）から『成功 3・失敗 1』の一行を作る（`core/cmd/mods/train/neo_count_pair_text.py`）	docs/design/language-neo-orchestrator.md
