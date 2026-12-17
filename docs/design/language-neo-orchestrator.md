@@ -196,3 +196,61 @@ Tomiya Language Neo は、単一の手法ではなく「手法を組み合わせ
 | U8260 | `neo_eta_hours_check` | 残り時間（float, 0 以上）が 240 時間以下なら {ok:true, problems:[]}、超えれば {ok:false, problems:["残り時間が長すぎる"]}。負は ValueError |
 
 > 第七陣の注記: U8210 は既存の `neo_seed_text.py`（`seed=N` 形式）と衝突するため `neo_seed_text_u8210.py` として作った。U8212 は既存の `neo_dataset_count_text.py`（「データ 1,234 件」形式）と衝突するため `neo_dataset_count_plain_text.py` として作った。関数名は表の仕様どおり。U8209 の bool の扱いは仕様の TypeError と判定値の整数 1/0 が矛盾するため、判定値を整数にする判断を補った。
+
+## 14. 段階 3 の補助関数 第八陣（U8301〜U8340）
+> 目的: 学習の表示・チャット・書き出し・時間帯の表示と検査に使う純粋関数を追加する。画面・学習ループへの組み込みは別単位で行う。
+> 共通: 型違い（bool を含む）は TypeError。範囲外は仕様どおり ValueError または {ok, problems}。
+
+| ID | モジュール | 仕様 |
+| --- | --- | --- |
+| U8301 | `neo_avg_gain_text` | 直近の損失の平均の改善量（float のリスト 2 件以上）を「平均 -0.012/ステップ」にする（小数第3位）。要素 2 件未満は ValueError、型違いは TypeError |
+| U8302 | `neo_batch_time_text` | 1 バッチの秒数（float, 0 より大きい）を「0.42 秒/バッチ」（小数第2位）にする。0 以下は ValueError |
+| U8303 | `neo_gpu_mem_ratio_check` | GPU メモリの使用量と総量（int, バイト）を受け、使用量が総量以下かつ総量が正なら {ok:true, problems:[]}、外れていれば {ok:false, problems:["GPU メモリの値が不正"]} |
+| U8304 | `neo_cpu_threads_check` | スレッド数（int）が 1 以上 128 以下なら {ok:true, problems:[]}、外れていれば {ok:false, problems:["スレッド数が範囲外"]} |
+| U8305 | `neo_io_wait_text` | I/O 待ち割合（float, 0〜1）を「I/O 待ち 12%」（整数パーセント）にする。範囲外は ValueError |
+| U8306 | `neo_model_size_gb_text` | パラメータ数（int, 1 以上）と精度のビット数（int: 4, 8, 16, 32 のいずれか）を受け、約のバイト数を「約 1.5 GB」（小数第1位、1024 進）にする。未知のビット数は ValueError |
+| U8307 | `neo_context_fit_check` | 文脈長（int）と学習時の最大長（int）を受け、文脈長が 1 以上かつ最大長以下なら {ok:true, problems:[]}、外れていれば {ok:false, problems:["文脈長が範囲外"]} |
+| U8308 | `neo_temp_label_text` | 温度（float, 0〜2）を「温度 0.70（慎重）」など、0 は「決定的」、0 より大きく 0.7 未満は「慎重」、0.7 以上 1.2 未満は「標準」、1.2 以上は「自由」の文字列にする。範囲外は ValueError |
+| U8309 | `neo_stop_seq_count_check` | 停止列の件数（int）が 0 以上 8 以下なら {ok:true, problems:[]}、外れていれば {ok:false, problems:["停止列の件数が範囲外"]} |
+| U8310 | `neo_reply_speed_text` | 応答の速さ（float, トークン/秒, 0 以上）を「速い」（50 以上）、「普通」（10 以上 50 未満）、「遅い」（10 未満）の文字列にする。負は ValueError |
+| U8311 | `neo_msg_count_text` | 会話の発話数（int, 0 以上）を「12 件の発話」にする。0 は「発話なし」。負は ValueError |
+| U8312 | `neo_session_title_check` | 会話の題名（str）が 1 文字以上 80 文字以下なら {ok:true, problems:[]}、外れていれば {ok:false, problems:["題名の長さが範囲外"]} |
+| U8313 | `neo_image_attach_limit_check` | 添付画像の枚数（int）が 0 以上 10 以下なら {ok:true, problems:[]}、外れていれば {ok:false, problems:["画像の枚数が範囲外"]} |
+| U8314 | `neo_file_size_mb_text` | ファイルのバイト数（int, 0 以上）を「3.5 MB」（1024 進、小数第1位）にする。負は ValueError |
+| U8315 | `neo_mime_image_check` | MIME 種別（str）が "image/png" "image/jpeg" "image/webp" のいずれかなら {ok:true, problems:[]}、他なら {ok:false, problems:["画像の種別が未対応"]} |
+| U8316 | `neo_caption_length_check` | キャプション（str）が 0 文字以上 500 文字以下なら {ok:true, problems:[]}、超えれば {ok:false, problems:["キャプションが長すぎる"]} |
+| U8317 | `neo_chat_model_label_text` | モデル名（str, 空でない）と系統（str）を「名前 (transformer)」の形にする。空は ValueError |
+| U8318 | `neo_export_target_check` | 書き出し先（"ollama" "openai" "gguf" "strata" のいずれか）なら {ok:true, problems:[]}、他なら {ok:false, problems:["未対応の書き出し先"]} |
+| U8319 | `neo_quant_bits_text` | 量子化のビット数（int: 2, 4, 8, 16 のいずれか）を「4 ビット量子化」にする。未知は ValueError |
+| U8320 | `neo_license_warning_text` | ライセンス ID（str）が "proprietary" なら「配布には許諾が必要」、それ以外なら「配布条件を確認」を返す。空は ValueError |
+| U8321 | `neo_dataset_source_label` | データの出どころ（"local" "upload" "hub" のいずれか）を「この端末」「アップロード」「ハブから取得」にする。未知は ValueError |
+| U8322 | `neo_hub_repo_check` | リポジトリ名（str）が "<英数字>/<英数字・-・_・.>" の形なら {ok:true, problems:[]}、他なら {ok:false, problems:["リポジトリ名の形式が不正"]} |
+| U8323 | `neo_token_hidden_text` | トークンの状態（bool 以外 の int ではなく、str "set" "unset" のいずれか）を「設定済み（****）」「未設定」にする。未知は ValueError |
+| U8324 | `neo_download_progress_text` | 完了バイト数と総バイト数（int, 総数 1 以上, 完了は 0 以上総数以下）を「45%（1.2 GB / 2.7 GB）」の文字列にする。範囲外は ValueError |
+| U8325 | `neo_resume_download_check` | 途中までの取得バイト数（int）が 0 以上 総バイト数（int, 1 以上）以下なら {ok:true, problems:[]}、外れていれば {ok:false, problems:["取得位置が範囲外"]} |
+| U8326 | `neo_checksum_short_text` | チェックサム（str, 64 文字の 16 進）の先頭 8 文字を「sha256 a1b2c3d4…」にする。形式違いは ValueError |
+| U8327 | `neo_shard_order_check` | 分割番号の列（int の list, 1 件以上）が 0 から連番になっていれば {ok:true, problems:[]}、外れていれば {ok:false, problems:["分割番号が連番でない"]}。型違いは TypeError |
+| U8328 | `neo_layer_name_check` | 層名（str）が英小文字・数字・「.」「_」だけで、先頭が英字なら {ok:true, problems:[]}、他なら {ok:false, problems:["層名が不正"]} |
+| U8329 | `neo_param_name_text` | パラメータ名（str）から最後の「.」以降を取り出し「weight」のように返す。「.」が無ければ名前全体を返す。空は ValueError |
+| U8330 | `neo_epoch_eta_text` | 残りエポック（int, 0 以上）と 1 エポックの分数（float, 0 より大きい）を受け、残り時間を「約 2 時間 10 分」のように表示する。範囲外は ValueError |
+| U8331 | `neo_run_status_text` | 実行状態（"queued" "running" "paused" "done" "failed" のいずれか）を「待機中」「実行中」「一時停止」「完了」「失敗」にする。未知は ValueError |
+| U8332 | `neo_pause_reason_text` | 一時停止の理由（"user" "schedule" "resource" のいずれか）を「手動で停止」「時間帯の外」「資源の不足」にする。未知は ValueError |
+| U8333 | `neo_resume_hint_text` | 再開可能なチェックポイントの件数（int, 0 以上）を「3 件から再開できます」、0 は「再開できる位置がありません」にする。負は ValueError |
+| U8334 | `neo_schedule_slot_check` | 時間帯の開始と終了（int, 0〜23）が異なるなら {ok:true, problems:[]}、同じなら {ok:false, problems:["開始と終了が同じ"]}。範囲外は ValueError |
+| U8335 | `neo_weekday_mask_text` | 曜日の集合（int のリスト, 0〜6 の要素）を「月・火・水」の文字列にする。空は「毎日なし」、重複は除く。範囲外は ValueError |
+| U8336 | `neo_idle_percent_check` | 計算資源の余力を残す割合（int）が 0 以上 90 以下なら {ok:true, problems:[]}、外れていれば {ok:false, problems:["余力の割合が範囲外"]} |
+| U8337 | `neo_throttle_label_text` | 絞り込みの段階（"off" "light" "strong" のいずれか）を「絞らない」「軽く絞る」「強く絞る」にする。未知は ValueError |
+| U8338 | `neo_mem_release_check` | メモリを解放するかの方針（"never" "idle" "always" のいずれか）なら {ok:true, problems:[]}、他なら {ok:false, problems:["未知の解放方針"]} |
+| U8339 | `neo_help_topic_check` | ヘルプの項目名（str）が 1 文字以上 40 文字以下で、改行を含まなければ {ok:true, problems:[]}、他なら {ok:false, problems:["項目名が不正"]} |
+| U8340 | `neo_tooltip_length_check` | ツールチップの文（str）が 1 文字以上 120 文字以下なら {ok:true, problems:[]}、外れていれば {ok:false, problems:["ツールチップの長さが範囲外"]} |
+
+| U8341〜U8346 | 追加分 | 上の表と同じ書き方。ID と仕様は次のとおり。 |
+| --- | --- | --- |
+| U8341 | `neo_note_text_check` | メモ（str）が 0 文字以上 2000 文字以下なら {ok:true, problems:[]}、超えれば {ok:false, problems:["メモが長すぎる"]} |
+| U8342 | `neo_sort_key_check` | 並び順のキー（"name" "date" "size" のいずれか）なら {ok:true, problems:[]}、他なら {ok:false, problems:["未知の並び順"]} |
+| U8343 | `neo_order_dir_text` | 並び順の向き（"asc" "desc"）を「昇順」「降順」にする。未知は ValueError |
+| U8344 | `neo_page_count_text` | 件数（int, 0 以上）と 1 ページ件数（int, 1 以上）を受け、ページ数を「3 ページ」（件数 0 は「1 ページ」）にする。負は ValueError |
+| U8345 | `neo_page_index_check` | ページ番号（int, 1 以上）が総ページ数（int, 1 以上）以下なら {ok:true, problems:[]}、外れていれば {ok:false, problems:["ページ番号が範囲外"]} |
+| U8346 | `neo_empty_list_text` | 件数（int, 0 以上）が 0 なら「表示するものがありません」、1 以上なら「N 件」にする。負は ValueError |
+
+| U8347 | `neo_done_badge_text` | 完了件数（int, 0 以上）を「完了 3 件」にする。0 は「完了なし」。負は ValueError |
