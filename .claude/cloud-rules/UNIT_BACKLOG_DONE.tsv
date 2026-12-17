@@ -1168,3 +1168,16 @@ U5637	構造化言語と言語特化（markdown_link_check）の実装と試験	
 U5638	構造化言語と言語特化（xml_declaration_check）の実装と試験	docs/design/structured-and-language-specific-models.md
 U5639	構造化言語と言語特化（bilingual_pair_check）の実装と試験	docs/design/structured-and-language-specific-models.md
 U5640	構造化言語と言語特化（text_script_summary）の実装と試験	docs/design/structured-and-language-specific-models.md
+U6001	TAH の層配置の解析（M・W・G の文字列を検証して列に変換。既定 MMMW の繰り返しと最後の G）	docs/design/tah-adaptive-hybrid.md
+U6002	TAH の KV メモリ計算（W の窓、G の文脈長、キーと値の精度ごとのバイト数。M の固定状態の大きさ）	docs/design/tah-adaptive-hybrid.md
+U6003	TAH の資源プラン（予算から窓の大きさと KV の精度を選ぶ。超える時は理由と最も近い設定を返す）	docs/design/tah-adaptive-hybrid.md
+U6004	TAH の易しい順の学習（文字と語の統計で易しさを測り、段階的に広げる順序を返す）	docs/design/tah-adaptive-hybrid.md
+U6005	TAH の早期終了の判定（閾値と信頼度から、省ける層の数と既定の無効化）	docs/design/tah-adaptive-hybrid.md
+U6006	TAH の記憶層（delta 則の線形注意、固定サイズの状態の参照実装と試験）	docs/design/tah-adaptive-hybrid.md
+U6007	TAH の窓付き注意（因果的な窓のマスクと参照実装。全体注意の同じ窓付きのマスクとの一致を試験）	docs/design/tah-adaptive-hybrid.md
+U6008	TAH の全体注意（参照実装。窓の上限が無いことと、因果性の試験）	docs/design/tah-adaptive-hybrid.md
+U6013	TAH の設定の検証（辞書の必須項目・型・範囲を検査し、不正なら理由を返す）	docs/design/tah-adaptive-hybrid.md
+U6016	モデルのパラメータ数の見積もり（設定から総数と層ごとの内訳を返す）	docs/design/tah-adaptive-hybrid.md
+U6019	繰り返し実行の集計（シードごとの結果を平均と標準偏差にまとめる）	docs/design/tah-adaptive-hybrid.md
+U6021	易しさの統計の選択（文字・語の統計から一つを設定で選ぶ。既定は統計）	docs/design/tah-adaptive-hybrid.md
+U6027	TAH の生成の停止条件（最大長と終了記号の判定の純粋関数。core/cmd/mods/train/tah_stop_rule.py）	docs/design/tah-adaptive-hybrid.md
