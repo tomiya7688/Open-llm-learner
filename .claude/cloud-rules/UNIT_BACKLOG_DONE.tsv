@@ -1215,3 +1215,25 @@ U7013	13	250	資源の階層ごとの既定の組み立てと実行枠を返す�
 U7014	14	250	資源計画の結果を、利用者向けの日本語の説明文にする（`core/cmd/mods/train/neo_plan_text.py`）	docs/design/language-neo-orchestrator.md
 U7015	15	250	手法の検証状態（未検証・検証済み）により、既定の組み合わせへの採用を拒否する（`core/cmd/mods/train/neo_status_gate.py`）	docs/design/language-neo-orchestrator.md
 U7016	16	250	退避と再開の際、どのチェックポイントから続けるかの計画を返す（`core/cmd/mods/train/neo_checkpoint_plan.py`）	docs/design/language-neo-orchestrator.md
+U7101	1	250	資源の階層・組み立て・配置を一つの計画にまとめ、予算を超えれば拒否する（`core/cmd/mods/train/neo_build_plan.py`）	docs/design/language-neo-orchestrator.md
+U7102	2	250	層の使用順から、読込と退避の予定（段階の番号付き）を作る（`core/cmd/mods/train/neo_offload_schedule.py`）	docs/design/language-neo-orchestrator.md
+U7103	3	250	次に使う層を先読みする位置を、先読みの数だけ決める（`core/cmd/mods/train/neo_prefetch_plan.py`）	docs/design/language-neo-orchestrator.md
+U7104	4	250	一日の時間帯の枠を、実行の開始と終了の並びに変換する（`core/cmd/mods/train/neo_run_window_plan.py`）	docs/design/language-neo-orchestrator.md
+U7105	5	250	時間帯の枠の合計秒数と、一歩の秒数から実行できる歩数を求める（`core/cmd/mods/train/neo_window_budget.py`）	docs/design/language-neo-orchestrator.md
+U7106	6	250	枠ごとの歩数と、チェックポイントの間隔を決める（`core/cmd/mods/train/neo_step_schedule.py`）	docs/design/language-neo-orchestrator.md
+U7107	7	250	保存の上限（件数・容量）から、残すチェックポイントを決める（`core/cmd/mods/train/neo_checkpoint_keep.py`）	docs/design/language-neo-orchestrator.md
+U7108	8	250	パラメータ数・数の型・最適化の状態から、チェックポイントの容量を見積もる（`core/cmd/mods/train/neo_checkpoint_size.py`）	docs/design/language-neo-orchestrator.md
+U7109	9	250	組み立ての署名を、層の並びの順を保った安定した文字列にする（`core/cmd/mods/train/neo_signature.py`）	docs/design/language-neo-orchestrator.md
+U7110	10	250	保存時と現在の署名を比べ、再開できるかを判定する（`core/cmd/mods/train/neo_resume_check.py`）	docs/design/language-neo-orchestrator.md
+U7111	11	250	計画の VRAM・RAM の使用が、余裕（既定 0.85）の内に収まるかを判定する（`core/cmd/mods/train/neo_mem_fit.py`）	docs/design/language-neo-orchestrator.md
+U7112	12	250	読込の量と帯域から、トークン毎秒の上限を見積もる（`core/cmd/mods/train/neo_throughput_est.py`）	docs/design/language-neo-orchestrator.md
+U7113	13	250	負荷の上限から、学習で使うスレッド数を決める（`core/cmd/mods/train/neo_cpu_pin.py`）	docs/design/language-neo-orchestrator.md
+U7114	14	250	他の作業の GPU 使用率と方針から、GPU を譲るかを決める（`core/cmd/mods/train/neo_gpu_yield.py`）	docs/design/language-neo-orchestrator.md
+U7115	15	250	結果の列の平均・標準偏差・差を計算する（`core/cmd/mods/train/neo_stats.py`）	docs/design/language-neo-orchestrator.md
+U7116	16	250	候補と基準の差が標準偏差の範囲内なら判定を保留にする（`core/cmd/mods/train/neo_eval_gate.py`）	docs/design/language-neo-orchestrator.md
+U7117	17	250	結果の辞書の列から、Markdown の表を作る（`core/cmd/mods/train/neo_report_table.py`）	docs/design/language-neo-orchestrator.md
+U7118	18	250	計画の問題の符号を、利用者向けの日本語の文に直す（`core/cmd/mods/train/neo_error_text.py`）	docs/design/language-neo-orchestrator.md
+U7119	19	250	設定の辞書を検査し、既定値を補って正規化する（`core/cmd/mods/train/neo_config_io.py`）	docs/design/language-neo-orchestrator.md
+U7120	20	250	計画と評価の結果から、モデルカードの材料（日本語の行）を作る（`core/cmd/mods/train/neo_model_card.py`）	docs/design/language-neo-orchestrator.md
+U7121	21	250	ログの文字列から、トークンらしい値を伏せ字にする（`core/cmd/mods/train/neo_secret_mask.py`）	docs/design/language-neo-orchestrator.md
+U7122	22	250	コマンドラインの引数を、設定の辞書に変換する（`core/cmd/mods/train/neo_cli_args.py`）	docs/design/language-neo-orchestrator.md
