@@ -1,17 +1,2 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 U4132	48	250	雛形と表の画面の試験	docs/design/user-utilities-14.md
-U5626	131	180	構造化言語と言語特化（json_pretty_print_check）の実装と試験	docs/design/structured-and-language-specific-models.md
-U5627	132	180	構造化言語と言語特化（xml_attribute_quote_check）の実装と試験	docs/design/structured-and-language-specific-models.md
-U5628	133	180	構造化言語と言語特化（markdown_heading_outline）の実装と試験	docs/design/structured-and-language-specific-models.md
-U5629	134	180	構造化言語と言語特化（latex_math_delimiter_check）の実装と試験	docs/design/structured-and-language-specific-models.md
-U5630	135	180	構造化言語と言語特化（csv_quote_balance）の実装と試験	docs/design/structured-and-language-specific-models.md
-U5631	136	180	構造化言語と言語特化（language_pack_merge）の実装と試験	docs/design/structured-and-language-specific-models.md
-U5632	137	180	構造化言語と言語特化（script_codepoint_range_table）の実装と試験	docs/design/structured-and-language-specific-models.md
-U5633	138	180	構造化言語と言語特化（text_length_bucket）の実装と試験	docs/design/structured-and-language-specific-models.md
-U5634	139	180	構造化言語と言語特化（structure_token_budget）の実装と試験	docs/design/structured-and-language-specific-models.md
-U5635	140	180	構造化言語と言語特化（code_comment_strip）の実装と試験	docs/design/structured-and-language-specific-models.md
-U5636	141	180	構造化言語と言語特化（json_key_order_check）の実装と試験	docs/design/structured-and-language-specific-models.md
-U5637	142	180	構造化言語と言語特化（markdown_link_check）の実装と試験	docs/design/structured-and-language-specific-models.md
-U5638	143	180	構造化言語と言語特化（xml_declaration_check）の実装と試験	docs/design/structured-and-language-specific-models.md
-U5639	144	180	構造化言語と言語特化（bilingual_pair_check）の実装と試験	docs/design/structured-and-language-specific-models.md
-U5640	145	180	構造化言語と言語特化（text_script_summary）の実装と試験	docs/design/structured-and-language-specific-models.md
