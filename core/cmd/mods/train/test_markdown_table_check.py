@@ -128,5 +128,36 @@ class MarkdownTableCheckTest(unittest.TestCase):
         self.assertEqual(markdown_table_check.check_markdown_tables(md), [])
 
 
+# {"責務":{"MarkdownTableCheckTest":"markdown_table_check（表ごとの行数と列数）の正常・壊れた・空の入力を試験する"}}
+class MarkdownTableCheckTest(unittest.TestCase):
+
+    # 正常な例: 列数の揃った表は一致、行数はデータ行の数（ヘッダーと区切りを除く）
+    def test_consistent_table_is_match(self):
+        result = markdown_table_check.markdown_table_check("| a | b |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |\n")
+        self.assertEqual(result["判定"], "一致")
+        self.assertEqual(result["表数"], 1)
+        self.assertEqual(result["表"][0], {"開始行": 1, "行数": 2, "列数": 2, "不一致": []})
+
+    # 壊れた例: 列数の違うデータ行は行番号つきで不一致
+    def test_short_row_is_mismatch(self):
+        result = markdown_table_check.markdown_table_check("| a | b |\n|---|---|\n| 1 |\n")
+        self.assertEqual(result["判定"], "不一致")
+        self.assertEqual(result["表"][0]["不一致"], [{"行": 3, "列数": 1}])
+
+    # 表が無い文字列は表なし
+    def test_no_table_is_table_absent(self):
+        result = markdown_table_check.markdown_table_check("ただの文章です")
+        self.assertEqual(result, {"判定": "表なし", "表数": 0, "表": [], "理由": "表が無い"})
+
+    # 空の入力は表なし
+    def test_empty_input_is_table_absent(self):
+        self.assertEqual(markdown_table_check.markdown_table_check("")["判定"], "表なし")
+
+    # 不正な型は ValueError
+    def test_non_string_raises(self):
+        with self.assertRaises(ValueError):
+            markdown_table_check.markdown_table_check(None)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1128,3 +1128,28 @@ U5522	102	220	床に貼るタイルの枚数（第二十六陣）	docs/design/us
 U5523	103	220	一小節の時間（第二十六陣）	docs/design/user-utilities-26.md
 U5524	104	220	遠足のおやつの予算（第二十六陣）	docs/design/user-utilities-26.md
 U5525	105	220	餃子の皮の枚数（第二十六陣）	docs/design/user-utilities-26.md
+U5601	構造化言語と言語特化（detect_structured_format）の実装と試験	docs/design/structured-and-language-specific-models.md
+U5602	構造化言語と言語特化（bracket_balance_check）の実装と試験	docs/design/structured-and-language-specific-models.md
+U5603	構造化言語と言語特化（xml_tag_balance）の実装と試験	docs/design/structured-and-language-specific-models.md
+U5604	構造化言語と言語特化（csv_column_consistency）の実装と試験	docs/design/structured-and-language-specific-models.md
+U5605	構造化言語と言語特化（markdown_table_check）の実装と試験	docs/design/structured-and-language-specific-models.md
+U5606	構造化言語と言語特化（latex_env_balance）の実装と試験	docs/design/structured-and-language-specific-models.md
+U5607	構造化言語と言語特化（json_depth_stats）の実装と試験	docs/design/structured-and-language-specific-models.md
+U5608	構造化言語と言語特化（json_structure_tokens）の実装と試験	docs/design/structured-and-language-specific-models.md
+U5609	構造化言語と言語特化（close_brackets_suffix）の実装と試験	docs/design/structured-and-language-specific-models.md
+U5610	構造化言語と言語特化（script_ratio）の実装と試験	docs/design/structured-and-language-specific-models.md
+U5611	構造化言語と言語特化（detect_language_family）の実装と試験	docs/design/structured-and-language-specific-models.md
+U5612	構造化言語と言語特化（normalize_text_for_training）の実装と試験	docs/design/structured-and-language-specific-models.md
+U5613	構造化言語と言語特化（validate_language_pack）の実装と試験	docs/design/structured-and-language-specific-models.md
+U5614	構造化言語と言語特化（language_mix_plan）の実装と試験	docs/design/structured-and-language-specific-models.md
+U5615	構造化言語と言語特化（utf8_bytes_per_char）の実装と試験	docs/design/structured-and-language-specific-models.md
+U5616	構造化言語と言語特化（code_token_split）の実装と試験	docs/design/structured-and-language-specific-models.md
+U5617	構造化言語と言語特化（is_valid_json_text）の実装と試験	docs/design/structured-and-language-specific-models.md
+U5618	構造化言語と言語特化（mixed_script_warning）の実装と試験	docs/design/structured-and-language-specific-models.md
+U5619	構造化言語と言語特化（code_fence_extract）の実装と試験	docs/design/structured-and-language-specific-models.md
+U5620	構造化言語と言語特化（json_canonical_text）の実装と試験	docs/design/structured-and-language-specific-models.md
+U5621	構造化言語と言語特化（xml_special_char_check）の実装と試験	docs/design/structured-and-language-specific-models.md
+U5622	構造化言語と言語特化（language_pack_defaults）の実装と試験	docs/design/structured-and-language-specific-models.md
+U5623	構造化言語と言語特化（structure_vocab_list）の実装と試験	docs/design/structured-and-language-specific-models.md
+U5624	構造化言語と言語特化（script_run_split）の実装と試験	docs/design/structured-and-language-specific-models.md
+U5625	構造化言語と言語特化（document_structure_summary）の実装と試験	docs/design/structured-and-language-specific-models.md

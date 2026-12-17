@@ -81,6 +81,7 @@
 | 利用者の補助機能（第二十五陣） | 利用者の足りない要素に挙がった 25 件の候補（U5401〜U5425） | [利用者の補助機能（第二十五陣）](design/user-utilities-25.md) | 設計中 | 2026-12-17 |
 | 利用者の補助機能（第二十六陣） | 利用者の足りない要素に挙がった 25 件の候補（U5501〜U5525） | [利用者の補助機能（第二十六陣）](design/user-utilities-26.md) | 設計中 | 2026-12-17 |
 | テキスト表現 | Tokenizerと入力表現 | [TokenizerとText Representation](design/tokenizer-and-text-representation.md) | 設計中 | 2026-12-04 |
+| 構造化・言語特化 | 構造化言語と言語別の前処理 | [構造化言語と言語特化](design/structured-and-language-specific-models.md) | 設計中 | 2026-12-18 |
 | 文脈と構造化入力 | 文脈情報と構造化された入力 | [Contextと構造化Input](design/context-and-structured-input.md) | 設計中 | 2026-12-04 |
 | 学習方式 | 学習の方法の種類と選び方 | [学習方式](design/training-methods.md) | 設計中 | 2026-12-04 |
 | 学習段階 | 学習のStageとPipeline | [Training Stage / Pipeline](design/training-stages.md) | 設計中 | 2026-12-04 |
