@@ -84,3 +84,12 @@ Tomiya Language Neo は、単一の手法ではなく「手法を組み合わせ
 - 値の検査と記録: `neo_checkpoint_name`・`neo_plan_hash`・`neo_run_log`・`neo_window_next`・`neo_step_budget_text`・`neo_offload_check`・`neo_series_check`・`neo_method_reason`・`neo_signature_parse`・`neo_plan_summary`・`neo_error_codes`・`neo_registry_check`。
 
 各関数の仕様と「判断」の行は、それぞれのモジュール冒頭にあります。未確定の判断（例: `neo_seconds_text` の 3600 秒を「1時間0秒」とする）は、要望が出た時点で見直します。
+
+## 9. 段階 3 の補助関数 第三陣（U7701〜U7710、U7811〜U7830）
+
+> 目的: 第二陣の後に残った、利用者が学習と推論の設定で必要とする判定・表示の純粋関数を追加する。画面や学習ループへの配線は別単位で行う。外部接続・ファイル書き込み・実機の読取りは行わない。
+
+- U7701〜U7710: 所要時間・速度比・GPU/CPU 名・RAM の収まり・退避の予算・アイドル率・再試行回数・タイムアウト・拡張子の判定と表示。
+- U7811〜U7830: 空き容量・パラメータ数・量子化ビット・サンプル数・バッチ幅・系列長・温度・top-p・top-k・最大トークン・繰り返し罰則・乱数の種・パス安全性・名前の長さ・ラベル・割合・所要時間・日付・時刻・バイト表記・件数表記・列挙・警告・エラー見出し・ヘルプ行・状態バッジ・色・言語・テーマの検査と表示。
+
+各関数は、引数の型が違う時は TypeError、値が範囲外の時は ValueError を返す。bool は数値として扱わない。
