@@ -1282,3 +1282,12 @@ U7327	27	140	分数を「N時間M分」の文字列にする（`core/cmd/mods/tr
 U7328	28	140	秒数を「N時間M分S秒」の文字列にする（`core/cmd/mods/train/neo_seconds_text.py`）	docs/design/language-neo-orchestrator.md
 U7329	29	140	真偽の値を、「はい」「いいえ」の文字列にする（`core/cmd/mods/train/neo_flag_text.py`）	docs/design/language-neo-orchestrator.md
 U7330	30	140	結果の辞書の ok から、終了の符号（0 か 1）を決める（`core/cmd/mods/train/neo_exit_code.py`）	docs/design/language-neo-orchestrator.md
+U7401	37	100	チェックポイントの保持数と容量上限を「保持 5 件・上限 2.0GB」の一行にする。保持数は 1 以上の int、上限は有限で 0 より大きい数。範囲外は ValueError、bool は TypeError。関数名 limit_line(keep: int, limit_gb: float) -> str（`core/cmd/mods/train/neo_checkpoint_limit_text.py`）	docs/design/language-neo-orchestrator.md
+U7402	38	100	実行枠の開始と終了（時、0〜23）を「21:00〜07:00」の str にする。範囲外は ValueError、bool と非 int は TypeError。関数名 window_text(start_hour: int, end_hour: int) -> str（`core/cmd/mods/train/neo_time_window_text.py`）	docs/design/language-neo-orchestrator.md
+U7403	39	100	無応答の秒数（≥0 の数）と待機への移行の秒数（>0）から、待機に移るかの bool を返す。秒数が移行の秒数以上なら True。関数名 should_idle(idle_seconds: float, threshold_seconds: float) -> bool（`core/cmd/mods/train/neo_idle_mode.py`）	docs/design/language-neo-orchestrator.md
+U7404	40	100	全コア数（int≥1）と使用率（0〜100 の数）から、使うコア数（int、最低 1、最大は全コア数）を返す。小数は切り捨て。関数名 cores_for_share(total: int, percent: float) -> int（`core/cmd/mods/train/neo_cpu_share.py`）	docs/design/language-neo-orchestrator.md
+U7405	41	100	VRAM の合計（MB、int>0）と使用上限（0〜100 の数）から、使ってよい MB（int、切り捨て）を返す。関数名 vram_cap_mb(total_mb: int, percent: float) -> int（`core/cmd/mods/train/neo_gpu_share.py`）	docs/design/language-neo-orchestrator.md
+U7406	42	100	残りの歩数（int≥0）と一歩の秒数（float>0）から、残りの分数（int、切り上げ）を返す。関数名 eta_minutes(remaining_steps: int, seconds_per_step: float) -> int（`core/cmd/mods/train/neo_eta_text.py`）	docs/design/language-neo-orchestrator.md
+U7410	46	100	ライセンスの符号（apache-2.0, mit, cc-by-4.0, unknown）を日本語の名前（Apache-2.0, MIT, CC BY 4.0, ライセンス不明）にする。未知の符号は ValueError。関数名 license_label(code: str) -> str（`core/cmd/mods/train/neo_license_text.py`）	docs/design/language-neo-orchestrator.md
+U7411	47	100	入力の文字数（int≥0）と上限（int≥1）から {"ok": bool, "over": int}（超過した文字数、上限以下なら 0）を返す。関数名 check_prompt_length(length: int, limit: int) -> dict（`core/cmd/mods/train/neo_prompt_limit.py`）	docs/design/language-neo-orchestrator.md
+U7412	48	100	ファイルの大きさ（MB、≥0）と保存先の空き（MB、≥0）と余裕の割合（0 より大きく 1 以下）から、保存できるかの bool を返す。関数名 fits_disk(size_mb: float, free_mb: float, margin: float) -> bool。余裕の既定は使わず、必ず渡す（`core/cmd/mods/train/neo_size_fit.py`）	docs/design/language-neo-orchestrator.md
