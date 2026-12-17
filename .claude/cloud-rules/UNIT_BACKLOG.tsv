@@ -6,6 +6,3 @@ U7333	33	100	既存の neo_config_io.normalize の未知キーの扱いを試験
 U7334	34	100	既存の neo_signature の順序保持を、層の並びが違う 2 件で試験に追加する（テスト拡充）（`core/cmd/mods/train/test_neo_signature_order.py`）	docs/design/language-neo-orchestrator.md
 U7335	35	100	既存の neo_checkpoint_keep の上限 0 と負の値の拒否を試験に追加する（テスト拡充）（`core/cmd/mods/train/test_neo_checkpoint_keep_edges.py`）	docs/design/language-neo-orchestrator.md
 U7336	36	100	既存の neo_window_budget の境界（枠 0 分）を試験に追加する（テスト拡充）（`core/cmd/mods/train/test_neo_window_budget_edges.py`）	docs/design/language-neo-orchestrator.md
-U7407	43	100	完了の歩数と全歩数（int、全歩数≥1、0≤完了≤全歩数）から「進捗 37.5%（300/800）」の str を作る（小数第 1 位）。関数名 progress_line(done: int, total: int) -> str（`core/cmd/mods/train/neo_progress_text.py`）	docs/design/language-neo-orchestrator.md
-U7408	44	100	モデル名とバージョンから安全なファイル名 str を作る。英数字と「-」「_」「.」以外は「_」に置き換え、空や全置換は ValueError。関数名 export_filename(model: str, version: str) -> str（`core/cmd/mods/train/neo_export_name.py`）	docs/design/language-neo-orchestrator.md
-U7409	45	100	タグのリスト（最大 10 件、各 1〜20 文字の str、重複なし）を検査し、{"ok": bool, "problems": [...]} を返す。リストでなければ TypeError。関数名 check_tags(tags: list) -> dict（`core/cmd/mods/train/neo_tag_check.py`）	docs/design/language-neo-orchestrator.md
