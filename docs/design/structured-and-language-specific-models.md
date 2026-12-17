@@ -57,3 +57,28 @@
 
 - 各関数は、正常な例、壊れた例、空の入力の 3 点を確かめる。
 - 壊れた入力は ValueError を出すか、結果の辞書で不一致を返す（関数ごとに設計節で決める）。
+
+## 6. 第二陣（構造の検査と学習前の整形）
+
+利用者が学習前に文書を確かめて直せるように、第一陣の判定を補う関数を追加します。すべて純粋な関数で、ファイル・ネットワーク・画面には触れません。戻り値は辞書、不正な入力は ValueError、非文字列は TypeError とします。
+
+| 関数 | 入力 | 戻り値 | 用途 |
+| --- | --- | --- | --- |
+| json_pretty_print_check | 文字列 | {ok, indent_style, issues} | JSON の字下げが揃っているかの確認 |
+| xml_attribute_quote_check | 文字列 | {ok, unquoted} | XML 属性の引用符の抜け |
+| markdown_heading_outline | 文字列 | {outline, skipped} | 見出しの階層と飛び |
+| latex_math_delimiter_check | 文字列 | {ok, open_count, close_count} | $ と $$ の対応 |
+| csv_quote_balance | 文字列 | {ok, open_line} | CSV の引用符の閉じ忘れ |
+| language_pack_merge | 辞書の列 | {merged, conflicts} | 言語パックの統合 |
+| script_codepoint_range_table | 文字列 | {ranges} | 文字の Unicode 範囲の表 |
+| text_length_bucket | 文字列 | {bucket, chars} | 文字数の区分（短・中・長） |
+| structure_token_budget | 文字列, 上限 | {fits, estimated_tokens} | 学習の長さの上限に収まるか |
+| code_comment_strip | 文字列, 言語名 | {text, removed} | コードの注釈の除去 |
+| json_key_order_check | 文字列 | {ok, unsorted_keys} | JSON のキーの並び |
+| markdown_link_check | 文字列 | {ok, empty_targets} | Markdown リンクの空の参照 |
+| xml_declaration_check | 文字列 | {ok, has_declaration} | XML 宣言の有無 |
+| bilingual_pair_check | 対訳の列 | {ok, mismatched} | 対訳の行数の一致 |
+| text_script_summary | 文字列 | {dominant, counts} | 文字種の優勢の要約 |
+
+- 試験は第一陣と同じく、正常・壊れた入力・空の入力の 3 点を確かめます。
+- 具体値（閾値・区分の境界）は各モジュール先頭に「判断」の 1 行で書きます。
