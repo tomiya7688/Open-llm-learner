@@ -1558,3 +1558,4 @@ U8256	80	90	実装: neo_url_scheme_check（`core/cmd/mods/train/neo_url_scheme_c
 U8257	80	90	実装: neo_secret_mask_text（`core/cmd/mods/train/neo_secret_mask_text.py`）	docs/design/language-neo-orchestrator.md
 U8258	80	90	実装: neo_bearer_redact_text（`core/cmd/mods/train/neo_bearer_redact_text.py`）	docs/design/language-neo-orchestrator.md
 U8259	80	90	実装: neo_retry_delay_text（`core/cmd/mods/train/neo_retry_delay_text.py`）	docs/design/language-neo-orchestrator.md
+U8260	80	90	実装: neo_eta_hours_check（`core/cmd/mods/train/neo_eta_hours_check.py`）	docs/design/language-neo-orchestrator.md
