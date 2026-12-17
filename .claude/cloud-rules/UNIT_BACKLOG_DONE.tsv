@@ -1199,3 +1199,19 @@ U6025	TAH の学習 op の引数検証（学習の入力を検査し、不正な
 U6030	TAH の追加学習（既存モデルの配置の差分を計算し、差し替える層を示す。core/cmd/mods/train/tah_finetune_diff.py）	docs/design/tah-adaptive-hybrid.md
 U6010	TAH の CPU 実験（H1・H2 の比較を、同じ条件で繰り返し、平均と標準偏差を記録）	docs/design/tah-adaptive-hybrid.md
 U6011	TAH の資源プランの評価（H4: 自動と手動の設定の損失比較を予算ごとに記録）	docs/design/tah-adaptive-hybrid.md
+U7001	1	250	層の並び（M/W/G/S/A の文字列）を検査し、問題の一覧を返す（`core/cmd/mods/train/neo_composition_check.py`）	docs/design/language-neo-orchestrator.md
+U7002	2	250	層の種類ごとの状態量（バイト）と、組み立て全体の合計を計算する（`core/cmd/mods/train/neo_state_budget.py`）	docs/design/language-neo-orchestrator.md
+U7003	3	250	層を VRAM・RAM・ストレージへ配置する（次に使う層を VRAM に残す）（`core/cmd/mods/train/neo_layer_placement.py`）	docs/design/language-neo-orchestrator.md
+U7004	4	250	使い終わった層の退避順（次の使用時刻が遅い順）を決める（`core/cmd/mods/train/neo_offload_order.py`）	docs/design/language-neo-orchestrator.md
+U7005	5	250	時間帯の枠（日またぎを含む）に、今の時刻が入るかを判定する（`core/cmd/mods/train/neo_time_window.py`）	docs/design/language-neo-orchestrator.md
+U7006	6	250	モード（待機・応答中・全力）ごとの CPU と GPU の使用上限を返す（`core/cmd/mods/train/neo_load_policy.py`）	docs/design/language-neo-orchestrator.md
+U7007	7	250	VRAM・RAM・ストレージの量から利用者の資源の階層を決める（`core/cmd/mods/train/neo_resource_tier.py`）	docs/design/language-neo-orchestrator.md
+U7008	8	250	手法の宣言を登録し、重複と必須項目の欠落を拒否する（`core/cmd/mods/train/neo_method_registry.py`）	docs/design/language-neo-orchestrator.md
+U7009	9	250	隣り合う手法の区間の隠れ次元と形式が一致するかを検査する（`core/cmd/mods/train/neo_mix_rule.py`）	docs/design/language-neo-orchestrator.md
+U7010	10	250	草案と検証の 1 回分の計画（草案の長さ、受理の数）を作る（`core/cmd/mods/train/neo_speculative_plan.py`）	docs/design/language-neo-orchestrator.md
+U7011	11	250	1 ステップで退避・読込する量から、ストレージの必要な速さを見積もる（`core/cmd/mods/train/neo_io_budget.py`）	docs/design/language-neo-orchestrator.md
+U7012	12	250	退避の出来事の列を集計し、回数と合計量を返す（`core/cmd/mods/train/neo_eviction_log.py`）	docs/design/language-neo-orchestrator.md
+U7013	13	250	資源の階層ごとの既定の組み立てと実行枠を返す（`core/cmd/mods/train/neo_tier_defaults.py`）	docs/design/language-neo-orchestrator.md
+U7014	14	250	資源計画の結果を、利用者向けの日本語の説明文にする（`core/cmd/mods/train/neo_plan_text.py`）	docs/design/language-neo-orchestrator.md
+U7015	15	250	手法の検証状態（未検証・検証済み）により、既定の組み合わせへの採用を拒否する（`core/cmd/mods/train/neo_status_gate.py`）	docs/design/language-neo-orchestrator.md
+U7016	16	250	退避と再開の際、どのチェックポイントから続けるかの計画を返す（`core/cmd/mods/train/neo_checkpoint_plan.py`）	docs/design/language-neo-orchestrator.md
