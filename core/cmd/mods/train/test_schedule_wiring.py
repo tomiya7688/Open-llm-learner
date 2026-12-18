@@ -58,6 +58,32 @@ class ScheduleWiringTest(unittest.TestCase):
             self.assertTrue(os.path.exists(res["checkpoint"]))
             self.assertFalse(os.path.exists(os.path.join(out, "model.pt")))
 
+    def test_cli_stdin_entry_pauses_outside_window(self):
+        # 標準入力の JSON で動く trainer.main（CLI の入口）から、時間帯の外で止まることを確かめる
+        import io
+        import json
+        from contextlib import redirect_stdout
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as root:
+            Path(root, "data.txt").write_text("the cat sat on the mat. " * 40, encoding="utf-8")
+            out = os.path.join(root, "o")
+            req = dict(BASE, op="train", dataset=os.path.join(root, "data.txt"), out_dir=out, steps=6,
+                       run_window={"start": 22, "end": 6})
+            orig = trainer.read_gate_hour
+            trainer.read_gate_hour = lambda: 12  # 時間帯の外（12 時）
+            buf = io.StringIO()
+            try:
+                with mock.patch("sys.stdin", io.StringIO(json.dumps(req))), redirect_stdout(buf):
+                    trainer.main()
+            finally:
+                trainer.read_gate_hour = orig
+            line = [ln for ln in buf.getvalue().splitlines() if ln.startswith("RESULT: ")]
+            self.assertEqual(len(line), 1)
+            res = json.loads(line[0][len("RESULT: "):])
+            self.assertTrue(res["paused_by_gate"])
+            self.assertEqual(res["paused_step"], 0)
+            self.assertFalse(os.path.exists(os.path.join(out, "model.pt")))
+
 
 if __name__ == "__main__":
     unittest.main()

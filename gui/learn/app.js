@@ -13,6 +13,7 @@
   var runningOut = null; // 実行中の学習の保存先（停止ボタンが宛先に使う。U482）
   var stopSentFor = null; // 今の学習で停止を送った保存先。同じ学習に二度送らないため（U489）
   var trainEvents = []; // 今の学習の EVENT 行の列。経過時間と損失の推移の表示に使う（U1202）
+  var lastEval = null; // 直近の評価の結果（evaluate の result）。学習の損失と並べて出す（W4）
   var continueBase = null; // 続きを学習する元の成果物の保存先（一覧の「続きを学習の元にする」で選ぶ。U1202）
 
   var LOCALITY_WARNING = "外部へ送る設定が有効です。学習に使う文章が外部へ送られる可能性があります。"; // core/cmd/mods/train/data_locality.py の LOCALITY_WARNING と同じ文字列にする（試験 tools/gui/test_learn_locality.js が一致を確かめる）
@@ -668,12 +669,14 @@
     if (!busy) { progress.textContent = ""; trainEvents = []; renderMetrics(); }
     run("train", validateTrain, TRAIN_MAP, "train-status", function (res, req) {
       var r = res.result || {};
-      if (r.stopped) { return "学習を停止しました（step " + r.stopped_at_step + "）。「チェックポイントから再開」を選んで開始すると続きから学習します。保存先: " + req.out_dir; } // 完走していないので一覧には入れない
+      var rs = trainEvents.filter(function (e) { return e && e.name === "resume" && e.data; })[0]; // 再開の出力（W3）。この実行で再開したかを画面に出す
+      var resumeNote = !rs ? "" : (rs.data.from_step > 0 ? "（step " + rs.data.from_step + " から再開しました）" : "（チェックポイントが無いため最初から学習しました）");
+      if (r.stopped) { return "学習を停止しました（step " + r.stopped_at_step + "）。途中の状態を保存しました。「チェックポイントから再開」を選んで同じ設定で開始すると続きから学習します。保存先: " + req.out_dir; } // 完走していないので一覧には入れない
       var list = loadList().filter(function (x) { return x !== req.out_dir; });
       list.unshift(req.out_dir);
       saveList(list);
       renderArtifacts();
-      return "学習が終わりました。保存先: " + req.out_dir + (r.perplexity !== undefined ? "（perplexity " + fmt(r.perplexity) + "）" : "");
+      return "学習が終わりました" + resumeNote + "。保存先: " + req.out_dir + (r.perplexity !== undefined ? "（perplexity " + fmt(r.perplexity) + "）" : "");
     }, function (ev) { addProgress(eventLine(ev)); trainEvents.push(ev); renderMetrics(); });
   });
   // ---- 拡散（テキスト）の入口（U952）: 上級者向けの欄から diffusion_train・diffusion_generate を呼ぶ。送る値は既存の op の引数だけ ----
@@ -825,6 +828,8 @@
     ev.preventDefault();
     run("evaluate", validateEval, EVAL_MAP, "eval-status", function (res) {
       var r = res.result || {};
+      lastEval = r; // 評価の値を学習の進み具合の行にも出す（W4）
+      renderMetrics();
       return "loss " + fmt(r.loss) + " / perplexity " + fmt(r.perplexity) + " / tokens " + r.tokens;
     });
   });
@@ -887,7 +892,11 @@
     var last = null;
     trainEvents.forEach(function (ev) { if (ev && ev.name === "progress" && ev.data) { last = ev.data; } });
     var el = document.getElementById("train-elapsed");
-    if (!last) { el.textContent = ""; }
+    // 直近の評価の損失と困惑度（W4）。評価が無ければ空
+    var evalText = lastEval && typeof lastEval.loss === "number"
+      ? "評価 loss " + fmt(lastEval.loss) + (typeof lastEval.perplexity === "number" ? " / perplexity " + fmt(lastEval.perplexity) : "")
+      : "";
+    if (!last) { el.textContent = evalText; }
     else {
       var parts = ["経過 " + OllLearnOps.formatElapsed(last.elapsed_seconds)];
       if (typeof last.eta_seconds === "number") { parts.push("残り約 " + OllLearnOps.formatElapsed(last.eta_seconds)); }
@@ -895,6 +904,7 @@
       if (typeof last.step === "number" && typeof last.steps === "number") { parts.push("step " + last.step + " / " + last.steps); }
       // 損失の傾き（U3306）。既に画面にある損失の列だけから作る。読み込まれていない時は従来の行のまま
       if (typeof LossTrendLabel !== "undefined") { parts.push(LossTrendLabel.trendText(trainEvents)); }
+      if (evalText) { parts.push(evalText); }
       el.textContent = parts.join(" / ");
     }
     var line = document.getElementById("loss-line");
