@@ -758,3 +758,61 @@ Tomiya Language Neo は、単一の手法ではなく「手法を組み合わせ
 | U9038 | neo_dataset_format_label | データの形式（jsonl・txt・csv・md）を「JSON Lines」「テキスト」「CSV」「Markdown」にする。他は ValueError |
 | U9039 | neo_dataset_split_ratio_check | 学習・検証・試験の割合（各 float 0 以上、合計 1.0 ± 1e-6）なら ok。外れたら problems に「割合の合計が 1 でない」 |
 | U9040 | neo_dataset_contract_version_text | データの約束（contract）の版（int 1 以上）を「データ約束 vN」にする。0 以下は ValueError |
+
+## 23. 第十七陣（U9041〜U9090）
+
+> 目的: 評価の点数・件数・指標、ベンチマーク、進み・経過時間、通知・エラーの案内、履歴・検索、翻訳・校正・要約・補足・用語・文体、会話と設定の検査と表示を支える関数を 50 件追加する。配線は別単位で行う。
+> 名前の衝突: 下表で `_u90xx` などの接尾辞が付いた名前は、既存モジュールと衝突したため改名した。
+
+| ID | モジュール | 仕様 |
+| --- | --- | --- |
+| U9041 | neo_eval_score_text | 評価の点数（float 0〜1）を「NN.N 点」（百分率、小数 1 桁）にする |
+| U9042 | neo_eval_pass_check_u9042 | 評価の点数（float 0〜1）が合格の線（float 0〜1）以上なら ok。未満は problems に「合格の線に届かない」 |
+| U9043 | neo_eval_delta_text | 前回との差（float）を「+N.N」「-N.N」「±0.0」（小数 1 桁）にする |
+| U9044 | neo_eval_regress_check | 今回の点数と前回の点数（各 float 0〜1）で、今回が前回より 0.02 以上低ければ problems に「性能が下がった」、それ以外は ok |
+| U9045 | neo_eval_sample_count_check | 評価の件数（int 0 以上）が 30 以上なら ok。未満は problems に「評価件数が少ない」 |
+| U9046 | neo_eval_count_text | 評価の件数（int 0 以上）を「N 件」（3 桁区切り）にする |
+| U9047 | neo_eval_metric_label_u9047 | 評価の指標（ppl・acc・bleu・rouge を「困惑度」「正解率」「BLEU」「ROUGE」）にする。他は ValueError |
+| U9048 | neo_eval_ppl_text | 困惑度（float 0 より大きい）を「困惑度 N.N」（小数 1 桁）にする。0 以下は ValueError |
+| U9049 | neo_eval_ppl_check | 困惑度（float 0 より大きい）が上限（float 1 以上）以下なら ok。超えたら problems に「困惑度が高い」 |
+| U9050 | neo_bench_name_check | ベンチマーク名（str）が英小文字・数字・ハイフンだけで、1〜64 字なら ok。違えば problems に「名前の形式が違う」 |
+| U9051 | neo_bench_tasks_check | 課題の一覧（list[str]）が空でなく、重複が無ければ ok。違えば problems に理由 |
+| U9052 | neo_bench_tasks_count_text | 課題の数（int 0 以上）を「課題 N 件」にする |
+| U9053 | neo_progress_percent_text | 進み（int 0〜総数、総数は int 1 以上）から「NN%」（整数、切捨て）にする |
+| U9054 | neo_progress_bar_text_u9054 | 進みの割合（float 0〜1）と幅（int 1〜40）から、「#」と「-」の棒（幅の文字数）にする |
+| U9055 | neo_eta_text_u9055 | 残りの秒（int 0 以上）を「約 N 分」（60 秒未満は「1 分未満」、1 時間以上は「約 N 時間 M 分」）にする |
+| U9056 | neo_elapsed_text_u9056 | 経過の秒（int 0 以上）を「HH:MM:SS」（2 桁ずつ、ゼロ埋め）にする |
+| U9057 | neo_notice_level_label | 通知の重要さ（info・warn・error を「情報」「注意」「エラー」）にする。他は ValueError |
+| U9058 | neo_notice_text_u9058 | 通知の文（str、空でない）と重要さ（info・warn・error）から「[重要さ] 文」にする |
+| U9059 | neo_error_hint_text | エラーの種類（memory・disk・network・gpu を「メモリ不足」「空き容量不足」「通信エラー」「GPU エラー」）にする。他は ValueError |
+| U9060 | neo_error_retry_check | 再試行の回数（int 0 以上）が上限（int 1 以上）未満なら ok。上限に達したら problems に「再試行の上限に達した」 |
+| U9061 | neo_retry_wait_text | 再試行の待ち秒（int 0 以上）を「N 秒後に再試行」にする |
+| U9062 | neo_history_limit_check | 履歴の件数（int 0 以上）が上限（int 1 以上）以下なら ok。超えたら problems に「履歴が上限超過」 |
+| U9063 | neo_history_title_text | 履歴の題名（str）の前後の空白を除き、40 字を超える分は「…」で切る。空は「無題」 |
+| U9064 | neo_search_query_check | 検索語（str）が空でなく 200 字以下なら ok。違えば problems に「検索語が不正」 |
+| U9065 | neo_search_hits_text | 件数（int 0 以上）を「N 件見つかった」、0 は「見つからなかった」にする |
+| U9066 | neo_translate_pair_label | 翻訳の組（ja-en・en-ja を「日本語→英語」「英語→日本語」）にする。他は ValueError |
+| U9067 | neo_translate_length_check | 翻訳元の長さ（int 0 以上、字）が上限（int 1 以上）以下なら ok。超えたら problems に「翻訳元が長すぎる」 |
+| U9068 | neo_proofread_issue_text | 指摘の件数（int 0 以上）を「指摘 N 件」、0 は「指摘なし」にする |
+| U9069 | neo_proofread_kind_label | 指摘の種類（spelling・grammar・style を「誤字」「文法」「文体」）にする。他は ValueError |
+| U9070 | neo_summary_ratio_check | 要約の長さ（int 0 以上）と元の長さ（int 1 以上）の比が 0.05〜0.5 の範囲なら ok。外れたら problems に「要約の長さが範囲外」 |
+| U9071 | neo_summary_ratio_text | 要約の比（float 0〜1）を「NN% に要約」（整数、四捨五入）にする |
+| U9072 | neo_footnote_text | 補足の文（str、空でない）を「※ 文」にする。空は ValueError |
+| U9073 | neo_footnote_count_check | 補足の件数（int 0 以上）が上限（int 1 以上）以下なら ok。超えたら problems に「補足が多すぎる」 |
+| U9074 | neo_glossary_term_check | 用語（str）が空でなく 30 字以下なら ok。違えば problems に「用語が不正」 |
+| U9075 | neo_glossary_entry_text | 用語（str、空でない）と説明（str、空でない）から「用語: 説明」にする。どちらかが空なら ValueError |
+| U9076 | neo_style_guide_check | 文の長さ（int 0 以上、字）が上限（int 1 以上）以下なら ok。超えたら problems に「文が長い」 |
+| U9077 | neo_style_tone_label | 文体（polite・plain を「です・ます調」「だ・である調」）にする。他は ValueError |
+| U9078 | neo_chat_stream_chunk_text | 生成の断片（str）の数（int 0 以上）を「断片 N 個」にする |
+| U9079 | neo_chat_cancel_text | 中止の状態（bool）を True なら「中止した」、False なら「続行中」にする。bool 以外は TypeError |
+| U9080 | neo_chat_name_check | 会話の名前（str）が空でなく 60 字以下なら ok。違えば problems に「名前が不正」 |
+| U9081 | neo_chat_pin_label | ピン留め（bool）を True なら「ピン留め中」、False なら「通常」にする。bool 以外は TypeError |
+| U9082 | neo_chat_message_len_check | 発言の長さ（int 0 以上、字）が上限（int 1 以上）以下なら ok。超えたら problems に「発言が長すぎる」 |
+| U9083 | neo_chat_export_name_text | 会話の書き出し名（str、空でない）と日付（str、YYYY-MM-DD）から「名前_日付」にする。形式が違えば ValueError |
+| U9084 | neo_settings_key_check | 設定のキー（str）が英小文字・数字・アンダースコアだけで、先頭が英小文字、1〜64 字なら ok。違えば problems に「キーの形式が違う」 |
+| U9085 | neo_settings_value_range_check | 設定の値（float）が下限・上限（各 float）の間（両端含む）なら ok。外れたら problems に「値が範囲外」。下限が上限より大きい時は ValueError |
+| U9086 | neo_settings_reset_text | 初期化の対象の名前（str、空でない）から「名前を初期値に戻した」にする。空は ValueError |
+| U9087 | neo_settings_diff_count_text | 設定の変更数（int 0 以上）を「N 件変更」、0 は「変更なし」にする |
+| U9088 | neo_shortcut_key_check | 操作の割り当て（str）が空でなく、修飾キー（ctrl・shift・alt・meta）と英数字だけなら ok。違えば problems に「割り当てが不正」 |
+| U9089 | neo_theme_mode_label | 配色（light・dark・system を「明るい」「暗い」「システムに合わせる」）にする。他は ValueError |
+| U9090 | neo_font_scale_check | 文字の大きさ（float）が 0.8〜2.0 の範囲（両端含む）なら ok。外れたら problems に「文字の大きさが範囲外」 |
