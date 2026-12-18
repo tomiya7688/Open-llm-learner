@@ -1019,3 +1019,80 @@ Tomiya Language Neo は、単一の手法ではなく「手法を組み合わせ
 | U9268 | neo_agent_pause_check | 一時停止の理由（str）が user・budget・error・none なら ok。他は problems に入れる |
 | U9269 | neo_agent_resume_text | 再開の段階（int 0 以上）を「段階 N から再開」にする。負は ValueError |
 | U9270 | neo_agent_resume_check | 再開の段階（int）が、全体の手順数（int 0 以上）未満なら ok。以上なら problems に入れる |
+
+## 13. 第二十一陣（U9271〜U9340、70 件）
+
+> 目的: 会話・画像生成・エージェントの表示と上限を支える純粋関数を 70 件追加する。画面・CLI・学習ループへの配線は別の単位で行う。
+
+| ID | モジュール | 仕様 |
+| --- | --- | --- |
+| U9271 | neo_chat_stop_button_label | 生成の停止ボタン（str: idle・running・stopping）を「待機」「生成中」「停止中」に変える。他は ValueError |
+| U9272 | neo_chat_stop_state_check | 生成の状態（str）が idle・running・stopping のいずれかなら ok。他は problems に入れる |
+| U9273 | neo_chat_regen_count_text | 再生成の回数（int 0 以上）を「再生成 N 回」にする。0 のときは「再生成なし」 |
+| U9274 | neo_chat_regen_count_check | 再生成の回数（int）が 0 以上 20 以下なら ok。超えたら problems に入れる |
+| U9275 | neo_chat_edit_state_label | 編集の状態（str: none・editing・saved）を表示名に変える。他は ValueError |
+| U9276 | neo_chat_edit_state_check | 編集の状態（str）が none・editing・saved のいずれかなら ok。他は problems に入れる |
+| U9277 | neo_chat_code_block_count_text | コードブロックの数（int 0 以上）を「コード N 個」にする。0 のときは「コードなし」 |
+| U9278 | neo_chat_code_block_lang_check | コードブロックの言語名（str）が空でなく、32 文字以下で英数字・+・#・-・_ だけなら ok。他は problems に入れる |
+| U9279 | neo_chat_code_copy_label | コードブロックの言語名（str）を表示名に変える。空の時は「テキスト」。範囲外の文字は ValueError |
+| U9280 | neo_chat_speed_tps_text | 生成の速さ（float 0 より大きい、トークン毎秒）を「N.N トークン/秒」にする。0 以下は ValueError |
+| U9281 | neo_chat_speed_tps_check | 生成の速さ（float）が 0.1 以上 1000 以下なら ok。範囲外は problems に入れる。int は TypeError |
+| U9282 | neo_chat_ttft_ms_text | 最初の応答までの時間（int、ミリ秒、0 以上）を「N.N 秒」にする。小数第 1 位で四捨五入する |
+| U9283 | neo_chat_ttft_ms_check | 最初の応答までの時間（int）が 0 以上 120000 以下なら ok。超えたら problems に入れる |
+| U9284 | neo_chat_context_used_text | 使った文脈（int 0 以上）と上限（int 1 以上）から「文脈 N%」を整数に四捨五入して表示する。使用が上限を超えたら ValueError |
+| U9285 | neo_chat_context_used_check | 使った文脈（int）が上限（int 1 以上）以下なら ok。超えたら problems に入れる |
+| U9286 | neo_chat_history_count_text | 会話の履歴の件数（int 0 以上）を「履歴 N 件」にする。0 のときは「履歴なし」 |
+| U9287 | neo_chat_history_count_check | 会話の履歴の件数（int）が 0 以上 5000 以下なら ok。超えたら problems に入れる |
+| U9288 | neo_chat_pin_label_u9288 | ピン留めの状態（bool）を「ピン留め」「通常」に変える。非 bool は TypeError |
+| U9289 | neo_chat_pin_count_check | ピン留めの件数（int 0 以上）が上限（int 1 以上）以下なら ok。超えたら problems に入れる |
+| U9290 | neo_chat_folder_name_check | フォルダ名（str）が空でなく、64 文字以下なら ok。空や超えた時は problems に入れる |
+| U9291 | neo_chat_folder_name_text | フォルダ名（str）から前後の空白を取り、空なら ValueError。64 文字を超える時は末尾を「…」にして 64 文字以内にする |
+| U9292 | neo_chat_search_query_check | 検索語（str）が空白だけでなく、200 文字以下なら ok。空白だけや超えた時は problems に入れる |
+| U9293 | neo_chat_search_query_text | 検索語（str）を前後の空白を取って「検索: 語」にする。空白だけなら ValueError |
+| U9294 | neo_chat_search_scope_label | 検索の範囲（str: all・this_chat・this_folder）を表示名に変える。他は ValueError |
+| U9295 | neo_chat_search_scope_check | 検索の範囲（str）が all・this_chat・this_folder のいずれかなら ok。他は problems に入れる |
+| U9296 | neo_chat_reaction_label | 反応（str: good・bad・none）を表示名（良い・悪い・なし）に変える。他は ValueError |
+| U9297 | neo_chat_reaction_check | 反応（str）が good・bad・none のいずれかなら ok。他は problems に入れる |
+| U9298 | neo_chat_share_expiry_text | 共有の期限（int、日、1〜30）を「N 日後まで」にする。範囲外は ValueError |
+| U9299 | neo_chat_share_expiry_check | 共有の期限（int）が 1 以上 30 以下なら ok。範囲外は problems に入れる |
+| U9300 | neo_chat_voice_speed_check | 読み上げの速さ（float）が 0.5 以上 2.0 以下なら ok。範囲外は problems に入れる。int は TypeError |
+| U9301 | neo_chat_voice_speed_text | 読み上げの速さ（float）を「N.N 倍速」にする。範囲外は ValueError |
+| U9302 | neo_chat_mic_state_label | マイクの状態（str: off・listening・muted）を表示名に変える。他は ValueError |
+| U9303 | neo_chat_mic_state_check | マイクの状態（str）が off・listening・muted のいずれかなら ok。他は problems に入れる |
+| U9304 | neo_chat_notify_label | 通知の設定（str: all・mentions・none）を表示名に変える。他は ValueError |
+| U9305 | neo_chat_notify_check | 通知の設定（str）が all・mentions・none のいずれかなら ok。他は problems に入れる |
+| U9306 | neo_chat_quiet_hours_check | 静かな時間の開始・終了（int 0〜23、時）が、0 以上 23 以下の範囲なら ok。範囲外は problems に入れる |
+| U9307 | neo_chat_quiet_hours_text | 静かな時間の開始・終了（int 0〜23、時）を「HH時〜HH時」にする。範囲外は ValueError |
+| U9308 | neo_chat_language_code_check | 表示の言語（str）が ja・en・zh・ko・fr・de・es のいずれかなら ok。他は problems に入れる |
+| U9309 | neo_chat_language_label | 表示の言語（str）を表示名（日本語・英語・中国語・韓国語・フランス語・ドイツ語・スペイン語）に変える。他は ValueError |
+| U9310 | neo_chat_keyboard_shortcut_check | ショートカット（str）が空でなく、32 文字以下なら ok。空や超えた時は problems に入れる |
+| U9311 | neo_chat_keyboard_shortcut_text | ショートカット（str）を前後の空白を取って「キー: 名前」にする。空白だけなら ValueError |
+| U9312 | neo_chat_image_resolution_check | 画像の解像度（int の幅・高さ）が、どちらも 1 以上 8192 以下なら ok。範囲外は problems に入れる |
+| U9313 | neo_chat_image_resolution_text | 画像の解像度（int の幅・高さ）を「幅×高さ」の文字列にする。0 以下は ValueError |
+| U9314 | neo_chat_image_quality_label | 画像の品質（str: low・medium・high）を表示名に変える。他は ValueError |
+| U9315 | neo_chat_image_quality_check | 画像の品質（str）が low・medium・high のいずれかなら ok。他は problems に入れる |
+| U9316 | neo_chat_image_count_text | 生成した画像の件数（int 0 以上）を「画像 N 枚」にする。0 のときは「画像なし」 |
+| U9317 | neo_chat_image_count_check_u9317 | 生成した画像の件数（int）が 0 以上 16 以下なら ok。超えたら problems に入れる |
+| U9318 | neo_chat_image_seed_check | 画像の種（int 0 以上 2^32 − 1 以下）なら ok。範囲外は problems に入れる。None は TypeError |
+| U9319 | neo_chat_image_seed_text | 画像の種（int 0 以上）を「種 N」にする。負は ValueError |
+| U9320 | neo_chat_image_steps_check | 画像の手数（int）が 1 以上 150 以下なら ok。範囲外は problems に入れる |
+| U9321 | neo_chat_image_steps_text | 画像の手数（int）を「手数 N」にする。範囲外は ValueError |
+| U9322 | neo_chat_image_guidance_check | 画像の指示の強さ（float）が 1.0 以上 20.0 以下なら ok。範囲外は problems に入れる |
+| U9323 | neo_chat_image_guidance_text | 画像の指示の強さ（float）を「強さ N.N」にする。範囲外は ValueError |
+| U9324 | neo_chat_image_negative_check | 否定の指示（str）が 1000 文字以下なら ok。超えたら problems に入れる |
+| U9325 | neo_chat_image_negative_text | 否定の指示（str）が空なら「否定なし」、空でなければ先頭 40 文字を「否定: 文字」にする |
+| U9326 | neo_chat_image_aspect_label | 画像の縦横比（str: 1:1・4:3・16:9・3:4・9:16）を表示名に変える。他は ValueError |
+| U9327 | neo_chat_image_aspect_check | 画像の縦横比（str）が 1:1・4:3・16:9・3:4・9:16 のいずれかなら ok。他は problems に入れる |
+| U9328 | neo_chat_image_batch_check | 一度に作る画像の件数（int）が 1 以上 4 以下なら ok。範囲外は problems に入れる |
+| U9329 | neo_chat_image_batch_text | 一度に作る画像の件数（int）を「N 枚同時」にする。範囲外は ValueError |
+| U9330 | neo_chat_image_prompt_check | 画像の指示文（str）が空白だけでなく、2000 文字以下なら ok。空白だけや超えた時は problems に入れる |
+| U9331 | neo_chat_image_prompt_text | 画像の指示文（str）を前後の空白を取り、先頭 60 文字に「…」を付けて「指示: 文字」にする。空白だけなら ValueError |
+| U9332 | neo_agent_budget_money_text | 予算の残り（float、0 以上）を「残り N.NN ドル」にする。負は ValueError |
+| U9333 | neo_agent_budget_money_check | 予算の残り（float）が 0 以上なら ok。負は problems に入れる。int は TypeError |
+| U9334 | neo_agent_timeout_label | 時間の上限（str: short・normal・long）を表示名に変える。他は ValueError |
+| U9335 | neo_agent_timeout_mode_check | 時間の上限（str）が short・normal・long のいずれかなら ok。他は problems に入れる |
+| U9336 | neo_agent_plan_title_check | 計画の名前（str）が空白だけでなく、120 文字以下なら ok。空白だけや超えた時は problems に入れる |
+| U9337 | neo_agent_plan_title_text | 計画の名前（str）を前後の空白を取り「計画: 名前」にする。空白だけなら ValueError |
+| U9338 | neo_agent_memory_scope_label | 記憶の範囲（str: session・project・global）を表示名に変える。他は ValueError |
+| U9339 | neo_agent_memory_scope_check | 記憶の範囲（str）が session・project・global のいずれかなら ok。他は problems に入れる |
+| U9340 | neo_agent_handoff_limit_check | 引き継ぎの文字数（int 0 以上）が上限（int 1 以上）以下なら ok。超えたら problems に入れる |

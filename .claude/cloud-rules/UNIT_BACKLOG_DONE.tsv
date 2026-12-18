@@ -2276,3 +2276,73 @@ U9267	80	60	一時停止の理由（str: user・budget・error・none）を表�
 U9268	80	60	一時停止の理由（str）が user・budget・error・none なら ok。他は problems に入れる（`core/cmd/mods/train/neo_agent_pause_check.py`）	docs/design/language-neo-orchestrator.md
 U9269	80	60	再開の段階（int 0 以上）を「段階 N から再開」にする。負は ValueError（`core/cmd/mods/train/neo_agent_resume_text.py`）	docs/design/language-neo-orchestrator.md
 U9270	80	60	再開の段階（int）が、全体の手順数（int 0 以上）未満なら ok。以上なら problems に入れる（`core/cmd/mods/train/neo_agent_resume_check.py`）	docs/design/language-neo-orchestrator.md
+U9271	80	60	生成の停止ボタン（str: idle・running・stopping）を「待機」「生成中」「停止中」に変える。他は ValueError（`core/cmd/mods/train/neo_chat_stop_button_label.py`）	docs/design/language-neo-orchestrator.md
+U9272	80	60	生成の状態（str）が idle・running・stopping のいずれかなら ok。他は problems に入れる（`core/cmd/mods/train/neo_chat_stop_state_check.py`）	docs/design/language-neo-orchestrator.md
+U9273	80	60	再生成の回数（int 0 以上）を「再生成 N 回」にする。0 のときは「再生成なし」（`core/cmd/mods/train/neo_chat_regen_count_text.py`）	docs/design/language-neo-orchestrator.md
+U9274	80	60	再生成の回数（int）が 0 以上 20 以下なら ok。超えたら problems に入れる（`core/cmd/mods/train/neo_chat_regen_count_check.py`）	docs/design/language-neo-orchestrator.md
+U9275	80	60	編集の状態（str: none・editing・saved）を表示名に変える。他は ValueError（`core/cmd/mods/train/neo_chat_edit_state_label.py`）	docs/design/language-neo-orchestrator.md
+U9276	80	60	編集の状態（str）が none・editing・saved のいずれかなら ok。他は problems に入れる（`core/cmd/mods/train/neo_chat_edit_state_check.py`）	docs/design/language-neo-orchestrator.md
+U9277	80	60	コードブロックの数（int 0 以上）を「コード N 個」にする。0 のときは「コードなし」（`core/cmd/mods/train/neo_chat_code_block_count_text.py`）	docs/design/language-neo-orchestrator.md
+U9278	80	60	コードブロックの言語名（str）が空でなく、32 文字以下で英数字・+・#・-・_ だけなら ok。他は problems に入れる（`core/cmd/mods/train/neo_chat_code_block_lang_check.py`）	docs/design/language-neo-orchestrator.md
+U9279	80	60	コードブロックの言語名（str）を表示名に変える。空の時は「テキスト」。範囲外の文字は ValueError（`core/cmd/mods/train/neo_chat_code_copy_label.py`）	docs/design/language-neo-orchestrator.md
+U9280	80	60	生成の速さ（float 0 より大きい、トークン毎秒）を「N.N トークン/秒」にする。0 以下は ValueError（`core/cmd/mods/train/neo_chat_speed_tps_text.py`）	docs/design/language-neo-orchestrator.md
+U9281	80	60	生成の速さ（float）が 0.1 以上 1000 以下なら ok。範囲外は problems に入れる。int は TypeError（`core/cmd/mods/train/neo_chat_speed_tps_check.py`）	docs/design/language-neo-orchestrator.md
+U9282	80	60	最初の応答までの時間（int、ミリ秒、0 以上）を「N.N 秒」にする。小数第 1 位で四捨五入する（`core/cmd/mods/train/neo_chat_ttft_ms_text.py`）	docs/design/language-neo-orchestrator.md
+U9283	80	60	最初の応答までの時間（int）が 0 以上 120000 以下なら ok。超えたら problems に入れる（`core/cmd/mods/train/neo_chat_ttft_ms_check.py`）	docs/design/language-neo-orchestrator.md
+U9284	80	60	使った文脈（int 0 以上）と上限（int 1 以上）から「文脈 N%」を整数に四捨五入して表示する。使用が上限を超えたら ValueError（`core/cmd/mods/train/neo_chat_context_used_text.py`）	docs/design/language-neo-orchestrator.md
+U9285	80	60	使った文脈（int）が上限（int 1 以上）以下なら ok。超えたら problems に入れる（`core/cmd/mods/train/neo_chat_context_used_check.py`）	docs/design/language-neo-orchestrator.md
+U9286	80	60	会話の履歴の件数（int 0 以上）を「履歴 N 件」にする。0 のときは「履歴なし」（`core/cmd/mods/train/neo_chat_history_count_text.py`）	docs/design/language-neo-orchestrator.md
+U9287	80	60	会話の履歴の件数（int）が 0 以上 5000 以下なら ok。超えたら problems に入れる（`core/cmd/mods/train/neo_chat_history_count_check.py`）	docs/design/language-neo-orchestrator.md
+U9288	80	60	ピン留めの状態（bool）を「ピン留め」「通常」に変える。非 bool は TypeError（`core/cmd/mods/train/neo_chat_pin_label_u9288.py`）	docs/design/language-neo-orchestrator.md
+U9289	80	60	ピン留めの件数（int 0 以上）が上限（int 1 以上）以下なら ok。超えたら problems に入れる（`core/cmd/mods/train/neo_chat_pin_count_check.py`）	docs/design/language-neo-orchestrator.md
+U9290	80	60	フォルダ名（str）が空でなく、64 文字以下なら ok。空や超えた時は problems に入れる（`core/cmd/mods/train/neo_chat_folder_name_check.py`）	docs/design/language-neo-orchestrator.md
+U9291	80	60	フォルダ名（str）から前後の空白を取り、空なら ValueError。64 文字を超える時は末尾を「…」にして 64 文字以内にする（`core/cmd/mods/train/neo_chat_folder_name_text.py`）	docs/design/language-neo-orchestrator.md
+U9292	80	60	検索語（str）が空白だけでなく、200 文字以下なら ok。空白だけや超えた時は problems に入れる（`core/cmd/mods/train/neo_chat_search_query_check.py`）	docs/design/language-neo-orchestrator.md
+U9293	80	60	検索語（str）を前後の空白を取って「検索: 語」にする。空白だけなら ValueError（`core/cmd/mods/train/neo_chat_search_query_text.py`）	docs/design/language-neo-orchestrator.md
+U9294	80	60	検索の範囲（str: all・this_chat・this_folder）を表示名に変える。他は ValueError（`core/cmd/mods/train/neo_chat_search_scope_label.py`）	docs/design/language-neo-orchestrator.md
+U9295	80	60	検索の範囲（str）が all・this_chat・this_folder のいずれかなら ok。他は problems に入れる（`core/cmd/mods/train/neo_chat_search_scope_check.py`）	docs/design/language-neo-orchestrator.md
+U9296	80	60	反応（str: good・bad・none）を表示名（良い・悪い・なし）に変える。他は ValueError（`core/cmd/mods/train/neo_chat_reaction_label.py`）	docs/design/language-neo-orchestrator.md
+U9297	80	60	反応（str）が good・bad・none のいずれかなら ok。他は problems に入れる（`core/cmd/mods/train/neo_chat_reaction_check.py`）	docs/design/language-neo-orchestrator.md
+U9298	80	60	共有の期限（int、日、1〜30）を「N 日後まで」にする。範囲外は ValueError（`core/cmd/mods/train/neo_chat_share_expiry_text.py`）	docs/design/language-neo-orchestrator.md
+U9299	80	60	共有の期限（int）が 1 以上 30 以下なら ok。範囲外は problems に入れる（`core/cmd/mods/train/neo_chat_share_expiry_check.py`）	docs/design/language-neo-orchestrator.md
+U9300	80	60	読み上げの速さ（float）が 0.5 以上 2.0 以下なら ok。範囲外は problems に入れる。int は TypeError（`core/cmd/mods/train/neo_chat_voice_speed_check.py`）	docs/design/language-neo-orchestrator.md
+U9301	80	60	読み上げの速さ（float）を「N.N 倍速」にする。範囲外は ValueError（`core/cmd/mods/train/neo_chat_voice_speed_text.py`）	docs/design/language-neo-orchestrator.md
+U9302	80	60	マイクの状態（str: off・listening・muted）を表示名に変える。他は ValueError（`core/cmd/mods/train/neo_chat_mic_state_label.py`）	docs/design/language-neo-orchestrator.md
+U9303	80	60	マイクの状態（str）が off・listening・muted のいずれかなら ok。他は problems に入れる（`core/cmd/mods/train/neo_chat_mic_state_check.py`）	docs/design/language-neo-orchestrator.md
+U9304	80	60	通知の設定（str: all・mentions・none）を表示名に変える。他は ValueError（`core/cmd/mods/train/neo_chat_notify_label.py`）	docs/design/language-neo-orchestrator.md
+U9305	80	60	通知の設定（str）が all・mentions・none のいずれかなら ok。他は problems に入れる（`core/cmd/mods/train/neo_chat_notify_check.py`）	docs/design/language-neo-orchestrator.md
+U9306	80	60	静かな時間の開始・終了（int 0〜23、時）が、0 以上 23 以下の範囲なら ok。範囲外は problems に入れる（`core/cmd/mods/train/neo_chat_quiet_hours_check.py`）	docs/design/language-neo-orchestrator.md
+U9307	80	60	静かな時間の開始・終了（int 0〜23、時）を「HH時〜HH時」にする。範囲外は ValueError（`core/cmd/mods/train/neo_chat_quiet_hours_text.py`）	docs/design/language-neo-orchestrator.md
+U9308	80	60	表示の言語（str）が ja・en・zh・ko・fr・de・es のいずれかなら ok。他は problems に入れる（`core/cmd/mods/train/neo_chat_language_code_check.py`）	docs/design/language-neo-orchestrator.md
+U9309	80	60	表示の言語（str）を表示名（日本語・英語・中国語・韓国語・フランス語・ドイツ語・スペイン語）に変える。他は ValueError（`core/cmd/mods/train/neo_chat_language_label.py`）	docs/design/language-neo-orchestrator.md
+U9310	80	60	ショートカット（str）が空でなく、32 文字以下なら ok。空や超えた時は problems に入れる（`core/cmd/mods/train/neo_chat_keyboard_shortcut_check.py`）	docs/design/language-neo-orchestrator.md
+U9311	80	60	ショートカット（str）を前後の空白を取って「キー: 名前」にする。空白だけなら ValueError（`core/cmd/mods/train/neo_chat_keyboard_shortcut_text.py`）	docs/design/language-neo-orchestrator.md
+U9312	80	60	画像の解像度（int の幅・高さ）が、どちらも 1 以上 8192 以下なら ok。範囲外は problems に入れる（`core/cmd/mods/train/neo_chat_image_resolution_check.py`）	docs/design/language-neo-orchestrator.md
+U9313	80	60	画像の解像度（int の幅・高さ）を「幅×高さ」の文字列にする。0 以下は ValueError（`core/cmd/mods/train/neo_chat_image_resolution_text.py`）	docs/design/language-neo-orchestrator.md
+U9314	80	60	画像の品質（str: low・medium・high）を表示名に変える。他は ValueError（`core/cmd/mods/train/neo_chat_image_quality_label.py`）	docs/design/language-neo-orchestrator.md
+U9315	80	60	画像の品質（str）が low・medium・high のいずれかなら ok。他は problems に入れる（`core/cmd/mods/train/neo_chat_image_quality_check.py`）	docs/design/language-neo-orchestrator.md
+U9316	80	60	生成した画像の件数（int 0 以上）を「画像 N 枚」にする。0 のときは「画像なし」（`core/cmd/mods/train/neo_chat_image_count_text.py`）	docs/design/language-neo-orchestrator.md
+U9317	80	60	生成した画像の件数（int）が 0 以上 16 以下なら ok。超えたら problems に入れる（`core/cmd/mods/train/neo_chat_image_count_check_u9317.py`）	docs/design/language-neo-orchestrator.md
+U9318	80	60	画像の種（int 0 以上 2^32 − 1 以下）なら ok。範囲外は problems に入れる。None は TypeError（`core/cmd/mods/train/neo_chat_image_seed_check.py`）	docs/design/language-neo-orchestrator.md
+U9319	80	60	画像の種（int 0 以上）を「種 N」にする。負は ValueError（`core/cmd/mods/train/neo_chat_image_seed_text.py`）	docs/design/language-neo-orchestrator.md
+U9320	80	60	画像の手数（int）が 1 以上 150 以下なら ok。範囲外は problems に入れる（`core/cmd/mods/train/neo_chat_image_steps_check.py`）	docs/design/language-neo-orchestrator.md
+U9321	80	60	画像の手数（int）を「手数 N」にする。範囲外は ValueError（`core/cmd/mods/train/neo_chat_image_steps_text.py`）	docs/design/language-neo-orchestrator.md
+U9322	80	60	画像の指示の強さ（float）が 1.0 以上 20.0 以下なら ok。範囲外は problems に入れる（`core/cmd/mods/train/neo_chat_image_guidance_check.py`）	docs/design/language-neo-orchestrator.md
+U9323	80	60	画像の指示の強さ（float）を「強さ N.N」にする。範囲外は ValueError（`core/cmd/mods/train/neo_chat_image_guidance_text.py`）	docs/design/language-neo-orchestrator.md
+U9324	80	60	否定の指示（str）が 1000 文字以下なら ok。超えたら problems に入れる（`core/cmd/mods/train/neo_chat_image_negative_check.py`）	docs/design/language-neo-orchestrator.md
+U9325	80	60	否定の指示（str）が空なら「否定なし」、空でなければ先頭 40 文字を「否定: 文字」にする（`core/cmd/mods/train/neo_chat_image_negative_text.py`）	docs/design/language-neo-orchestrator.md
+U9326	80	60	画像の縦横比（str: 1:1・4:3・16:9・3:4・9:16）を表示名に変える。他は ValueError（`core/cmd/mods/train/neo_chat_image_aspect_label.py`）	docs/design/language-neo-orchestrator.md
+U9327	80	60	画像の縦横比（str）が 1:1・4:3・16:9・3:4・9:16 のいずれかなら ok。他は problems に入れる（`core/cmd/mods/train/neo_chat_image_aspect_check.py`）	docs/design/language-neo-orchestrator.md
+U9328	80	60	一度に作る画像の件数（int）が 1 以上 4 以下なら ok。範囲外は problems に入れる（`core/cmd/mods/train/neo_chat_image_batch_check.py`）	docs/design/language-neo-orchestrator.md
+U9329	80	60	一度に作る画像の件数（int）を「N 枚同時」にする。範囲外は ValueError（`core/cmd/mods/train/neo_chat_image_batch_text.py`）	docs/design/language-neo-orchestrator.md
+U9330	80	60	画像の指示文（str）が空白だけでなく、2000 文字以下なら ok。空白だけや超えた時は problems に入れる（`core/cmd/mods/train/neo_chat_image_prompt_check.py`）	docs/design/language-neo-orchestrator.md
+U9331	80	60	画像の指示文（str）を前後の空白を取り、先頭 60 文字に「…」を付けて「指示: 文字」にする。空白だけなら ValueError（`core/cmd/mods/train/neo_chat_image_prompt_text.py`）	docs/design/language-neo-orchestrator.md
+U9332	80	60	予算の残り（float、0 以上）を「残り N.NN ドル」にする。負は ValueError（`core/cmd/mods/train/neo_agent_budget_money_text.py`）	docs/design/language-neo-orchestrator.md
+U9333	80	60	予算の残り（float）が 0 以上なら ok。負は problems に入れる。int は TypeError（`core/cmd/mods/train/neo_agent_budget_money_check.py`）	docs/design/language-neo-orchestrator.md
+U9334	80	60	時間の上限（str: short・normal・long）を表示名に変える。他は ValueError（`core/cmd/mods/train/neo_agent_timeout_label.py`）	docs/design/language-neo-orchestrator.md
+U9335	80	60	時間の上限（str）が short・normal・long のいずれかなら ok。他は problems に入れる（`core/cmd/mods/train/neo_agent_timeout_mode_check.py`）	docs/design/language-neo-orchestrator.md
+U9336	80	60	計画の名前（str）が空白だけでなく、120 文字以下なら ok。空白だけや超えた時は problems に入れる（`core/cmd/mods/train/neo_agent_plan_title_check.py`）	docs/design/language-neo-orchestrator.md
+U9337	80	60	計画の名前（str）を前後の空白を取り「計画: 名前」にする。空白だけなら ValueError（`core/cmd/mods/train/neo_agent_plan_title_text.py`）	docs/design/language-neo-orchestrator.md
+U9338	80	60	記憶の範囲（str: session・project・global）を表示名に変える。他は ValueError（`core/cmd/mods/train/neo_agent_memory_scope_label.py`）	docs/design/language-neo-orchestrator.md
+U9339	80	60	記憶の範囲（str）が session・project・global のいずれかなら ok。他は problems に入れる（`core/cmd/mods/train/neo_agent_memory_scope_check.py`）	docs/design/language-neo-orchestrator.md
+U9340	80	60	引き継ぎの文字数（int 0 以上）が上限（int 1 以上）以下なら ok。超えたら problems に入れる（`core/cmd/mods/train/neo_agent_handoff_limit_check.py`）	docs/design/language-neo-orchestrator.md
