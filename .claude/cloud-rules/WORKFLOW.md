@@ -202,3 +202,9 @@ Claude-Session: https://claude.ai/code/session_01XBdQULposv2Hr6r71FdjC8
 
 Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01XBdQULposv2Hr6r71FdjC8
+
+## 20. 利用者の想定は用途カタログを使う（チャット偏重の禁止）
+
+- 想定利用者ループ（§ 8 の 100 人）を作るときは、docs/design/llm-use-cases.md の全カテゴリを使う。
+- 対話とエージェントだけに偏らせない。100 人のうち対話とエージェントは過半数にしない。
+- 各カテゴリから少なくとも 3 人を想定し、入出力の型（文章・画像・音声・コード・数値）を分けて設計する。

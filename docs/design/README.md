@@ -165,6 +165,7 @@ Weight Export / Runtime Export / AI Package
 - [利用者の補助機能（第二十五陣）: 暮らし・仕事・趣味などの候補](user-utilities-25.md)
 - [利用者の補助機能（第二十六陣）: 暮らし・仕事・趣味などの候補](user-utilities-26.md)
 - [想定する利用者 100 人](user-personas.md)
+- [言語モデルの用途カタログ](llm-use-cases.md)
 - [利用者ごとのやりたいこと（100 人）](user-wants.md)
 - [用途特化モデルの例](specialized-model-examples.md)
 - [Code Model](code-models.md)
