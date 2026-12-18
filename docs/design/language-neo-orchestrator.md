@@ -322,3 +322,71 @@ Tomiya Language Neo は、単一の手法ではなく「手法を組み合わせ
 | U8458 | neo_log_level_text | ログ段階 debug/info/warn/error を「デバッグ」「情報」「警告」「エラー」にする。他は ValueError |
 | U8459 | neo_queue_position_text | 順番 pos（int 1 以上）と総数 total（int 1 以上、pos 以上）から「total 件中 pos 番目」にする |
 | U8460 | neo_percent_bar_text | 割合（int 0〜100）と幅（int 1〜50）から、「#」を割合×幅/100 の整数切捨て個、残りを「-」にした文字列を返す |
+
+## 16. 第十陣（U8501〜U8560）
+
+> 目的: 第九陣までと同じく、利用者の作業（資源の監視・学習の進み具合・文章の数え方・チャットと画像・エージェントの補助）を支える純粋な関数を 60 件追加する。配線は別単位で行う。
+> 名前の衝突: 下表で `_u85xx` などの接尾辞が付いた名前は、既存モジュールと衝突したため改名した。関数名はモジュール名と同じにする。
+
+| ID | モジュール | 仕様 |
+| --- | --- | --- |
+| U8501 | neo_disk_speed_text | 読み書き速度（float 0 より大きい、MB/秒）を「NN.N MB/秒」にする。範囲外は ValueError |
+| U8502 | neo_gpu_util_check | GPU 使用率（int 0〜100）が 90 以上なら problems に「GPU が混雑」。型違いは TypeError |
+| U8503 | neo_temp_limit_check | 温度（float）が上限（float）を超えたら problems に「過熱」。超えなければ ok |
+| U8504 | neo_power_mode_text | 電力モード eco/balanced/max を「省電力」「標準」「最大」にする。他は ValueError |
+| U8505 | neo_run_state_label | 状態 running/paused/stopped を「実行中」「一時停止」「停止」にする。他は ValueError |
+| U8506 | neo_ckpt_gap_text | 前回の保存ステップ（int 0 以上）と現在のステップ（int 0 以上）の差を「N ステップ前に保存」にする。現在が前回より小さければ ValueError |
+| U8507 | neo_remaining_hms_text | 残り秒数（int 0 以上）を「残り H:MM:SS」にする |
+| U8508 | neo_bytes_mb_text | バイト数（int 0 以上）を 1024×1024 で割り、小数 1 桁で「N.N MB」にする |
+| U8509 | neo_train_count_text | 総件数（int 0 以上）と学習割合（float 0〜1）から floor(総件数×割合) を「学習 N 件」にする |
+| U8510 | neo_overfit_gap_check | 学習損失と検証損失（float）の差（検証−学習）が 0.5 以上なら problems に「過学習の疑い」。型違いは TypeError |
+| U8511 | neo_lr_fixed_text | 学習率（float 0 より大きい）を小数 6 桁で「学習率 0.000100」にする |
+| U8512 | neo_batch_fit_pick | メモリ量 GB（float 0 より大きい）と 1 件あたり GB（float 0 より大きい）から、入る件数 floor(メモリ÷件あたり) を返す。結果が 1 未満なら ValueError |
+| U8513 | neo_seed_label_text | 乱数の種（int）を「種 N」にする |
+| U8514 | neo_eval_every_text_u8514 | 評価間隔（int 1 以上）を「N ステップごとに評価」にする。範囲外は ValueError |
+| U8515 | neo_cosine_lr_value | 基準学習率 base（float 0 より大きい）、step（int 0 以上）、total（int 1 以上）から 0.5×base×(1+cos(π×min(step,total)/total)) を小数 6 桁で返す |
+| U8516 | neo_grad_norm_check | 勾配ノルム（float 0 以上）が上限（float 0 より大きい）以下なら ok。超えたら problems に「勾配が大きすぎる」 |
+| U8517 | neo_loss_spike_check | 前回の損失と今回の損失（float 0 以上）で、今回が前回の 2 倍を超えたら problems に「損失が急上昇」 |
+| U8518 | neo_metric_row_text | 指標名（str、空でない）と値（float）から「| 名前 | 値 |」の Markdown 表の 1 行を作る。値は小数 4 桁 |
+| U8519 | neo_sample_min_check | 件数（int 0 以上）が最小（int 1 以上）以上なら ok |
+| U8520 | neo_bench_score_text | ベンチマーク点（float 0 以上 1 以下）を「スコア 0.123」（小数 3 桁）にする。範囲外は ValueError |
+| U8521 | neo_eval_set_name_check | 評価セット名（str）が ^[a-z0-9_-]{1,40}$ に合えば ok |
+| U8522 | neo_char_count_text | 文字列（str）の文字数を「N 文字」にする |
+| U8523 | neo_word_count_text | 文字列（str）を空白で区切った語数を「N 語」にする |
+| U8524 | neo_sentence_count_text_u8524 | 文字列（str）の句点（。.!?！？）の数を「N 文」にする |
+| U8525 | neo_lang_code_check | 言語コード ja/en/zh/ko/other のいずれかなら ok。他は problems に「未対応の言語」 |
+| U8526 | neo_script_mix_text | 文字列に含まれる文字種（ひらがな・カタカナ・漢字・英数）の名前を「、」で連ねる。1 つも無ければ「なし」 |
+| U8527 | neo_code_fence_count_text | 文字列中の「```」の数を対で数え「コードブロック N 個」にする。奇数なら ValueError |
+| U8528 | neo_heading_count_text | 行頭が # で始まる行の数を「見出し N 個」にする |
+| U8529 | neo_json_key_check_u8529 | JSON のキー名（str）が ^[A-Za-z_][A-Za-z0-9_]*$ に合えば ok |
+| U8530 | neo_export_gb_text | バイト数（int 0 以上）を 1024×1024×1024 で割り、小数 1 桁で「N.N GB」にする |
+| U8531 | neo_ollama_name_check | Ollama のモデル名（str）が ^[a-z0-9][a-z0-9._-]{0,63}$ に合えば ok |
+| U8532 | neo_gguf_quant_label | 量子化名 Q4_K_M・Q5_K_M・Q8_0・F16 を、短い説明（「小型・軽量」「バランス」「高精度」「非量子化」など）にする。他は ValueError |
+| U8533 | neo_safetensors_ext_check | ファイル名（str）が .safetensors で終わるなら ok |
+| U8534 | neo_model_id_text | 所有者名と名前（いずれも str）を「owner/name」にする。英数と -_. 以外、空、スラッシュを含む場合は ValueError |
+| U8535 | neo_card_section_text | 章のタイトル一覧（list[str]、空でない）の件数を「章 N」にする。空は ValueError |
+| U8536 | neo_license_label_text | ライセンス名 MIT・Apache-2.0・CC-BY-4.0・独自 を「MIT ライセンス」「Apache 2.0 ライセンス」「CC BY 4.0」「独自ライセンス」にする。他は ValueError |
+| U8537 | neo_chat_trim_count | 履歴件数（int 0 以上）と保持上限（int 1 以上）から、削除すべき件数 max(0, 件数−上限) を返す |
+| U8538 | neo_bubble_side_text | 役割 user・assistant・system を「右」「左」「中央」にする。他は ValueError |
+| U8539 | neo_image_count_text | 添付枚数（int 0 以上）を「画像 N 枚」にする |
+| U8540 | neo_image_ext_check_u8540 | 画像の拡張子 png・jpg・jpeg・webp のいずれかなら ok。他は problems に「未対応の画像形式」 |
+| U8541 | neo_stream_chunk_size_text | 受信した文字列（str）の文字数を「N 文字受信」にする |
+| U8542 | neo_stop_reason_text_u8542 | 停止理由 end・length・stop・error を「完了」「上限到達」「停止指示」「エラー」にする。他は ValueError |
+| U8543 | neo_cli_flag_check | CLI の引数名（str）が ^--[a-z][a-z0-9-]*$ に合えば ok |
+| U8544 | neo_exit_hint_text | 終了コード（int）を 0 なら「正常終了」、2 なら「使い方の誤り」、他は「異常終了 N」にする |
+| U8545 | neo_agent_step_check | エージェントの実行回数（int 0 以上）が上限（int 1 以上）未満なら ok。以上なら problems に「上限到達」 |
+| U8546 | neo_tool_call_text | ツール呼び出し回数（int 0 以上）を「ツール呼び出し N 回」にする |
+| U8547 | neo_memory_slot_check | 記憶枠の名前（str）が ^[a-z0-9_]{1,32}$ に合えば ok |
+| U8548 | neo_priority_label_text | 優先度 high・normal・low を「優先」「通常」「低」にする。他は ValueError |
+| U8549 | neo_queue_wait_text | 待ち秒数（int 0 以上）を、60 秒未満は「待ち N秒」、それ以上は「待ち N分」（切捨て）にする |
+| U8550 | neo_clock_slot_check | 時（int 0〜23）と分（int 0〜59）が範囲内なら「HH:MM」にする。範囲外は ValueError |
+| U8551 | neo_weekday_label_text | 曜日番号（int 0〜6、0 が月曜）を「月」〜「日」にする。範囲外は ValueError |
+| U8552 | neo_cron_field_check | cron の式（str）が空白区切りで 5 項目なら ok |
+| U8553 | neo_backup_name_text | 保存ステップ（int 0 以上）と日時の文字列（数字 14 桁）から「backup-ステップ-日時」を作る。日時が 14 桁の数字でなければ ValueError |
+| U8554 | neo_ckpt_file_check | ファイル名（str）が .ckpt で終わるなら ok |
+| U8555 | neo_storage_used_text | 使用量と総量（float、総量は 0 より大きい）から使用率を整数切捨てで「使用 NN%」にする。100 を超えたら 100 |
+| U8556 | neo_profile_name_text | プロフィール名（str）が 1〜32 文字で、スラッシュを含まなければ ok |
+| U8557 | neo_profile_limit_check | プロフィール件数（int 0 以上）が上限（int 1 以上）未満なら ok。以上なら problems に「上限に達した」 |
+| U8558 | neo_theme_label_text | テーマ light・dark・system を「明るい」「暗い」「システム設定」にする。他は ValueError |
+| U8559 | neo_font_size_check | 文字サイズ（int）が 10 以上 32 以下なら ok |
+| U8560 | neo_locale_label_text | 言語地域 ja-JP・en-US を「日本語」「英語（米国）」にする。他は ValueError |

@@ -1666,3 +1666,63 @@ U8457	80	90	実装: 環境変数名（str）が ^[A-Z][A-Z0-9_]*$ に合えば o
 U8458	80	90	実装: ログ段階 debug/info/warn/error を「デバッグ」「情報」「警告」「エラー」にする。他は ValueError（`core/cmd/mods/train/neo_log_level_text.py`）	docs/design/language-neo-orchestrator.md
 U8459	80	90	実装: 順番 pos（int 1 以上）と総数 total（int 1 以上、pos 以上）から「total 件中 pos 番目」にする（`core/cmd/mods/train/neo_queue_position_text.py`）	docs/design/language-neo-orchestrator.md
 U8460	80	90	実装: 割合（int 0〜100）と幅（int 1〜50）から、「#」を割合×幅/100 の整数切捨て個、残りを「-」にした文字列を返す（`core/cmd/mods/train/neo_percent_bar_text.py`）	docs/design/language-neo-orchestrator.md
+U8501	80	90	実装: 読み書き速度（float 0 より大きい、MB/秒）を「NN.N MB/秒」にする。範囲外は ValueError（`core/cmd/mods/train/neo_disk_speed_text.py`）	docs/design/language-neo-orchestrator.md
+U8502	80	90	実装: GPU 使用率（int 0〜100）が 90 以上なら problems に「GPU が混雑」。型違いは TypeError（`core/cmd/mods/train/neo_gpu_util_check.py`）	docs/design/language-neo-orchestrator.md
+U8503	80	90	実装: 温度（float）が上限（float）を超えたら problems に「過熱」。超えなければ ok（`core/cmd/mods/train/neo_temp_limit_check.py`）	docs/design/language-neo-orchestrator.md
+U8504	80	90	実装: 電力モード eco/balanced/max を「省電力」「標準」「最大」にする。他は ValueError（`core/cmd/mods/train/neo_power_mode_text.py`）	docs/design/language-neo-orchestrator.md
+U8505	80	90	実装: 状態 running/paused/stopped を「実行中」「一時停止」「停止」にする。他は ValueError（`core/cmd/mods/train/neo_run_state_label.py`）	docs/design/language-neo-orchestrator.md
+U8506	80	90	実装: 前回の保存ステップ（int 0 以上）と現在のステップ（int 0 以上）の差を「N ステップ前に保存」にする。現在が前回より小さければ ValueError（`core/cmd/mods/train/neo_ckpt_gap_text.py`）	docs/design/language-neo-orchestrator.md
+U8507	80	90	実装: 残り秒数（int 0 以上）を「残り H:MM:SS」にする（`core/cmd/mods/train/neo_remaining_hms_text.py`）	docs/design/language-neo-orchestrator.md
+U8508	80	90	実装: バイト数（int 0 以上）を 1024×1024 で割り、小数 1 桁で「N.N MB」にする（`core/cmd/mods/train/neo_bytes_mb_text.py`）	docs/design/language-neo-orchestrator.md
+U8509	80	90	実装: 総件数（int 0 以上）と学習割合（float 0〜1）から floor(総件数×割合) を「学習 N 件」にする（`core/cmd/mods/train/neo_train_count_text.py`）	docs/design/language-neo-orchestrator.md
+U8510	80	90	実装: 学習損失と検証損失（float）の差（検証−学習）が 0.5 以上なら problems に「過学習の疑い」。型違いは TypeError（`core/cmd/mods/train/neo_overfit_gap_check.py`）	docs/design/language-neo-orchestrator.md
+U8511	80	90	実装: 学習率（float 0 より大きい）を小数 6 桁で「学習率 0.000100」にする（`core/cmd/mods/train/neo_lr_fixed_text.py`）	docs/design/language-neo-orchestrator.md
+U8512	80	90	実装: メモリ量 GB（float 0 より大きい）と 1 件あたり GB（float 0 より大きい）から、入る件数 floor(メモリ÷件あたり) を返す。結果が 1 未満なら ValueError（`core/cmd/mods/train/neo_batch_fit_pick.py`）	docs/design/language-neo-orchestrator.md
+U8513	80	90	実装: 乱数の種（int）を「種 N」にする（`core/cmd/mods/train/neo_seed_label_text.py`）	docs/design/language-neo-orchestrator.md
+U8514	80	90	実装: 評価間隔（int 1 以上）を「N ステップごとに評価」にする。範囲外は ValueError（`core/cmd/mods/train/neo_eval_every_text_u8514.py`）	docs/design/language-neo-orchestrator.md
+U8515	80	90	実装: 基準学習率 base（float 0 より大きい）、step（int 0 以上）、total（int 1 以上）から 0.5×base×(1+cos(π×min(step,total)/total)) を小数 6 桁で返す（`core/cmd/mods/train/neo_cosine_lr_value.py`）	docs/design/language-neo-orchestrator.md
+U8516	80	90	実装: 勾配ノルム（float 0 以上）が上限（float 0 より大きい）以下なら ok。超えたら problems に「勾配が大きすぎる」（`core/cmd/mods/train/neo_grad_norm_check.py`）	docs/design/language-neo-orchestrator.md
+U8517	80	90	実装: 前回の損失と今回の損失（float 0 以上）で、今回が前回の 2 倍を超えたら problems に「損失が急上昇」（`core/cmd/mods/train/neo_loss_spike_check.py`）	docs/design/language-neo-orchestrator.md
+U8518	80	90	実装: 指標名（str、空でない）と値（float）から「| 名前 | 値 |」の Markdown 表の 1 行を作る。値は小数 4 桁（`core/cmd/mods/train/neo_metric_row_text.py`）	docs/design/language-neo-orchestrator.md
+U8519	80	90	実装: 件数（int 0 以上）が最小（int 1 以上）以上なら ok（`core/cmd/mods/train/neo_sample_min_check.py`）	docs/design/language-neo-orchestrator.md
+U8520	80	90	実装: ベンチマーク点（float 0 以上 1 以下）を「スコア 0.123」（小数 3 桁）にする。範囲外は ValueError（`core/cmd/mods/train/neo_bench_score_text.py`）	docs/design/language-neo-orchestrator.md
+U8521	80	90	実装: 評価セット名（str）が ^[a-z0-9_-]{1,40}$ に合えば ok（`core/cmd/mods/train/neo_eval_set_name_check.py`）	docs/design/language-neo-orchestrator.md
+U8522	80	90	実装: 文字列（str）の文字数を「N 文字」にする（`core/cmd/mods/train/neo_char_count_text.py`）	docs/design/language-neo-orchestrator.md
+U8523	80	90	実装: 文字列（str）を空白で区切った語数を「N 語」にする（`core/cmd/mods/train/neo_word_count_text.py`）	docs/design/language-neo-orchestrator.md
+U8524	80	90	実装: 文字列（str）の句点（。.!?！？）の数を「N 文」にする（`core/cmd/mods/train/neo_sentence_count_text_u8524.py`）	docs/design/language-neo-orchestrator.md
+U8525	80	90	実装: 言語コード ja/en/zh/ko/other のいずれかなら ok。他は problems に「未対応の言語」（`core/cmd/mods/train/neo_lang_code_check.py`）	docs/design/language-neo-orchestrator.md
+U8526	80	90	実装: 文字列に含まれる文字種（ひらがな・カタカナ・漢字・英数）の名前を「、」で連ねる。1 つも無ければ「なし」（`core/cmd/mods/train/neo_script_mix_text.py`）	docs/design/language-neo-orchestrator.md
+U8527	80	90	実装: 文字列中の「```」の数を対で数え「コードブロック N 個」にする。奇数なら ValueError（`core/cmd/mods/train/neo_code_fence_count_text.py`）	docs/design/language-neo-orchestrator.md
+U8528	80	90	実装: 行頭が # で始まる行の数を「見出し N 個」にする（`core/cmd/mods/train/neo_heading_count_text.py`）	docs/design/language-neo-orchestrator.md
+U8529	80	90	実装: JSON のキー名（str）が ^[A-Za-z_][A-Za-z0-9_]*$ に合えば ok（`core/cmd/mods/train/neo_json_key_check_u8529.py`）	docs/design/language-neo-orchestrator.md
+U8530	80	90	実装: バイト数（int 0 以上）を 1024×1024×1024 で割り、小数 1 桁で「N.N GB」にする（`core/cmd/mods/train/neo_export_gb_text.py`）	docs/design/language-neo-orchestrator.md
+U8531	80	90	実装: Ollama のモデル名（str）が ^[a-z0-9][a-z0-9._-]{0,63}$ に合えば ok（`core/cmd/mods/train/neo_ollama_name_check.py`）	docs/design/language-neo-orchestrator.md
+U8532	80	90	実装: 量子化名 Q4_K_M・Q5_K_M・Q8_0・F16 を、短い説明（「小型・軽量」「バランス」「高精度」「非量子化」など）にする。他は ValueError（`core/cmd/mods/train/neo_gguf_quant_label.py`）	docs/design/language-neo-orchestrator.md
+U8533	80	90	実装: ファイル名（str）が .safetensors で終わるなら ok（`core/cmd/mods/train/neo_safetensors_ext_check.py`）	docs/design/language-neo-orchestrator.md
+U8534	80	90	実装: 所有者名と名前（いずれも str）を「owner/name」にする。英数と -_. 以外、空、スラッシュを含む場合は ValueError（`core/cmd/mods/train/neo_model_id_text.py`）	docs/design/language-neo-orchestrator.md
+U8535	80	90	実装: 章のタイトル一覧（list[str]、空でない）の件数を「章 N」にする。空は ValueError（`core/cmd/mods/train/neo_card_section_text.py`）	docs/design/language-neo-orchestrator.md
+U8536	80	90	実装: ライセンス名 MIT・Apache-2.0・CC-BY-4.0・独自 を「MIT ライセンス」「Apache 2.0 ライセンス」「CC BY 4.0」「独自ライセンス」にする。他は ValueError（`core/cmd/mods/train/neo_license_label_text.py`）	docs/design/language-neo-orchestrator.md
+U8537	80	90	実装: 履歴件数（int 0 以上）と保持上限（int 1 以上）から、削除すべき件数 max(0, 件数−上限) を返す（`core/cmd/mods/train/neo_chat_trim_count.py`）	docs/design/language-neo-orchestrator.md
+U8538	80	90	実装: 役割 user・assistant・system を「右」「左」「中央」にする。他は ValueError（`core/cmd/mods/train/neo_bubble_side_text.py`）	docs/design/language-neo-orchestrator.md
+U8539	80	90	実装: 添付枚数（int 0 以上）を「画像 N 枚」にする（`core/cmd/mods/train/neo_image_count_text.py`）	docs/design/language-neo-orchestrator.md
+U8540	80	90	実装: 画像の拡張子 png・jpg・jpeg・webp のいずれかなら ok。他は problems に「未対応の画像形式」（`core/cmd/mods/train/neo_image_ext_check_u8540.py`）	docs/design/language-neo-orchestrator.md
+U8541	80	90	実装: 受信した文字列（str）の文字数を「N 文字受信」にする（`core/cmd/mods/train/neo_stream_chunk_size_text.py`）	docs/design/language-neo-orchestrator.md
+U8542	80	90	実装: 停止理由 end・length・stop・error を「完了」「上限到達」「停止指示」「エラー」にする。他は ValueError（`core/cmd/mods/train/neo_stop_reason_text_u8542.py`）	docs/design/language-neo-orchestrator.md
+U8543	80	90	実装: CLI の引数名（str）が ^--[a-z][a-z0-9-]*$ に合えば ok（`core/cmd/mods/train/neo_cli_flag_check.py`）	docs/design/language-neo-orchestrator.md
+U8544	80	90	実装: 終了コード（int）を 0 なら「正常終了」、2 なら「使い方の誤り」、他は「異常終了 N」にする（`core/cmd/mods/train/neo_exit_hint_text.py`）	docs/design/language-neo-orchestrator.md
+U8545	80	90	実装: エージェントの実行回数（int 0 以上）が上限（int 1 以上）未満なら ok。以上なら problems に「上限到達」（`core/cmd/mods/train/neo_agent_step_check.py`）	docs/design/language-neo-orchestrator.md
+U8546	80	90	実装: ツール呼び出し回数（int 0 以上）を「ツール呼び出し N 回」にする（`core/cmd/mods/train/neo_tool_call_text.py`）	docs/design/language-neo-orchestrator.md
+U8547	80	90	実装: 記憶枠の名前（str）が ^[a-z0-9_]{1,32}$ に合えば ok（`core/cmd/mods/train/neo_memory_slot_check.py`）	docs/design/language-neo-orchestrator.md
+U8548	80	90	実装: 優先度 high・normal・low を「優先」「通常」「低」にする。他は ValueError（`core/cmd/mods/train/neo_priority_label_text.py`）	docs/design/language-neo-orchestrator.md
+U8549	80	90	実装: 待ち秒数（int 0 以上）を、60 秒未満は「待ち N秒」、それ以上は「待ち N分」（切捨て）にする（`core/cmd/mods/train/neo_queue_wait_text.py`）	docs/design/language-neo-orchestrator.md
+U8550	80	90	実装: 時（int 0〜23）と分（int 0〜59）が範囲内なら「HH:MM」にする。範囲外は ValueError（`core/cmd/mods/train/neo_clock_slot_check.py`）	docs/design/language-neo-orchestrator.md
+U8551	80	90	実装: 曜日番号（int 0〜6、0 が月曜）を「月」〜「日」にする。範囲外は ValueError（`core/cmd/mods/train/neo_weekday_label_text.py`）	docs/design/language-neo-orchestrator.md
+U8552	80	90	実装: cron の式（str）が空白区切りで 5 項目なら ok（`core/cmd/mods/train/neo_cron_field_check.py`）	docs/design/language-neo-orchestrator.md
+U8553	80	90	実装: 保存ステップ（int 0 以上）と日時の文字列（数字 14 桁）から「backup-ステップ-日時」を作る。日時が 14 桁の数字でなければ ValueError（`core/cmd/mods/train/neo_backup_name_text.py`）	docs/design/language-neo-orchestrator.md
+U8554	80	90	実装: ファイル名（str）が .ckpt で終わるなら ok（`core/cmd/mods/train/neo_ckpt_file_check.py`）	docs/design/language-neo-orchestrator.md
+U8555	80	90	実装: 使用量と総量（float、総量は 0 より大きい）から使用率を整数切捨てで「使用 NN%」にする。100 を超えたら 100（`core/cmd/mods/train/neo_storage_used_text.py`）	docs/design/language-neo-orchestrator.md
+U8556	80	90	実装: プロフィール名（str）が 1〜32 文字で、スラッシュを含まなければ ok（`core/cmd/mods/train/neo_profile_name_text.py`）	docs/design/language-neo-orchestrator.md
+U8557	80	90	実装: プロフィール件数（int 0 以上）が上限（int 1 以上）未満なら ok。以上なら problems に「上限に達した」（`core/cmd/mods/train/neo_profile_limit_check.py`）	docs/design/language-neo-orchestrator.md
+U8558	80	90	実装: テーマ light・dark・system を「明るい」「暗い」「システム設定」にする。他は ValueError（`core/cmd/mods/train/neo_theme_label_text.py`）	docs/design/language-neo-orchestrator.md
+U8559	80	90	実装: 文字サイズ（int）が 10 以上 32 以下なら ok（`core/cmd/mods/train/neo_font_size_check.py`）	docs/design/language-neo-orchestrator.md
+U8560	80	90	実装: 言語地域 ja-JP・en-US を「日本語」「英語（米国）」にする。他は ValueError（`core/cmd/mods/train/neo_locale_label_text.py`）	docs/design/language-neo-orchestrator.md
