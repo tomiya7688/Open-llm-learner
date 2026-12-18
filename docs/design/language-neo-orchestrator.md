@@ -458,3 +458,71 @@ Tomiya Language Neo は、単一の手法ではなく「手法を組み合わせ
 | U8658 | neo_zoom_range_check | 拡大率（int）が 50 以上 200 以下なら ok。範囲外は problems に「拡大率の範囲外」 |
 | U8659 | neo_contrast_ratio_check | 前景と背景の相対輝度（float 0〜1）から、(明るい方+0.05)÷(暗い方+0.05) を求め、4.5 以上なら ok |
 | U8660 | neo_notify_level_label | 通知の段階 info・warn・error を「情報」「注意」「失敗」にする。他は ValueError |
+
+## 18. 第十二陣（U8701〜U8760）
+
+> 目的: 夜間の時間帯・資源の譲り方、保存の保持と上限、評価と早期停止、コストと温度、チャット・画像・エージェントの入力確認など、一般利用者が学習を回すための純粋な関数を 60 件追加する。配線は別単位で行う。
+> 名前の衝突: 下表で `_u87xx` などの接尾辞が付いた名前は、既存モジュールと衝突したため改名した。
+
+| ID | モジュール | 仕様 |
+| --- | --- | --- |
+| U8701 | neo_sleep_window_check | 学習の停止時間帯（開始時刻 0〜23、終了時刻 0〜23、いずれも int）内に現在時刻（int 0〜23）があれば problems に「停止時間帯」。開始と終了が同じなら ValueError。日をまたぐ時間帯（開始が終了より大きい）も扱う |
+| U8702 | neo_charge_window_text | 時間帯（開始 0〜23、終了 0〜23、int）を「HH:00〜HH:00」（2 桁、日またぎ可）にする。範囲外は ValueError |
+| U8703 | neo_cpu_share_check | CPU 使用の上限（int 1〜100、%）が 1〜100 なら ok。範囲外は problems に「CPU 上限の範囲外」。型違いは TypeError |
+| U8704 | neo_memory_offload_label | メモリの扱い（keep・offload・drop を「常駐」「退避」「破棄」にする）。他は ValueError |
+| U8705 | neo_vram_reserve_check | VRAM の予約量（float 0 以上、GB）が空き VRAM（float 0 以上、GB）以下なら ok。超えたら problems に「予約が空きを超える」 |
+| U8706 | neo_yield_seconds_text | 譲る秒数（int 0 以上）を「N 秒だけ譲る」にする。0 なら「譲らない」 |
+| U8707 | neo_throttle_level_label | 絞り方（none・light・heavy を「絞らない」「軽く絞る」「強く絞る」）にする。他は ValueError |
+| U8708 | neo_resume_gap_check | 中断から再開までの経過（int 0 以上、分）が上限（int 1 以上、分）以下なら ok。超えたら problems に「再開の猶予切れ」 |
+| U8709 | neo_checkpoint_every_check | 保存間隔（int 1 以上、ステップ）が学習の総ステップ（int 1 以上）以下なら ok。超えたら problems に「保存間隔が長すぎる」 |
+| U8710 | neo_checkpoint_keep_check | 保持する件数（int 1 以上）と保存数（int 0 以上）から、保存数が件数を超えたら古いものを消す数（超えた分）を返す。0 以下なら 0 |
+| U8711 | neo_checkpoint_bytes_text | 保存サイズ（int 0 以上、バイト）を「N.N MB」（小数 1 桁、1 MB＝1024×1024 バイト）にする |
+| U8712 | neo_storage_cap_check | 保存の合計（int 0 以上、バイト）が上限（int 1 以上、バイト）以下なら ok。超えたら problems に「保存の上限超過」 |
+| U8713 | neo_storage_warn_label | 空き容量（int 0 以上、バイト）と必要量（int 0 以上、バイト）から、必要量の 2 倍以上なら「余裕あり」、1 倍以上なら「ぎりぎり」、未満なら「不足」 |
+| U8714 | neo_prune_candidate_pick | 保存の一覧（list[int]、ステップ番号、空でない）と保持件数（int 1 以上）から、残す最新の件数分を除いた古い番号を昇順で返す。件数が足りていれば空のリスト |
+| U8715 | neo_ckpt_name_text_u8715 | ステップ番号（int 0 以上）を「ckpt-000123」（6 桁ゼロ埋め）にする。桁を超えたら桁数のまま |
+| U8716 | neo_ckpt_step_parse | 名前（str）が ckpt-（数字 1〜9 桁）の形なら、その整数を返す。合わなければ ValueError |
+| U8717 | neo_auto_tune_label | 自動調整の段階（off・light・full）を「手動」「軽い自動調整」「全自動調整」にする。他は ValueError |
+| U8718 | neo_lr_candidates_text | 学習率の候補（list[float]、各 0 より大きい、空でない）を「候補 N 件（最小 a、最大 b）」（指数表記は小数 2 桁の %e）にする |
+| U8719 | neo_trial_budget_check | 試行回数（int 0 以上）が上限（int 1 以上）以下なら ok。超えたら problems に「試行の上限超過」 |
+| U8720 | neo_holdout_ratio_check | 検証データの割合（float）が 0.05 以上 0.3 以下なら ok。範囲外は problems に「検証の割合が範囲外」 |
+| U8721 | neo_val_loss_gap_label | 学習損失と検証損失（float 0 以上）の差が、学習損失の 0.2 倍以下なら「過学習なし」、超えたら「過学習の疑い」 |
+| U8722 | neo_early_stop_check_u8722 | 検証損失の改善なし回数（int 0 以上）が忍耐回数（int 1 以上）以上なら problems に「早期停止」。未満なら ok |
+| U8723 | neo_eval_every_text_u8723 | 評価の間隔（int 1 以上、ステップ）を「N ステップごとに評価」にする |
+| U8724 | neo_eval_metric_label | 評価指標（perplexity・accuracy・bleu・rouge を「困惑度」「正解率」「BLEU」「ROUGE」）にする。他は ValueError |
+| U8725 | neo_bench_pick_check | 評価用の課題数（int 0 以上）が 1 以上なら ok。0 は problems に「評価の課題がない」 |
+| U8726 | neo_score_delta_text | 前回と今回の評価値（float）の差を符号付き小数 3 桁（例 +0.012、-0.004）にする |
+| U8727 | neo_best_step_label | 最良のステップ（int 0 以上）を「最良: ステップ N」にする |
+| U8728 | neo_cost_estimate_text | 時間（float 0 以上、時間）と電力（float 0 以上、kWh）から、コスト目安を「約 N.N 円」（小数 1 桁、単価は 31 円/kWh と定数）にする |
+| U8729 | neo_power_cap_check | 消費電力（float 0 以上、W）が上限（float 1 以上、W）以下なら ok。超えたら problems に「電力の上限超過」 |
+| U8730 | neo_temp_check | 温度（float、℃）が 85 未満なら ok。85 以上は problems に「高温」。型違いは TypeError |
+| U8731 | neo_fan_label | ファン回転の指定（auto・max・quiet を「自動」「最大」「静音」）にする。他は ValueError |
+| U8732 | neo_disk_io_warn_check | 書き込み量（float 0 以上、MB/秒）が上限（float 0 より大きい、MB/秒）以下なら ok。超えたら problems に「書き込みが多すぎる」 |
+| U8733 | neo_idle_detect_check | 最後の操作からの経過（int 0 以上、秒）が閾値（int 1 以上、秒）以上なら「空き時間」、未満なら「操作中」 |
+| U8734 | neo_quiet_hours_label | 静かな時間（開始 0〜23、終了 0〜23、int）内にいれば「静かな時間」、外なら「通常」。現在時刻（int 0〜23）を引数にとる |
+| U8735 | neo_notify_quota_check | 今日の通知数（int 0 以上）が上限（int 1 以上）未満なら ok。以上なら problems に「通知の上限」 |
+| U8736 | neo_session_age_text | セッション開始からの経過（int 0 以上、分）を「N 時間 M 分」（1 時間未満は「M 分」）にする |
+| U8737 | neo_context_budget_check | 文脈の使用量（int 0 以上、トークン）が上限（int 1 以上、トークン）の 0.8 倍以下なら ok。超えたら problems に「文脈の上限に近い」 |
+| U8738 | neo_handoff_needed_check | 文脈の使用量（int 0 以上）が 150000 以上なら problems に「引き継ぎが必要」。未満は ok |
+| U8739 | neo_chat_stream_label | 応答の状態（waiting・streaming・done・error を「待機中」「生成中」「完了」「失敗」）にする。他は ValueError |
+| U8740 | neo_token_speed_text | 生成したトークン数（int 0 以上）と経過秒（float 0 より大きい）から「毎秒 N.N トークン」（小数 1 桁）にする |
+| U8741 | neo_image_size_check_u8741 | 画像のバイト数（int 0 以上）が上限（int 1 以上、MB）×1024×1024 以下なら ok。超えたら problems に「画像が大きすぎる」 |
+| U8742 | neo_image_ext_check_u8742 | 画像の拡張子（str）が png・jpg・jpeg・webp・gif のいずれかなら ok（大小は区別しない）。他は problems に「未対応の画像形式」 |
+| U8743 | neo_image_prompt_len_check | 画像の指示文（str）が空でなく、文字数が上限（int 1 以上）以下なら ok。空は problems に「指示が空」、超えたら「指示が長すぎる」 |
+| U8744 | neo_image_steps_label | 画像の生成ステップ数（int 1〜150）を「N ステップ」にする。範囲外は ValueError |
+| U8745 | neo_image_seed_check | シード（int 0〜2147483647）なら ok。範囲外は problems に「シードの範囲外」。型違いは TypeError |
+| U8746 | neo_caption_pick | キャプションの候補（list[str]、空でない）から、空でない最初の要素の前後の空白を除いたものを返す。全部空なら ValueError |
+| U8747 | neo_alt_text_len_check | 代替文（str）の文字数が 1 以上 125 以下なら ok。外れたら problems に「代替文の長さ」 |
+| U8748 | neo_ocr_lang_label | OCR の言語（ja・en・mixed を「日本語」「英語」「混在」）にする。他は ValueError |
+| U8749 | neo_speech_rate_check | 読み上げ速度（float）が 0.5 以上 2.0 以下なら ok。範囲外は problems に「速度の範囲外」 |
+| U8750 | neo_tts_length_text | 読み上げ文の文字数（int 0 以上）を「約 N 秒」（文字数÷6、切り上げ）にする。0 は「0 秒」 |
+| U8751 | neo_role_prompt_check | 役割の指示文（str）が空でなく、改行を含まず、長さ上限（int 1 以上）以下なら ok |
+| U8752 | neo_user_tag_text | 利用者の表示名（str、空でなく、前後の空白を除いたもの）を「利用者: 名前」にする。空は ValueError |
+| U8753 | neo_chat_title_text_u8753 | 会話のタイトル（str）を前後の空白を除き、30 文字を超えたら 29 文字＋「…」にする。空は「無題の会話」 |
+| U8754 | neo_msg_count_text_u8754 | メッセージ数（int 0 以上）を「N 件のメッセージ」にする |
+| U8755 | neo_agent_step_limit_check | エージェントの手順数（int 0 以上）が上限（int 1 以上）以下なら ok。超えたら problems に「手順の上限」 |
+| U8756 | neo_tool_call_pick_check | 呼び出す道具名（str）が許可の一覧（list[str]）に含まれていれば ok。無ければ problems に「許可されていない道具」 |
+| U8757 | neo_review_mark_label | レビューの判定（pass・warn・fail を「合格」「注意」「不合格」）にする。他は ValueError |
+| U8758 | neo_script_lang_label | スクリプト言語（python・shell・js を「Python」「シェル」「JavaScript」）にする。他は ValueError |
+| U8759 | neo_script_run_confirm_check | 実行の確認（bool）が True なら ok、False なら problems に「実行の確認がない」。bool 以外は TypeError |
+| U8760 | neo_schedule_label_text | 実行の予定（HH:MM、24 時間制）を「毎日 HH:MM」にする。形式が違えば ValueError |
