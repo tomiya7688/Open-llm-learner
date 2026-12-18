@@ -540,6 +540,53 @@
   }
   document.getElementById("chat-text-export").addEventListener("click", exportConversationText);
 
+  // ---- 会話の名前の変更（W34）。名前は履歴（oll.chat.history.v1）とは別のキー oll.chat.title.v1 に置く（履歴の形を変えないため） ----
+  var TITLE_KEY = "oll.chat.title.v1";
+  var TITLE_MAX = 60; // 名前の上限（文字）
+
+  // {"責務":"会話の名前を入力どおりに確かめ、前後の空白を除いた名前を返す（W34）","処理":["文字列でなければ拒否する","前後の空白を除き、空なら拒否する","TITLE_MAX 文字を超えたら拒否する"],"引数":{"raw":"入力された名前"},"戻り値":"{title, error}。error は拒否の理由の文（成功時は null）","副作用":"なし"}
+  function checkTitle(raw) {
+    if (typeof raw !== "string") { return { title: "", error: "名前を入れてください" }; }
+    var t = raw.trim();
+    if (t === "") { return { title: "", error: "名前を入れてください" }; }
+    if (t.length > TITLE_MAX) { return { title: "", error: "名前は " + TITLE_MAX + " 文字までです" }; }
+    return { title: t, error: null };
+  }
+
+  // {"責務":"保存されている会話の名前を読む（W34）","処理":["localStorage の値を読む","文字列でなければ空の名前にする"],"戻り値":"名前（無ければ空文字）","副作用":"なし"}
+  function loadTitle() {
+    try {
+      var v = window.localStorage.getItem(TITLE_KEY);
+      return typeof v === "string" ? v : "";
+    } catch (e) {
+      return "";
+    }
+  }
+
+  // {"責務":"会話の名前を localStorage へ保存する（W34）","処理":["名前を文字列にして書く","保存できなければ false を返す"],"引数":{"title":"保存する名前（確かめ済み）"},"戻り値":"保存できたら true","副作用":"localStorage に書く"}
+  function saveTitle(title) {
+    try {
+      window.localStorage.setItem(TITLE_KEY, String(title));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  var titleBox = document.getElementById("chat-title-box");
+  var titleInput = document.getElementById("chat-title-input");
+  var titleStatus = document.getElementById("chat-title-status");
+  titleInput.value = loadTitle();
+
+  // {"責務":"名前の変更欄の送信を受け、名前を確かめて保存し、結果の文を出す（W34）","処理":["既定の送信を止める","checkTitle で確かめ、拒否なら理由を出して保存しない","保存し、入力欄と状態欄を更新する"],"引数":{"ev":"送信の出来事"},"副作用":"localStorage と状態欄を変える"}
+  titleBox.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var r = checkTitle(titleInput.value);
+    if (r.error) { titleStatus.textContent = r.error; return; }
+    titleInput.value = r.title;
+    titleStatus.textContent = saveTitle(r.title) ? "名前を変えました。" : "名前を保存できませんでした。";
+  });
+
   // ---- 定型文（U1801）。入力欄の近くに置き、名前で保存・呼び出し・削除する。文は textContent で出す ----
   var snippetName = document.getElementById("snippet-name");
   var snippetSave = document.getElementById("snippet-save");

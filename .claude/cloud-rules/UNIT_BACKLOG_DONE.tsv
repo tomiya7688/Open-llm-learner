@@ -2446,3 +2446,11 @@ U9965	9965	600	接続（W29 生成画像の保存）	docs/design/wiring-round-4.
 U9966	9966	600	接続（W30 道具の結果の保存）	docs/design/wiring-round-4.md
 U9967	9967	600	接続（W31 評価の履歴）	docs/design/wiring-round-4.md
 U9968	9968	600	接続（W32 学習の seed 指定）	docs/design/wiring-round-4.md
+U9971	9971	600	接続（W33 会話の削除）	docs/design/wiring-round-5.md
+U9972	9972	600	接続（W34 会話の名前変更）	docs/design/wiring-round-5.md
+U9973	9973	600	接続（W35 途中経過の一覧と削除）	docs/design/wiring-round-5.md
+U9974	9974	600	接続（W36 道具の実行の停止）	docs/design/wiring-round-5.md
+U9975	9975	600	接続（W37 モデル取得の進捗）	docs/design/wiring-round-5.md
+U9976	9976	600	接続（W38 残り時間の推定）	docs/design/wiring-round-5.md
+U9977	9977	600	接続（W39 入力データの検査結果）	docs/design/wiring-round-5.md
+U9978	9978	600	接続（W40 再開時の途中経過の件数）	docs/design/wiring-round-5.md

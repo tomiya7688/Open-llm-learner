@@ -290,6 +290,27 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     <p id="idle-detail" class="status"></p>
   </section>
 
+  <section aria-labelledby="dcheck-h">
+    <h2 id="dcheck-h">入力データの検査</h2>
+    <p class="status">学習の前に、データの件数・文字数・ラベルの偏り・壊れた行を確かめられます（学習はしません）。</p>
+    <form id="dcheck-form" class="grid" novalidate>
+      <label for="dc-kind">データの種類</label>
+      <select id="dc-kind">
+        <option value="text">テキスト（1 ファイル）</option>
+        <option value="labelled">ラベル付きテキスト（ラベル&lt;TAB&gt;文）</option>
+        <option value="images">画像と説明文（JSON）</option>
+        <option value="image_labelled">画像とラベル（JSON）</option>
+      </select>
+      <label for="dc-path">検査するデータ（ファイル）</label>
+      <input id="dc-path" type="text" placeholder="例: ./data/train.txt" autocomplete="off">
+    </form>
+    <div class="toolbar">
+      <button id="dcheck-run" type="submit" form="dcheck-form">検査する</button>
+    </div>
+    <p id="dcheck-status" class="status" role="status" aria-live="polite"></p>
+    <ul id="dcheck-result" class="status" aria-label="検査の結果"></ul>
+  </section>
+
   <section aria-labelledby="eval-h">
     <h2 id="eval-h">評価</h2>
     <form id="eval-form" class="grid" novalidate>
@@ -382,6 +403,7 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
       <button id="files-list" type="submit" form="files-form">一覧を見る</button>
     </div>
     <p id="files-status" class="status" role="status" aria-live="polite"></p>
+    <p id="resume-count" class="status" role="status" aria-live="polite"></p>
     <ul id="files-entries" class="artifacts"></ul>
     <p class="status">各フォルダの「評価」は、保存された評価の履歴（bench_history.jsonl）の要約です。比べる二つを選び、下のボタンで比較の欄に入れて比べます（評価データは比較の欄で指定します）。</p>
     <div class="toolbar">
@@ -535,12 +557,15 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
 </main>
 <script src="/learn/static/operations.js"></script>
 <script src="/learn/static/gguf_failure_text.js"></script>
+<script src="/learn/static/dataset_check_view.js"></script>
 <script src="/learn/static/gguf_export_request.js"></script>
 <script src="/learn/static/train_all_request.js"></script>
 <script src="/learn/static/utility_export.js"></script>
 <script src="/learn/static/loss_trend_label.js"></script>
+<script src="/learn/static/eta_estimate.js"></script>
 <script src="/learn/static/eval_history.js"></script>
 <script src="/learn/static/utility_panel.js"></script>
+<script src="/learn/static/fetch_stage.js"></script>
 <script src="/learn/static/app.js"></script>
 <script src="/learn/static/tasks.js"></script>
 </body>

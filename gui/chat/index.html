@@ -30,6 +30,12 @@
   </div>
   <button id="chat-save" type="button" class="secondary small">会話を保存</button>
   <button id="chat-text-export" type="button" class="secondary small">会話を書き出す</button>
+  <form id="chat-title-box" class="toolbar">
+    <label for="chat-title-input">会話の名前</label>
+    <input id="chat-title-input" type="text" autocomplete="off" placeholder="無題の会話">
+    <button id="chat-title-save" type="submit" class="secondary small">名前を変える</button>
+    <span id="chat-title-status" class="status" role="status" aria-live="polite"></span>
+  </form>
   <form id="token-box" class="toolbar" hidden>
     <label for="token-input">トークン</label>
     <input id="token-input" type="password" autocomplete="off" spellcheck="false">

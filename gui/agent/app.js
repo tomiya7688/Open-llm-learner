@@ -23,6 +23,7 @@
   var token = null; // メモリだけ。保存しない
   var busy = false;
   var lastResult = null; // 画面に出している最後の結果（保存ボタンが使う）
+  var controller = null; // 実行中の agent_run の要求を中断する AbortController（停止ボタンが使う）
 
   // {"責務":"文字列が整数を表すか調べて数にする（安全な整数の範囲だけ）","引数":{"s":"入力の文字列"},"戻り値":"整数。整数でなければ null"}
   function toInt(s) {
@@ -153,17 +154,32 @@
     });
   }
 
-  // {"責務":"POST /ops/<name> を呼ぶ。401 の時はトークン欄を出す","引数":{"name":"op の名前","req":"検査済みの要求"},"戻り値":"Promise。応答の辞書、または例外（message に理由）"}
-  function callOp(name, req) {
+  // {"責務":"POST /ops/<name> を呼ぶ。401 の時はトークン欄を出す。signal が中断されたら fetch を止める","引数":{"name":"op の名前","req":"検査済みの要求","signal":"AbortSignal（省略可）"},"戻り値":"Promise。応答の辞書、または例外（message に理由。中断は name が AbortError）"}
+  function callOp(name, req, signal) {
     var headers = { "Content-Type": "application/json" };
     if (token) { headers.Authorization = "Bearer " + token; }
-    return fetch("/ops/" + name, { method: "POST", headers: headers, body: JSON.stringify(req) }).then(function (r) {
+    var opts = { method: "POST", headers: headers, body: JSON.stringify(req) };
+    if (signal) { opts.signal = signal; }
+    return fetch("/ops/" + name, opts).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (doc) {
         if (r.status === 401) { document.getElementById("token-box").hidden = false; throw new Error("認証が必要です。トークンを入力してください"); }
         if (!r.ok) { throw new Error((doc && doc.error) || "失敗しました（" + r.status + "）"); }
         return doc;
       });
-    }, function () { throw new Error("接続が切れました"); });
+    }, function (e) {
+      if (e && e.name === "AbortError") { throw e; }
+      throw new Error("接続が切れました");
+    });
+  }
+
+  // {"責務":"実行中の agent_run の要求を中断する。押せるのは実行中だけで、中断の表示（停止中）を出す","引数":{},"副作用":"controller を中断し、停止中の表示にする（サーバー側の実行は止めない。画面側の中断）"}
+  function stopRun() {
+    if (!busy || !controller) { return; }
+    var status = document.getElementById("a-status");
+    status.className = "status";
+    status.textContent = "停止中…";
+    document.getElementById("a-stop").disabled = true;
+    controller.abort();
   }
 
   // {"責務":"画面の入力を集める","戻り値":"validateAgent に渡す辞書"}
@@ -192,11 +208,14 @@
     showErrors(chk.errors);
     if (!chk.ok) { return; }
     busy = true;
+    controller = typeof AbortController === "function" ? new AbortController() : null;
     document.getElementById("a-run").disabled = true;
+    document.getElementById("a-stop").disabled = false;
+    document.getElementById("a-stop").hidden = false;
     var status = document.getElementById("a-status");
     status.className = "status";
     status.textContent = "実行しています…";
-    callOp("agent_run", chk.req).then(function (doc) {
+    callOp("agent_run", chk.req, controller ? controller.signal : undefined).then(function (doc) {
       var r = (doc && doc.result) || {};
       renderSteps(r.steps);
       document.getElementById("a-result").textContent = describeResult(r);
@@ -204,9 +223,25 @@
       document.getElementById("a-save").disabled = false;
       status.textContent = "";
     }).catch(function (e) {
+      if (e && e.name === "AbortError") {
+        // 停止した時は結果を受け取らない。前の結果は保存しないよう外す
+        lastResult = null;
+        document.getElementById("a-save").disabled = true;
+        document.getElementById("a-result").textContent = "停止しました（結果は受け取っていません）";
+        renderSteps([]);
+        status.textContent = "停止済み";
+        status.className = "status";
+        return;
+      }
       status.textContent = "失敗しました: " + String(e.message || e);
       status.className = "status error";
-    }).then(function () { busy = false; document.getElementById("a-run").disabled = false; });
+    }).then(function () {
+      busy = false;
+      controller = null;
+      document.getElementById("a-run").disabled = false;
+      document.getElementById("a-stop").hidden = true;
+      document.getElementById("a-stop").disabled = true;
+    });
   }
 
   // {"責務":"道具のチェックボックスを作る（既定は checked が真のものだけ）","副作用":"一覧の欄を作り直す"}
@@ -253,6 +288,7 @@
   });
   document.getElementById("agent-form").addEventListener("submit", onSubmit);
   document.getElementById("a-save").addEventListener("click", saveResult);
+  document.getElementById("a-stop").addEventListener("click", stopRun);
   renderTools();
   loadToolNames();
 

@@ -983,6 +983,8 @@
     else {
       var parts = ["経過 " + OllLearnOps.formatElapsed(last.elapsed_seconds)];
       if (typeof last.eta_seconds === "number") { parts.push("残り約 " + OllLearnOps.formatElapsed(last.eta_seconds)); }
+      // 残り時間の推定（W38）。経過時間と進んだ割合（step / steps）から見込む。見込めない時は「推定できません」
+      if (typeof OllEtaEstimate !== "undefined") { parts.push(OllEtaEstimate.remainingText(last.elapsed_seconds, last.step, last.steps)); }
       if (typeof last.loss === "number") { parts.push("損失 " + fmt(last.loss)); }
       if (typeof last.step === "number" && typeof last.steps === "number") { parts.push("step " + last.step + " / " + last.steps); }
       // 損失の傾き（U3306）。既に画面にある損失の列だけから作る。読み込まれていない時は従来の行のまま
@@ -1042,10 +1044,16 @@
   document.getElementById("fetch-form").addEventListener("submit", function (ev) {
     ev.preventDefault();
     var el = document.getElementById("f-token");
+    var fetchStatus = document.getElementById("fetch-status");
+    var wasBusy = busy; // 実行中の送信は run が何もしないので、開始の文を出さない
     // 送信は run に任せる。入力の値は run の中で読まれるので、その後に空にする（保存しない）
     run("model_fetch", validateFetch, FETCH_MAP, "fetch-status", function (res) {
-      return "取得しました（ファイル " + res.files + " 個）";
+      return OllFetchStage.fetchStageText("done", { files: res && res.files }); // 完了の段階（W37）
     });
+    // 開始の段階（W37）: run は開始の時に「実行中です…」を出すので、取得の開始の文に置き換える。失敗の文は run の catch が出す
+    if (!wasBusy && fetchStatus.textContent === "実行中です…") {
+      fetchStatus.textContent = OllFetchStage.fetchStageText("start");
+    }
     el.value = "";
   });
 
@@ -1271,7 +1279,29 @@
   var pickedPaths = [];
   var listedRoot = "";
 
-  // {"責務":"置き場の一覧を描く。名前は textContent で入れ、行ごとに比べる候補の選択・評価の欄・削除ボタンを付ける（U1408）","引数":{"entries":"artifact_list の entries"},"戻り値":"行ごとの評価の欄（entries と同じ順）","副作用":"一覧の表示を入れ替え、比べる候補の選択を空にする"}
+  // {"責務":"一覧の成果物のうち、使える途中経過（has_checkpoint が真）の件数を数える（W40）","引数":{"entries":"artifact_list の entries（配列でなければ 0 件とみなす）"},"戻り値":"途中経過の件数（数）"}
+  function countResumable(entries) {
+    return (Array.isArray(entries) ? entries : []).filter(function (e) { return e && e.has_checkpoint === true; }).length;
+  }
+
+  // {"責務":"再開を選ぶ前に、途中経過の件数の文を出す。0 件の時は「チェックポイントから再開」を選べないようにする（W40）","引数":{"entries":"artifact_list の entries"},"副作用":"resume-count の文を書き換え、t-resume の可否を変える（0 件では外して選べなくする）"}
+  function updateResumeCount(entries) {
+    var n = countResumable(entries);
+    var txt = document.getElementById("resume-count");
+    var box = document.getElementById("t-resume");
+    txt.textContent = n > 0 ? "途中経過 " + n + " 件あります" : "途中経過はありません";
+    txt.className = "status";
+    box.disabled = n === 0;
+    if (n === 0) { box.checked = false; }
+  }
+
+  // {"責務":"途中経過の件数の文を消し、再開の選択を選べる状態に戻す（一覧が取れなかった時。件数が分からないため）","副作用":"resume-count を空にし、t-resume を選べるようにする"}
+  function clearResumeCount() {
+    document.getElementById("resume-count").textContent = "";
+    document.getElementById("t-resume").disabled = false;
+  }
+
+  // {"責務":"置き場の一覧を描く。名前は textContent で入れ、行ごとに比べる候補の選択・評価の欄・削除ボタンを付ける（U1408）","引数":{"entries":"artifact_list の entries"},"戻り値":"行ごとの評価の欄（entries と同じ順）","副作用":"一覧の表示を入れ替え、比べる候補の選択を空にする。途中経過の件数の文も更新する（W40）"}
   function renderFiles(entries) {
     var ul = document.getElementById("files-entries");
     ul.textContent = "";
@@ -1303,11 +1333,17 @@
         resumeBtn.setAttribute("aria-label", e.name + " の途中経過から再開する");
         resumeBtn.addEventListener("click", function () { resumeFromList(OllLearnOps.artifactPath(listedRoot, e.name)); });
         li.appendChild(resumeBtn);
+        var ckptDel = document.createElement("button"); // 途中経過（checkpoint.pt）だけを消すボタン（W35）。フォルダは残す
+        ckptDel.type = "button"; ckptDel.className = "secondary small"; ckptDel.textContent = "途中経過を削除";
+        ckptDel.setAttribute("aria-label", e.name + " の途中経過を削除する");
+        ckptDel.addEventListener("click", function () { deleteCheckpoint(e.name); });
+        li.appendChild(ckptDel);
       }
       li.appendChild(del);
       ul.appendChild(li);
       spans.push(evalEl);
     });
+    updateResumeCount(entries); // 再開を選ぶ前に途中経過の件数を出す（W40）
     return spans;
   }
 
@@ -1373,7 +1409,7 @@
     var statusEl = document.getElementById("files-status");
     var chk = validateFilesList({ root: document.getElementById("f-root").value });
     if (!keep || !chk.ok) { showErrors({ root: "f-root" }, chk.errors, statusEl); } // 削除の直後は、削除の結果の文を消さない
-    if (!chk.ok) { renderFiles([]); return Promise.resolve(); }
+    if (!chk.ok) { renderFiles([]); clearResumeCount(); return Promise.resolve(); }
     if (!keep) { statusEl.textContent = "調べています…"; }
     return callOp("artifact_list", chk.req).then(function (res) {
       var r = (res && res.result) || {};
@@ -1382,7 +1418,7 @@
       if (!keep) { statusEl.textContent = (r.entries || []).length ? (r.entries.length + " 件のフォルダがあります" + (r.truncated ? "（一部だけ表示）" : "")) : "フォルダはありません"; }
       statusEl.className = "status";
       return loadEvalSummaries(listedRoot, r.entries, spans);
-    }).catch(function (e) { renderFiles([]); statusEl.textContent = "一覧を取れません: " + String(e.message || e); statusEl.className = "status error"; });
+    }).catch(function (e) { renderFiles([]); clearResumeCount(); statusEl.textContent = "一覧を取れません: " + String(e.message || e); statusEl.className = "status error"; });
   }
 
   // {"責務":"確認のダイアログで了承された時だけ、置き場の直下のフォルダを一つ削除する","処理":["window.confirm で名前を示して確認する（取り消しなら何も送らない）","validateFilesDelete が通った時だけ artifact_delete を呼ぶ","成功したら一覧を読み直す"],"引数":{"name":"削除するフォルダの名前"},"副作用":"通信・表示。成果物の一覧（localStorage）に同じ保存先があっても、そちらは変えない"}
@@ -1398,6 +1434,28 @@
       statusEl.textContent = "「" + (r.deleted || name) + "」を削除しました（" + formatBytes(r.freed_bytes) + "）";
       return listFiles(true);
     }).catch(function (e) { statusEl.textContent = "削除できませんでした: " + String(e.message || e); statusEl.className = "status error"; });
+  }
+
+  // {"責務":"途中経過（成果物フォルダの中の checkpoint.pt）だけを削除する要求を作る。フォルダ名の検査は validateFilesDelete に任せる（W35）","処理":["validateFilesDelete で置き場と名前を検査する（確認が無ければ要求を作らない）","通った時だけ path に checkpoint.pt を足す（サーバーの artifact_delete_file が成果物フォルダの中かを再検査する）"],"引数":{"v":"{root, name, confirmed}"},"戻り値":"{ok, req, errors}。req は {root, name, path, confirm}"}
+  function validateCheckpointDelete(v) {
+    var chk = validateFilesDelete(v);
+    if (!chk.ok) { return chk; }
+    return { ok: true, req: Object.assign({}, chk.req, { path: "checkpoint.pt" }), errors: {} };
+  }
+
+  // {"責務":"確認で了承された時だけ、成果物フォルダの途中経過（checkpoint.pt）を一つ削除し、一覧を読み直す（W35）","処理":["window.confirm で名前と「途中経過だけ」を示して確認する（取り消しなら何も送らない）","validateCheckpointDelete が通った時だけ artifact_delete_file を呼ぶ","成功したら一覧を読み直す（途中経過が無くなれば再開のボタンも消える）"],"引数":{"name":"途中経過を持つ成果物フォルダの名前"},"副作用":"通信・表示。フォルダ自体や他のファイルは消さない"}
+  function deleteCheckpoint(name) {
+    var statusEl = document.getElementById("files-status");
+    var root = document.getElementById("f-root").value;
+    var ok = window.confirm("「" + name + "」の途中経過（checkpoint.pt）だけを削除します。元に戻せません。よろしいですか？");
+    var chk = validateCheckpointDelete({ root: root, name: name, confirmed: ok === true });
+    if (!chk.ok) { statusEl.textContent = chk.errors.confirm || Object.keys(chk.errors).map(function (k) { return chk.errors[k]; }).join(" / "); statusEl.className = "status"; return; }
+    statusEl.textContent = "途中経過を削除しています…"; statusEl.className = "status";
+    callOp("artifact_delete_file", chk.req).then(function (res) {
+      var r = (res && res.result) || {};
+      statusEl.textContent = "「" + name + "」の途中経過を削除しました（" + formatBytes(r.freed_bytes) + "）";
+      return listFiles(true);
+    }).catch(function (e) { statusEl.textContent = "途中経過を削除できませんでした: " + String(e.message || e); statusEl.className = "status error"; });
   }
 
   document.getElementById("files-form").addEventListener("submit", function (ev) { ev.preventDefault(); });
@@ -1434,6 +1492,40 @@
 
   document.getElementById("bundle-export").addEventListener("click", exportBundle);
   document.getElementById("bundle-import").addEventListener("click", importBundle);
+
+  // ---- 入力データの検査（W39: dataset_check op の結果を要約して出す） ----
+  // {"責務":"データ検査の状態の文を出し、結果の行の一覧を空にする（エラーの時は error の色にする）","引数":{"text":"画面に出す文","isError":"失敗なら真"},"副作用":"dcheck-status の文と印、dcheck-result の行を書き換える"}
+  function showDatasetCheckState(text, isError) {
+    var el = document.getElementById("dcheck-status");
+    el.textContent = text;
+    el.className = isError ? "status error" : "status";
+  }
+
+  // {"責務":"検査の結果の行（summarizeDatasetCheck の文字列）を一覧に出す。文は textContent で入れる","引数":{"lines":"文字列の配列"},"副作用":"dcheck-result の子要素を作り直す"}
+  function showDatasetCheckLines(lines) {
+    var list = document.getElementById("dcheck-result");
+    list.textContent = "";
+    lines.forEach(function (line) {
+      var li = document.createElement("li");
+      li.textContent = line;
+      list.appendChild(li);
+    });
+  }
+
+  // {"責務":"入力データの検査を dataset_check に依頼し、要約を画面に出す。検査はファイルを読むだけで、学習はしない","処理":["種類とパスを OllDatasetCheckView.buildDatasetCheckRequest で確かめ、誤りは状態に出して送らない","検査が通れば dataset_check を呼び、結果を summarizeDatasetCheck で行にして出す","失敗（ValueError の理由など）は状態にエラーとして出す"],"副作用":"通信・表示"}
+  function runDatasetCheck() {
+    var view = window.OllDatasetCheckView;
+    var chk = view.buildDatasetCheckRequest(document.getElementById("dc-kind").value, document.getElementById("dc-path").value);
+    if (!chk.ok) { showDatasetCheckState(chk.error, true); showDatasetCheckLines([]); return; }
+    showDatasetCheckState("検査しています…", false);
+    showDatasetCheckLines([]);
+    callOp(view.OP_NAME, chk.req).then(function (res) {
+      showDatasetCheckLines(view.summarizeDatasetCheck(res));
+      showDatasetCheckState("検査が終わりました（学習はしていません）", false);
+    }).catch(function (e) { showDatasetCheckState("検査できません: " + String(e.message || e), true); });
+  }
+
+  document.getElementById("dcheck-form").addEventListener("submit", function (ev) { ev.preventDefault(); runDatasetCheck(); });
 
   // {"責務":"GGUF の書き出しの状態の文を出す。失敗の時は欄の印（エラー）を付ける","引数":{"text":"画面に出す文","isError":"失敗なら true"},"副作用":"gguf-status の文と印を書き換える"}
   function showGgufState(text, isError) {
@@ -1742,6 +1834,6 @@
     renderUtilityFields();
   })();
 
-  window.LearnApp = { envSummary: envSummary, idleLabel: idleLabel, validateTrain: validateTrain, validateEval: validateEval, eventLine: eventLine, formatBytes: formatBytes, describeSummary: describeSummary, validateTrial: validateTrial, validateFilesList: validateFilesList, validateFilesDelete: validateFilesDelete, validateEnvSetup: validateEnvSetup, localityWarning: localityWarning, renderLocality: renderLocality, gatePauseText: gatePauseText };
+  window.LearnApp = { envSummary: envSummary, idleLabel: idleLabel, validateTrain: validateTrain, validateEval: validateEval, eventLine: eventLine, formatBytes: formatBytes, describeSummary: describeSummary, validateTrial: validateTrial, validateFilesList: validateFilesList, validateFilesDelete: validateFilesDelete, validateCheckpointDelete: validateCheckpointDelete, validateEnvSetup: validateEnvSetup, localityWarning: localityWarning, renderLocality: renderLocality, gatePauseText: gatePauseText };
   renderArtifacts();
 })();
