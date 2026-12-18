@@ -884,3 +884,71 @@ Tomiya Language Neo は、単一の手法ではなく「手法を組み合わせ
 | U9148 | neo_data_cleaned_count_text | 取り除いた件数（int 0 以上）と元の件数（int 1 以上）から「N 件（N.N%）を除外」にする。取り除きが元を超えたら ValueError |
 | U9149 | neo_data_ratio_pct_text | 割合（float 0〜1）を「N.N%」（小数 1 桁）にする |
 | U9150 | neo_data_ok_summary_text | 件数（int 0 以上）と問題数（int 0 以上）から、問題 0 なら「問題なし（N 件）」、1 以上なら「問題 N 件（N 件）」にする。問題が件数を超えたら ValueError |
+
+## 25. 第十九陣（U9151〜U9210）
+
+> 目的: 添付・再生成・編集・コードブロック・生成の速さと文脈・温度などの設定、利用の方式と資源の共存、会話の管理と書き出しの個人情報の確認、エージェントの道具・手数・予算・範囲・記憶・計画・引き継ぎを支える関数を 60 件追加する。配線は別単位で行う。
+> 名前の衝突: 下表で `_u92xx` などの接尾辞が付いた名前は、既存モジュールと衝突したため改名した。
+
+| ID | モジュール | 仕様 |
+| --- | --- | --- |
+| U9151 | neo_chat_image_attach_check | 添付画像の大きさ（int 0 以上、バイト）が上限（int 1 以上）以下なら ok。超えたら problems に「画像が大きすぎる」 |
+| U9152 | neo_chat_image_type_check | 画像の種類（str）が png・jpg・webp・gif のどれかなら ok。違えば problems に「画像の種類が未対応」 |
+| U9153 | neo_chat_image_count_check | 添付の枚数（int 0 以上）が上限（int 1 以上）以下なら ok。超えたら problems に「添付が多すぎる」 |
+| U9154 | neo_chat_image_size_text | 画像の大きさ（int 0 以上、バイト）を「N.N KB」か「N.N MB」（1 MB 以上）にする |
+| U9155 | neo_chat_regen_label | 再生成の方式（same・vary・longer を「同じ条件で」「少し変えて」「長めに」）にする。他は ValueError |
+| U9156 | neo_chat_edit_check | 編集後の発言（str）が空でなく、元の発言と同じでなければ ok。空は problems に「空の発言」、同じは「変更がない」 |
+| U9157 | neo_chat_edit_diff_text | 元の字数（int 0 以上）と編集後の字数（int 0 以上）から「+N 字」「-N 字」「変更なし」にする |
+| U9158 | neo_chat_copy_label | コピーの対象（message・code・table を「発言」「コード」「表」）にする。他は ValueError |
+| U9159 | neo_chat_code_fence_check | コードブロックの「```」の数（int 0 以上）が偶数なら ok。奇数なら problems に「コードブロックが閉じていない」 |
+| U9160 | neo_chat_code_lang_label | コードの言語名（str）が空なら「不明」、英数字・記号 16 字以下なら小文字にして返す。他は ValueError |
+| U9161 | neo_chat_markdown_heading_check | 見出しの段（int 1〜6）なら ok。外れたら problems に「見出しの段が範囲外」 |
+| U9162 | neo_chat_markdown_list_count_text | 箇条書きの件数（int 0 以上）を「N 項目」にする。0 は「項目なし」 |
+| U9163 | neo_chat_stop_label | 停止の状態（running・stopped・done を「生成中」「停止した」「完了」）にする。他は ValueError |
+| U9164 | neo_chat_tokens_per_sec_text | 生成の速さ（float 0 以上、トークン毎秒）を「N.N tok/s」（小数 1 桁）にする |
+| U9165 | neo_chat_tokens_per_sec_check | 生成の速さ（float 0 以上）が下限（float 0 以上）以上なら ok。未満なら problems に「生成が遅い」 |
+| U9166 | neo_chat_context_fill_text | 使った文脈の長さ（int 0 以上）と上限（int 1 以上）から「N% 使用」（整数、切捨て）にする。使用が上限を超えたら ValueError |
+| U9167 | neo_chat_context_fill_check | 使った文脈の割合（float 0〜1）が上限（float 0〜1）以下なら ok。超えたら problems に「文脈がほぼ満杯」 |
+| U9168 | neo_chat_trim_count_text | 文脈から省いた発言の件数（int 0 以上）を「古い N 件を省いた」、0 は「省いていない」にする |
+| U9169 | neo_chat_system_prompt_check | システムの指示（str）が 4000 字以下なら ok。超えたら problems に「指示が長すぎる」 |
+| U9170 | neo_chat_temperature_check | 温度（float）が 0.0〜2.0（両端含む）なら ok。外れたら problems に「温度が範囲外」。NaN は ValueError |
+| U9171 | neo_chat_temperature_label | 温度（float 0.0〜2.0）を「正確（0.0〜0.4）」「ふつう（0.5〜1.0）」「自由（1.1〜2.0）」にする。範囲外は ValueError |
+| U9172 | neo_chat_top_p_check | top_p（float）が 0 より大きく 1 以下なら ok。外れたら problems に「top_p が範囲外」 |
+| U9173 | neo_chat_max_tokens_check | 生成の上限（int 1 以上）が上限（int 1 以上）以下なら ok。超えたら problems に「生成の上限が大きすぎる」 |
+| U9174 | neo_chat_seed_text | 乱数の種（int 0 以上）を「種 N」、None は「種なし」にする。負は ValueError |
+| U9175 | neo_chat_stream_speed_mode_label | 表示の速さ（instant・smooth・slow を「即時」「なめらか」「ゆっくり」）にする。他は ValueError |
+| U9176 | neo_chat_stream_delay_ms_check | 表示の間隔（int 0〜500、ミリ秒）なら ok。外れたら problems に「間隔が範囲外」 |
+| U9177 | neo_chat_mode_label | 利用の方式（light・balanced・full を「軽量」「標準」「全力」）にする。他は ValueError |
+| U9178 | neo_chat_mode_cores_check | 方式と使うコア数（int 1 以上）から、light は 2 以下、balanced は全体の半分以下、full は全体以下なら ok。外れたら problems に理由 |
+| U9179 | neo_chat_mode_yield_check | 方式と学習の要求（bool）から、学習が要求中で full なら problems に「学習と争う」、それ以外は ok。bool 以外は TypeError |
+| U9180 | neo_chat_offload_hint_text | 空き VRAM（float 0 以上、GB）と必要 VRAM（float 0 以上、GB）から、足りれば「VRAM 内で動く」、足りなければ「一部を CPU へ退避」にする |
+| U9181 | neo_chat_keep_alive_text | 保持の秒（int 0 以上）を「N 分間保持」（60 秒未満は「すぐ解放」）にする |
+| U9182 | neo_chat_keep_alive_check | 保持の秒（int 0 以上）が上限（int 0 以上）以下なら ok。超えたら problems に「保持が長すぎる」 |
+| U9183 | neo_chat_unload_reason_label | 解放の理由（idle・memory・manual を「しばらく使っていない」「メモリ不足」「手動」）にする。他は ValueError |
+| U9184 | neo_chat_session_name_check | 会話の名前（str）が空でなく 80 字以下なら ok。違えば problems に「名前が不正」 |
+| U9185 | neo_chat_session_count_text | 会話の件数（int 0 以上）を「N 件の会話」、0 は「会話なし」にする |
+| U9186 | neo_chat_session_limit_check | 会話の件数（int 0 以上）が上限（int 1 以上）以下なら ok。超えたら problems に「会話が多すぎる」 |
+| U9187 | neo_chat_search_hit_text | 会話検索の件数（int 0 以上）と語（str、空でない）から「「語」は N 件」、0 は「「語」は見つからない」にする |
+| U9188 | neo_chat_export_format_label | 書き出しの形式（md・txt・json を「Markdown」「テキスト」「JSON」）にする。他は ValueError |
+| U9189 | neo_chat_import_format_check | 取り込みの形式（md・txt・json のどれか）なら ok。違えば problems に「取り込めない形式」 |
+| U9190 | neo_chat_share_guard_check | 書き出しに含まれる発言の数（int 0 以上）と個人情報の疑い（bool）から、疑いが True なら problems に「個人情報を含むおそれ」、それ以外は ok。bool 以外は TypeError |
+| U9191 | neo_agent_tool_count_check | エージェントの道具の数（int 0 以上）が上限（int 1 以上）以下なら ok。超えたら problems に「道具が多すぎる」 |
+| U9192 | neo_agent_tool_name_check | 道具の名前（str）が英小文字・数字・アンダースコアだけで、先頭が英小文字、1〜40 字なら ok。違えば problems に「道具の名前が不正」 |
+| U9193 | neo_agent_step_limit_check_u9193 | 実行の手数（int 0 以上）が上限（int 1 以上）未満なら ok。上限に達したら problems に「手数の上限に達した」 |
+| U9194 | neo_agent_step_text | 手数（int 0 以上）と上限（int 1 以上）から「N/M 手目」にする。手数が上限を超えたら ValueError |
+| U9195 | neo_agent_timeout_check | 道具の実行の秒（float 0 より大きい）が上限（float 0 より大きい）以下なら ok。超えたら problems に「実行時間が長すぎる」 |
+| U9196 | neo_agent_status_label | 状態（idle・running・waiting・done・failed を「待機」「実行中」「確認待ち」「完了」「失敗」）にする。他は ValueError |
+| U9197 | neo_agent_confirm_needed_check | 取り消せない操作か（bool）と承認の有無（bool）から、取り消せず未承認なら problems に「承認が必要」、それ以外は ok。bool 以外は TypeError |
+| U9198 | neo_agent_log_line_text | その日の秒（int 0〜86399）と文（str、空でない）から「HH:MM:SS 文」にする |
+| U9199 | neo_agent_log_size_check | 記録の行数（int 0 以上）が上限（int 1 以上）以下なら ok。超えたら problems に「記録が多すぎる」 |
+| U9200 | neo_agent_plan_step_count_text | 計画の段階数（int 0 以上）を「N 段階」にする。0 は「計画なし」 |
+| U9201 | neo_agent_plan_progress_text | 完了の段階数（int 0 以上）と全体（int 1 以上）から「N/M 段階 完了」にする。完了が全体を超えたら ValueError |
+| U9202 | neo_agent_retry_check | 再試行の回数（int 0 以上）が上限（int 0 以上）未満なら ok。上限に達したら problems に「再試行の上限」 |
+| U9203 | neo_agent_cost_guard_check | 見込みの費用（float 0 以上）が上限（float 0 以上）以下なら ok。超えたら problems に「見込みの費用が上限超え」。NaN は ValueError |
+| U9204 | neo_agent_budget_text | 残りの予算（float 0 以上）を「残り N.N」（小数 2 桁）にする |
+| U9205 | neo_agent_scope_check | 操作の対象（str）が許可の一覧（list[str]）に含まれれば ok。含まれなければ problems に「範囲外の対象」 |
+| U9206 | neo_agent_scope_list_check | 許可の一覧（list[str]）が空でなく、重複が無ければ ok。違えば problems に理由 |
+| U9207 | neo_agent_memory_key_check | 記憶の鍵（str）が英小文字・数字・アンダースコアだけで、1〜64 字なら ok。違えば problems に「記憶の鍵が不正」 |
+| U9208 | neo_agent_memory_count_text | 記憶の件数（int 0 以上）を「記憶 N 件」にする |
+| U9209 | neo_agent_memory_limit_check | 記憶の件数（int 0 以上）が上限（int 1 以上）以下なら ok。超えたら problems に「記憶が多すぎる」 |
+| U9210 | neo_agent_handoff_text | 引き継ぎの要約（str、空でない）と段階（int 0 以上）から「段階 N で引き継ぎ: 要約」にする。要約が空なら ValueError |

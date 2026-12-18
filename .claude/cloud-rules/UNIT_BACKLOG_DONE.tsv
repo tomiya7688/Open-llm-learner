@@ -2156,3 +2156,63 @@ U9096	80	60	実装: 実行の優先度（low・normal・high を「低」「通�
 U9097	80	60	実装: 残す VRAM（float 0 以上、GB）が全体（float 0 より大きい）以下なら ok。超えたら problems に「残す VRAM が多すぎる」（`core/cmd/mods/train/neo_vram_reserve_check_u9097.py`）	docs/design/language-neo-orchestrator.md
 U9098	80	60	実装: 残す RAM（float 0 以上、GB）が全体（float 0 より大きい）以下なら ok。超えたら problems に「残す RAM が多すぎる」（`core/cmd/mods/train/neo_ram_reserve_check.py`）	docs/design/language-neo-orchestrator.md
 U9099	80	60	実装: オフロードの方式（none・cpu・disk を「なし」「CPU へ退避」「ストレージへ退避」）にする。他は ValueError（`core/cmd/mods/train/neo_offload_mode_label_u9099.py`）	docs/design/language-neo-orchestrator.md
+U9151	80	60	実装: 添付画像の大きさ（int 0 以上、バイト）が上限（int 1 以上）以下なら ok。超えたら problems に「画像が大きすぎる」（`core/cmd/mods/train/neo_chat_image_attach_check.py`）	docs/design/language-neo-orchestrator.md
+U9152	80	60	実装: 画像の種類（str）が png・jpg・webp・gif のどれかなら ok。違えば problems に「画像の種類が未対応」（`core/cmd/mods/train/neo_chat_image_type_check.py`）	docs/design/language-neo-orchestrator.md
+U9153	80	60	実装: 添付の枚数（int 0 以上）が上限（int 1 以上）以下なら ok。超えたら problems に「添付が多すぎる」（`core/cmd/mods/train/neo_chat_image_count_check.py`）	docs/design/language-neo-orchestrator.md
+U9154	80	60	実装: 画像の大きさ（int 0 以上、バイト）を「N.N KB」か「N.N MB」（1 MB 以上）にする（`core/cmd/mods/train/neo_chat_image_size_text.py`）	docs/design/language-neo-orchestrator.md
+U9155	80	60	実装: 再生成の方式（same・vary・longer を「同じ条件で」「少し変えて」「長めに」）にする。他は ValueError（`core/cmd/mods/train/neo_chat_regen_label.py`）	docs/design/language-neo-orchestrator.md
+U9156	80	60	実装: 編集後の発言（str）が空でなく、元の発言と同じでなければ ok。空は problems に「空の発言」、同じは「変更がない」（`core/cmd/mods/train/neo_chat_edit_check.py`）	docs/design/language-neo-orchestrator.md
+U9157	80	60	実装: 元の字数（int 0 以上）と編集後の字数（int 0 以上）から「+N 字」「-N 字」「変更なし」にする（`core/cmd/mods/train/neo_chat_edit_diff_text.py`）	docs/design/language-neo-orchestrator.md
+U9158	80	60	実装: コピーの対象（message・code・table を「発言」「コード」「表」）にする。他は ValueError（`core/cmd/mods/train/neo_chat_copy_label.py`）	docs/design/language-neo-orchestrator.md
+U9159	80	60	実装: コードブロックの「```」の数（int 0 以上）が偶数なら ok。奇数なら problems に「コードブロックが閉じていない」（`core/cmd/mods/train/neo_chat_code_fence_check.py`）	docs/design/language-neo-orchestrator.md
+U9160	80	60	実装: コードの言語名（str）が空なら「不明」、英数字・記号 16 字以下なら小文字にして返す。他は ValueError（`core/cmd/mods/train/neo_chat_code_lang_label.py`）	docs/design/language-neo-orchestrator.md
+U9161	80	60	実装: 見出しの段（int 1〜6）なら ok。外れたら problems に「見出しの段が範囲外」（`core/cmd/mods/train/neo_chat_markdown_heading_check.py`）	docs/design/language-neo-orchestrator.md
+U9162	80	60	実装: 箇条書きの件数（int 0 以上）を「N 項目」にする。0 は「項目なし」（`core/cmd/mods/train/neo_chat_markdown_list_count_text.py`）	docs/design/language-neo-orchestrator.md
+U9163	80	60	実装: 停止の状態（running・stopped・done を「生成中」「停止した」「完了」）にする。他は ValueError（`core/cmd/mods/train/neo_chat_stop_label.py`）	docs/design/language-neo-orchestrator.md
+U9164	80	60	実装: 生成の速さ（float 0 以上、トークン毎秒）を「N.N tok/s」（小数 1 桁）にする（`core/cmd/mods/train/neo_chat_tokens_per_sec_text.py`）	docs/design/language-neo-orchestrator.md
+U9165	80	60	実装: 生成の速さ（float 0 以上）が下限（float 0 以上）以上なら ok。未満なら problems に「生成が遅い」（`core/cmd/mods/train/neo_chat_tokens_per_sec_check.py`）	docs/design/language-neo-orchestrator.md
+U9166	80	60	実装: 使った文脈の長さ（int 0 以上）と上限（int 1 以上）から「N% 使用」（整数、切捨て）にする。使用が上限を超えたら ValueError（`core/cmd/mods/train/neo_chat_context_fill_text.py`）	docs/design/language-neo-orchestrator.md
+U9167	80	60	実装: 使った文脈の割合（float 0〜1）が上限（float 0〜1）以下なら ok。超えたら problems に「文脈がほぼ満杯」（`core/cmd/mods/train/neo_chat_context_fill_check.py`）	docs/design/language-neo-orchestrator.md
+U9168	80	60	実装: 文脈から省いた発言の件数（int 0 以上）を「古い N 件を省いた」、0 は「省いていない」にする（`core/cmd/mods/train/neo_chat_trim_count_text.py`）	docs/design/language-neo-orchestrator.md
+U9169	80	60	実装: システムの指示（str）が 4000 字以下なら ok。超えたら problems に「指示が長すぎる」（`core/cmd/mods/train/neo_chat_system_prompt_check.py`）	docs/design/language-neo-orchestrator.md
+U9170	80	60	実装: 温度（float）が 0.0〜2.0（両端含む）なら ok。外れたら problems に「温度が範囲外」。NaN は ValueError（`core/cmd/mods/train/neo_chat_temperature_check.py`）	docs/design/language-neo-orchestrator.md
+U9171	80	60	実装: 温度（float 0.0〜2.0）を「正確（0.0〜0.4）」「ふつう（0.5〜1.0）」「自由（1.1〜2.0）」にする。範囲外は ValueError（`core/cmd/mods/train/neo_chat_temperature_label.py`）	docs/design/language-neo-orchestrator.md
+U9172	80	60	実装: top_p（float）が 0 より大きく 1 以下なら ok。外れたら problems に「top_p が範囲外」（`core/cmd/mods/train/neo_chat_top_p_check.py`）	docs/design/language-neo-orchestrator.md
+U9173	80	60	実装: 生成の上限（int 1 以上）が上限（int 1 以上）以下なら ok。超えたら problems に「生成の上限が大きすぎる」（`core/cmd/mods/train/neo_chat_max_tokens_check.py`）	docs/design/language-neo-orchestrator.md
+U9174	80	60	実装: 乱数の種（int 0 以上）を「種 N」、None は「種なし」にする。負は ValueError（`core/cmd/mods/train/neo_chat_seed_text.py`）	docs/design/language-neo-orchestrator.md
+U9175	80	60	実装: 表示の速さ（instant・smooth・slow を「即時」「なめらか」「ゆっくり」）にする。他は ValueError（`core/cmd/mods/train/neo_chat_stream_speed_mode_label.py`）	docs/design/language-neo-orchestrator.md
+U9176	80	60	実装: 表示の間隔（int 0〜500、ミリ秒）なら ok。外れたら problems に「間隔が範囲外」（`core/cmd/mods/train/neo_chat_stream_delay_ms_check.py`）	docs/design/language-neo-orchestrator.md
+U9177	80	60	実装: 利用の方式（light・balanced・full を「軽量」「標準」「全力」）にする。他は ValueError（`core/cmd/mods/train/neo_chat_mode_label.py`）	docs/design/language-neo-orchestrator.md
+U9178	80	60	実装: 方式と使うコア数（int 1 以上）から、light は 2 以下、balanced は全体の半分以下、full は全体以下なら ok。外れたら problems に理由（`core/cmd/mods/train/neo_chat_mode_cores_check.py`）	docs/design/language-neo-orchestrator.md
+U9179	80	60	実装: 方式と学習の要求（bool）から、学習が要求中で full なら problems に「学習と争う」、それ以外は ok。bool 以外は TypeError（`core/cmd/mods/train/neo_chat_mode_yield_check.py`）	docs/design/language-neo-orchestrator.md
+U9180	80	60	実装: 空き VRAM（float 0 以上、GB）と必要 VRAM（float 0 以上、GB）から、足りれば「VRAM 内で動く」、足りなければ「一部を CPU へ退避」にする（`core/cmd/mods/train/neo_chat_offload_hint_text.py`）	docs/design/language-neo-orchestrator.md
+U9181	80	60	実装: 保持の秒（int 0 以上）を「N 分間保持」（60 秒未満は「すぐ解放」）にする（`core/cmd/mods/train/neo_chat_keep_alive_text.py`）	docs/design/language-neo-orchestrator.md
+U9182	80	60	実装: 保持の秒（int 0 以上）が上限（int 0 以上）以下なら ok。超えたら problems に「保持が長すぎる」（`core/cmd/mods/train/neo_chat_keep_alive_check.py`）	docs/design/language-neo-orchestrator.md
+U9183	80	60	実装: 解放の理由（idle・memory・manual を「しばらく使っていない」「メモリ不足」「手動」）にする。他は ValueError（`core/cmd/mods/train/neo_chat_unload_reason_label.py`）	docs/design/language-neo-orchestrator.md
+U9184	80	60	実装: 会話の名前（str）が空でなく 80 字以下なら ok。違えば problems に「名前が不正」（`core/cmd/mods/train/neo_chat_session_name_check.py`）	docs/design/language-neo-orchestrator.md
+U9185	80	60	実装: 会話の件数（int 0 以上）を「N 件の会話」、0 は「会話なし」にする（`core/cmd/mods/train/neo_chat_session_count_text.py`）	docs/design/language-neo-orchestrator.md
+U9186	80	60	実装: 会話の件数（int 0 以上）が上限（int 1 以上）以下なら ok。超えたら problems に「会話が多すぎる」（`core/cmd/mods/train/neo_chat_session_limit_check.py`）	docs/design/language-neo-orchestrator.md
+U9187	80	60	実装: 会話検索の件数（int 0 以上）と語（str、空でない）から「「語」は N 件」、0 は「「語」は見つからない」にする（`core/cmd/mods/train/neo_chat_search_hit_text.py`）	docs/design/language-neo-orchestrator.md
+U9188	80	60	実装: 書き出しの形式（md・txt・json を「Markdown」「テキスト」「JSON」）にする。他は ValueError（`core/cmd/mods/train/neo_chat_export_format_label.py`）	docs/design/language-neo-orchestrator.md
+U9189	80	60	実装: 取り込みの形式（md・txt・json のどれか）なら ok。違えば problems に「取り込めない形式」（`core/cmd/mods/train/neo_chat_import_format_check.py`）	docs/design/language-neo-orchestrator.md
+U9190	80	60	実装: 書き出しに含まれる発言の数（int 0 以上）と個人情報の疑い（bool）から、疑いが True なら problems に「個人情報を含むおそれ」、それ以外は ok。bool 以外は TypeError（`core/cmd/mods/train/neo_chat_share_guard_check.py`）	docs/design/language-neo-orchestrator.md
+U9191	80	60	実装: エージェントの道具の数（int 0 以上）が上限（int 1 以上）以下なら ok。超えたら problems に「道具が多すぎる」（`core/cmd/mods/train/neo_agent_tool_count_check.py`）	docs/design/language-neo-orchestrator.md
+U9192	80	60	実装: 道具の名前（str）が英小文字・数字・アンダースコアだけで、先頭が英小文字、1〜40 字なら ok。違えば problems に「道具の名前が不正」（`core/cmd/mods/train/neo_agent_tool_name_check.py`）	docs/design/language-neo-orchestrator.md
+U9193	80	60	実装: 実行の手数（int 0 以上）が上限（int 1 以上）未満なら ok。上限に達したら problems に「手数の上限に達した」（`core/cmd/mods/train/neo_agent_step_limit_check_u9193.py`）	docs/design/language-neo-orchestrator.md
+U9194	80	60	実装: 手数（int 0 以上）と上限（int 1 以上）から「N/M 手目」にする。手数が上限を超えたら ValueError（`core/cmd/mods/train/neo_agent_step_text.py`）	docs/design/language-neo-orchestrator.md
+U9195	80	60	実装: 道具の実行の秒（float 0 より大きい）が上限（float 0 より大きい）以下なら ok。超えたら problems に「実行時間が長すぎる」（`core/cmd/mods/train/neo_agent_timeout_check.py`）	docs/design/language-neo-orchestrator.md
+U9196	80	60	実装: 状態（idle・running・waiting・done・failed を「待機」「実行中」「確認待ち」「完了」「失敗」）にする。他は ValueError（`core/cmd/mods/train/neo_agent_status_label.py`）	docs/design/language-neo-orchestrator.md
+U9197	80	60	実装: 取り消せない操作か（bool）と承認の有無（bool）から、取り消せず未承認なら problems に「承認が必要」、それ以外は ok。bool 以外は TypeError（`core/cmd/mods/train/neo_agent_confirm_needed_check.py`）	docs/design/language-neo-orchestrator.md
+U9198	80	60	実装: その日の秒（int 0〜86399）と文（str、空でない）から「HH:MM:SS 文」にする（`core/cmd/mods/train/neo_agent_log_line_text.py`）	docs/design/language-neo-orchestrator.md
+U9199	80	60	実装: 記録の行数（int 0 以上）が上限（int 1 以上）以下なら ok。超えたら problems に「記録が多すぎる」（`core/cmd/mods/train/neo_agent_log_size_check.py`）	docs/design/language-neo-orchestrator.md
+U9200	80	60	実装: 計画の段階数（int 0 以上）を「N 段階」にする。0 は「計画なし」（`core/cmd/mods/train/neo_agent_plan_step_count_text.py`）	docs/design/language-neo-orchestrator.md
+U9201	80	60	実装: 完了の段階数（int 0 以上）と全体（int 1 以上）から「N/M 段階 完了」にする。完了が全体を超えたら ValueError（`core/cmd/mods/train/neo_agent_plan_progress_text.py`）	docs/design/language-neo-orchestrator.md
+U9202	80	60	実装: 再試行の回数（int 0 以上）が上限（int 0 以上）未満なら ok。上限に達したら problems に「再試行の上限」（`core/cmd/mods/train/neo_agent_retry_check.py`）	docs/design/language-neo-orchestrator.md
+U9203	80	60	実装: 見込みの費用（float 0 以上）が上限（float 0 以上）以下なら ok。超えたら problems に「見込みの費用が上限超え」。NaN は ValueError（`core/cmd/mods/train/neo_agent_cost_guard_check.py`）	docs/design/language-neo-orchestrator.md
+U9204	80	60	実装: 残りの予算（float 0 以上）を「残り N.N」（小数 2 桁）にする（`core/cmd/mods/train/neo_agent_budget_text.py`）	docs/design/language-neo-orchestrator.md
+U9205	80	60	実装: 操作の対象（str）が許可の一覧（list[str]）に含まれれば ok。含まれなければ problems に「範囲外の対象」（`core/cmd/mods/train/neo_agent_scope_check.py`）	docs/design/language-neo-orchestrator.md
+U9206	80	60	実装: 許可の一覧（list[str]）が空でなく、重複が無ければ ok。違えば problems に理由（`core/cmd/mods/train/neo_agent_scope_list_check.py`）	docs/design/language-neo-orchestrator.md
+U9207	80	60	実装: 記憶の鍵（str）が英小文字・数字・アンダースコアだけで、1〜64 字なら ok。違えば problems に「記憶の鍵が不正」（`core/cmd/mods/train/neo_agent_memory_key_check.py`）	docs/design/language-neo-orchestrator.md
+U9208	80	60	実装: 記憶の件数（int 0 以上）を「記憶 N 件」にする（`core/cmd/mods/train/neo_agent_memory_count_text.py`）	docs/design/language-neo-orchestrator.md
+U9209	80	60	実装: 記憶の件数（int 0 以上）が上限（int 1 以上）以下なら ok。超えたら problems に「記憶が多すぎる」（`core/cmd/mods/train/neo_agent_memory_limit_check.py`）	docs/design/language-neo-orchestrator.md
+U9210	80	60	実装: 引き継ぎの要約（str、空でない）と段階（int 0 以上）から「段階 N で引き継ぎ: 要約」にする。要約が空なら ValueError（`core/cmd/mods/train/neo_agent_handoff_text.py`）	docs/design/language-neo-orchestrator.md
