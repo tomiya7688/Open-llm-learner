@@ -952,3 +952,70 @@ Tomiya Language Neo は、単一の手法ではなく「手法を組み合わせ
 | U9208 | neo_agent_memory_count_text | 記憶の件数（int 0 以上）を「記憶 N 件」にする |
 | U9209 | neo_agent_memory_limit_check | 記憶の件数（int 0 以上）が上限（int 1 以上）以下なら ok。超えたら problems に「記憶が多すぎる」 |
 | U9210 | neo_agent_handoff_text | 引き継ぎの要約（str、空でない）と段階（int 0 以上）から「段階 N で引き継ぎ: 要約」にする。要約が空なら ValueError |
+
+## 12. 第二十陣（U9211〜U9270、60 件）
+
+> 目的: 会話・画像・エージェントの表示と上限を支える純粋関数を 60 件追加する。画面・CLI・学習ループへの配線は別の単位で行う。
+
+| ID | モジュール | 仕様 |
+| --- | --- | --- |
+| U9211 | neo_chat_reply_length_label | 返答の長さ（str）を short・normal・long の表示名に変える。他の値は ValueError |
+| U9212 | neo_chat_reply_length_check | 返答の長さ（str）が short・normal・long のいずれかなら ok。他は problems に入れる |
+| U9213 | neo_chat_font_size_text | 文字の大きさ（int、10〜28）を「文字 N 点」にする。範囲外は ValueError |
+| U9214 | neo_chat_font_size_check | 文字の大きさ（int）が 10〜28 なら ok。範囲外は problems に入れる。bool は TypeError |
+| U9215 | neo_chat_theme_label | 画面の配色（str: light・dark・system）を表示名に変える。他の値は ValueError |
+| U9216 | neo_chat_theme_check | 画面の配色（str）が light・dark・system なら ok。他は problems に入れる |
+| U9217 | neo_chat_bubble_width_text | 吹き出しの幅（int、40〜100、%）を「幅 N%」にする。範囲外は ValueError |
+| U9218 | neo_chat_bubble_width_check | 吹き出しの幅（int）が 40〜100 なら ok。範囲外は problems に入れる |
+| U9219 | neo_chat_newline_check | 入力の改行（str）が 1000 文字以下なら ok。超えたら problems。None は TypeError |
+| U9220 | neo_chat_empty_input_check | 入力文（str）が空白だけなら problems に「空の入力」を入れる。空でなければ ok |
+| U9221 | neo_chat_copy_format_label | コピーの形式（str: plain・markdown・code）を表示名に変える。他は ValueError |
+| U9222 | neo_chat_copy_format_check | コピーの形式（str）が plain・markdown・code なら ok。他は problems に入れる |
+| U9223 | neo_chat_auto_scroll_label | 自動で下まで送る設定（bool）を「有効」「無効」の表示名に変える。非 bool は TypeError |
+| U9224 | neo_chat_timestamp_text | 時刻（int、0 以上の秒）を「HH:MM」の文字列にする。0 未満は ValueError。86400 以上は秒を 86400 で割った余りで求める |
+| U9225 | neo_chat_unread_count_text | 未読の数（int 0 以上）を「未読 N 件」にする。0 のときは「未読なし」 |
+| U9226 | neo_chat_unread_count_check | 未読の数（int）が 0 以上 999 以下なら ok。超えたら problems に入れる |
+| U9227 | neo_chat_message_id_text | メッセージ番号（int 1 以上）を「#000001」の 6 桁の文字列にする。桁が超えたら ValueError |
+| U9228 | neo_chat_message_id_check | メッセージ番号（int）が 1 以上 999999 以下なら ok。範囲外は problems に入れる |
+| U9229 | neo_chat_role_label_u9229 | 発言者（str: user・assistant・system）を表示名（あなた・アシスタント・システム）に変える。他は ValueError |
+| U9230 | neo_chat_role_check | 発言者（str）が user・assistant・system なら ok。他は problems に入れる |
+| U9231 | neo_chat_attachment_name_check | 添付の名前（str）が空でなく、255 文字以下なら ok。空または超えたら problems に入れる |
+| U9232 | neo_chat_attachment_name_text | 添付の名前（str）から前後の空白を取り、長すぎる時は末尾を「…」にして 40 文字以内にする |
+| U9233 | neo_chat_attachment_kind_label | 添付の種類（str: image・text・audio）を表示名に変える。他は ValueError |
+| U9234 | neo_chat_attachment_kind_check | 添付の種類（str）が image・text・audio なら ok。他は problems に入れる |
+| U9235 | neo_chat_audio_length_text | 音声の長さ（float 0 以上、秒）を「m:ss」の文字列にする。負は ValueError |
+| U9236 | neo_chat_audio_length_check | 音声の長さ（float）が 0 より大きく 600 以下なら ok。範囲外は problems に入れる |
+| U9237 | neo_chat_draft_save_check | 下書きの文字数（int 0 以上）が保存の上限（int 1 以上）以下なら ok。超えたら problems に入れる |
+| U9238 | neo_chat_draft_save_text | 下書きの文字数（int 0 以上）を「下書き N 文字」にする。0 のときは「下書きなし」 |
+| U9239 | neo_chat_export_name_text_u9239 | 書き出しの名前（str、空でない）に日付（str、YYYY-MM-DD）を付け「名前_日付」にする。日付の形式が違えば ValueError |
+| U9240 | neo_chat_export_name_check | 書き出しの名前（str）が空でなく、禁止文字（/ \ : * ? " < > |）を含まないなら ok。含むなら problems に入れる |
+| U9241 | neo_agent_step_name_text | 実行の手順名（str、空でない）を「手順: 名前」にする。空白だけなら ValueError |
+| U9242 | neo_agent_step_name_check | 実行の手順名（str）が空でなく 60 文字以下なら ok。超えたら problems に入れる |
+| U9243 | neo_agent_step_state_label | 手順の状態（str: waiting・running・done・failed）を表示名に変える。他は ValueError |
+| U9244 | neo_agent_step_state_check | 手順の状態（str）が waiting・running・done・failed なら ok。他は problems に入れる |
+| U9245 | neo_agent_step_order_check | 手順の番号の並び（list of int）が 1 から始まる連番なら ok。外れたら problems に入れる。空の並びは ok |
+| U9246 | neo_agent_step_order_text | 手順の数（int 0 以上）を「手順 N 件」にする。0 のときは「手順なし」 |
+| U9247 | neo_agent_input_size_check | 手順の入力（str）の長さが 4000 文字以下なら ok。超えたら problems に入れる。None は TypeError |
+| U9248 | neo_agent_input_size_text | 手順の入力（str）の長さを「入力 N 文字」にする。空の入力は「入力なし」 |
+| U9249 | neo_agent_output_size_check | 手順の出力（str）の長さが 8000 文字以下なら ok。超えたら problems に入れる |
+| U9250 | neo_agent_output_size_text | 手順の出力（str）の長さを「出力 N 文字」にする。空の出力は「出力なし」 |
+| U9251 | neo_agent_error_label | 手順の失敗の種類（str: timeout・tool_error・policy・unknown）を表示名に変える。他は ValueError |
+| U9252 | neo_agent_error_check | 手順の失敗の種類（str）が timeout・tool_error・policy・unknown なら ok。他は problems に入れる |
+| U9253 | neo_agent_retry_count_text | 再試行の回数（int 0 以上）を「再試行 N 回」にする。0 のときは「再試行なし」 |
+| U9254 | neo_agent_retry_count_check | 再試行の回数（int）が 0 以上 5 以下なら ok。超えたら problems に入れる |
+| U9255 | neo_agent_backoff_ms_check | 待ち時間（int、ミリ秒）が 0 以上 60000 以下なら ok。範囲外は problems に入れる |
+| U9256 | neo_agent_backoff_ms_text | 待ち時間（int、ミリ秒）を「N 秒」にする。小数第 1 位で四捨五入し、0 未満は ValueError |
+| U9257 | neo_agent_tool_arg_count_check | 道具の引数の数（int 0 以上）が上限（int 1 以上）以下なら ok。超えたら problems に入れる |
+| U9258 | neo_agent_tool_arg_count_text | 道具の引数の数（int 0 以上）を「引数 N 個」にする。0 のときは「引数なし」 |
+| U9259 | neo_agent_result_format_label | 結果の形式（str: text・json・list）を表示名に変える。他は ValueError |
+| U9260 | neo_agent_result_format_check | 結果の形式（str）が text・json・list なら ok。他は problems に入れる |
+| U9261 | neo_agent_trace_line_text | 記録の 1 行（str、空でない）を「[記録] 本文」にする。空白だけなら ValueError |
+| U9262 | neo_agent_trace_line_check | 記録の 1 行（str）が空でなく、2000 文字以下なら ok。超えたら problems に入れる |
+| U9263 | neo_agent_trace_count_text | 記録の件数（int 0 以上）を「記録 N 件」にする。0 のときは「記録なし」 |
+| U9264 | neo_agent_trace_count_check | 記録の件数（int）が 0 以上 10000 以下なら ok。超えたら problems に入れる |
+| U9265 | neo_agent_done_ratio_text | 完了した手順（int 0 以上）と全体（int 1 以上）から「完了 N%」を求め、整数に四捨五入して表示する。完了が全体を超えたら ValueError |
+| U9266 | neo_agent_done_ratio_check | 完了した手順（int）が全体（int 1 以上）以下なら ok。超えたら problems に入れる |
+| U9267 | neo_agent_pause_label | 一時停止の理由（str: user・budget・error・none）を表示名に変える。他は ValueError |
+| U9268 | neo_agent_pause_check | 一時停止の理由（str）が user・budget・error・none なら ok。他は problems に入れる |
+| U9269 | neo_agent_resume_text | 再開の段階（int 0 以上）を「段階 N から再開」にする。負は ValueError |
+| U9270 | neo_agent_resume_check | 再開の段階（int）が、全体の手順数（int 0 以上）未満なら ok。以上なら problems に入れる |
