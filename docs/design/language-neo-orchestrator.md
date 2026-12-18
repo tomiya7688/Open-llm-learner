@@ -526,3 +526,71 @@ Tomiya Language Neo は、単一の手法ではなく「手法を組み合わせ
 | U8758 | neo_script_lang_label | スクリプト言語（python・shell・js を「Python」「シェル」「JavaScript」）にする。他は ValueError |
 | U8759 | neo_script_run_confirm_check | 実行の確認（bool）が True なら ok、False なら problems に「実行の確認がない」。bool 以外は TypeError |
 | U8760 | neo_schedule_label_text | 実行の予定（HH:MM、24 時間制）を「毎日 HH:MM」にする。形式が違えば ValueError |
+
+## 19. 第十三陣（U8801〜U8860）
+
+> 目的: 学習の進み具合、生成の設定、データの確認、モデルカード、ダウンロード、設定と表示の入力確認など、一般利用者が画面で見る文言と入力の関数を 60 件追加する。配線は別単位で行う。
+> 名前の衝突: 下表で `_u88xx` などの接尾辞が付いた名前は、既存モジュールと衝突したため改名した。
+
+| ID | モジュール | 仕様 |
+| --- | --- | --- |
+| U8801 | neo_train_eta_text | 学習の残り時間（float 0 以上、分）を「残り約 N 分」（整数切上げ）にする。0 は「まもなく完了」 |
+| U8802 | neo_elapsed_text | 経過時間（int 0 以上、秒）を「H:MM:SS」（時は 2 桁以上）にする |
+| U8803 | neo_throughput_text_u8803 | 処理した件数（int 0 以上）と経過秒（float 0 より大きい）から「毎分 N 件」（整数切捨て）にする |
+| U8804 | neo_progress_bar_text | 割合（int 0〜100）と幅（int 4〜40）から、「[####....] NN%」の形の文字列にする。埋める数は整数切捨て |
+| U8805 | neo_status_badge_label | 状態（idle・running・paused・done・failed）を「待機」「学習中」「一時停止」「完了」「失敗」にする。他は ValueError |
+| U8806 | neo_resume_hint_text_u8806 | 再開できる時点（int 0 以上、ステップ）があれば「ステップ N から再開できます」、0 は「最初から開始します」 |
+| U8807 | neo_result_summary_text | 最終の損失（float 0 以上）と評価値（float）から「損失 0.1234 / 評価 0.567」（小数 4 桁）にする |
+| U8808 | neo_loss_bucket_label | 損失（float 0 以上）を、1.0 未満は「低い」、3.0 未満は「中くらい」、以上は「高い」にする |
+| U8809 | neo_sample_pick_check_u8809 | 生成サンプル数（int 0 以上）が 1 以上 20 以下なら ok。範囲外は problems に「サンプル数の範囲外」 |
+| U8810 | neo_temperature_range_check | 生成の温度（float）が 0.0 より大きく 2.0 以下なら ok。範囲外は problems に「温度の範囲外」 |
+| U8811 | neo_top_p_range_check | top_p（float）が 0.0 より大きく 1.0 以下なら ok。範囲外は problems に「top_p の範囲外」 |
+| U8812 | neo_max_new_tokens_check | 生成する最大トークン数（int 1 以上）が上限（int 1 以上）以下なら ok。超えたら problems に「生成長が上限超過」 |
+| U8813 | neo_stop_word_check | 停止文字列（str）が空でなく、長さが 64 以下なら ok。それ以外は problems に「停止文字列が不正」 |
+| U8814 | neo_prompt_tokens_fit_check | 入力トークン数（int 0 以上）と文脈長（int 1 以上）から、入力が文脈長の 0.9 倍以下なら ok。超えたら problems に「入力が長すぎる」 |
+| U8815 | neo_chat_history_trim_count | 履歴の件数（int 0 以上）と保持件数（int 1 以上）から、削る件数（超えた分）を返す。0 以下なら 0 |
+| U8816 | neo_message_role_label | 役割（system・user・assistant を「システム」「利用者」「モデル」）にする。他は ValueError |
+| U8817 | neo_message_length_text | メッセージの文字数（int 0 以上）を「N 文字」にし、1000 以上なら「N 文字（長文）」にする |
+| U8818 | neo_regen_count_text | 再生成の回数（int 0 以上）を、0 なら「初回の応答」、1 以上なら「再生成 N 回目」にする |
+| U8819 | neo_copy_ok_check | コピーする文字列（str）が空でなければ ok。空なら problems に「コピーする内容がない」 |
+| U8820 | neo_share_name_check | 共有する名前（str）が ^[A-Za-z0-9._-]{1,80}$ に合えば ok |
+| U8821 | neo_export_format_label | 書き出し形式（jsonl・md・txt を「JSON Lines」「Markdown」「テキスト」）にする。他は ValueError |
+| U8822 | neo_import_limit_check | 取り込む件数（int 0 以上）が上限（int 1 以上）以下なら ok。超えたら problems に「取り込み上限超過」 |
+| U8823 | neo_dataset_split_text | 学習・検証・試験の割合（それぞれ float 0 以上、合計 1.0 に近い（差 1e-6 以内））から「学習 N% / 検証 N% / 試験 N%」（整数）にする。合計が合わなければ ValueError |
+| U8824 | neo_field_name_check | データの項目名（str）が ^[A-Za-z_][A-Za-z0-9_]{0,31}$ に合えば ok |
+| U8825 | neo_schema_column_count_check | 項目数（int 0 以上）が 1 以上 64 以下なら ok。外れたら problems に「項目数の範囲外」 |
+| U8826 | neo_missing_rate_label | 欠けている割合（float 0〜1）が 0.05 以下なら「ほぼ欠けなし」、0.3 以下なら「一部欠けあり」、超えたら「欠けが多い」 |
+| U8827 | neo_length_stat_text | 文字数の平均（float 0 以上）を「平均 N.N 文字」（小数 1 桁）にする |
+| U8828 | neo_lang_guess_label | 言語（ja・en・code を「日本語」「英語」「コード」）にする。他は ValueError |
+| U8829 | neo_quality_score_label | 品質の点（int 0〜100）を 80 以上「良い」、50 以上「普通」、未満「要確認」にする |
+| U8830 | neo_pii_warn_check | 個人情報の疑いの件数（int 0 以上）が 0 なら ok。1 以上なら problems に「個人情報の疑い N 件」（N は件数） |
+| U8831 | neo_license_label_text_u8831 | 利用条件の名称（str、空でない）を「利用条件: 名称」にする。空は ValueError |
+| U8832 | neo_source_label_text | 取得元の種類（local・hub・upload を「この端末」「公開の取得先」「アップロード」）にする。他は ValueError |
+| U8833 | neo_model_card_title_text_u8833 | モデル名（str、空でなく 80 文字以内）を「# 名前」（Markdown の見出し）にする |
+| U8834 | neo_model_card_line_count | 項目数（int 0 以上）を「記載項目 N 件」にする |
+| U8835 | neo_version_label_text | 版（int 1 以上）と段階（str、空でない）から「v版 段階」（例: v3 試験）にする。空は ValueError |
+| U8836 | neo_size_fit_text | モデルのサイズ（float 0 以上、GB）と空き容量（float 0 以上、GB）から、サイズ以下なら「入る」、超えたら「入らない」 |
+| U8837 | neo_download_eta_text | 残りのバイト（int 0 以上）と速度（float 0 より大きい、バイト/秒）から「あと約 N 秒」（整数切上げ）にする |
+| U8838 | neo_download_retry_label | 再試行の回数（int 0 以上）を、0 なら「1 回目で成功」、1 以上なら「再試行 N 回目」にする |
+| U8839 | neo_api_key_mask_text | キー（str）を、長さが 8 以上なら先頭 3 字と末尾 2 字だけ残し間を「*」にする。8 未満は「****」。保存も表示もしない |
+| U8840 | neo_api_key_present_check | キー（str または None）が None でなく空でもなければ True。型違いは TypeError |
+| U8841 | neo_setting_bool_label | 設定値（bool）を True なら「有効」、False なら「無効」にする。bool 以外は TypeError |
+| U8842 | neo_setting_int_range_check | 設定値（int）が下限（int）以上上限（int）以下なら ok。外れたら problems に「設定値が範囲外」。下限が上限より大きければ ValueError |
+| U8843 | neo_setting_reset_label | 設定の初期化（bool）を True なら「初期値に戻しました」、False なら「変更はそのまま」にする |
+| U8844 | neo_setting_name_check | 設定名（str）が ^[a-z][a-z0-9_]{0,47}$ に合えば ok |
+| U8845 | neo_theme_label_text_u8845 | 表示の色（light・dark・system を「明るい」「暗い」「システムに合わせる」）にする。他は ValueError |
+| U8846 | neo_font_size_check_u8846 | 文字の大きさ（int）が 10 以上 28 以下なら ok。範囲外は problems に「文字の大きさが範囲外」 |
+| U8847 | neo_language_ui_label | 表示言語（ja・en を「日本語」「English」）にする。他は ValueError |
+| U8848 | neo_keyboard_hint_text | 操作名（str、空でない）から「Ctrl+Enter で実行」のように、「ショートカット: 操作名」にする。空は ValueError |
+| U8849 | neo_tab_order_check | タブの順番（list[str]）が重複せず空でなければ ok。重複があれば problems に「タブ順の重複」 |
+| U8850 | neo_empty_state_hint_text | 画面の項目数（int 0 以上）が 0 なら「まだ項目がありません。最初の一件を追加してください」、1 以上なら空文字 |
+| U8851 | neo_error_retry_hint_text | 再試行できる（bool）なら「もう一度試してください」、できなければ「設定を見直してください」。bool 以外は TypeError |
+| U8852 | neo_toast_duration_check | 通知の表示時間（float）が 1.0 以上 10.0 以下なら ok。範囲外は problems に「表示時間の範囲外」 |
+| U8853 | neo_color_contrast_text | 色のコントラスト（float 1 以上）を小数 2 桁の「N.NN:1」にする。1 未満は ValueError |
+| U8854 | neo_focus_ring_check | フォーカス枠の幅（int）が 1 以上 4 以下なら ok。範囲外は problems に「フォーカス枠の幅が範囲外」 |
+| U8855 | neo_click_target_check | 操作領域の一辺（int、px）が 24 以上なら ok。未満は problems に「押しにくい（24px 未満）」 |
+| U8856 | neo_long_path_label | パス（str）を 40 文字以下はそのまま、超えたら先頭 10 字＋「…」＋末尾 25 字にする。空は ValueError |
+| U8857 | neo_relative_time_text | 経過日数（int 0 以上）を 0 なら「今日」、1 なら「昨日」、それ以外は「N 日前」にする |
+| U8858 | neo_file_size_text | バイト数（int 0 以上）を「N B」「N.N KB」「N.N MB」「N.N GB」（1024 進、小数 1 桁、1 KB 未満は B）にする |
+| U8859 | neo_count_plural_text | 件数（int 0 以上）と単位（str、空でない）から「N 件の単位」にする。単位が「件」なら「N 件」のまま |
+| U8860 | neo_done_toast_text | 完了した作業名（str、空でない）から「作業名 が完了しました」にする。空は ValueError |
