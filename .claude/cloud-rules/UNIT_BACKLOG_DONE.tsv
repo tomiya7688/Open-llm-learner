@@ -2422,3 +2422,11 @@ U9413	80	60	再開の状態（str: fresh・resumed・finished）を表示名に�
 U9414	80	60	再開の状態（str）が fresh・resumed・finished のいずれかなら ok。他は problems に入れる（`core/cmd/mods/train/neo_train_resume_state_check.py`）	docs/design/language-neo-orchestrator.md
 U9415	80	60	学習の上限時間（float、時間）が 0.0 より大きく 720.0 以下なら ok。範囲外は problems に入れる（`core/cmd/mods/train/neo_train_budget_check.py`）	docs/design/language-neo-orchestrator.md
 U9416	80	60	学習の上限時間（float、時間）を「上限 N.N 時間」にする。0 以下は ValueError（`core/cmd/mods/train/neo_train_budget_text.py`）	docs/design/language-neo-orchestrator.md
+U9901	60	600	接続（W9）: 学習の時間帯を CLI の引数で指定する（`core/cmd/mods/train/trainer.py`）	docs/design/wiring-round-2.md
+U9902	60	600	接続（W10）: 翻訳・校正の選択肢をプリセット一覧から作る（`gui/learn/tasks.js`）	docs/design/wiring-round-2.md
+U9903	60	600	接続（W11）: 神経モデル gru を train-all から選ぶ（`core/cmd/mods/train/cli_pipeline.py`）	docs/design/wiring-round-2.md
+U9904	60	600	接続（W12）: 保存数と容量の上限を学習画面から設定する（`gui/learn/app.js`）	docs/design/wiring-round-2.md
+U9905	60	600	接続（W13）: エージェント画面で道具の一覧を出す（`gui/agent/app.js`）	docs/design/wiring-round-2.md
+U9906	60	600	接続（W14）: 添付画像の大きさを送信前に確かめて表示する（`gui/chat/image_attach.js`）	docs/design/wiring-round-2.md
+U9907	60	600	接続（W15）: 途中経過の一覧から選んで再開する（`gui/learn/app.js`）	docs/design/wiring-round-2.md
+U9908	60	600	接続（W16）: Hugging Face のトークンを保存せず一時的に使う（`gui/learn/app.js`）	docs/design/wiring-round-2.md

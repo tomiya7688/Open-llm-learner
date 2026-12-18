@@ -21,7 +21,7 @@
     { id: "seq2seq", name: "翻訳・校正・補足（seq2seq）", op: "seq2seq_train",
       note: "入力文から出力文を作ります。データは {input, output} の JSONL です。用途は翻訳・校正・補足から選びます。",
       fields: [PATH("dataset", "学習データ", "例: ./data/pairs.jsonl"), PATH("out_dir", "成果物の保存先", "例: ./models/s2s"),
-        { key: "preset", label: "用途", kind: "select", options: [["", "指定しない"], ["translate", "翻訳"], ["proofread", "校正"], ["annotate", "補足"]], def: "" },
+        { key: "preset", label: "用途", kind: "select", options: [["", "指定しない"]], def: "" }, // 選択肢は preset_list の一覧から作る（W10。applySeq2seqPresets）
         { key: "epochs", label: "epochs（1〜500）", kind: "int", def: "30", min: 1, max: 500 }, { key: "batch_size", label: "batch_size（1〜256）", kind: "int", def: "8", min: 1, max: 256 },
         { key: "lr", label: "lr", kind: "num", def: "0.003" }, { key: "seed", label: "seed", kind: "int", def: "0", min: -2147483648, max: 2147483647 }] },
     { id: "img2txt", name: "画像説明（img2txt）", op: "img2txt_train",
@@ -78,7 +78,45 @@
     return lines;
   }
 
-  var api = { TASKS: TASKS, findTask: findTask, buildRequest: buildRequest, resultLines: resultLines };
+  // 翻訳・校正・補足の用途（seq2seq の preset の元になる用途の id）。選択肢は各用途の -fast・既定・-careful から作る（W10）
+  var SEQ2SEQ_BASES = ["translate", "proofread", "annotate"];
+
+  // {"責務":"プリセットの一覧から、翻訳・校正・補足の選択肢を作る（W10）。用途ごとに試す（-fast）・既定・慎重（-careful）の順に、一覧にある項目だけを並べる","処理":["先頭に「指定しない」（空の値）を置く","用途（SEQ2SEQ_BASES）ごとに -fast・既定・-careful の id を順に見る","一覧に同じ id がある項目だけ、値を id・表示を purpose にして足す"],"引数":{"presets":"preset_list の presets（id と purpose の項目の配列）"},"戻り値":"[値, 表示] の配列","副作用":"なし"}
+  function presetOptions(presets) {
+    var list = Array.isArray(presets) ? presets : [];
+    var byId = {};
+    list.forEach(function (p) { if (p && typeof p.id === "string") { byId[p.id] = p; } });
+    var options = [["", "指定しない"]];
+    SEQ2SEQ_BASES.forEach(function (base) {
+      [base + "-fast", base, base + "-careful"].forEach(function (id) {
+        if (byId[id]) { options.push([id, byId[id].purpose || id]); }
+      });
+    });
+    return options;
+  }
+
+  // {"責務":"preset_list の一覧で、seq2seq の用途欄（preset）の選択肢を差し替える（W10）","処理":["seq2seq の Task と preset の欄を探す","presetOptions で選択肢を作って欄に入れる"],"引数":{"presets":"preset_list の presets"},"戻り値":"差し替えた選択肢の配列。seq2seq が無ければ空の配列","副作用":"TASKS の seq2seq の preset 欄の options を書き換える"}
+  function applySeq2seqPresets(presets) {
+    var task = findTask("seq2seq");
+    var field = task ? task.fields.filter(function (f) { return f.key === "preset"; })[0] : undefined;
+    if (!field) { return []; }
+    field.options = presetOptions(presets);
+    return field.options;
+  }
+
+  // {"責務":"表示中の用途欄（task-f-preset）の選択肢を、差し替えた選択肢で作り直す（W10）。選んでいた値が無ければ「指定しない」になる","副作用":"task-f-preset の option を書き換える"}
+  function refreshPresetSelect() {
+    var el = document.getElementById("task-f-preset");
+    var task = findTask("seq2seq");
+    var field = task ? task.fields.filter(function (f) { return f.key === "preset"; })[0] : undefined;
+    if (!el || !field) { return; }
+    var keep = el.value;
+    el.textContent = "";
+    field.options.forEach(function (o) { var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; el.appendChild(op); });
+    el.value = keep;
+  }
+
+  var api = { TASKS: TASKS, findTask: findTask, buildRequest: buildRequest, resultLines: resultLines, presetOptions: presetOptions, applySeq2seqPresets: applySeq2seqPresets };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; }
   root.OllLearnTasks = api;
   if (typeof document === "undefined") { return; }
@@ -120,6 +158,13 @@
     TASKS.forEach(function (t) { var o = document.createElement("option"); o.value = t.id; o.textContent = t.name; sel.appendChild(o); });
     sel.addEventListener("change", renderFields);
     renderFields();
+    // 用途の選択肢を preset_list から作る（W10）。取得できない時は「指定しない」だけを出す
+    if (typeof root.OllLearnCallOp === "function") {
+      root.OllLearnCallOp("preset_list", {}).then(function (res) {
+        applySeq2seqPresets(res && res.presets);
+        refreshPresetSelect();
+      }).catch(function () { /* 一覧が取れない時は既定の「指定しない」のまま */ });
+    }
     document.getElementById("task-form").addEventListener("submit", function (ev) {
       ev.preventDefault();
       var task = findTask(sel.value);

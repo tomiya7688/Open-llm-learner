@@ -18,6 +18,8 @@
     { name: "rule_run", label: "rule_run（下の model_dirs の成果物で規則検索）", checked: false, needs: ["model_dirs"] },
     { name: "bm25_search", label: "bm25_search（下の model_dirs の成果物で BM25 検索）", checked: false, needs: ["model_dirs"] }
   ];
+  // 画面に出す道具（既定は TOOL_CHOICES。agent_tools の一覧が取れたら、その名前で作り直す）
+  var shownTools = TOOL_CHOICES;
   var token = null; // メモリだけ。保存しない
   var busy = false;
 
@@ -61,7 +63,7 @@
       var sec = toNum(v.max_seconds);
       if (sec === null || sec <= 0 || sec > MAX_SECONDS) { errors.max_seconds = "最大の秒数は 0 より大きく " + MAX_SECONDS + " 以下の数にしてください"; } else { req.max_seconds = sec; }
     }
-    var allowed = TOOL_CHOICES.map(function (t) { return t.name; });
+    var allowed = shownTools.map(function (t) { return t.name; });
     if (!Array.isArray(v.tools) || v.tools.some(function (n) { return allowed.indexOf(n) < 0; })) { errors.tools = "道具は一覧にあるものだけ選べます"; }
     else { req.tools = allowed.filter(function (n) { return v.tools.indexOf(n) >= 0; }); }
     var lists = { datasets: toList(v.datasets), model_dirs: toList(v.model_dirs) };
@@ -70,7 +72,7 @@
       else if (lists[k].length) { req[k] = lists[k]; }
     });
     if (req.tools) {
-      TOOL_CHOICES.forEach(function (t) {
+      shownTools.forEach(function (t) {
         if (req.tools.indexOf(t.name) < 0) { return; }
         (t.needs || []).forEach(function (k) {
           if (lists[k] !== null && lists[k].length === 0 && !errors[k]) { errors[k] = t.name + " を使うには " + k + " を一行に一つ入力してください"; }
@@ -173,10 +175,11 @@
     }).then(function () { busy = false; document.getElementById("a-run").disabled = false; });
   }
 
-  // {"責務":"道具のチェックボックスを作る（既定は checked が真のものだけ）","副作用":"一覧の欄に追加する"}
+  // {"責務":"道具のチェックボックスを作る（既定は checked が真のものだけ）","副作用":"一覧の欄を作り直す"}
   function renderTools() {
     var box = document.getElementById("a-tools");
-    TOOL_CHOICES.forEach(function (t) {
+    box.textContent = "";
+    shownTools.forEach(function (t) {
       var label = document.createElement("label");
       var c = document.createElement("input");
       c.type = "checkbox";
@@ -188,6 +191,25 @@
     });
   }
 
+  // {"責務":"サーバーの道具の名前の一覧（agent_tools）を画面の道具にする。組み込みの並び（TOOL_CHOICES）を先にし、知らない名前は後ろに名前だけで足す","引数":{"names":"道具の名前の配列"},"副作用":"shownTools を作り直し、一覧の欄を描き直す"}
+  function applyToolNames(names) {
+    var known = TOOL_CHOICES.filter(function (t) { return names.indexOf(t.name) >= 0; });
+    var knownNames = known.map(function (t) { return t.name; });
+    var extra = names.filter(function (n) { return knownNames.indexOf(n) < 0; }).map(function (n) {
+      return { name: n, label: n, checked: false };
+    });
+    shownTools = known.concat(extra);
+    renderTools();
+  }
+
+  // {"責務":"起動時に agent_tools を呼んで道具の一覧を取る。取れなければ組み込みの一覧のまま（画面は止めない）","副作用":"POST /ops/agent_tools を一度呼ぶ"}
+  function loadToolNames() {
+    callOp("agent_tools", {}).then(function (doc) {
+      var names = doc && doc.result && Array.isArray(doc.result.tools) ? doc.result.tools : null;
+      if (names && names.length && names.every(function (n) { return typeof n === "string" && n !== ""; })) { applyToolNames(names); }
+    }).catch(function () { /* 組み込みの一覧を使う */ });
+  }
+
   document.getElementById("token-box").addEventListener("submit", function (ev) {
     ev.preventDefault();
     var el = document.getElementById("token-input");
@@ -197,6 +219,7 @@
   });
   document.getElementById("agent-form").addEventListener("submit", onSubmit);
   renderTools();
+  loadToolNames();
 
-  window.AgentApp = { validateAgent: validateAgent, describeStep: describeStep, describeResult: describeResult, TOOL_CHOICES: TOOL_CHOICES };
+  window.AgentApp = { validateAgent: validateAgent, describeStep: describeStep, describeResult: describeResult, TOOL_CHOICES: TOOL_CHOICES, applyToolNames: applyToolNames };
 })();

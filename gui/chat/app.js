@@ -795,6 +795,7 @@
   var DEFAULT_IMAGE_SIDE = 32; // 画像を送る時の既定の一辺（画素）。patch の倍数で、本文の上限（64 KiB）に収まる大きさ
   var imageSide = DEFAULT_IMAGE_SIDE; // 画像を送る時の一辺。capabilities の image_size があればそれに合わせる（U454）
   var imageCaps = { image_describe: false, image_generate: false, image_channels: 1, image_patch: 4 };
+  var capsNote = ""; // 機能の理由の一行（画像の操作欄に出す。添付の検査の理由で一時的に置き換える）
 
   // {"責務":"capabilities の image_size から、画像を送る時の一辺（画素）を決める","処理":["image_size が 1〜256 の整数で、image_patch の倍数の時はそれを使う","それ以外（無い・不正・null）は既定の 32 にする"],"引数":{"caps":"capabilities の辞書（null 可）"},"戻り値":"一辺（画素）"}
   function sideOf(caps) {
@@ -816,6 +817,7 @@
     else if (!caps.image_describe && !caps.image_generate) { reason = "画像の機能は使えません: モデルのパッケージに画像の役割がありません。"; }
     else if (!caps.image_describe) { reason = "画像の送信は使えません: 画像説明（img2txt）の役割がありません。"; }
     else if (!caps.image_generate) { reason = "画像の生成は使えません: 画像生成（txt2img）の役割がありません。"; }
+    capsNote = reason;
     imageNote.textContent = reason;
     imageBar.hidden = pickBtn.hidden && genBtn.hidden && reason === "";
   }
@@ -942,10 +944,13 @@
     if (!file || busy) { return; }
     // 送る前に添付の検査を行う（U3723）。拒否された時は送らず、理由を表示する
     var att = window.OLLImageAttach ? window.OLLImageAttach.checkImageAttach(file.name, file.size, file.type) : { ok: false, reason: "画像の検査を読み込めませんでした。" };
+    // 理由は画像の操作欄（添付の近く）と状態欄の両方に出す。送信はしない
     if (!att.ok) {
+      imageNote.textContent = "画像を送れません: " + att.reason;
       status.textContent = "画像を送れません: " + att.reason;
       return;
     }
+    imageNote.textContent = capsNote; // 検査を通ったら、機能の理由に戻す
     imagePixels(file, imageCaps.image_channels === 3 ? 3 : 1).then(function (pixels) {
       lastImageBody = { kind: "image_describe", pixels: pixels };
       return exchange(lastImageBody, "（画像を送りました: " + file.name.slice(0, 60) + "）", "image", true, showDescription, URL.createObjectURL(file));

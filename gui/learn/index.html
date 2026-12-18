@@ -131,6 +131,10 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
           <input id="t-ckpt-every" type="text" inputmode="numeric" value="0">
           <label for="t-ckpt-keep">checkpoint_keep_last（残す世代数）</label>
           <input id="t-ckpt-keep" type="text" inputmode="numeric" value="3">
+          <label for="t-ckpt-count">keep_checkpoints（保存数の上限。空は上限なし）</label>
+          <input id="t-ckpt-count" type="text" inputmode="numeric" value="">
+          <label for="t-ckpt-bytes">checkpoint_max_bytes（容量の上限・バイト。空は上限なし）</label>
+          <input id="t-ckpt-bytes" type="text" inputmode="numeric" value="">
         </div>
       </details>
     </form>

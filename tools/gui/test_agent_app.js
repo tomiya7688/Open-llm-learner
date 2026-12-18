@@ -24,6 +24,11 @@ before(async () => {
       let raw = '';
       req.on('data', (c) => { raw += c; });
       req.on('end', () => {
+        if (req.url === '/ops/agent_tools') { // 起動時の道具の一覧は送信として数えない（W13）
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ result: { tools: ['ngram_generate', 'judgment_check', 'txt2img_request', 'dataset_check', 'eval_table', 'rule_run', 'bm25_search'] } }));
+          return;
+        }
         posts.push({ url: req.url, auth: req.headers.authorization || null, body: JSON.parse(raw || '{}') });
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ result: { status: 'final', answer: 'done', steps: [
@@ -55,6 +60,18 @@ beforeEach(async () => {
   posts = [];
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
   await page.fill('#a-model', 'models/ng');
+});
+
+test('W13: サーバーの道具の名前が、画面の道具の欄に名前のまま出る', async () => {
+  // 起動時に agent_tools の一覧を取り、組み込みに無い名前も欄に出す（ラベルが無ければ名前）
+  await page.waitForFunction(() => document.querySelectorAll('#a-tools input[type=checkbox]').length > 0);
+  await page.evaluate(() => AgentApp.applyToolNames(['ngram_generate', 'judgment_check', 'extra_tool']));
+  const values = await page.$$eval('#a-tools input[type=checkbox]', (els) => els.map((e) => e.value));
+  assert.deepStrictEqual(values, ['ngram_generate', 'judgment_check', 'extra_tool']);
+  const labels = await page.$$eval('#a-tools label', (els) => els.map((e) => e.textContent));
+  assert.ok(labels.some((t) => t.includes('extra_tool')), '名前だけの道具がラベルに出ていない');
+  // 試験の後の画面を既定へ戻す（他の試験の道具の欄を変えない）
+  await page.evaluate(() => AgentApp.applyToolNames(AgentApp.TOOL_CHOICES.map((t) => t.name)));
 });
 
 // {"責務":"送信ボタンを押して、応答（または検査の誤り）が出るまで少し待つ","戻り値":"Promise"}

@@ -11,6 +11,13 @@ const tasks = require('../../gui/learn/tasks.js');
 const LEARN_DIR = path.join(__dirname, '..', '..', 'gui', 'learn');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 
+// 試験用の preset 一覧（W10）。tasks.js の用途欄は、この一覧の id から選択肢を作る
+const PRESET_LIST = {
+  presets: ['translate', 'translate-fast', 'translate-careful', 'proofread', 'proofread-fast', 'proofread-careful',
+    'annotate', 'annotate-fast', 'annotate-careful'].map((id) => ({ id, purpose: id, settings: { arch: 'transformer' } })),
+  rules: [],
+};
+
 /**
  * {"責務":"gui/learn と試験用の /ops/* を配る一時サーバーを起動する","引数":{"seen":"受けた op の記録","ops":"(name,body,json)=>応答済みか"},"戻り値":"Promise<{server,port}>"}
  */
@@ -25,6 +32,7 @@ function start(seen, ops) {
         const name = req.url.slice(5);
         const body = raw ? JSON.parse(raw) : {};
         if (name !== 'profile_defaults' && name !== 'preset_list') seen.push({ name, body }); // 環境の確認の呼び出しは数えない
+        if (name === 'preset_list') return json(200, PRESET_LIST); // 用途の選択肢の一覧（W10）。翻訳・校正・補足と、各の -fast・-careful
         if (ops && ops(name, body, json)) return;
         json(200, {});
       });

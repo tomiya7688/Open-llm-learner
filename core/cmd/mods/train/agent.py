@@ -461,3 +461,18 @@ def agent_run(req):
         result["selected_tool"] = hint
     return result
 
+
+
+# 画面（gui/agent）に出す、agent_run の中で固定で許可される道具の名前（package_* は package_dir が要るため画面からは出さない）
+SCREEN_FIXED_TOOLS = ("ngram_generate", "dataset_check", "eval_table", "rule_run", "bm25_search")
+
+
+# {"責務":{"agent_tools_op":"エージェントの画面に出す道具の名前の一覧を返す（op: agent_tools）。TOOLS の名前と固定の道具の名前を、宣言の順に並べる"},
+#  "処理":["TOOLS の名前を順に取る","SCREEN_FIXED_TOOLS の名前を後ろに足す（同名は一度だけ）"],
+#  "引数":{"req":"空の辞書（読むだけ）"},"戻り値":{"tools":"道具の名前の文字列の配列"},"副作用":"なし"}
+def agent_tools_op(req):
+    names = []
+    for name in list(TOOLS) + list(SCREEN_FIXED_TOOLS):
+        if name not in names:
+            names.append(name)
+    return {"tools": names}

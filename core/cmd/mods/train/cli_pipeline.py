@@ -9,6 +9,8 @@ import sys
 
 PIPE_CMD = "train-all"  # 最初の引数がこれの時だけ、このコマンドとして扱う
 TRAIN_OP = "ngram_train"  # 学習の op。CPU で軽く終わる n-gram を既定にする（重い学習は別に実行する）
+NEURAL_TRAIN_OP = "train"  # 神経モデル（gru など）の学習の op。--arch gru の時だけ使う（W11）
+ARCH_TRAIN_OPS = {"ngram": TRAIN_OP, "gru": NEURAL_TRAIN_OP}  # --arch の値と学習の op の対応（既定は ngram）
 PACKAGE_OP = "package_build"
 EXPORT_OP = "runtime_export"
 EXPORT_TARGETS = ("ollama", "lm_studio")  # runtime_export.TARGETS と同じ
@@ -28,6 +30,7 @@ def build_parser():
     p.add_argument("--dataset", required=True, help="学習に使うテキストのファイル")
     p.add_argument("--out-dir", required=True, help="学習の成果物のフォルダ")
     p.add_argument("--package-dir", required=True, help="パッケージのフォルダ（package.json を書く）")
+    p.add_argument("--arch", choices=tuple(ARCH_TRAIN_OPS), default="ngram", help="学習の種類（既定は n-gram。gru は神経モデル）")
     p.add_argument("--order", type=int, default=3, help="n-gram の次数（2〜8）")
     p.add_argument("--export-target", choices=EXPORT_TARGETS, help="配信の書き出し先（省略時は配信をしない）")
     p.add_argument("--export-dir", help="配信の書き出しフォルダ（--export-target と一緒に指定する）")
@@ -40,12 +43,16 @@ def is_pipeline_argv(argv):
 
 
 # {"責務":{"build_spec":"学習・パッケージ化・配信（任意）の手順の辞書を作る"},
-#  "処理":["学習の手順の成果物を、パッケージの会話モデルとして渡す","配信は書き出し先が指定された時だけ手順に足す"],
+#  "処理":["--arch が gru なら神経モデルの学習（train）、それ以外は n-gram の学習（ngram_train）を手順の先頭にする","学習の手順の成果物を、パッケージの会話モデルとして渡す","配信は書き出し先が指定された時だけ手順に足す"],
 #  "引数":{"args":"解析済みの引数"},"戻り値":{"steps":"手順の一覧を持つ辞書（pipeline の spec）"},
 #  "副作用":{"ファイル":"なし"}}
 def build_spec(args):
+    if args.arch == "gru":
+        train_step = {"op": NEURAL_TRAIN_OP, "args": {"dataset": args.dataset, "out_dir": args.out_dir, "arch": "gru"}}
+    else:
+        train_step = {"op": TRAIN_OP, "args": {"dataset": args.dataset, "out_dir": args.out_dir, "order": args.order}}
     steps = [
-        {"op": TRAIN_OP, "args": {"dataset": args.dataset, "out_dir": args.out_dir, "order": args.order}},
+        train_step,
         {"op": PACKAGE_OP, "args": {"out_dir": args.package_dir, "roles": {"conversation": args.out_dir}}},
     ]
     if args.export_target:

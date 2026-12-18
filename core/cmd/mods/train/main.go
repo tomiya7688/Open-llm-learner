@@ -83,6 +83,7 @@ func main() {
 		"img2txt_generate":            handler("img2txt_generate"),
 		"model_fetch":                 handler("model_fetch"),
 		"agent_run":                   handler("agent_run"),
+		"agent_tools":                 handler("agent_tools"),
 		"preflight":                   handler("preflight"),
 		"image_preflight":             handler("image_preflight"),
 		"split_check":                 handler("split_check"),

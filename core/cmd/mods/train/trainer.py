@@ -3795,6 +3795,7 @@ OPS = {
     "txt2img_request": txt2img_request,
     "txt2img_save": txt2img.txt2img_save,
     "agent_run": agent.agent_run,
+    "agent_tools": agent.agent_tools_op,
     "preflight": preflight_op,
     "image_preflight": image_preflight.image_preflight,
     "split_check": split_check.split_check,
@@ -3853,6 +3854,14 @@ def main():
         req = json.loads(sys.stdin.read())
         if not isinstance(req, dict):
             fail("入力は JSON のオブジェクトで渡してください")
+        # CLI の引数 --window 22-6 は、入力 JSON の run_window（時間帯）へ橋渡しする（W9）。無ければ従来どおり
+        argv = sys.argv[1:]
+        if "--window" in argv:
+            i = argv.index("--window")
+            m = re.fullmatch(r"([0-9]{1,2})-([0-9]{1,2})", argv[i + 1]) if i + 1 < len(argv) else None
+            if m is None:
+                fail("--window は 開始-終了 の時で指定してください（例: --window 22-6）")
+            req["run_window"] = {"start": int(m.group(1)), "end": int(m.group(2))}  # 範囲の検査は train の _check_gate_keys が行う
         op = req.get("op")
         if op not in OPS:
             fail("op は train、generate、evaluate、export、export_gguf のどれかにしてください")

@@ -113,6 +113,17 @@
       if (kp === null || kp < 1) { errors.checkpoint_keep_last = "checkpoint_keep_last は 1 以上の整数にしてください"; }
       else if (kp !== 3) { req.checkpoint_keep_last = kp; }
     }
+    // 保存数の上限（keep_checkpoints）と容量の上限（checkpoint_max_bytes）。空は上限なしなので要求に入れない
+    if (v.keep_checkpoints !== undefined && String(v.keep_checkpoints).trim() !== "") {
+      var kc = toInt(v.keep_checkpoints);
+      if (kc === null || kc < 1) { errors.keep_checkpoints = "保存数の上限は 1 以上の整数にしてください（空は上限なし）"; }
+      else { req.keep_checkpoints = kc; }
+    }
+    if (v.checkpoint_max_bytes !== undefined && String(v.checkpoint_max_bytes).trim() !== "") {
+      var mb = toInt(v.checkpoint_max_bytes);
+      if (mb === null || mb < 1) { errors.checkpoint_max_bytes = "容量の上限は 1 以上の整数（バイト）にしてください（空は上限なし）"; }
+      else { req.checkpoint_max_bytes = mb; }
+    }
   }
 
   // {"責務":"評価の入力を確かめ、送る要求を作る","引数":{"v":"{model_dir,dataset,device} の文字列"},"戻り値":"{ok, req, errors}"}
@@ -467,7 +478,7 @@
     }).catch(function (e) { st.textContent = String(e.message || e); });
   }
 
-  var TRAIN_MAP = { dataset: "t-dataset", out_dir: "t-out", arch: "t-arch", steps: "t-steps", batch_size: "t-batch", lr: "t-lr", seed: "t-seed", valid_fraction: "t-valid", d_model: "t-dmodel", n_layer: "t-layer", n_head: "t-head", context: "t-context", device: "t-device", precision: "t-precision", resume: "t-resume", lora_rank: "t-lora-rank", lora_target: "t-lora-target", checkpoint_every: "t-ckpt-every", checkpoint_keep_last: "t-ckpt-keep", review_preset: "t-night-preset" };
+  var TRAIN_MAP = { dataset: "t-dataset", out_dir: "t-out", arch: "t-arch", steps: "t-steps", batch_size: "t-batch", lr: "t-lr", seed: "t-seed", valid_fraction: "t-valid", d_model: "t-dmodel", n_layer: "t-layer", n_head: "t-head", context: "t-context", device: "t-device", precision: "t-precision", resume: "t-resume", lora_rank: "t-lora-rank", lora_target: "t-lora-target", checkpoint_every: "t-ckpt-every", checkpoint_keep_last: "t-ckpt-keep", keep_checkpoints: "t-ckpt-count", checkpoint_max_bytes: "t-ckpt-bytes", review_preset: "t-night-preset" };
 
   // {"責務":"夜間コードレビューの組の選択欄に、組の名前の選択肢を一つ足す（名前は NIGHT_REVIEW_PRESET の一か所だけに置く）","処理":["選択欄の要素を探す。無ければ何もしない","NIGHT_REVIEW_PRESET を値と表示にした option を末尾に足す"],"副作用":"選択欄の選択肢を一つ増やす"}
   function addNightPresetOption() {
@@ -479,7 +490,7 @@
     sel.appendChild(opt);
   }
   addNightPresetOption();
-  var ADV_KEYS = ["lora_rank", "lora_target", "checkpoint_every", "checkpoint_keep_last"]; // 詳細設定（U554）の項目。自動調整には送らない
+  var ADV_KEYS = ["lora_rank", "lora_target", "checkpoint_every", "checkpoint_keep_last", "keep_checkpoints", "checkpoint_max_bytes"]; // 詳細設定（U554）の項目。自動調整には送らない
   var EVAL_MAP = { model_dir: "e-model", dataset: "e-dataset", device: "e-device" };
 
   // {"責務":"検査を通った入力だけを op に送り、結果を状態に出す","引数":{"op":"op の名前","validate":"検査の関数","map":"入力欄の対応","statusId":"状態の要素の id","done":"(res, req)=>文字列。成功時の表示と後処理","onEvent":"進捗を一件ずつ受ける関数（省略可。U478）"},"副作用":"通信・表示"}
@@ -762,7 +773,7 @@
 
   // {"責務":"自動調整の入力を検査し、auto_tune に送る要求を作る（U570）。lr・resume は送らず、時間枠は分から秒にする","引数":{"v":"validateTrain の入力に auto_minutes（分）を足したもの"},"戻り値":"{ok, req, errors}。時間枠は 1/6 分（10 秒）から 1440 分"}
   function validateAuto(v) {
-    var chk = validateTrain(Object.assign({}, v, { lr: "0.003", resume: false, lora_rank: undefined, lora_target: undefined, checkpoint_every: undefined, checkpoint_keep_last: undefined }));
+    var chk = validateTrain(Object.assign({}, v, { lr: "0.003", resume: false, lora_rank: undefined, lora_target: undefined, checkpoint_every: undefined, checkpoint_keep_last: undefined, keep_checkpoints: undefined, checkpoint_max_bytes: undefined }));
     var errors = Object.assign({}, chk.errors);
     var min = toNum(v.auto_minutes);
     if (min === null || min < 10 / 60 || min > 1440) { errors.auto_minutes = "時間枠は 10 秒（約 0.17 分）から 1440 分の数で指定してください"; }
@@ -1213,11 +1224,29 @@
       del.type = "button"; del.className = "secondary small"; del.textContent = "削除";
       del.setAttribute("aria-label", e.name + " を削除");
       del.addEventListener("click", function () { deleteFile(e.name); });
-      li.appendChild(pick); li.appendChild(span); li.appendChild(info); li.appendChild(evalEl); li.appendChild(del);
+      li.appendChild(pick); li.appendChild(span); li.appendChild(info); li.appendChild(evalEl);
+      if (e.has_checkpoint) { // 途中経過（checkpoint.pt）がある行だけ、そこから再開するボタンを付ける（W15）
+        var resumeBtn = document.createElement("button");
+        resumeBtn.type = "button"; resumeBtn.className = "secondary small"; resumeBtn.textContent = "この途中経過から再開";
+        resumeBtn.setAttribute("aria-label", e.name + " の途中経過から再開する");
+        resumeBtn.addEventListener("click", function () { resumeFromList(OllLearnOps.artifactPath(listedRoot, e.name)); });
+        li.appendChild(resumeBtn);
+      }
+      li.appendChild(del);
       ul.appendChild(li);
       spans.push(evalEl);
     });
     return spans;
+  }
+
+  // {"責務":"一覧で選んだ途中経過の保存先を学習の欄に入れ、「チェックポイントから再開」を選んで学習の入口（train-form）を呼ぶ（W15）","処理":["成果物のフォルダのパスを t-out に入れ、t-resume を真にする","学習の設定は学習の欄の値をそのまま使う（検査は validateTrain に任せる）","train-form の submit を呼び、既存の学習の処理に流す"],"引数":{"p":"途中経過の成果物フォルダのパス"},"副作用":"t-out・t-resume の値を書き換え、files-status に案内を出し、学習を開始する（busy の時は run が何もしない）"}
+  function resumeFromList(p) {
+    document.getElementById("t-out").value = p;
+    document.getElementById("t-resume").checked = true;
+    var st = document.getElementById("files-status");
+    st.textContent = "「" + p + "」の途中経過から再開します。学習の設定は学習の欄の値を使います。";
+    st.className = "status";
+    document.getElementById("train-form").dispatchEvent(new Event("submit", { cancelable: true }));
   }
 
   // {"責務":"比べる候補の選択を一つ足すか外す（選んだ順を保つ）","引数":{"p":"成果物のフォルダのパス","on":"選んだなら真"},"副作用":"pickedPaths と比べるボタンの可否を書き換える"}
