@@ -2041,3 +2041,8 @@ U9032	80	90	実装: 重複の割合（float 0〜1）が 0.1 以下なら ok。�
 U9033	80	90	実装: 重複の割合（float 0〜1）を「重複 NN.N%」（小数 1 桁、四捨五入）にする（`core/cmd/mods/train/neo_dataset_dup_rate_text.py`）	docs/design/language-neo-orchestrator.md
 U9034	80	90	実装: 平均の長さ（float 0 以上、トークン）を「平均 N.N トークン」（小数 1 桁）にする（`core/cmd/mods/train/neo_dataset_token_mean_text.py`）	docs/design/language-neo-orchestrator.md
 U9035	80	90	実装: 最長の行（int 0 以上、トークン）が上限（int 1 以上）以下なら ok。超えたら problems に「長すぎる行がある」（`core/cmd/mods/train/neo_dataset_long_row_check.py`）	docs/design/language-neo-orchestrator.md
+U9036	80	90	実装: データの言語（ja・en・mixed を「日本語」「英語」「混在」）にする。他は ValueError（`core/cmd/mods/train/neo_dataset_lang_label.py`）	docs/design/language-neo-orchestrator.md
+U9037	80	90	実装: データの形式（jsonl・txt・csv・md のいずれか）なら ok。それ以外は problems に「データ形式が未対応」（`core/cmd/mods/train/neo_dataset_format_check.py`）	docs/design/language-neo-orchestrator.md
+U9038	80	90	実装: データの形式（jsonl・txt・csv・md）を「JSON Lines」「テキスト」「CSV」「Markdown」にする。他は ValueError（`core/cmd/mods/train/neo_dataset_format_label.py`）	docs/design/language-neo-orchestrator.md
+U9039	80	90	実装: 学習・検証・試験の割合（各 float 0 以上、合計 1.0 ± 1e-6）なら ok。外れたら problems に「割合の合計が 1 でない」（`core/cmd/mods/train/neo_dataset_split_ratio_check.py`）	docs/design/language-neo-orchestrator.md
+U9040	80	90	実装: データの約束（contract）の版（int 1 以上）を「データ約束 vN」にする。0 以下は ValueError（`core/cmd/mods/train/neo_dataset_contract_version_text.py`）	docs/design/language-neo-orchestrator.md

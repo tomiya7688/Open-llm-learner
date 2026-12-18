@@ -6,8 +6,3 @@ U7333	33	100	既存の neo_config_io.normalize の未知キーの扱いを試験
 U7334	34	100	既存の neo_signature の順序保持を、層の並びが違う 2 件で試験に追加する（テスト拡充）（`core/cmd/mods/train/test_neo_signature_order.py`）	docs/design/language-neo-orchestrator.md
 U7335	35	100	既存の neo_checkpoint_keep の上限 0 と負の値の拒否を試験に追加する（テスト拡充）（`core/cmd/mods/train/test_neo_checkpoint_keep_edges.py`）	docs/design/language-neo-orchestrator.md
 U7336	36	100	既存の neo_window_budget の境界（枠 0 分）を試験に追加する（テスト拡充）（`core/cmd/mods/train/test_neo_window_budget_edges.py`）	docs/design/language-neo-orchestrator.md
-U9036	80	90	実装: データの言語（ja・en・mixed を「日本語」「英語」「混在」）にする。他は ValueError（`core/cmd/mods/train/neo_dataset_lang_label.py`）	docs/design/language-neo-orchestrator.md
-U9037	80	90	実装: データの形式（jsonl・txt・csv・md のいずれか）なら ok。それ以外は problems に「データ形式が未対応」（`core/cmd/mods/train/neo_dataset_format_check.py`）	docs/design/language-neo-orchestrator.md
-U9038	80	90	実装: データの形式（jsonl・txt・csv・md）を「JSON Lines」「テキスト」「CSV」「Markdown」にする。他は ValueError（`core/cmd/mods/train/neo_dataset_format_label.py`）	docs/design/language-neo-orchestrator.md
-U9039	80	90	実装: 学習・検証・試験の割合（各 float 0 以上、合計 1.0 ± 1e-6）なら ok。外れたら problems に「割合の合計が 1 でない」（`core/cmd/mods/train/neo_dataset_split_ratio_check.py`）	docs/design/language-neo-orchestrator.md
-U9040	80	90	実装: データの約束（contract）の版（int 1 以上）を「データ約束 vN」にする。0 以下は ValueError（`core/cmd/mods/train/neo_dataset_contract_version_text.py`）	docs/design/language-neo-orchestrator.md
