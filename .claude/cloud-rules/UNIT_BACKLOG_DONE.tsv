@@ -1906,3 +1906,63 @@ U8857	80	90	実装: 経過日数（int 0 以上）を 0 なら「今日」、1 �
 U8858	80	90	実装: バイト数（int 0 以上）を「N B」「N.N KB」「N.N MB」「N.N GB」（1024 進、小数 1 桁、1 KB 未満は B）にする（`core/cmd/mods/train/neo_file_size_text.py`）	docs/design/language-neo-orchestrator.md
 U8859	80	90	実装: 件数（int 0 以上）と単位（str、空でない）から「N 件の単位」にする。単位が「件」なら「N 件」のまま（`core/cmd/mods/train/neo_count_plural_text.py`）	docs/design/language-neo-orchestrator.md
 U8860	80	90	実装: 完了した作業名（str、空でない）から「作業名 が完了しました」にする。空は ValueError（`core/cmd/mods/train/neo_done_toast_text.py`）	docs/design/language-neo-orchestrator.md
+U8901	80	90	実装: 時間（float 0 以上）を「N.N 時間」（小数 1 桁）にする（`core/cmd/mods/train/neo_hours_text.py`）	docs/design/language-neo-orchestrator.md
+U8902	80	90	実装: 分（int 0 以上）を「N 分」にする。60 以上は「H 時間 M 分」にする（`core/cmd/mods/train/neo_minutes_text_u8902.py`）	docs/design/language-neo-orchestrator.md
+U8903	80	90	実装: 秒（int 0 以上）を「N 秒」にする。60 以上は「M 分 S 秒」にする（`core/cmd/mods/train/neo_seconds_short_text.py`）	docs/design/language-neo-orchestrator.md
+U8904	80	90	実装: 実行番号（int 1 以上）を「run-0001」（4 桁ゼロ埋め、超えたら桁のまま）にする（`core/cmd/mods/train/neo_run_id_text.py`）	docs/design/language-neo-orchestrator.md
+U8905	80	90	実装: 名前（str）が run-（数字 1〜9 桁）の形なら、その整数を返す。合わなければ ValueError（`core/cmd/mods/train/neo_run_id_parse.py`）	docs/design/language-neo-orchestrator.md
+U8906	80	90	実装: 実行の状態（queued・running・succeeded・failed・canceled を「待機」「実行中」「成功」「失敗」「取消」）にする。他は ValueError（`core/cmd/mods/train/neo_run_status_label.py`）	docs/design/language-neo-orchestrator.md
+U8907	80	90	実装: 開始と終了の秒（int 0 以上、終了が開始以上）から「所要 N 秒」にする。終了が開始より前なら ValueError（`core/cmd/mods/train/neo_run_duration_label.py`）	docs/design/language-neo-orchestrator.md
+U8908	80	90	実装: 待ちの位置（int 1 以上）を「順番待ち N 番目」にする。0 以下は ValueError（`core/cmd/mods/train/neo_queue_position_text_u8908.py`）	docs/design/language-neo-orchestrator.md
+U8909	80	90	実装: 同時実行数（int 1 以上）が上限（int 1 以上）以下なら ok。超えたら problems に「同時実行数の上限超過」（`core/cmd/mods/train/neo_concurrency_check.py`）	docs/design/language-neo-orchestrator.md
+U8910	80	90	実装: GPU 名（str）を前後の空白を除き、空なら「GPU なし」、それ以外は「GPU: 名前」にする（`core/cmd/mods/train/neo_gpu_name_label_text.py`）	docs/design/language-neo-orchestrator.md
+U8911	80	90	実装: CUDA の有無（bool）を True なら「CUDA 利用可」、False なら「CPU で実行」にする。bool 以外は TypeError（`core/cmd/mods/train/neo_cuda_available_label.py`）	docs/design/language-neo-orchestrator.md
+U8912	80	90	実装: 実行先（cpu・cuda・auto を「CPU」「GPU」「自動選択」）にする。他は ValueError（`core/cmd/mods/train/neo_device_choice_label.py`）	docs/design/language-neo-orchestrator.md
+U8913	80	90	実装: 型（fp32・fp16・bf16 のいずれか）が実行先 cpu のとき fp16 なら problems に「CPU では fp16 を避ける」、他は ok（`core/cmd/mods/train/neo_dtype_fallback_check.py`）	docs/design/language-neo-orchestrator.md
+U8914	80	90	実装: バッチ幅（int 1 以上）と空きメモリ（float 0 以上、GB）から、幅 1 あたり 0.5 GB 以下なら ok。超えたら problems に「バッチが大きすぎる」（`core/cmd/mods/train/neo_batch_size_fit_check.py`）	docs/design/language-neo-orchestrator.md
+U8915	80	90	実装: 勾配の累積回数（int 1 以上）と実効バッチ（int 1 以上）から「実効バッチ N」（積）にする（`core/cmd/mods/train/neo_grad_accum_text.py`）	docs/design/language-neo-orchestrator.md
+U8916	80	90	実装: 系列長（int 1 以上）が上限（int 1 以上）以下なら ok。超えたら problems に「系列長が上限超過」（`core/cmd/mods/train/neo_seq_len_check_u8916.py`）	docs/design/language-neo-orchestrator.md
+U8917	80	90	実装: 語彙数（int 1 以上）が 1 以上 500000 以下なら ok。範囲外は problems に「語彙数が範囲外」（`core/cmd/mods/train/neo_vocab_size_check_u8917.py`）	docs/design/language-neo-orchestrator.md
+U8918	80	90	実装: パラメータ数（int 0 以上）を、1 万未満は「N 個」、1 億未満は「N.N 万個」、以上は「N.N 億個」（小数 1 桁、切捨て）にする（`core/cmd/mods/train/neo_param_count_text_u8918.py`）	docs/design/language-neo-orchestrator.md
+U8919	80	90	実装: 層の数（int 1 以上）が 1 以上 128 以下なら ok。範囲外は problems に「層数が範囲外」（`core/cmd/mods/train/neo_layer_count_check_u8919.py`）	docs/design/language-neo-orchestrator.md
+U8920	80	90	実装: 隠れ層の幅（int 1 以上）が 8 の倍数なら ok。そうでなければ problems に「幅は 8 の倍数にする」（`core/cmd/mods/train/neo_hidden_size_check.py`）	docs/design/language-neo-orchestrator.md
+U8921	80	90	実装: 隠れ層の幅（int 1 以上）と頭の数（int 1 以上）について、幅が頭の数で割り切れれば ok。でなければ problems に「頭の数で割り切れない」（`core/cmd/mods/train/neo_head_divisible_check.py`）	docs/design/language-neo-orchestrator.md
+U8922	80	90	実装: ドロップアウト率（float）が 0.0 以上 0.5 以下なら ok。範囲外は problems に「ドロップアウト率の範囲外」（`core/cmd/mods/train/neo_dropout_range_check.py`）	docs/design/language-neo-orchestrator.md
+U8923	80	90	実装: 重み減衰（float 0 以上）が 1.0 以下なら ok。超えたら problems に「重み減衰が大きすぎる」（`core/cmd/mods/train/neo_weight_decay_check_u8923.py`）	docs/design/language-neo-orchestrator.md
+U8924	80	90	実装: ウォームアップのステップ数（int 0 以上）が総ステップ（int 1 以上）以下なら ok。超えたら problems に「ウォームアップが長すぎる」（`core/cmd/mods/train/neo_warmup_steps_check.py`）	docs/design/language-neo-orchestrator.md
+U8925	80	90	実装: 学習率の変え方（constant・linear・cosine を「一定」「直線的に減らす」「コサインで減らす」）にする。他は ValueError（`core/cmd/mods/train/neo_scheduler_label.py`）	docs/design/language-neo-orchestrator.md
+U8926	80	90	実装: 勾配のクリップ値（float 0 より大きい）が 100 以下なら ok。超えたら problems に「クリップ値が大きい」（`core/cmd/mods/train/neo_clip_norm_check.py`）	docs/design/language-neo-orchestrator.md
+U8927	80	90	実装: シード（int 0〜2147483647）を「seed N」にする。範囲外は ValueError（`core/cmd/mods/train/neo_seed_text_u8927.py`）	docs/design/language-neo-orchestrator.md
+U8928	80	90	実装: 決定性の指定（bool）を True なら「再現可能（遅くなる場合あり）」、False なら「速さ優先」にする。bool 以外は TypeError（`core/cmd/mods/train/neo_determinism_label.py`）	docs/design/language-neo-orchestrator.md
+U8929	80	90	実装: 保存の頻度（int 1 以上、ステップ）を「N ステップごとに保存」にする（`core/cmd/mods/train/neo_checkpoint_frequency_label.py`）	docs/design/language-neo-orchestrator.md
+U8930	80	90	実装: 保存時の構造の印（str）と現在の構造の印（str）が一致すれば ok。不一致は problems に「構造が違うため再開できない」（`core/cmd/mods/train/neo_resume_compat_check.py`）	docs/design/language-neo-orchestrator.md
+U8931	80	90	実装: 書き出しサイズ（int 0 以上、バイト）と保存先の空き（int 0 以上、バイト）から、空きがサイズの 1.5 倍以上なら「書き出せる」、未満なら「容量不足」（`core/cmd/mods/train/neo_export_size_text.py`）	docs/design/language-neo-orchestrator.md
+U8932	80	90	実装: 書き出しの精度（q8・q4・f16 を「8 ビット量子化」「4 ビット量子化」「16 ビット浮動小数」）にする。他は ValueError（`core/cmd/mods/train/neo_export_precision_label.py`）	docs/design/language-neo-orchestrator.md
+U8933	80	90	実装: 名前（str、空でない）と版（int 1 以上）から「名前-vN」にする。空は ValueError（`core/cmd/mods/train/neo_export_name_version_text.py`）	docs/design/language-neo-orchestrator.md
+U8934	80	90	実装: マニフェストの必須キー（list[str]）が全部あれば ok。足りないキーは problems に列挙する（名前順）（`core/cmd/mods/train/neo_manifest_key_check_u8934.py`）	docs/design/language-neo-orchestrator.md
+U8935	80	90	実装: ハッシュ（str）が 64 桁の 16 進数（小文字）なら ok。そうでなければ problems に「ハッシュの形式が違う」（`core/cmd/mods/train/neo_hash_format_check.py`）	docs/design/language-neo-orchestrator.md
+U8936	80	90	実装: 分割数（int 1 以上）を「N 個に分割」にする。1 は「分割しない」（`core/cmd/mods/train/neo_shard_count_text.py`）	docs/design/language-neo-orchestrator.md
+U8937	80	90	実装: 分割番号（int 0 以上）が分割数（int 1 以上）未満なら ok。以上なら problems に「分割番号が範囲外」（`core/cmd/mods/train/neo_shard_index_check_u8937.py`）	docs/design/language-neo-orchestrator.md
+U8938	80	90	実装: 分割番号（int 0 以上）と全体数（int 1 以上）から「part-NNNN-of-MMMM」（4 桁）にする。番号が全体数以上なら ValueError（`core/cmd/mods/train/neo_shard_name_text_u8938.py`）	docs/design/language-neo-orchestrator.md
+U8939	80	90	実装: 層の名前（str）が ^[A-Za-z_][A-Za-z0-9_.]{0,127}$ に合えば ok（`core/cmd/mods/train/neo_layer_name_check_u8939.py`）	docs/design/language-neo-orchestrator.md
+U8940	80	90	実装: 量子化の種類（q8_0・q4_0・f16 を「8 ビット」「4 ビット」「16 ビット」）にする。他は ValueError（`core/cmd/mods/train/neo_gguf_quant_label_u8940.py`）	docs/design/language-neo-orchestrator.md
+U8941	80	90	実装: トークナイザの種類（bpe・wordpiece・char を「BPE」「WordPiece」「文字単位」）にする。他は ValueError（`core/cmd/mods/train/neo_tokenizer_kind_label.py`）	docs/design/language-neo-orchestrator.md
+U8942	80	90	実装: 特殊記号（list[str]）に空文字が含まれず、重複が無ければ ok。違えば problems に理由を入れる（`core/cmd/mods/train/neo_special_token_check.py`）	docs/design/language-neo-orchestrator.md
+U8943	80	90	実装: 終了記号（str、空でない）を「終了記号: 記号」にする。空は ValueError（`core/cmd/mods/train/neo_eos_text.py`）	docs/design/language-neo-orchestrator.md
+U8944	80	90	実装: 詰め物の位置（left・right を「左」「右」）にする。他は ValueError（`core/cmd/mods/train/neo_pad_side_label.py`）	docs/design/language-neo-orchestrator.md
+U8945	80	90	実装: 切り詰める位置（left・right を「左から」「右から」）にする。他は ValueError（`core/cmd/mods/train/neo_truncate_side_label.py`）	docs/design/language-neo-orchestrator.md
+U8946	80	90	実装: 語彙の被覆率（float 0〜1）を「被覆 NN.N%」（小数 1 桁）にする（`core/cmd/mods/train/neo_vocab_coverage_text.py`）	docs/design/language-neo-orchestrator.md
+U8947	80	90	実装: 未知語の割合（float 0〜1）が 0.05 以下なら ok。超えたら problems に「未知語が多い」（`core/cmd/mods/train/neo_oov_rate_check.py`）	docs/design/language-neo-orchestrator.md
+U8948	80	90	実装: 統合の回数（int 0 以上）が語彙の上限（int 1 以上）以下なら ok。超えたら problems に「統合の回数が多すぎる」（`core/cmd/mods/train/neo_bpe_merge_count_check.py`）	docs/design/language-neo-orchestrator.md
+U8949	80	90	実装: 学習・検証（それぞれ float 0 以上、合計 1.0 近い）から「学習 N% / 検証 N%」（整数）にする。合計が外れたら ValueError（`core/cmd/mods/train/neo_split_ratio_text_u8949.py`）	docs/design/language-neo-orchestrator.md
+U8950	80	90	実装: 並び替えのシード（int）が 0 以上 2147483647 以下なら ok。範囲外は problems に「シードの範囲外」（`core/cmd/mods/train/neo_shuffle_seed_check.py`）	docs/design/language-neo-orchestrator.md
+U8951	80	90	実装: 重み（float 0 以上）が 0 より大きく 10 以下なら ok。範囲外は problems に「重みが範囲外」（`core/cmd/mods/train/neo_sample_weight_check.py`）	docs/design/language-neo-orchestrator.md
+U8952	80	90	実装: ラベル平滑化（float）が 0.0 以上 0.3 以下なら ok。範囲外は problems に「平滑化が範囲外」（`core/cmd/mods/train/neo_label_smoothing_check_u8952.py`）	docs/design/language-neo-orchestrator.md
+U8953	80	90	実装: 損失の種類（ce・mse・kl を「交差エントロピー」「平均二乗誤差」「KL 情報量」）にする。他は ValueError（`core/cmd/mods/train/neo_loss_name_label.py`）	docs/design/language-neo-orchestrator.md
+U8954	80	90	実装: 最適化の種類（adam・adamw・sgd を「Adam」「AdamW」「SGD」）にする。他は ValueError（`core/cmd/mods/train/neo_optimizer_name_label.py`）	docs/design/language-neo-orchestrator.md
+U8955	80	90	実装: ベータの組（list[float] 2 件、各 0 以上 1 未満）なら ok。外れたら problems に「ベータが範囲外」（`core/cmd/mods/train/neo_beta_pair_check.py`）	docs/design/language-neo-orchestrator.md
+U8956	80	90	実装: 数値の下駄（float）が 0 より大きく 1e-3 以下なら ok。外れたら problems に「下駄の値が範囲外」（`core/cmd/mods/train/neo_eps_check.py`）	docs/design/language-neo-orchestrator.md
+U8957	80	90	実装: 運動量（float）が 0.0 以上 0.99 以下なら ok。範囲外は problems に「運動量が範囲外」（`core/cmd/mods/train/neo_momentum_check.py`）	docs/design/language-neo-orchestrator.md
+U8958	80	90	実装: 勾配の大きさ（float 0 以上）が 10 未満なら「安定」、10 以上 100 未満なら「大きい」、以上なら「発散の恐れ」（`core/cmd/mods/train/neo_grad_norm_label.py`）	docs/design/language-neo-orchestrator.md
+U8959	80	90	実装: 学習率（float）が 0 より大きく 1e-2 以下なら ok。超えたら problems に「学習率が大きい」（`core/cmd/mods/train/neo_lr_warn_check.py`）	docs/design/language-neo-orchestrator.md
+U8960	80	90	実装: 最良の基準（loss・ppl・acc を「損失」「困惑度」「正解率」）にする。他は ValueError（`core/cmd/mods/train/neo_best_metric_name_label.py`）	docs/design/language-neo-orchestrator.md

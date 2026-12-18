@@ -594,3 +594,71 @@ Tomiya Language Neo は、単一の手法ではなく「手法を組み合わせ
 | U8858 | neo_file_size_text | バイト数（int 0 以上）を「N B」「N.N KB」「N.N MB」「N.N GB」（1024 進、小数 1 桁、1 KB 未満は B）にする |
 | U8859 | neo_count_plural_text | 件数（int 0 以上）と単位（str、空でない）から「N 件の単位」にする。単位が「件」なら「N 件」のまま |
 | U8860 | neo_done_toast_text | 完了した作業名（str、空でない）から「作業名 が完了しました」にする。空は ValueError |
+
+## 20. 第十四陣（U8901〜U8960）
+
+> 目的: 時間と実行の表示、実行先と型、モデルの形の検査、分割と書き出し、トークナイザ、学習の最適化の既定値の検査を支える関数を 60 件追加する。配線は別単位で行う。
+> 名前の衝突: 下表で `_u89xx` などの接尾辞が付いた名前は、既存モジュールと衝突したため改名した。
+
+| ID | モジュール | 仕様 |
+| --- | --- | --- |
+| U8901 | neo_hours_text | 時間（float 0 以上）を「N.N 時間」（小数 1 桁）にする |
+| U8902 | neo_minutes_text_u8902 | 分（int 0 以上）を「N 分」にする。60 以上は「H 時間 M 分」にする |
+| U8903 | neo_seconds_short_text | 秒（int 0 以上）を「N 秒」にする。60 以上は「M 分 S 秒」にする |
+| U8904 | neo_run_id_text | 実行番号（int 1 以上）を「run-0001」（4 桁ゼロ埋め、超えたら桁のまま）にする |
+| U8905 | neo_run_id_parse | 名前（str）が run-（数字 1〜9 桁）の形なら、その整数を返す。合わなければ ValueError |
+| U8906 | neo_run_status_label | 実行の状態（queued・running・succeeded・failed・canceled を「待機」「実行中」「成功」「失敗」「取消」）にする。他は ValueError |
+| U8907 | neo_run_duration_label | 開始と終了の秒（int 0 以上、終了が開始以上）から「所要 N 秒」にする。終了が開始より前なら ValueError |
+| U8908 | neo_queue_position_text_u8908 | 待ちの位置（int 1 以上）を「順番待ち N 番目」にする。0 以下は ValueError |
+| U8909 | neo_concurrency_check | 同時実行数（int 1 以上）が上限（int 1 以上）以下なら ok。超えたら problems に「同時実行数の上限超過」 |
+| U8910 | neo_gpu_name_label_text | GPU 名（str）を前後の空白を除き、空なら「GPU なし」、それ以外は「GPU: 名前」にする |
+| U8911 | neo_cuda_available_label | CUDA の有無（bool）を True なら「CUDA 利用可」、False なら「CPU で実行」にする。bool 以外は TypeError |
+| U8912 | neo_device_choice_label | 実行先（cpu・cuda・auto を「CPU」「GPU」「自動選択」）にする。他は ValueError |
+| U8913 | neo_dtype_fallback_check | 型（fp32・fp16・bf16 のいずれか）が実行先 cpu のとき fp16 なら problems に「CPU では fp16 を避ける」、他は ok |
+| U8914 | neo_batch_size_fit_check | バッチ幅（int 1 以上）と空きメモリ（float 0 以上、GB）から、幅 1 あたり 0.5 GB 以下なら ok。超えたら problems に「バッチが大きすぎる」 |
+| U8915 | neo_grad_accum_text | 勾配の累積回数（int 1 以上）と実効バッチ（int 1 以上）から「実効バッチ N」（積）にする |
+| U8916 | neo_seq_len_check_u8916 | 系列長（int 1 以上）が上限（int 1 以上）以下なら ok。超えたら problems に「系列長が上限超過」 |
+| U8917 | neo_vocab_size_check_u8917 | 語彙数（int 1 以上）が 1 以上 500000 以下なら ok。範囲外は problems に「語彙数が範囲外」 |
+| U8918 | neo_param_count_text_u8918 | パラメータ数（int 0 以上）を、1 万未満は「N 個」、1 億未満は「N.N 万個」、以上は「N.N 億個」（小数 1 桁、切捨て）にする |
+| U8919 | neo_layer_count_check_u8919 | 層の数（int 1 以上）が 1 以上 128 以下なら ok。範囲外は problems に「層数が範囲外」 |
+| U8920 | neo_hidden_size_check | 隠れ層の幅（int 1 以上）が 8 の倍数なら ok。そうでなければ problems に「幅は 8 の倍数にする」 |
+| U8921 | neo_head_divisible_check | 隠れ層の幅（int 1 以上）と頭の数（int 1 以上）について、幅が頭の数で割り切れれば ok。でなければ problems に「頭の数で割り切れない」 |
+| U8922 | neo_dropout_range_check | ドロップアウト率（float）が 0.0 以上 0.5 以下なら ok。範囲外は problems に「ドロップアウト率の範囲外」 |
+| U8923 | neo_weight_decay_check_u8923 | 重み減衰（float 0 以上）が 1.0 以下なら ok。超えたら problems に「重み減衰が大きすぎる」 |
+| U8924 | neo_warmup_steps_check | ウォームアップのステップ数（int 0 以上）が総ステップ（int 1 以上）以下なら ok。超えたら problems に「ウォームアップが長すぎる」 |
+| U8925 | neo_scheduler_label | 学習率の変え方（constant・linear・cosine を「一定」「直線的に減らす」「コサインで減らす」）にする。他は ValueError |
+| U8926 | neo_clip_norm_check | 勾配のクリップ値（float 0 より大きい）が 100 以下なら ok。超えたら problems に「クリップ値が大きい」 |
+| U8927 | neo_seed_text_u8927 | シード（int 0〜2147483647）を「seed N」にする。範囲外は ValueError |
+| U8928 | neo_determinism_label | 決定性の指定（bool）を True なら「再現可能（遅くなる場合あり）」、False なら「速さ優先」にする。bool 以外は TypeError |
+| U8929 | neo_checkpoint_frequency_label | 保存の頻度（int 1 以上、ステップ）を「N ステップごとに保存」にする |
+| U8930 | neo_resume_compat_check | 保存時の構造の印（str）と現在の構造の印（str）が一致すれば ok。不一致は problems に「構造が違うため再開できない」 |
+| U8931 | neo_export_size_text | 書き出しサイズ（int 0 以上、バイト）と保存先の空き（int 0 以上、バイト）から、空きがサイズの 1.5 倍以上なら「書き出せる」、未満なら「容量不足」 |
+| U8932 | neo_export_precision_label | 書き出しの精度（q8・q4・f16 を「8 ビット量子化」「4 ビット量子化」「16 ビット浮動小数」）にする。他は ValueError |
+| U8933 | neo_export_name_version_text | 名前（str、空でない）と版（int 1 以上）から「名前-vN」にする。空は ValueError |
+| U8934 | neo_manifest_key_check_u8934 | マニフェストの必須キー（list[str]）が全部あれば ok。足りないキーは problems に列挙する（名前順） |
+| U8935 | neo_hash_format_check | ハッシュ（str）が 64 桁の 16 進数（小文字）なら ok。そうでなければ problems に「ハッシュの形式が違う」 |
+| U8936 | neo_shard_count_text | 分割数（int 1 以上）を「N 個に分割」にする。1 は「分割しない」 |
+| U8937 | neo_shard_index_check_u8937 | 分割番号（int 0 以上）が分割数（int 1 以上）未満なら ok。以上なら problems に「分割番号が範囲外」 |
+| U8938 | neo_shard_name_text_u8938 | 分割番号（int 0 以上）と全体数（int 1 以上）から「part-NNNN-of-MMMM」（4 桁）にする。番号が全体数以上なら ValueError |
+| U8939 | neo_layer_name_check_u8939 | 層の名前（str）が ^[A-Za-z_][A-Za-z0-9_.]{0,127}$ に合えば ok |
+| U8940 | neo_gguf_quant_label_u8940 | 量子化の種類（q8_0・q4_0・f16 を「8 ビット」「4 ビット」「16 ビット」）にする。他は ValueError |
+| U8941 | neo_tokenizer_kind_label | トークナイザの種類（bpe・wordpiece・char を「BPE」「WordPiece」「文字単位」）にする。他は ValueError |
+| U8942 | neo_special_token_check | 特殊記号（list[str]）に空文字が含まれず、重複が無ければ ok。違えば problems に理由を入れる |
+| U8943 | neo_eos_text | 終了記号（str、空でない）を「終了記号: 記号」にする。空は ValueError |
+| U8944 | neo_pad_side_label | 詰め物の位置（left・right を「左」「右」）にする。他は ValueError |
+| U8945 | neo_truncate_side_label | 切り詰める位置（left・right を「左から」「右から」）にする。他は ValueError |
+| U8946 | neo_vocab_coverage_text | 語彙の被覆率（float 0〜1）を「被覆 NN.N%」（小数 1 桁）にする |
+| U8947 | neo_oov_rate_check | 未知語の割合（float 0〜1）が 0.05 以下なら ok。超えたら problems に「未知語が多い」 |
+| U8948 | neo_bpe_merge_count_check | 統合の回数（int 0 以上）が語彙の上限（int 1 以上）以下なら ok。超えたら problems に「統合の回数が多すぎる」 |
+| U8949 | neo_split_ratio_text_u8949 | 学習・検証（それぞれ float 0 以上、合計 1.0 近い）から「学習 N% / 検証 N%」（整数）にする。合計が外れたら ValueError |
+| U8950 | neo_shuffle_seed_check | 並び替えのシード（int）が 0 以上 2147483647 以下なら ok。範囲外は problems に「シードの範囲外」 |
+| U8951 | neo_sample_weight_check | 重み（float 0 以上）が 0 より大きく 10 以下なら ok。範囲外は problems に「重みが範囲外」 |
+| U8952 | neo_label_smoothing_check_u8952 | ラベル平滑化（float）が 0.0 以上 0.3 以下なら ok。範囲外は problems に「平滑化が範囲外」 |
+| U8953 | neo_loss_name_label | 損失の種類（ce・mse・kl を「交差エントロピー」「平均二乗誤差」「KL 情報量」）にする。他は ValueError |
+| U8954 | neo_optimizer_name_label | 最適化の種類（adam・adamw・sgd を「Adam」「AdamW」「SGD」）にする。他は ValueError |
+| U8955 | neo_beta_pair_check | ベータの組（list[float] 2 件、各 0 以上 1 未満）なら ok。外れたら problems に「ベータが範囲外」 |
+| U8956 | neo_eps_check | 数値の下駄（float）が 0 より大きく 1e-3 以下なら ok。外れたら problems に「下駄の値が範囲外」 |
+| U8957 | neo_momentum_check | 運動量（float）が 0.0 以上 0.99 以下なら ok。範囲外は problems に「運動量が範囲外」 |
+| U8958 | neo_grad_norm_label | 勾配の大きさ（float 0 以上）が 10 未満なら「安定」、10 以上 100 未満なら「大きい」、以上なら「発散の恐れ」 |
+| U8959 | neo_lr_warn_check | 学習率（float）が 0 より大きく 1e-2 以下なら ok。超えたら problems に「学習率が大きい」 |
+| U8960 | neo_best_metric_name_label | 最良の基準（loss・ppl・acc を「損失」「困惑度」「正解率」）にする。他は ValueError |
