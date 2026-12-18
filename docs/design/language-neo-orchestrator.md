@@ -254,3 +254,71 @@ Tomiya Language Neo は、単一の手法ではなく「手法を組み合わせ
 | U8346 | `neo_empty_list_text` | 件数（int, 0 以上）が 0 なら「表示するものがありません」、1 以上なら「N 件」にする。負は ValueError |
 
 | U8347 | `neo_done_badge_text` | 完了件数（int, 0 以上）を「完了 3 件」にする。0 は「完了なし」。負は ValueError |
+
+## 15. 第九陣（U8401〜U8460）
+
+> 目的: 第八陣までと同じく、利用者の作業（メモリ・保存・評価・チャット・エージェントの補助）を支える純粋な関数を 60 件追加する。画面や学習ループへの配線は別単位で行う。
+> 名前の衝突: 下表で `_u8406` などの接尾辞が付いた名前は、既存モジュールと衝突したため改名した。関数名はモジュール名と同じにする。
+
+| ID | モジュール | 仕様 |
+| --- | --- | --- |
+| U8401 | neo_ram_free_check | 空き RAM（float）と必要量（float）を比べる。空きが必要量以上なら ok、不足なら「メモリ不足」。型違い（bool を含む）は TypeError、負の値は ValueError |
+| U8402 | neo_offload_mode_text | モード gpu/cpu/disk を「GPU」「CPU」「ディスク退避」にする。他の値は ValueError |
+| U8403 | neo_cpu_share_text | CPU 使用率（int、1〜100）を「CPU 使用 NN%」にする。範囲外は ValueError |
+| U8404 | neo_swap_limit_check | 退避量（float）が上限（float）以下なら ok。負の値は ValueError |
+| U8405 | neo_vram_fit_check | モデル容量（float）が VRAM（float）の 0.9 倍以下なら ok、超えたら「VRAM に収まらない」。負の値は ValueError |
+| U8406 | neo_idle_wait_text_u8406 | 待機秒数（int、0 以上）を「NN分NN秒」（2 桁ゼロ埋め）にする。負の値は ValueError |
+| U8407 | neo_quiet_hours_check | 時刻 hour と開始・終了（いずれも int 0〜23）から、時間帯内なら True。開始が終了より後なら日をまたぐ時間帯として扱う。範囲外は ValueError |
+| U8408 | neo_window_label_text | 開始・終了（int 0〜23）を「HH:00〜HH:00」にする。範囲外は ValueError |
+| U8409 | neo_storage_free_check | 空き容量（float）が必要量（float）以上なら ok。負の値は ValueError |
+| U8410 | neo_ckpt_total_gb_text | サイズ一覧（list[float]）の合計を小数第 1 位で「合計 X.X GB」にする。空は「合計 0.0 GB」。要素の型違いは TypeError |
+| U8411 | neo_ckpt_count_check | 保存件数（int 0 以上）が上限（int 1 以上）以下なら ok |
+| U8412 | neo_save_interval_text | 保存間隔（int 1 以上）を「N ステップごとに保存」にする。範囲外は ValueError |
+| U8413 | neo_oldest_ckpt_pick | ステップ番号一覧（list[int]、空でない）から最小値を返す。空は ValueError |
+| U8414 | neo_ckpt_prune_plan | ステップ番号一覧と残す件数 keep（int 1 以上）から、新しい順に keep 件を残し、削除対象を昇順の list で返す |
+| U8415 | neo_latest_ckpt_pick | ステップ番号一覧（list[int]、空でない）から最大値を返す。空は ValueError |
+| U8416 | neo_save_due_check | step（int 0 以上）が every（int 1 以上）の倍数で、かつ 0 より大きいなら True |
+| U8417 | neo_ckpt_name_text | ステップ番号（int 0 以上）を「ckpt-000123」（6 桁ゼロ埋め）にする |
+| U8418 | neo_ckpt_disk_check | 1 件の容量（float）×保存件数（int 1 以上）が空き容量（float）以下なら ok |
+| U8419 | neo_warmup_percent_text | step（int 0 以上）と warmup（int 1 以上）から「ウォームアップ NN%」（整数切捨て、step が warmup 以上なら 100）にする |
+| U8420 | neo_linear_decay_value | base（float 0 より大きい）、step（int 0 以上）、total（int 1 以上）から base×(1−min(step,total)/total) を小数 6 桁で返す |
+| U8421 | neo_early_stop_check | 損失一覧（list[float]）と patience（int 1 以上）から、直近 patience 件の最小値が、それより前の最小値以上なら True（改善なし）。前の件数が無ければ False |
+| U8422 | neo_batch_mem_check | バッチ数（int 1 以上）×1 件あたり容量（float 0 以上）が空き（float 0 以上）以下なら ok |
+| U8423 | neo_effective_batch_text | マイクロバッチ（int 1 以上）と累積数（int 1 以上）から「実効バッチ N」（積）にする |
+| U8424 | neo_eta_text_u8424 | 1 ステップの秒数（float 0 より大きい）と残りステップ数（int 0 以上）から「約 H時間 M分」（分は切捨て、1 分未満は「約 1分未満」）にする |
+| U8425 | neo_split_ratio_check | 学習・検証・評価の割合（float 0 以上）の合計が 1.0 ±1e-6 なら ok |
+| U8426 | neo_val_count_text | 件数（int 0 以上）と割合（float 0〜1）から floor(件数×割合) を「検証 N 件」にする |
+| U8427 | neo_metric_label_text | 指標 loss/ppl/acc を「損失」「困惑度」「正答率」にする。他の値は ValueError |
+| U8428 | neo_perplexity_text_u8428 | 損失（float 0 以上）から exp(損失) を小数 2 桁で「PPL 12.34」にする。負は ValueError |
+| U8429 | neo_accuracy_percent_text_u8429 | 正解数（int 0 以上）と総数（int 1 以上）から「正答率 NN.N%」にする。正解数が総数を超えたら ValueError |
+| U8430 | neo_eval_pass_check | スコア（float）が閾値（float）以上なら ok |
+| U8431 | neo_prompt_set_size_check | 件数（int 0 以上）が最小件数（int 1 以上）以上なら ok |
+| U8432 | neo_repeat_ratio_text | トークン一覧（list[str]、空でない）の重複割合（(総数−種類数)/総数）を整数切捨てで「重複 NN%」にする。空は ValueError |
+| U8433 | neo_length_bucket_text | 長さ（int 0 以上）を 50 未満「短い」、200 未満「中くらい」、それ以上「長い」にする |
+| U8434 | neo_seed_range_check | 乱数の種（int）が 0 以上 4294967295 以下なら ok |
+| U8435 | neo_export_format_text | 形式 gguf/safetensors/ollama を「GGUF」「SafeTensors」「Ollama 登録」にする。他は ValueError |
+| U8436 | neo_quant_bits_check_u8436 | 量子化ビット数（int）が 4・8・16 のいずれかなら ok |
+| U8437 | neo_model_card_title_text | モデル名（str）の前後空白を除き「モデルカード: 名前」にする。空は ValueError |
+| U8438 | neo_license_check | ライセンス名が MIT・Apache-2.0・CC-BY-4.0・独自のいずれかなら ok。他は「未対応のライセンス」 |
+| U8439 | neo_dataset_lines_text | 行数（int 0 以上）を 3 桁区切りの「N 行」にする |
+| U8440 | neo_dedupe_percent_text | 総数（int 1 以上）と一意数（int 0 以上、総数以下）から、除去割合を整数切捨てで「重複除去 NN%」にする |
+| U8441 | neo_token_mask_text | トークン（str、空でない）の末尾 4 文字だけを残し、他は「*」にする。4 文字以下は全部「*」 |
+| U8442 | neo_hub_repo_id_check | リポジトリ名が「owner/name」の形（英数と -_. のみ、スラッシュ 1 つ）なら ok |
+| U8443 | neo_chat_role_text | 役割 user/assistant/system を「あなた」「アシスタント」「システム」にする。他は ValueError |
+| U8444 | neo_tokens_per_sec_text_u8444 | トークン数（int 0 以上）と秒数（float 0 より大きい）から「NN.N トークン/秒」にする |
+| U8445 | neo_context_used_percent | 使用量（int 0 以上）と最大（int 1 以上）から、100×使用量/最大 を整数切捨て、100 を超えたら 100 で「文脈 NN%」にする |
+| U8446 | neo_temperature_check_u8446 | 温度（float）が 0.0 以上 2.0 以下なら ok |
+| U8447 | neo_top_p_check_u8447 | top_p（float）が 0 より大きく 1 以下なら ok |
+| U8448 | neo_image_size_text | 幅・高さ（int 1 以上）を「W×H」にする |
+| U8449 | neo_truncate_label_text | 文字列（str）が上限（int 1 以上）を超えたら先頭の上限文字に「…」を付け、以下ならそのまま返す |
+| U8450 | neo_line_count_text_u8450 | 文字列の行数（空は 0、改行数+1）を「N 行」にする |
+| U8451 | neo_tool_name_check | ツール名（str）が ^[a-z][a-z0-9_]{0,31}$ に合えば ok |
+| U8452 | neo_retry_delay_text_u8452 | 試行回数（int 0 以上）から min(2^試行回数, 60) 秒を「N 秒後に再試行」にする |
+| U8453 | neo_timeout_range_check | 秒数（float）が 0 より大きく 3600 以下なら ok |
+| U8454 | neo_exit_code_text_u8454 | 終了コード（int）が 0 なら「成功」、他は「失敗（終了コード N）」にする |
+| U8455 | neo_cmd_safety_check | 文字列（str）に ; && | ` のいずれかが含まれれば「危険な記号」を problems に入れる |
+| U8456 | neo_relpath_check | 相対パス（str）が / で始まらず、.. を含まないなら ok |
+| U8457 | neo_env_name_check | 環境変数名（str）が ^[A-Z][A-Z0-9_]*$ に合えば ok |
+| U8458 | neo_log_level_text | ログ段階 debug/info/warn/error を「デバッグ」「情報」「警告」「エラー」にする。他は ValueError |
+| U8459 | neo_queue_position_text | 順番 pos（int 1 以上）と総数 total（int 1 以上、pos 以上）から「total 件中 pos 番目」にする |
+| U8460 | neo_percent_bar_text | 割合（int 0〜100）と幅（int 1〜50）から、「#」を割合×幅/100 の整数切捨て個、残りを「-」にした文字列を返す |
