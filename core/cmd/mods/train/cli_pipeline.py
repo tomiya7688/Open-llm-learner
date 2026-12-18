@@ -255,3 +255,40 @@ def run_with_eval(argv):
     res["eval"] = eval_summary(res, reason)
     print(json.dumps(res, ensure_ascii=False), flush=True)
     return 0 if res.get("ok") else 1
+
+
+# {"責務":{"train_all_op":"学習画面から train-all（学習・パッケージ化・配信）を 1 回で実行する op。既存の引数の定義と手順の作成と pipeline_run_op を使い、結果と成果物の場所を返す（W25）"},
+#  "処理":["req の dataset・out_dir・package_dir を必須の文字列として検査する","任意の arch・export_target・export_dir を train-all の引数に直し、既存の build_parser で解析する（誤りは ValueError）","build_spec で手順を作り、trainer.pipeline_run_op で順に実行する","結果の ok と手順の報告に、成果物の場所（model_dir・package_dir・export_dir）を足して返す"],
+#  "引数":{"req":"{dataset, out_dir, package_dir, arch（省略時 ngram）, export_target（省略可）, export_dir（export_target と一緒）}"},
+#  "戻り値":{"ok":"全部成功なら真","steps":"手順ごとの {op, ok, result または error}","artifacts":"{model_dir, package_dir, export_dir（配信しない時は null）}"},
+#  "副作用":{"ファイル":"学習の成果物・パッケージ・配信の書き出し先に書く（既存の op と同じ）"},
+#  "エラー":"引数の誤りは ValueError（INVALID_INPUT として返る）。手順の失敗は steps の報告に入れて ok を偽にする"}
+def train_all_op(req):
+    if not isinstance(req, dict):
+        raise ValueError("train_all の要求は辞書で渡してください")
+    names = ("dataset", "out_dir", "package_dir")
+    for key in names:
+        if not isinstance(req.get(key), str) or not req.get(key).strip():
+            raise ValueError(f"{key} を入力してください（空にはできません）")
+    argv = [PIPE_CMD, "--dataset", req["dataset"].strip(), "--out-dir", req["out_dir"].strip(), "--package-dir", req["package_dir"].strip()]
+    arch = req.get("arch") or "ngram"
+    argv += ["--arch", str(arch)]
+    export_target = req.get("export_target") or None
+    export_dir = (req.get("export_dir") or "").strip() or None
+    if export_target:
+        argv += ["--export-target", str(export_target)]
+    if export_dir:
+        argv += ["--export-dir", export_dir]
+    try:
+        args = build_parser().parse_args(argv[1:])  # 形の誤り（arch・export_target の値など）は ValueError にする
+    except SystemExit:
+        raise ValueError("train-all の引数が正しくありません（arch・export_target の値を確かめてください）")
+    spec = build_spec(args)  # 配信の書き出し先が無い等の誤りは ValueError のまま返す
+    import trainer  # torch などを使うため、学習の op を呼ぶ時にだけ読み込む
+    res = trainer.pipeline_run_op({"spec": spec})
+    res["artifacts"] = {
+        "model_dir": args.out_dir,
+        "package_dir": args.package_dir,
+        "export_dir": args.export_dir if args.export_target else None,
+    }
+    return res

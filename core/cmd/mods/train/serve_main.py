@@ -56,6 +56,7 @@ LEARN_OPS = LEARN_OPS + ("judgment_train",)  # 学習画面の課題欄の判断
 LEARN_OPS = LEARN_OPS + ("ranker_train",)  # 学習画面の課題欄の規則・検索（ranker）の学習（W21）
 LEARN_OPS = LEARN_OPS + ("seq2seq_train",)  # 学習画面の課題欄の翻訳・校正・補足（seq2seq）の学習（W21）
 LEARN_OPS = LEARN_OPS + ("img2txt_train",)  # 学習画面の課題欄の画像説明（img2txt）の学習（W21）
+LEARN_OPS = LEARN_OPS + ("train_all",)  # 学習画面の「train-all を実行」から呼ぶ op（W25）。cli_pipeline.train_all_op を trainer.OPS に登録する
 LEARN_OPS = LEARN_OPS + ("txt2img_train",)  # 学習画面の課題欄の画像生成（txt2img）の学習（W21）
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 
@@ -566,6 +567,7 @@ def with_ops(base):
             trainer.OPS.setdefault("artifact_delete_file", artifact_delete.artifact_delete_file_op)  # 成果物の中のファイル一つの削除（U1204・確認つき・監査記録）
             trainer.OPS.setdefault("bundle_export", artifact_bundle.bundle_export_op)  # 持ち運びの書き出し・取り込み（U1204）
             trainer.OPS.setdefault("bundle_import", artifact_bundle.bundle_import_op)
+            trainer.OPS.setdefault("train_all", cli_pipeline.train_all_op)  # 学習・パッケージ化・配信を一度に実行する op（W25）
             import env_setup
             trainer.OPS.setdefault("env_setup", env_setup.env_setup_op)  # 環境導入の op（U561）。計画は dry-run、実行は confirm つき
             import utility_ops

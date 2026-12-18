@@ -2438,3 +2438,11 @@ U9955	9955	600	接続（W21 許可リストと画面操作の整合）	docs/desi
 U9956	9956	600	接続（W22 トークン入力のブラウザ試験）	docs/design/wiring-round-3.md
 U9957	9957	600	接続（W23 停止・再開の状態表示）	docs/design/wiring-round-3.md
 U9958	9958	600	接続（W24 チャット会話の保存）	docs/design/wiring-round-3.md
+U9961	9961	600	接続（W25 学習画面から一括実行）	docs/design/wiring-round-4.md
+U9962	9962	600	接続（W26 配信先の選択）	docs/design/wiring-round-4.md
+U9963	9963	600	接続（W27 時間帯外の停止理由）	docs/design/wiring-round-4.md
+U9964	9964	600	接続（W28 チャットの書き出し）	docs/design/wiring-round-4.md
+U9965	9965	600	接続（W29 生成画像の保存）	docs/design/wiring-round-4.md
+U9966	9966	600	接続（W30 道具の結果の保存）	docs/design/wiring-round-4.md
+U9967	9967	600	接続（W31 評価の履歴）	docs/design/wiring-round-4.md
+U9968	9968	600	接続（W32 学習の seed 指定）	docs/design/wiring-round-4.md

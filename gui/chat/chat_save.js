@@ -15,7 +15,23 @@
     return JSON.stringify(kept, null, 2);
   }
 
-  var api = { conversationToJson: conversationToJson };
+  // {"責務":"発言の列を、「利用者:」「モデル:」の見出し付きのテキストにする（書き出し用。画像の中身は書かない）","処理":["messages が列か確かめる（列でなければ拒否する）","role が user の発言は「利用者:」、bot の発言は「モデル:」の見出しにする（他の role は捨てる）","kind が image の利用者の発言は本文を「[画像]」にする","発言ごとに見出し・本文・空行の順に並べ、改行で連ねる"],"引数":{"messages":"発言の列。各要素は {role, content, kind} を持つ辞書"},"戻り値":"テキストの文字列","副作用":"なし","エラー":"messages が列でない時は Error を投げる"}
+  function conversationToText(messages) {
+    if (!Array.isArray(messages)) {
+      throw new Error("発言は列で渡してください");
+    }
+    var blocks = [];
+    messages.forEach(function (m) {
+      var item = m && typeof m === "object" ? m : {};
+      var label = item.role === "user" ? "利用者:" : (item.role === "bot" ? "モデル:" : null);
+      if (!label) { return; }
+      var body = item.kind === "image" && item.role === "user" ? "[画像]" : String(item.content == null ? "" : item.content);
+      blocks.push(label + "\n" + body + "\n");
+    });
+    return blocks.join("\n");
+  }
+
+  var api = { conversationToJson: conversationToJson, conversationToText: conversationToText };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; }
   if (root) { root.OLLChatSave = api; }
 })(typeof window !== "undefined" ? window : (typeof self !== "undefined" ? self : undefined));

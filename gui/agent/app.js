@@ -22,6 +22,7 @@
   var shownTools = TOOL_CHOICES;
   var token = null; // メモリだけ。保存しない
   var busy = false;
+  var lastResult = null; // 画面に出している最後の結果（保存ボタンが使う）
 
   // {"責務":"文字列が整数を表すか調べて数にする（安全な整数の範囲だけ）","引数":{"s":"入力の文字列"},"戻り値":"整数。整数でなければ null"}
   function toInt(s) {
@@ -100,6 +101,37 @@
     return "状態: " + r.status + "（" + n + " ステップ）";
   }
 
+  // {"責務":"結果を保存用の文字列にする。画面に出している一行の説明と、ステップごとの種類・行動・観察を並べる","引数":{"r":"agent_run の結果"},"戻り値":"テキスト（UTF-8 の改行つき）"}
+  function buildResultText(r) {
+    var lines = [describeResult(r), ""];
+    (Array.isArray(r && r.steps) ? r.steps : []).forEach(function (step, i) {
+      var d = describeStep(step);
+      lines.push("[" + (i + 1) + "] " + d.kind);
+      if (d.action !== "") { lines.push("行動: " + d.action); }
+      if (d.observation !== "") { lines.push("観察: " + d.observation); }
+      lines.push("");
+    });
+    return lines.join("\n");
+  }
+
+  // {"責務":"表示中の結果を、テキストファイルとしてダウンロードさせる（Blob と a 要素の download を使う）","引数":{},"副作用":"ダウンロードを一度起こし、作ったURLを後で解放する"}
+  function saveResult() {
+    if (!lastResult) { return; }
+    var text = buildResultText(lastResult);
+    var blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var now = new Date();
+    var pad = function (n) { return (n < 10 ? "0" : "") + n; };
+    var stamp = now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) + "-" + pad(now.getHours()) + pad(now.getMinutes()) + pad(now.getSeconds());
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "agent-result-" + stamp + ".txt";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 0);
+  }
+
   // {"責務":"ステップの一覧を順に表示する（textContent で入れる）","引数":{"steps":"agent_run の steps"},"副作用":"一覧の表示を作り直す"}
   function renderSteps(steps) {
     var ol = document.getElementById("a-steps-list");
@@ -168,6 +200,8 @@
       var r = (doc && doc.result) || {};
       renderSteps(r.steps);
       document.getElementById("a-result").textContent = describeResult(r);
+      lastResult = r;
+      document.getElementById("a-save").disabled = false;
       status.textContent = "";
     }).catch(function (e) {
       status.textContent = "失敗しました: " + String(e.message || e);
@@ -218,8 +252,9 @@
     document.getElementById("token-box").hidden = true;
   });
   document.getElementById("agent-form").addEventListener("submit", onSubmit);
+  document.getElementById("a-save").addEventListener("click", saveResult);
   renderTools();
   loadToolNames();
 
-  window.AgentApp = { validateAgent: validateAgent, describeStep: describeStep, describeResult: describeResult, TOOL_CHOICES: TOOL_CHOICES, applyToolNames: applyToolNames };
+  window.AgentApp = { validateAgent: validateAgent, describeStep: describeStep, describeResult: describeResult, TOOL_CHOICES: TOOL_CHOICES, applyToolNames: applyToolNames, buildResultText: buildResultText };
 })();

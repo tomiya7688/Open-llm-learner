@@ -1,0 +1,81 @@
+# 学習画面の train-all の op（W25。cli_pipeline.train_all_op）の試験。trainer.pipeline_run_op を偽物に差し替え、
+# 確かめること: (a) 必須の欄が空なら ValueError、(b) 配信なしの手順が学習・パッケージ化の順になり、成果物の場所を返す、
+# (c) 配信の形式と書き出し先があれば配信の手順が付く、(d) 配信の書き出し先が無い時は ValueError、(e) serve_main の許可リストに train_all がある。
+# 標準ライブラリ unittest のみ。実際の学習は行わず、一時フォルダだけを使う。
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import cli_pipeline  # noqa: E402
+import serve_main  # noqa: E402
+import trainer  # noqa: E402
+
+
+class TrainAllOpTest(unittest.TestCase):
+    # {"責務":{"TrainAllOpTest":"学習画面の train-all の op が検査し、既存の pipeline_run_op に手順を渡して成果物の場所を返すことを確かめる"},
+    #  "処理":["pipeline_run_op を偽物に差し替えて渡された手順を記録する","検査の誤りと正常な手順の両方を確かめる"],"引数":{},"戻り値":{},"副作用":{"ファイル":"一時フォルダ"}}
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        root = Path(self._tmp.name)
+        self.req = {
+            "dataset": str(root / "c.txt"),
+            "out_dir": str(root / "model"),
+            "package_dir": str(root / "pkg"),
+        }
+        self.calls = []
+
+        def fake_run(payload):
+            # {"責務":{"fake_run":"pipeline_run_op の偽物。渡された手順を記録し、全部成功の結果を返す"},"引数":{"payload":"{spec}"},"戻り値":"{ok, steps}"}
+            self.calls.append(payload["spec"])
+            return {"ok": True, "steps": [{"op": s["op"], "ok": True} for s in payload["spec"]["steps"]]}
+
+        self._patch = mock.patch.object(trainer, "pipeline_run_op", side_effect=fake_run)
+        self._patch.start()
+
+    def tearDown(self):
+        self._patch.stop()
+        self._tmp.cleanup()
+
+    def test_empty_required_field_is_rejected_without_running(self):
+        # 必須の欄が空なら、手順を実行せずに ValueError にする
+        bad = dict(self.req, dataset="  ")
+        with self.assertRaises(ValueError):
+            cli_pipeline.train_all_op(bad)
+        self.assertEqual(self.calls, [])
+
+    def test_without_export_runs_train_then_package_and_reports_artifacts(self):
+        # 配信なしは学習とパッケージ化の二手順。成果物の場所と配信なし（None）を返す
+        res = cli_pipeline.train_all_op(self.req)
+        ops = [s["op"] for s in self.calls[0]["steps"]]
+        self.assertEqual(ops, [cli_pipeline.TRAIN_OP, cli_pipeline.PACKAGE_OP])
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["artifacts"]["model_dir"], self.req["out_dir"])
+        self.assertEqual(res["artifacts"]["package_dir"], self.req["package_dir"])
+        self.assertIsNone(res["artifacts"]["export_dir"])
+
+    def test_export_target_adds_export_step(self):
+        # 配信の形式と書き出し先があれば、配信の手順が最後に付く
+        export_dir = str(Path(self._tmp.name) / "export")
+        res = cli_pipeline.train_all_op(dict(self.req, export_target="ollama", export_dir=export_dir))
+        ops = [s["op"] for s in self.calls[0]["steps"]]
+        self.assertEqual(ops[-1], cli_pipeline.EXPORT_OP)
+        self.assertEqual(res["artifacts"]["export_dir"], export_dir)
+
+    def test_export_target_without_dir_is_rejected(self):
+        # 配信の形式だけで書き出し先が無い時は ValueError（手順は実行しない）
+        with self.assertRaises(ValueError):
+            cli_pipeline.train_all_op(dict(self.req, export_target="ollama"))
+        self.assertEqual(self.calls, [])
+
+    def test_learn_op_allowlist_contains_train_all(self):
+        # 学習画面の許可リストに train_all があり、op の関数が呼べる
+        self.assertIn("train_all", serve_main.LEARN_OPS)
+        self.assertTrue(callable(cli_pipeline.train_all_op))
+
+
+if __name__ == "__main__":
+    unittest.main()

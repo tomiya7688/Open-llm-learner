@@ -72,8 +72,12 @@
       else { req[k] = n; }
     });
     if (v.resume === true) { req.resume = true; } // チェックポイントから続きを学習する（U482）
-    var seed = toInt(v.seed);
-    if (seed === null || seed < 0 || seed > MAX_SEED) { errors.seed = "seed は 0 から " + MAX_SEED + " までの整数で指定してください"; } else { req.seed = seed; }
+    // seed は空（空白だけを含む）なら送らず、学習の既定の 0 を使う。値があれば 0 以上の整数だけを req.seed に入れる（負・小数・文字は拒否）
+    if (typeof v.seed === "string" && v.seed.trim() === "") { /* 空の seed は送らない */ }
+    else {
+      var seed = toInt(v.seed);
+      if (seed === null || seed < 0 || seed > MAX_SEED) { errors.seed = "seed は 0 から " + MAX_SEED + " までの整数で指定してください"; } else { req.seed = seed; }
+    }
     var lr = toNum(v.lr);
     if (lr === null || !(lr > 0 && lr < 1)) { errors.lr = "lr は 0 より大きく 1 未満の数にしてください"; } else { req.lr = lr; }
     var vf = toNum(v.valid_fraction);
@@ -701,13 +705,21 @@
   document.getElementById("print-train").addEventListener("click", function () { window.print(); }); // 印刷（U1502）
   document.getElementById("print-eval").addEventListener("click", function () { window.print(); });
 
+  // {"責務":"時間帯（run_window）の外で学習が止まった時の、画面に出す理由の文を作る（W27）","処理":["paused_by_gate が真でなければ空文字を返す（従来どおり）","真なら理由を「時間帯の外」にし、保存先と再開の手順を添えた文を返す"],"引数":{"r":"学習の応答の result（paused_by_gate を読む）","outDir":"学習の保存先"},"戻り値":"止まった理由の文。時間帯の外で止まっていなければ空文字","副作用":"なし"}
+  function gatePauseText(r, outDir) {
+    if (!r || r.paused_by_gate !== true) { return ""; } // 時間帯の外で止まっていない時は何も出さない
+    // 理由の文字列はサーバーの neo_pause_reason_label の「schedule」に対応する「時間帯の外」を使う
+    return "時間帯の外のため一時停止しました（理由: 時間帯の外）。途中の状態を保存しました。時間帯に入ったら「チェックポイントから再開」を選ぶと続きから学習します。保存先: " + outDir;
+  }
+
   document.getElementById("train-form").addEventListener("submit", function (ev) {
     ev.preventDefault();
     var progress = document.getElementById("train-progress");
     if (!busy) { progress.textContent = ""; trainEvents = []; renderMetrics(); }
     run("train", validateTrain, TRAIN_MAP, "train-status", function (res, req) {
       var r = res.result || {};
-      setTrainState(r.stopped ? "停止済み" : "完了"); // 停止で終わったら「停止済み」、完走したら「完了」（W23）
+      setTrainState(r.stopped ? "停止済み" : (r.paused_by_gate === true ? "一時停止" : "完了")); // 停止で終わったら「停止済み」、時間帯の外で止まったら「一時停止」、完走したら「完了」（W23・W27）
+      if (r.paused_by_gate === true) { return gatePauseText(r, req.out_dir); } // 時間帯の外の停止は理由を出す（W27）
       var rs = trainEvents.filter(function (e) { return e && e.name === "resume" && e.data; })[0]; // 再開の出力（W3）。この実行で再開したかを画面に出す
       var resumeNote = !rs ? "" : (rs.data.from_step > 0 ? "（step " + rs.data.from_step + " から再開しました）" : "（チェックポイントが無いため最初から学習しました）");
       if (r.stopped) { return "学習を停止しました（step " + r.stopped_at_step + "）。途中の状態を保存しました。「チェックポイントから再開」を選んで同じ設定で開始すると続きから学習します。保存先: " + req.out_dir; } // 完走していないので一覧には入れない
@@ -868,10 +880,42 @@
     run("evaluate", validateEval, EVAL_MAP, "eval-status", function (res) {
       var r = res.result || {};
       lastEval = r; // 評価の値を学習の進み具合の行にも出す（W4）
+      recordEvalHistory(r);
       renderMetrics();
       return "loss " + fmt(r.loss) + " / perplexity " + fmt(r.perplexity) + " / tokens " + r.tokens;
     });
   });
+  // ---- 評価の履歴（W31）: 評価の結果を localStorage に残し、直近の一覧を出す。保存できなければ履歴は空として続ける ----
+
+  // {"責務":"localStorage の参照を得る。使えない環境（例外・無効）では null を返す","処理":["window.localStorage を try で読む","例外なら null"],"戻り値":"Storage または null","エラー":"例外は投げない"}
+  function evalHistoryStorage() {
+    try { return window.localStorage || null; } catch (err) { return null; }
+  }
+
+  // {"責務":"評価の結果を履歴の先頭に足して保存し、一覧を描き直す","処理":["現在の履歴を読む（壊れていれば空）","EvalHistory.add で一件足す（評価の値が無ければ増えない）","保存を試み、失敗しても画面は続ける","一覧を描く"],"引数":{"r":"evaluate の result（loss・perplexity・tokens）"},"戻り値":"なし","エラー":"保存の失敗は握りつぶし、履歴は空として扱う","副作用":"localStorage の oll.learn.eval.history.v1 を書き換え、eval-history の表示を書き換える"}
+  function recordEvalHistory(r) {
+    var storage = evalHistoryStorage();
+    var list = EvalHistory.add(EvalHistory.load(storage), r);
+    EvalHistory.save(storage, list);
+    renderEvalHistory(list);
+  }
+
+  // {"責務":"履歴の一覧（eval-history）を新しい順に描く。空なら案内の文を出す","処理":["引数が無ければ localStorage から読む","一件ずつ EvalHistory.describe の文字にして li で並べる","件数が 0 なら eval-history-empty を表示し、あれば隠す"],"引数":{"list":"履歴の配列（省略可）"},"戻り値":"なし","エラー":"例外は投げない","副作用":"eval-history と eval-history-empty の表示を書き換える"}
+  function renderEvalHistory(list) {
+    var items = Array.isArray(list) ? list : EvalHistory.load(evalHistoryStorage());
+    var ol = document.getElementById("eval-history");
+    var empty = document.getElementById("eval-history-empty");
+    if (!ol) { return; }
+    ol.textContent = "";
+    items.forEach(function (e) {
+      var li = document.createElement("li");
+      li.textContent = EvalHistory.describe(e);
+      ol.appendChild(li);
+    });
+    if (empty) { empty.hidden = items.length > 0; }
+  }
+  renderEvalHistory();
+
   // ---- 比較（U1201）: 二つの成果物を同じ評価データで evaluate し、並べて出す。評価の仕組みは変えない ----
   var CMP_MAP = { a: "c-a", b: "c-b", dataset: "c-dataset", device: "c-device" }; // 比較の入力欄の対応
 
@@ -1418,6 +1462,44 @@
 
   document.getElementById("gguf-export").addEventListener("click", exportGguf);
 
+  // ---- train-all の実行（W25） ----
+  // {"責務":"train-all の状態の文と結果の行を画面に出す（textContent で入れ、HTML として解釈させない）","引数":{"msg":"状態の文","isError":"エラーなら真","lines":"結果の文の配列（省略可）"},"副作用":"trainall-status と trainall-result を書き換える"}
+  function showTrainAllState(msg, isError, lines) {
+    var el = document.getElementById("trainall-status");
+    el.textContent = msg;
+    el.classList.toggle("error", !!isError);
+    var list = document.getElementById("trainall-result");
+    while (list.firstChild) { list.removeChild(list.firstChild); }
+    (Array.isArray(lines) ? lines : []).forEach(function (line) {
+      var li = document.createElement("li");
+      li.textContent = line;
+      list.appendChild(li);
+    });
+  }
+
+  // {"責務":"学習・パッケージ化・配信を一度に実行する（train_all を呼ぶ）。入力が足りなければ呼ばずに案内を出す。結果は成否と成果物の場所を画面に出す","処理":["入力の欄の値を OllTrainAllRequest.buildTrainAllRequest で検査する","通れば callOp(train_all) を呼ぶ（学習の時間がかかる旨を状態の文に出す）","成功・失敗の文と成果物の場所を summarizeTrainAll で作って出す","通信の失敗は文言を状態の文に出す"],"副作用":"通信（POST /ops/train_all）・画面の表示・成果物の書き出し（サーバー側）"}
+  function runTrainAll() {
+    var chk = OllTrainAllRequest.buildTrainAllRequest({
+      dataset: document.getElementById("trainall-dataset").value,
+      outDir: document.getElementById("trainall-out-dir").value,
+      packageDir: document.getElementById("trainall-package-dir").value,
+      arch: document.getElementById("trainall-arch").value,
+      exportTarget: document.getElementById("trainall-export-target").value,
+      exportDir: document.getElementById("trainall-export-dir").value
+    });
+    if (!chk.ok) { showTrainAllState(chk.error, true, []); return; }
+    showTrainAllState("train-all を実行しています…（学習の時間がかかります）", false, []);
+    callOp(chk.op, chk.req).then(function (doc) {
+      var res = (doc && doc.result) || doc || {};
+      var sum = OllTrainAllRequest.summarizeTrainAll(res);
+      showTrainAllState(sum.ok ? "完了しました。" : "失敗しました。", !sum.ok, sum.lines);
+    }).catch(function (e) {
+      showTrainAllState("train-all を実行できませんでした: " + String((e && e.message) || "通信の失敗"), true, []);
+    });
+  }
+
+  document.getElementById("trainall-run").addEventListener("click", runTrainAll);
+
   // ---- 監査記録の閲覧（U1404） ----
   // {"責務":"監査記録の状態の文を出す（textContent で入れる。エラーの時は error の色にする）","引数":{"msg":"表示する文","isError":"エラーなら真"},"副作用":"audit-status の文とクラスを書き換える"}
   function showAuditState(msg, isError) {
@@ -1660,6 +1742,6 @@
     renderUtilityFields();
   })();
 
-  window.LearnApp = { envSummary: envSummary, idleLabel: idleLabel, validateTrain: validateTrain, validateEval: validateEval, eventLine: eventLine, formatBytes: formatBytes, describeSummary: describeSummary, validateTrial: validateTrial, validateFilesList: validateFilesList, validateFilesDelete: validateFilesDelete, validateEnvSetup: validateEnvSetup, localityWarning: localityWarning, renderLocality: renderLocality };
+  window.LearnApp = { envSummary: envSummary, idleLabel: idleLabel, validateTrain: validateTrain, validateEval: validateEval, eventLine: eventLine, formatBytes: formatBytes, describeSummary: describeSummary, validateTrial: validateTrial, validateFilesList: validateFilesList, validateFilesDelete: validateFilesDelete, validateEnvSetup: validateEnvSetup, localityWarning: localityWarning, renderLocality: renderLocality, gatePauseText: gatePauseText };
   renderArtifacts();
 })();

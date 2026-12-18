@@ -521,6 +521,25 @@
   }
   document.getElementById("chat-save").addEventListener("click", saveConversation);
 
+  // {"責務":"現在の会話を「利用者:」「モデル:」の見出し付きのテキストとして端末に書き出す。通信はしない","処理":["history を OLLChatSave.conversationToText に渡して文字列にする","Blob を作り、object URL を a 要素の href にして click する（download は conversation.txt）","object URL を後で解放する"],"引数":{},"戻り値":"なし","副作用":{"画面":"status の文を更新する","ファイル":"利用者の端末へテキストを保存する"},"エラー":"書き出しの失敗は status に文言を出す"}
+  function exportConversationText() {
+    var text;
+    try {
+      text = window.OLLChatSave.conversationToText(history.map(function (m) { return { role: m.role, content: m.text, kind: m.kind }; }));
+    } catch (e) { status.textContent = "書き出せませんでした: " + e.message; return; }
+    var blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "conversation.txt";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    status.textContent = "会話を書き出しました。";
+  }
+  document.getElementById("chat-text-export").addEventListener("click", exportConversationText);
+
   // ---- 定型文（U1801）。入力欄の近くに置き、名前で保存・呼び出し・削除する。文は textContent で出す ----
   var snippetName = document.getElementById("snippet-name");
   var snippetSave = document.getElementById("snippet-save");
@@ -933,8 +952,31 @@
   function showGenerated(doc) {
     var el = add("bot", "画像の指示文: " + String(doc.prompt || ""));
     var c = pgmCanvas(doc.pgm);
-    if (c) { c.setAttribute("aria-label", "生成した画像"); el.appendChild(c); log.scrollTop = log.scrollHeight; }
+    if (c) { c.setAttribute("aria-label", "生成した画像"); el.appendChild(c); addSaveButton(el, c); log.scrollTop = log.scrollHeight; }
     status.textContent = c ? "画像を生成しました。" : "画像の形式を読めませんでした。";
+  }
+
+  // {"責務":"生成画像の canvas を PNG として端末へ保存する（W29）。通信はしない","処理":["canvas の toDataURL で image/png の data URL を作る","a 要素の href に入れ、download を generated.png にして click する","作れない時は状態の文に理由を出し、保存しない"],"引数":{"c":"生成画像の canvas"},"戻り値":"なし","副作用":{"画面":"status の文を更新する","ファイル":"利用者の端末へ PNG を保存する"},"エラー":"toDataURL が失敗した時は status に文言を出す"}
+  function saveGeneratedPng(c) {
+    var url;
+    try { url = c.toDataURL("image/png"); } catch (e) { status.textContent = "画像を保存できませんでした: " + e.message; return; }
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "generated.png";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    status.textContent = "画像を保存しました。";
+  }
+
+  // {"責務":"生成画像の下に「保存」ボタンを付ける（W29）","処理":["button を作り、文言を「保存」にする","押すと saveGeneratedPng で PNG を保存する"],"引数":{"el":"発言の要素","c":"生成画像の canvas"},"戻り値":"なし","副作用":"発言の要素に button を足す"}
+  function addSaveButton(el, c) {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "image-save";
+    btn.textContent = "保存";
+    btn.addEventListener("click", function () { saveGeneratedPng(c); });
+    el.appendChild(btn);
   }
 
   pickBtn.addEventListener("click", function () { if (!busy) { fileInput.click(); } });
