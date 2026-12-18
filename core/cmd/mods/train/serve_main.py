@@ -45,6 +45,18 @@ TRIAL_MAX_TOKENS = 64  # 学習画面の試し打ち（package_run）の続き�
 TRIAL_MAX_CHARS = 500  # 試し打ちの入力文字数の上限（U562）
 LEARN_OPS = ("utility_barcode", "utility_transpose", "utility_captions", "train", "evaluate", "package_describe", "profile_defaults", "preset_list", "package_run", "auto_tune", "artifact_list", "artifact_delete", "env_setup", "profile_save", "profile_load", "artifact_delete_file", "bundle_export", "bundle_import", "pause", "resume", "audit_view", "benchmark_history_read", "profile_export", "profile_import", "utility_unit", "utility_wareki", "utility_terms", "utility_redact", "utility_diff", "utility_exif", "utility_timeline", "utility_geojson", "utility_stl", "alternatives_text", "utility_speaker_turns", "utility_one_hand_order", "utility_annotation_layout", "utility_shopping", "utility_flashcards_parse", "utility_flashcards_write", "utility_deadline", "utility_toc", "utility_readability", "utility_table_check", "utility_chunks", "utility_jsonl", "utility_model_card", "utility_loss_trend", "utility_spaced", "utility_preset", "utility_biblio_search", "utility_biblio_format", "utility_code_check", "utility_musicxml_read", "utility_crossref_query", "utility_barcode_scan", "utility_moe_gguf_plan", "utility_interp_pipeline", "utility_choreo_steps", "utility_musicxml_to_abc", "utility_crossref_to_bibtex", "utility_win_record", "utility_wind", "utility_attendance", "utility_period_span", "utility_setlist", "utility_serial", "utility_yield", "utility_sport_pace", "utility_repair_log", "utility_reading_list", "utility_frame_size", "utility_observation_log", "utility_proof_log", "utility_process_log", "utility_reorder_list", "utility_sales_period", "utility_order_slip", "utility_modelfile", "utility_model_card_md", "utility_lr_pick", "utility_stability", "utility_text_chunks", "utility_code_records", "utility_rule_pairs", "utility_translation_check", "utility_template_render", "utility_template_names", "utility_records_table")  # 学習画面から POST /ops/<名前> で呼べる既存の op（trainer.OPS の中の許可リスト。U397。一時停止と再開は U1319。監査の閲覧は読むだけで U1404。評価の履歴の読み取りは U1408。設定の単独ファイルの書き出しと取り込みは U1407。補助機能の九つは U1911。回答の複数案は U2010。補助機能の三つの op（U2804）。第十一陣と第十二陣の十七個（assist_ops3・assist_ops4）。第十三陣の四つ（U3804・U3805・U3807・U3808）は assist_ops3）
 LEARN_OPS = LEARN_OPS + ("agent_run", "agent_tools")  # エージェントの画面から道具を呼ぶ op（W8）。trainer.OPS の agent_run を許可リストに足す
+LEARN_OPS = LEARN_OPS + ("runtime_export",)  # 学習画面の「GGUF に書き出す」から呼ぶ op（W20）。trainer.OPS の runtime_export を許可リストに足す
+LEARN_OPS = LEARN_OPS + ("diffusion_train",)  # 学習画面の拡散の学習（W21。gui/learn/app.js が POST /ops/diffusion_train を呼ぶ）
+LEARN_OPS = LEARN_OPS + ("diffusion_generate",)  # 学習画面の拡散の生成（W21。gui/learn/app.js）
+LEARN_OPS = LEARN_OPS + ("model_fetch",)  # 学習画面のモデルの取得（W21。gui/learn/app.js）
+LEARN_OPS = LEARN_OPS + ("spill_offer",)  # 退避先の提案（W21。gui/learn/app.js が callOp で呼ぶ）
+LEARN_OPS = LEARN_OPS + ("spill_choice",)  # 退避先の利用者の選択（W21。gui/learn/app.js が callOp で呼ぶ）
+LEARN_OPS = LEARN_OPS + ("bm25_build",)  # 学習画面の課題欄（gui/learn/tasks.js の task.op）の BM25 の作成（W21）
+LEARN_OPS = LEARN_OPS + ("judgment_train",)  # 学習画面の課題欄の判断（judgment）の学習（W21）
+LEARN_OPS = LEARN_OPS + ("ranker_train",)  # 学習画面の課題欄の規則・検索（ranker）の学習（W21）
+LEARN_OPS = LEARN_OPS + ("seq2seq_train",)  # 学習画面の課題欄の翻訳・校正・補足（seq2seq）の学習（W21）
+LEARN_OPS = LEARN_OPS + ("img2txt_train",)  # 学習画面の課題欄の画像説明（img2txt）の学習（W21）
+LEARN_OPS = LEARN_OPS + ("txt2img_train",)  # 学習画面の課題欄の画像生成（txt2img）の学習（W21）
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 
 
@@ -821,7 +833,7 @@ def main(argv=None):
     if cli_admin.is_admin_argv(cli_args):  # 管理用（監査の確認・トークンの検査。U567）。配信は起動しない
         return cli_admin.run(cli_args)
     if cli_pipeline.is_pipeline_argv(cli_args):  # 学習・パッケージ化・配信を一度に実行する（W6）。配信は起動しない
-        return cli_pipeline.run(cli_args)
+        return cli_pipeline.run_with_eval(cli_args)  # --eval なら評価を足す。無ければ run_with_window と同じ
     args = build_parser().parse_args(argv)
     if not (0 <= args.port <= 65535):
         print("port は 0 から 65535 の整数にしてください", file=sys.stderr)

@@ -131,3 +131,29 @@ test('U942: token が空の時は送信の引数に token のキーを入れな�
     });
   } finally { server.close(); }
 });
+
+test('U942: token を画面の文字・コンソールに出さない', async () => {
+  const seen = [];
+  const { server, port } = await startLearn((req, res, name, body) => {
+    if (name === 'model_fetch') seen.push(body);
+    sendJson(res, 200, { out: 'x', files: 2 });
+  });
+  try {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage();
+      // コンソールに出た文字（警告・エラーを含む）を集める
+      const logs = [];
+      page.on('console', (msg) => logs.push(msg.text()));
+      page.on('pageerror', (err) => logs.push(String(err)));
+      await page.goto(`http://127.0.0.1:${port}/learn/`);
+      await submitFetch(page, seen, 'org/m', TOKEN);
+      // 画面の文字（入力欄の値を除く表示の文字）に token が無いこと
+      const shown = await page.evaluate(() => document.documentElement.textContent + '\n' + document.documentElement.innerHTML);
+      assert.ok(!shown.includes(TOKEN), '画面の文字・HTML に token が含まれないこと');
+      assert.ok(!logs.join('\n').includes(TOKEN), 'コンソールに token が含まれないこと');
+    } finally {
+      await browser.close();
+    }
+  } finally { server.close(); }
+});

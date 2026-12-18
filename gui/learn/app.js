@@ -82,6 +82,7 @@
       errors.d_model = "d_model は n_head で割り切れる値にしてください";
     }
     validateAdvanced(v, req, errors);
+    validateRunWindow(v, req, errors);
     // 夜間コードレビューの組を選んだ時だけ review_preset を入れる。空（組を使わない）の時はキーを入れない（従来の要求と同じ）
     if (v.review_preset === NIGHT_REVIEW_PRESET) { req.review_preset = NIGHT_REVIEW_PRESET; }
     else if (v.review_preset !== undefined && v.review_preset !== "") { errors.review_preset = "組は「" + NIGHT_REVIEW_PRESET + "」か、使わない（空）にしてください"; }
@@ -383,12 +384,20 @@
     document.getElementById("train-stop").disabled = !on || runningOut === null;
   }
 
-  // {"責務":"実行中の学習へ停止を要求する（POST /ops/stop。U482）","処理":["宛先は実行中の学習の保存先だけ","受け付けられたら状態を「停止を要求しました」にする"],"副作用":"通信・表示"}
+  // {"責務":"学習の状態の文字（停止中・停止済み・再開中・完了）を出す。空文字なら欄を隠す（W23）","引数":{"text":"状態の文字。空なら隠す"},"副作用":"train-state 欄の文字と hidden を変える"}
+  function setTrainState(text) {
+    var stateEl = document.getElementById("train-state");
+    stateEl.textContent = text;
+    stateEl.hidden = text === "";
+  }
+
+  // {"責務":"実行中の学習へ停止を要求する（POST /ops/stop。U482）","処理":["宛先は実行中の学習の保存先だけ","受け付けられたら状態を「停止を要求しました」にする","要求の時点で状態を「停止中」にする（W23）"],"副作用":"通信・表示"}
   function requestStop() {
     var statusEl = document.getElementById("train-status");
     if (runningOut === null || stopSentFor === runningOut) { return; }
     stopSentFor = runningOut;
     document.getElementById("train-stop").disabled = true;
+    setTrainState("停止中");
     sendStop(runningOut).then(function (doc) {
       if (!busy) { return; } // 応答より先に学習が終わっていたら、終了の表示を上書きしない
       statusEl.textContent = doc.accepted ? "停止を要求しました。次の反復の終わりに止まります…" : "実行中の学習がありません";
@@ -478,7 +487,23 @@
     }).catch(function (e) { st.textContent = String(e.message || e); });
   }
 
-  var TRAIN_MAP = { dataset: "t-dataset", out_dir: "t-out", arch: "t-arch", steps: "t-steps", batch_size: "t-batch", lr: "t-lr", seed: "t-seed", valid_fraction: "t-valid", d_model: "t-dmodel", n_layer: "t-layer", n_head: "t-head", context: "t-context", device: "t-device", precision: "t-precision", resume: "t-resume", lora_rank: "t-lora-rank", lora_target: "t-lora-target", checkpoint_every: "t-ckpt-every", checkpoint_keep_last: "t-ckpt-keep", keep_checkpoints: "t-ckpt-count", checkpoint_max_bytes: "t-ckpt-bytes", review_preset: "t-night-preset" };
+  var TRAIN_MAP = { dataset: "t-dataset", out_dir: "t-out", arch: "t-arch", steps: "t-steps", batch_size: "t-batch", lr: "t-lr", seed: "t-seed", valid_fraction: "t-valid", d_model: "t-dmodel", n_layer: "t-layer", n_head: "t-head", context: "t-context", device: "t-device", precision: "t-precision", resume: "t-resume", lora_rank: "t-lora-rank", lora_target: "t-lora-target", checkpoint_every: "t-ckpt-every", checkpoint_keep_last: "t-ckpt-keep", keep_checkpoints: "t-ckpt-count", checkpoint_max_bytes: "t-ckpt-bytes", review_preset: "t-night-preset", run_window_start: "t-win-start", run_window_end: "t-win-end" };
+
+  // {"責務":"学習の時間帯（開始と終了の時）を確かめ、両方が整数で正しい時だけ要求の run_window に入れる。両方空の時は何も入れない（従来どおり）","処理":["両方空なら何もしない（キーを入れない）","片方だけ空なら、空の欄に誤りを出す","0〜23 の整数（時）だけを受け、開始と終了が同じ時は拒否する","誤りは errors に入れ、req には入れない","正しい時だけ {start, end} を req.run_window に入れる"],"引数":{"v":"フォームの値（run_window_start・run_window_end。無い時は未指定）","req":"送る要求（更新する）","errors":"誤りの辞書（更新する）"},"戻り値":"なし"}
+  function validateRunWindow(v, req, errors) {
+    var s = v.run_window_start === undefined ? "" : String(v.run_window_start).trim();
+    var e = v.run_window_end === undefined ? "" : String(v.run_window_end).trim();
+    if (s === "" && e === "") { return; } // 時間帯を使わない（キーを送らない）
+    if (s === "") { errors.run_window_start = "時間帯の開始を入れるか、両方空にしてください"; return; }
+    if (e === "") { errors.run_window_end = "時間帯の終了を入れるか、両方空にしてください"; return; }
+    var okS = /^\d{1,2}$/.test(s) && Number(s) <= 23;
+    var okE = /^\d{1,2}$/.test(e) && Number(e) <= 23;
+    if (!okS) { errors.run_window_start = "開始は 0〜23 の整数（時）で入れてください"; }
+    if (!okE) { errors.run_window_end = "終了は 0〜23 の整数（時）で入れてください"; }
+    if (!okS || !okE) { return; }
+    if (Number(s) === Number(e)) { errors.run_window_end = "開始と終了は別の時にしてください"; return; }
+    req.run_window = { start: Number(s), end: Number(e) };
+  }
 
   // {"責務":"夜間コードレビューの組の選択欄に、組の名前の選択肢を一つ足す（名前は NIGHT_REVIEW_PRESET の一か所だけに置く）","処理":["選択欄の要素を探す。無ければ何もしない","NIGHT_REVIEW_PRESET を値と表示にした option を末尾に足す"],"副作用":"選択欄の選択肢を一つ増やす"}
   function addNightPresetOption() {
@@ -512,6 +537,7 @@
     var out = runningOut; // 切れた時に止める宛先（この実行の中で固定する）
     stopSentFor = null; // 新しい実行は、まだ停止を送っていない（U489）
     restoreTitle(); // 新しい実行の前に、前の完了の印を外す（U1503）
+    if (op === "train") { setTrainState(chk.req.resume === true ? "再開中" : ""); } // 再開を指定した学習は「再開中」、それ以外は状態を消す（W23）
     setBusy(true);
     statusEl.textContent = "実行中です…";
     callOp(op, chk.req, onEvent).then(function (res) {
@@ -521,6 +547,7 @@
     }).catch(function (e) {
       statusEl.textContent = String(e.message || e);
       statusEl.className = "status error";
+      if (op === "train") { setTrainState(""); } // 失敗した学習は状態の文字を消す（W23）
       showHint(hintEl, e && e.hint);
       if (op === "train" && e && e.code === "OUT_OF_MEMORY") { showSpillOffer(chk.req); } // メモリ不足の時だけ退避を提案する。自動では行わない（U949）
       if (e && e.disconnected && out !== null) { stopAfterDisconnect(out, statusEl); } // 学習の途中で切れた時だけ止める（U489）
@@ -680,6 +707,7 @@
     if (!busy) { progress.textContent = ""; trainEvents = []; renderMetrics(); }
     run("train", validateTrain, TRAIN_MAP, "train-status", function (res, req) {
       var r = res.result || {};
+      setTrainState(r.stopped ? "停止済み" : "完了"); // 停止で終わったら「停止済み」、完走したら「完了」（W23）
       var rs = trainEvents.filter(function (e) { return e && e.name === "resume" && e.data; })[0]; // 再開の出力（W3）。この実行で再開したかを画面に出す
       var resumeNote = !rs ? "" : (rs.data.from_step > 0 ? "（step " + rs.data.from_step + " から再開しました）" : "（チェックポイントが無いため最初から学習しました）");
       if (r.stopped) { return "学習を停止しました（step " + r.stopped_at_step + "）。途中の状態を保存しました。「チェックポイントから再開」を選んで同じ設定で開始すると続きから学習します。保存先: " + req.out_dir; } // 完走していないので一覧には入れない
@@ -1362,6 +1390,33 @@
 
   document.getElementById("bundle-export").addEventListener("click", exportBundle);
   document.getElementById("bundle-import").addEventListener("click", importBundle);
+
+  // {"責務":"GGUF の書き出しの状態の文を出す。失敗の時は欄の印（エラー）を付ける","引数":{"text":"画面に出す文","isError":"失敗なら true"},"副作用":"gguf-status の文と印を書き換える"}
+  function showGgufState(text, isError) {
+    var el = document.getElementById("gguf-status");
+    el.textContent = text;
+    el.classList.toggle("error", !!isError);
+  }
+
+  // {"責務":"成果物を GGUF に書き出す（runtime_export を呼ぶ）。成果物のフォルダが空なら呼ばずに案内を出す。失敗の理由は ggufFailureText で日本語の案内にする","処理":["成果物のフォルダ・書き出し先・形式を OllGgufExportRequest で検査する","検査が通れば runtime_export を呼ぶ","成功なら保存先（gguf のパス）を出す","失敗なら理由を OllGgufFailureText.ggufFailureText に通して出す"],"副作用":"通信・状態の表示。out_dir にファイルを書く"}
+  function exportGguf() {
+    var chk = OllGgufExportRequest.buildGgufExportRequest(
+      document.getElementById("gguf-model-dir").value,
+      document.getElementById("gguf-out-dir").value,
+      document.getElementById("gguf-target").value
+    );
+    if (!chk.ok) { showGgufState(chk.error, true); return; }
+    showGgufState("GGUF に書き出しています…（大きい成果物は時間がかかります）", false);
+    callOp(chk.op, chk.req).then(function (doc) {
+      var res = (doc && doc.result) || doc || {};
+      var saved = res.gguf || res.modelfile || chk.req.out_dir;
+      showGgufState("書き出しました（保存先: " + saved + "）", false);
+    }).catch(function (e) {
+      showGgufState(OllGgufFailureText.ggufFailureText(String((e && e.message) || "")), true);
+    });
+  }
+
+  document.getElementById("gguf-export").addEventListener("click", exportGguf);
 
   // ---- 監査記録の閲覧（U1404） ----
   // {"責務":"監査記録の状態の文を出す（textContent で入れる。エラーの時は error の色にする）","引数":{"msg":"表示する文","isError":"エラーなら真"},"副作用":"audit-status の文とクラスを書き換える"}

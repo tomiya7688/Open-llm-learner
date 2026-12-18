@@ -5,6 +5,7 @@
 #  "補足":["serve_main の起動口から train-all の時だけ呼ばれる（配信の起動はしない）","配信の手順は GGUF が必要。n-gram の成果物では GGUF を作れず、その手順で止まって報告される"]}
 import argparse
 import json
+import re
 import sys
 
 PIPE_CMD = "train-all"  # 最初の引数がこれの時だけ、このコマンドとして扱う
@@ -83,5 +84,174 @@ def run(argv):
     except Exception as exc:  # 学習の入口の誤りも、利用者に理由を出して終了させる
         print(f"実行できません: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
+    print(json.dumps(res, ensure_ascii=False), flush=True)
+    return 0 if res.get("ok") else 1
+
+
+# {"責務":{"parse_window":"--window の値（開始-終了、例 22-7）を run_window の辞書に直す。形は trainer.main の --window と同じ"},
+#  "処理":["「0〜99 の数字-0〜99 の数字」の形でなければ ValueError にする（trainer.main と同じ正規表現と同じ理由）","開始と終了を int にして {start, end} を返す","範囲（0〜23）の検査は学習の入口（_check_gate_keys）に任せる"],
+#  "引数":{"text":"--window の値の文字列"},"戻り値":{"window":"{start: int, end: int} の辞書"},
+#  "副作用":{"ファイル":"なし"},
+#  "エラー":{"ValueError":"形が正しくない時（利用者向けの日本語の理由）"}}
+def parse_window(text):
+    m = re.fullmatch(r"([0-9]{1,2})-([0-9]{1,2})", text or "")
+    if m is None:
+        raise ValueError("--window は 開始-終了 の時で指定してください（例: --window 22-7）")
+    return {"start": int(m.group(1)), "end": int(m.group(2))}
+
+
+# {"責務":{"split_window_arg":"train-all の引数から --window と値を取り出し、残りの引数と分けて返す"},
+#  "処理":["--window が無ければ、引数をそのまま残りとして返し、値は None にする","--window があれば、その次の値を取り出す（値が無ければ ValueError）","取り出した分を除いた引数の一覧を作る"],
+#  "引数":{"argv":"train-all を含む引数の一覧"},"戻り値":{"rest":"--window を除いた引数の一覧","value":"--window の値（無ければ None）"},
+#  "副作用":{"ファイル":"なし"},
+#  "エラー":{"ValueError":"--window の後に値が無い時"}}
+def split_window_arg(argv):
+    argv = list(argv)
+    if "--window" not in argv:
+        return argv, None
+    i = argv.index("--window")
+    if i + 1 >= len(argv):
+        raise ValueError("--window は 開始-終了 の時で指定してください（例: --window 22-7）")
+    value = argv[i + 1]
+    rest = argv[:i] + argv[i + 2:]
+    return rest, value
+
+
+# {"責務":{"add_window_to_spec":"学習の段階（手順の先頭）の引数へ run_window を入れる。時間帯が無ければ手順は変えない"},
+#  "処理":["window が None なら spec をそのまま返す（従来どおり）","window があれば、手順の先頭（学習）の args に run_window を入れる"],
+#  "引数":{"spec":"build_spec が作った手順の辞書","window":"parse_window の結果（None なら入れない）"},
+#  "戻り値":{"spec":"run_window を入れた手順の辞書"},
+#  "副作用":{"ファイル":"なし"}}
+def add_window_to_spec(spec, window):
+    if window is None:
+        return spec
+    spec["steps"][0]["args"]["run_window"] = window  # 学習（ngram_train・train）の段階へ時間帯を渡す
+    return spec
+
+
+# {"責務":{"run_with_window":"--window 付きの train-all を、学習の段階に時間帯を渡して順に実行する。--window が無ければ run と同じ"},
+#  "処理":["--window が無ければ run(argv) をそのまま返す（従来どおり）","--window の値を parse_window で検査し、誤りは終了コード 2 にする","引数を解析し、build_spec で手順を作る（誤りは終了コード 2）","手順の学習に run_window を入れ、trainer.pipeline_run_op で順に実行する","結果を JSON 1 行で出し、全部成功なら 0、失敗なら 1 を返す"],
+#  "引数":{"argv":"train-all を含む引数の一覧"},"戻り値":"終了コード（0・1・2）",
+#  "副作用":{"出力":"標準出力へ手順ごとの報告（JSON 1 行）、標準エラーへ誤りの理由"},
+#  "エラー":"--window の誤りや引数の誤りは 2、手順の失敗は 1（例外は理由を標準エラーへ出す）",
+#  "補足":["serve_main の train-all の起動口は現在 run を呼ぶ。--window を実際の CLI で通すには、その呼び先をこの関数へ変える必要がある"]}
+def run_with_window(argv):
+    try:
+        rest, window_text = split_window_arg(argv)
+    except ValueError as exc:
+        print(f"引数が不正です: {exc}", file=sys.stderr)
+        return 2
+    if window_text is None:
+        return run(argv)  # --window が無い時は従来どおり
+    try:
+        window = parse_window(window_text)
+    except ValueError as exc:
+        print(f"引数が不正です: {exc}", file=sys.stderr)
+        return 2
+    try:
+        args = build_parser().parse_args(list(rest)[1:])
+    except SystemExit as exc:
+        return int(exc.code) if exc.code is not None else 2
+    try:
+        spec = add_window_to_spec(build_spec(args), window)
+    except ValueError as exc:
+        print(f"引数が不正です: {exc}", file=sys.stderr)
+        return 2
+    import trainer  # torch などを使うため、このコマンドを実行する時にだけ読み込む
+    try:
+        res = trainer.pipeline_run_op({"spec": spec})
+    except Exception as exc:  # 学習の入口の誤りも、利用者に理由を出して終了させる
+        print(f"実行できません: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(res, ensure_ascii=False), flush=True)
+    return 0 if res.get("ok") else 1
+
+
+EVAL_OP = "ngram_evaluate"  # 評価の op。n-gram の成果物の損失（自然対数の nll）と困惑度を返す（W19）
+EVAL_FLAG = "--eval"  # 学習の後に評価を行う指定（W19）
+EVAL_ARCHES = ("ngram",)  # 評価の op がある --arch。gru など他は評価の操作が無いため省く
+
+
+# {"責務":{"split_eval_flag":"argv から --eval を取り除き、指定の有無と残りの引数を返す"},
+#  "処理":["--eval と完全に一致する要素を除いた一覧を作る","除いた件数が変わったら eval を true にする"],
+#  "引数":{"argv":"train-all を含む引数の一覧"},
+#  "戻り値":{"eval":"--eval の指定があるか（bool）","rest":"--eval を除いた引数の一覧"},
+#  "副作用":{"ファイル":"なし"}}
+def split_eval_flag(argv):
+    # 指定の有無は、除く前後の件数を比べて判断する
+    rest = [a for a in argv if a != EVAL_FLAG]
+    return {"eval": len(rest) != len(argv), "rest": rest}
+
+
+# {"責務":{"eval_step":"学習の成果物を評価する手順を作る（評価の op が無い --arch は None を返す）"},
+#  "処理":["--arch が EVAL_ARCHES に含まれれば ngram_evaluate の手順を作る","含まれなければ None を返す（理由は eval_skip_reason で得る）"],
+#  "引数":{"args":"解析済みの引数"},
+#  "戻り値":{"step":"評価の手順の辞書（評価しない時は None）"},
+#  "副作用":{"ファイル":"なし"}}
+def eval_step(args):
+    if args.arch not in EVAL_ARCHES:
+        return None
+    return {"op": EVAL_OP, "args": {"model_dir": args.out_dir, "dataset": args.dataset}}
+
+
+# {"責務":{"eval_skip_reason":"評価を省いた理由を利用者向けの文で返す"},
+#  "引数":{"args":"解析済みの引数"},"戻り値":"理由の文（str）"}
+def eval_skip_reason(args):
+    return f"--arch {args.arch} には評価の操作（{EVAL_OP}）が無いため、評価を省きました"
+
+
+# {"責務":{"eval_summary":"パイプラインの結果から、標準出力に出す評価の要点を作る"},
+#  "処理":["省いた理由があれば skipped と reason を返す","評価の手順が成功していれば、損失（nll）と困惑度（perplexity）を取り出す","評価の手順が無い・失敗していれば skipped で返す"],
+#  "引数":{"res":"trainer.pipeline_run_op の結果","reason":"評価を省いた理由（省かなければ None）"},
+#  "戻り値":{"eval":"skipped と reason を持つ辞書、または op・loss・perplexity を持つ辞書"},
+#  "副作用":{"ファイル":"なし"}}
+def eval_summary(res, reason):
+    if reason is not None:
+        return {"skipped": True, "reason": reason}
+    for entry in res.get("steps", []):
+        if entry.get("op") == EVAL_OP and entry.get("ok"):
+            result = entry.get("result", {})
+            # 損失は ngram_evaluate の nll（自然対数）をそのまま使う
+            return {"op": EVAL_OP, "loss": result.get("nll"), "perplexity": result.get("perplexity")}
+    return {"skipped": True, "reason": "評価の手順が実行されませんでした"}
+
+
+# {"責務":{"run_with_eval":"train-all の --eval 指定を読み、学習の後に評価を実行して結果を JSON に含める。指定が無ければ run_with_window をそのまま使う"},
+#  "処理":["--eval が無ければ run_with_window(argv) を返す（従来の動き）","--window と --eval を除いて引数を解析する（誤りは終了コード 2）","build_spec で手順を作り、評価の手順を学習とパッケージ化の後に挟む（評価の無い --arch は理由だけ残す）","時間帯があれば add_window_to_spec で学習の段階へ渡す","trainer.pipeline_run_op で順に実行し、結果へ eval の要点を足して標準出力に JSON 1 行で出す","全部成功なら 0、どこかの手順が失敗したら 1 を返す"],
+#  "引数":{"argv":"train-all を含む引数の一覧"},"戻り値":"終了コード（0・1・2）",
+#  "副作用":{"出力":"標準出力へ JSON 1 行、標準エラーへ誤りの理由"},
+#  "エラー":"引数・--window の誤りは 2、手順の失敗は 1（例外は理由を標準エラーへ出す）"}
+def run_with_eval(argv):
+    split = split_eval_flag(argv)
+    if not split["eval"]:
+        return run_with_window(argv)  # --eval が無い時は従来の動きをそのまま使う
+    try:
+        rest, window_text = split_window_arg(split["rest"])
+        window = parse_window(window_text) if window_text is not None else None
+    except ValueError as exc:
+        print(f"引数が不正です: {exc}", file=sys.stderr)
+        return 2
+    try:
+        args = build_parser().parse_args(list(rest)[1:])  # 先頭は train-all
+    except SystemExit as exc:
+        return int(exc.code) if exc.code is not None else 2
+    try:
+        spec = add_window_to_spec(build_spec(args), window)
+    except ValueError as exc:
+        print(f"引数が不正です: {exc}", file=sys.stderr)
+        return 2
+    step = eval_step(args)
+    reason = None
+    if step is None:
+        reason = eval_skip_reason(args)
+    else:
+        spec["steps"].insert(2, step)  # 学習（0）・パッケージ化（1）の後、配信の前
+    import trainer  # torch などを使うため、このコマンドを実行する時にだけ読み込む
+    try:
+        res = trainer.pipeline_run_op({"spec": spec})
+    except Exception as exc:  # 学習の入口の誤りも、利用者に理由を出して終了させる
+        print(f"実行できません: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
+    res["eval"] = eval_summary(res, reason)
     print(json.dumps(res, ensure_ascii=False), flush=True)
     return 0 if res.get("ok") else 1

@@ -118,7 +118,12 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
           <select id="t-precision"><option>fp32</option><option>bf16</option></select>
           <label for="t-resume">チェックポイントから再開</label>
           <input id="t-resume" type="checkbox" style="width:auto;justify-self:start">
+          <label for="t-win-start">学習する時間帯の開始（時）</label>
+          <input id="t-win-start" type="text" inputmode="numeric" placeholder="例: 22" value="">
+          <label for="t-win-end">学習する時間帯の終了（時）</label>
+          <input id="t-win-end" type="text" inputmode="numeric" placeholder="例: 6" value="">
         </div>
+        <p class="hint">開始と終了は 0〜23 の整数（時）で入れます。両方空なら時間帯は使いません。例: 22 と 6 は 22 時から翌 6 時まで。</p>
       </details>
       <details id="lora-adv">
         <summary>LoRA・チェックポイントの詳細設定（既定のままで大丈夫です）</summary>
@@ -143,6 +148,7 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
       <button id="train-stop" type="button" class="secondary" disabled>学習を停止</button>
     </div>
     <p id="train-status" class="status" role="status" aria-live="polite"></p>
+    <p id="train-state" class="status" aria-live="polite" hidden></p>
     <p id="train-hint" class="hint" role="status" aria-live="polite" hidden></p>
     <p id="locality-note" class="hint" role="status" aria-live="polite" hidden></p>
     <div id="profile-box" class="grid" role="group" aria-label="設定の保存と読込">
@@ -472,8 +478,30 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     <ul id="artifacts" class="artifacts"></ul>
     <p id="artifacts-empty" class="status">まだありません。</p>
   </section>
+
+  <section aria-labelledby="gguf-h">
+    <h2 id="gguf-h">GGUF に書き出す（成果物を外部アプリで使う）</h2>
+    <p class="status">成果物のフォルダを GGUF に書き出します。神経モデル（llama の構造）の成果物だけが書き出せます。n-gram の成果物は書き出せません。</p>
+    <div id="gguf-box" class="grid" role="group" aria-label="GGUF に書き出す">
+      <label for="gguf-model-dir">成果物のフォルダ（model_dir）</label>
+      <input id="gguf-model-dir" type="text" placeholder="例: ./models/model-a" autocomplete="off">
+      <label for="gguf-out-dir">書き出し先のフォルダ（out_dir）</label>
+      <input id="gguf-out-dir" type="text" placeholder="例: ./exports/model-a" autocomplete="off">
+      <label for="gguf-target">書き出し形式</label>
+      <select id="gguf-target">
+        <option value="ollama">Ollama（Modelfile と GGUF）</option>
+        <option value="lm_studio">LM Studio（取り込みの配置）</option>
+      </select>
+      <div class="toolbar">
+        <button id="gguf-export" type="button" class="secondary">GGUF に書き出す</button>
+      </div>
+      <p id="gguf-status" class="status" role="status" aria-live="polite"></p>
+    </div>
+  </section>
 </main>
 <script src="/learn/static/operations.js"></script>
+<script src="/learn/static/gguf_failure_text.js"></script>
+<script src="/learn/static/gguf_export_request.js"></script>
 <script src="/learn/static/utility_export.js"></script>
 <script src="/learn/static/loss_trend_label.js"></script>
 <script src="/learn/static/utility_panel.js"></script>
