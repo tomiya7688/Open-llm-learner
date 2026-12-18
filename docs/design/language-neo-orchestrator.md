@@ -390,3 +390,71 @@ Tomiya Language Neo は、単一の手法ではなく「手法を組み合わせ
 | U8558 | neo_theme_label_text | テーマ light・dark・system を「明るい」「暗い」「システム設定」にする。他は ValueError |
 | U8559 | neo_font_size_check | 文字サイズ（int）が 10 以上 32 以下なら ok |
 | U8560 | neo_locale_label_text | 言語地域 ja-JP・en-US を「日本語」「英語（米国）」にする。他は ValueError |
+
+## 17. 第十一陣（U8601〜U8660）
+
+> 目的: 資源の見積もり、学習の進み具合、データの整理、LoRA、チャットとエージェント、GUI の文言を支える純粋な関数を 60 件追加する。配線は別単位で行う。
+> 名前の衝突: 下表で `_u86xx` などの接尾辞が付いた名前は、既存モジュールと衝突したため改名した。関数名はモジュール名と同じにする。
+
+| ID | モジュール | 仕様 |
+| --- | --- | --- |
+| U8601 | neo_vram_free_text | 空き VRAM（float 0 以上、GB）を「空き VRAM N.N GB」（小数 1 桁）にする。負は ValueError |
+| U8602 | neo_ram_free_text | 空き RAM（float 0 以上、GB）を「空き RAM N.N GB」（小数 1 桁）にする。負は ValueError |
+| U8603 | neo_disk_free_text_u8603 | 空き容量（float 0 以上、GB）を「空き容量 N.N GB」（小数 1 桁）にする。負は ValueError |
+| U8604 | neo_budget_check | 使用量（int 0 以上）が予算（int 1 以上）以下なら ok。超えたら problems に「予算を超えた」 |
+| U8605 | neo_model_fit_label | モデル容量（float 0 以上、GB）と RAM（float 0 より大きい、GB）から、0.5 倍以下なら「快適」、0.9 倍以下なら「ぎりぎり」、超えたら「不足」を返す |
+| U8606 | neo_min_ram_gb_text | パラメータ数（int 1 以上、百万単位）とビット数（4・8・16 のいずれか）から、必要 RAM の目安（params×bits÷8÷1000、GB）を「必要 RAM 約 N.N GB」（小数 1 桁）にする |
+| U8607 | neo_precision_label_text | 精度 fp32・fp16・bf16・int8 を「32 ビット」「16 ビット」「16 ビット（bf16）」「8 ビット」にする。他は ValueError |
+| U8608 | neo_grad_ckpt_text | 勾配チェックポイントの有無（bool）を「勾配チェックポイント 有効」「勾配チェックポイント 無効」にする。bool 以外は TypeError |
+| U8609 | neo_cpu_threads_text | CPU スレッド数（int 1〜256）を「CPU スレッド N」にする。範囲外は ValueError |
+| U8610 | neo_nice_level_check | 優先度（int）が -20〜19 の範囲なら ok。範囲外は problems に「優先度の範囲外」 |
+| U8611 | neo_busy_pause_check | CPU 使用率（int 0〜100）が上限（int 0〜100）を超えたら problems に「混雑中のため一時停止」。型違いは TypeError |
+| U8612 | neo_idle_minutes_text | 空き時間（int 0 以上、分）を「N 分間の空き」にする |
+| U8613 | neo_hours_left_text | 残り時間（float 0 以上、時間）を小数 1 桁で「あと N.N 時間」にする。負は ValueError |
+| U8614 | neo_epoch_progress_text_u8614 | 完了エポック（int 0 以上）と総数（int 1 以上）から「エポック 3/10（30%）」（割合は整数切捨て）にする。完了が総数を超えたら ValueError |
+| U8615 | neo_loss_trend_label | 損失の一覧（list[float]、2 件以上）の最初と最後を比べ、下がっていれば「改善中」、差が 1e-6 未満なら「横ばい」、上がっていれば「悪化中」を返す |
+| U8616 | neo_best_loss_text | 損失の一覧（list[float]、空でない）の最小値とその位置（0 始まり）から「最良 0.1234（ステップ N）」（N は位置+1、値は小数 4 桁）にする |
+| U8617 | neo_split_balance_check | クラス別件数（list[int]、各 1 以上）の最大と最小の比が 3 以下なら ok。超えたら problems に「偏りが大きい」 |
+| U8618 | neo_min_sample_text | 件数（int 1 以上）を「最低 N 件」にする |
+| U8619 | neo_label_count_text | クラス別件数（list[int]、空でない）から「最多 N 件 / 最少 M 件」にする |
+| U8620 | neo_dup_line_count_text | 総行数（int 0 以上）と一意行数（int 0 以上、総行数以下）から「重複 N 行」（差）にする。一意が総行数を超えたら ValueError |
+| U8621 | neo_kept_ratio_text | 残した件数（int 0 以上）と総数（int 1 以上）から「残存 NN%」（整数切捨て）にする。残した件数が総数を超えたら ValueError |
+| U8622 | neo_chunk_size_label | 1 件の文字数（int 1 以上）を「1 件あたり N 文字」にする |
+| U8623 | neo_overlap_check | チャンク長（int 1 以上）と重なり（int 0 以上）について、重なりがチャンク長未満なら ok。以上なら problems に「重なりが大きすぎる」 |
+| U8624 | neo_chunk_count_text | 文章の長さ（int 0 以上）、チャンク長（int 1 以上）、重なり（int 0 以上、チャンク長未満）から、チャンク数（長さ 0 なら 0、それ以外は切り上げた値で 1 以上）を「N 片」にする |
+| U8625 | neo_text_ext_check | 拡張子 txt・md・csv・jsonl・json のいずれかなら ok。他は problems に「未対応の形式」 |
+| U8626 | neo_encoding_label_text | 文字コード utf-8・shift_jis・euc-jp を「UTF-8」「Shift_JIS」「EUC-JP」にする。他は ValueError |
+| U8627 | neo_newline_label_text | 改行方式 lf・crlf を「LF」「CRLF」にする。他は ValueError |
+| U8628 | neo_zip_entry_check | アーカイブ内の名前（str）が「..」を含まず、「/」で始まらなければ ok |
+| U8629 | neo_upload_limit_check | ファイルのバイト数（int 0 以上）が上限（MB、int 1 以上）以下なら ok。超えたら problems に「サイズ上限を超えた」 |
+| U8630 | neo_import_count_text | 取り込み件数（int 0 以上）を「取り込み N 件」にする |
+| U8631 | neo_export_done_text | ファイル名（str、空でなく、スラッシュを含まない）から「書き出し完了: 名前」にする。条件に合わなければ ValueError |
+| U8632 | neo_hf_token_shape_check | トークン文字列（str）が「hf_」で始まり、長さが 10 以上なら True。値は保存も表示もしない |
+| U8633 | neo_hf_file_name_check | 取得ファイル名（str）が ^[A-Za-z0-9._-]+$ に合い、「..」を含まなければ ok |
+| U8634 | neo_download_pct_text | 取得済みバイト（int 0 以上）と総バイト（int 1 以上）から「NN%」（整数切捨て、100 を超えたら 100）にする |
+| U8635 | neo_resume_offset_check | 再開位置（int 0 以上）がファイルサイズ（int 0 以上）以下なら ok。超えたら problems に「再開位置が範囲外」 |
+| U8636 | neo_retry_budget_check | 試行回数（int 0 以上）が上限（int 1 以上）未満なら ok。以上なら problems に「再試行の上限に達した」 |
+| U8637 | neo_license_accept_check | 利用条件への同意（bool）が True なら ok、False なら problems に「利用条件への同意が必要」。bool 以外は TypeError |
+| U8638 | neo_base_model_label | ベースモデル名（str、空でない、前後の空白を除く）を「ベースモデル: 名前」にする。空は ValueError |
+| U8639 | neo_lora_rank_check | LoRA のランク（int 1〜256）なら ok。範囲外は problems に「ランクの範囲外」 |
+| U8640 | neo_lora_scale_text | alpha（int 1 以上）とランク（int 1 以上）から alpha÷ランクを小数 2 桁で「スケール N.N」にする |
+| U8641 | neo_lora_target_label | 対象 attn・mlp・all を「注意機構」「全結合層」「すべて」にする。他は ValueError |
+| U8642 | neo_adapter_size_text | ランク・隠れ層サイズ・層数（いずれも int 1 以上）から、fp16 の目安サイズ（2×ランク×隠れ層×層数×2×2 バイト、MB）を「約 N.N MB」（小数 1 桁）にする |
+| U8643 | neo_merge_base_check | アダプタが作られた元の基底のハッシュ（str）と、現在の基底のハッシュ（str）が一致すれば ok。不一致は problems に「基底が違う」 |
+| U8644 | neo_chat_template_label | テンプレート chatml・llama・plain を「ChatML」「Llama 形式」「そのまま」にする。他は ValueError |
+| U8645 | neo_system_prompt_len_check | システムプロンプト（str）の文字数が上限（int 1 以上）以下なら ok。超えたら problems に「長すぎる」 |
+| U8646 | neo_few_shot_count_text | 例示の件数（int 0 以上）を「例示 N 件」にする |
+| U8647 | neo_agent_role_name_check | 役割名（str）が ^[A-Za-z][A-Za-z0-9_-]{0,31}$ に合えば ok |
+| U8648 | neo_tool_timeout_label | タイムアウト秒数（int 1 以上）を「タイムアウト N 秒」にする |
+| U8649 | neo_agent_memory_check | 保存件数（int 0 以上）が上限（int 1 以上）以下なら ok。超えたら problems に「記憶の上限を超えた」 |
+| U8650 | neo_step_result_text | 手順数（int 0 以上）と成否（bool）から、成功なら「N 手順、成功」、失敗なら「N 手順、失敗」にする。bool 以外は TypeError |
+| U8651 | neo_action_confirm_check | 操作 read・write・delete・network について、read と write は ok、delete と network は problems に「確認が必要」。他は ValueError |
+| U8652 | neo_export_name_check | 書き出し名（str）が ^[a-z0-9_-]{1,64}$ に合えば ok |
+| U8653 | neo_button_label_text | 操作 save・cancel・run・stop を「保存」「取消」「実行」「停止」にする。他は ValueError |
+| U8654 | neo_error_label_text | エラー種別 not_found・permission・network・memory を「見つからない」「権限がない」「通信できない」「メモリ不足」にする。他は ValueError |
+| U8655 | neo_empty_message_text | 種類 models・datasets・chats を「モデルがありません」「データセットがありません」「チャットがありません」にする。他は ValueError |
+| U8656 | neo_tooltip_len_check | ツールチップ文（str）の文字数が上限（int 1 以上）以下なら ok |
+| U8657 | neo_progress_fill_count | 割合（int 0〜100）と幅（int 1〜80）から、埋める数を整数切捨てで返す |
+| U8658 | neo_zoom_range_check | 拡大率（int）が 50 以上 200 以下なら ok。範囲外は problems に「拡大率の範囲外」 |
+| U8659 | neo_contrast_ratio_check | 前景と背景の相対輝度（float 0〜1）から、(明るい方+0.05)÷(暗い方+0.05) を求め、4.5 以上なら ok |
+| U8660 | neo_notify_level_label | 通知の段階 info・warn・error を「情報」「注意」「失敗」にする。他は ValueError |
