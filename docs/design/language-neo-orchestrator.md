@@ -1096,3 +1096,88 @@ Tomiya Language Neo は、単一の手法ではなく「手法を組み合わせ
 | U9338 | neo_agent_memory_scope_label | 記憶の範囲（str: session・project・global）を表示名に変える。他は ValueError |
 | U9339 | neo_agent_memory_scope_check | 記憶の範囲（str）が session・project・global のいずれかなら ok。他は problems に入れる |
 | U9340 | neo_agent_handoff_limit_check | 引き継ぎの文字数（int 0 以上）が上限（int 1 以上）以下なら ok。超えたら problems に入れる |
+
+## 14. 第二十二陣（U9341〜U9416、76 件）
+
+> 目的: データ・評価・学習の設定を支える純粋関数を 76 件追加する。画面・CLI・学習ループへの配線は別の単位で行う。
+
+| ID | モジュール | 仕様 |
+| --- | --- | --- |
+| U9341 | neo_data_line_count_text_u9341 | データの行数（int 0 以上）を「N 行」にする。0 のときは「データなし」 |
+| U9342 | neo_data_line_count_check | データの行数（int）が 0 以上 10000000 以下なら ok。超えたら problems に入れる |
+| U9343 | neo_data_line_length_check | 1 行の文字数（int 0 以上）が上限（int 1 以上）以下なら ok。超えたら problems に入れる |
+| U9344 | neo_data_line_length_text | 1 行の文字数（int 0 以上）を「N 文字」にする。負は ValueError |
+| U9345 | neo_data_empty_ratio_text | 空の行の数（int 0 以上）と全行数（int 1 以上）から「空 N%」を整数に四捨五入する。空が全行を超えたら ValueError |
+| U9346 | neo_data_empty_ratio_check | 空の行の数（int）が全行数（int 1 以上）以下なら ok。超えたら problems に入れる |
+| U9347 | neo_data_dup_ratio_check | 重複の割合（float、0.0〜1.0）が 0.2 以下なら ok。超えたら problems に入れる。int は TypeError |
+| U9348 | neo_data_dup_ratio_text | 重複の割合（float、0.0〜1.0）を「重複 N.N%」にする。範囲外は ValueError |
+| U9349 | neo_data_encoding_label | 文字コード（str: utf-8・utf-16・shift_jis・euc_jp）を表示名に変える。他は ValueError |
+| U9350 | neo_data_encoding_check_u9350 | 文字コード（str）が utf-8・utf-16・shift_jis・euc_jp のいずれかなら ok。他は problems に入れる |
+| U9351 | neo_data_file_kind_label | データの形式（str: txt・md・jsonl・csv）を表示名に変える。他は ValueError |
+| U9352 | neo_data_file_kind_check | データの形式（str）が txt・md・jsonl・csv のいずれかなら ok。他は problems に入れる |
+| U9353 | neo_data_split_ratio_check | 学習と検証の割合（float、0.0 より大きく 1.0 未満）なら ok。範囲外は problems に入れる |
+| U9354 | neo_data_split_ratio_text | 学習と検証の割合（float）を「学習 N% / 検証 M%」にする。範囲外は ValueError |
+| U9355 | neo_data_shuffle_label | 並べ替えの設定（bool）を「並べ替える」「並べ替えない」に変える。非 bool は TypeError |
+| U9356 | neo_data_seed_check | データの分け方の種（int 0 以上 2^32 − 1 以下）なら ok。範囲外は problems に入れる |
+| U9357 | neo_data_token_count_text | トークンの数（int 0 以上）を「N トークン」にする。千以上は「N.N 千トークン」にする |
+| U9358 | neo_data_token_count_check | トークンの数（int）が 0 以上 10^12 以下なら ok。超えたら problems に入れる |
+| U9359 | neo_data_min_len_check | 最小の文字数（int 1 以上）が最大の文字数（int 1 以上）以下なら ok。逆なら problems に入れる |
+| U9360 | neo_data_min_len_text | 最小と最大の文字数（int 1 以上）を「N〜M 文字」にする。最小が最大を超えたら ValueError |
+| U9361 | neo_data_label_count_text | ラベルの種類（int 0 以上）を「ラベル N 種」にする。0 のときは「ラベルなし」 |
+| U9362 | neo_data_label_count_check | ラベルの種類（int）が 0 以上 1000 以下なら ok。超えたら problems に入れる |
+| U9363 | neo_data_license_label | データのライセンス（str: own・cc0・cc_by・cc_by_sa・other）を表示名に変える。他は ValueError |
+| U9364 | neo_data_license_check | データのライセンス（str）が own・cc0・cc_by・cc_by_sa・other のいずれかなら ok。他は problems に入れる |
+| U9365 | neo_data_pii_flag_label | 個人情報の疑い（bool）を「疑いあり」「疑いなし」に変える。非 bool は TypeError |
+| U9366 | neo_data_pii_count_check | 個人情報の疑いの件数（int 0 以上）が 0 なら ok。1 以上なら problems に入れる |
+| U9367 | neo_data_pii_count_text | 個人情報の疑いの件数（int 0 以上）を「疑い N 件」にする。0 のときは「疑いなし」 |
+| U9368 | neo_data_name_check | データセットの名前（str）が空白だけでなく、80 文字以下なら ok。空白だけや超えた時は problems に入れる |
+| U9369 | neo_data_name_text | データセットの名前（str）を前後の空白を取り「データ: 名前」にする。空白だけなら ValueError |
+| U9370 | neo_data_version_check | データの版（str）が「v」と整数（1 以上）の形（例 v12）なら ok。他は problems に入れる |
+| U9371 | neo_data_version_text | データの版（int 1 以上）を「v N」にする。0 以下は ValueError |
+| U9372 | neo_data_source_kind_label | データの出どころ（str: manual・import・generated・shared）を表示名に変える。他は ValueError |
+| U9373 | neo_data_source_kind_check | データの出どころ（str）が manual・import・generated・shared のいずれかなら ok。他は problems に入れる |
+| U9374 | neo_eval_score_text_u9374 | 評価の点数（float 0.0〜100.0）を「N.N 点」にする。範囲外は ValueError |
+| U9375 | neo_eval_score_check | 評価の点数（float）が 0.0 以上 100.0 以下なら ok。範囲外は problems に入れる。int は TypeError |
+| U9376 | neo_eval_delta_text_u9376 | 前回との差（float）を「+N.N」「-N.N」「±0.0」の形にする。NaN は ValueError |
+| U9377 | neo_eval_delta_check | 前回との差（float）が −50.0 以上 50.0 以下なら ok。範囲外は problems に入れる |
+| U9378 | neo_eval_metric_label_u9378 | 評価の指標（str: loss・accuracy・perplexity・rouge）を表示名に変える。他は ValueError |
+| U9379 | neo_eval_metric_check | 評価の指標（str）が loss・accuracy・perplexity・rouge のいずれかなら ok。他は problems に入れる |
+| U9380 | neo_eval_sample_count_text | 評価の件数（int 0 以上）を「評価 N 件」にする。0 のときは「評価なし」 |
+| U9381 | neo_eval_sample_count_check_u9381 | 評価の件数（int）が 1 以上 1000000 以下なら ok。範囲外は problems に入れる |
+| U9382 | neo_eval_repeat_check | 評価の繰り返し回数（int）が 1 以上 20 以下なら ok。範囲外は problems に入れる |
+| U9383 | neo_eval_repeat_text | 評価の繰り返し回数（int）を「N 回繰り返す」にする。範囲外は ValueError |
+| U9384 | neo_eval_seconds_text | 評価にかかった時間（float 0 以上、秒）を「m 分 ss 秒」にする。負は ValueError |
+| U9385 | neo_eval_seconds_check | 評価にかかった時間（float）が 0 以上 86400 以下なら ok。超えたら problems に入れる |
+| U9386 | neo_eval_best_label | 最良の印（bool）を「最良」「他」に変える。非 bool は TypeError |
+| U9387 | neo_eval_gap_text | 最良との差（float 0 以上）を「最良から N.N 点差」にする。負は ValueError |
+| U9388 | neo_eval_gap_check | 最良との差（float）が 0 以上 100 以下なら ok。範囲外は problems に入れる |
+| U9389 | neo_eval_report_name_check | 評価報告の名前（str）が空白だけでなく、120 文字以下なら ok。空白だけや超えた時は problems に入れる |
+| U9390 | neo_eval_report_name_text | 評価報告の名前（str）を前後の空白を取り「報告: 名前」にする。空白だけなら ValueError |
+| U9391 | neo_train_epoch_text | 学習の周回（int 0 以上）を「周回 N」にする。負は ValueError |
+| U9392 | neo_train_epoch_check | 学習の周回（int）が 0 以上 10000 以下なら ok。超えたら problems に入れる |
+| U9393 | neo_train_batch_size_check | バッチの大きさ（int）が 1 以上 4096 以下なら ok。範囲外は problems に入れる。bool は TypeError |
+| U9394 | neo_train_batch_size_text | バッチの大きさ（int）を「バッチ N」にする。範囲外は ValueError |
+| U9395 | neo_train_grad_accum_check | 勾配の積み上げ回数（int）が 1 以上 1024 以下なら ok。範囲外は problems に入れる |
+| U9396 | neo_train_grad_accum_text | 勾配の積み上げ回数（int）を「N 回分を積み上げ」にする。範囲外は ValueError |
+| U9397 | neo_train_warmup_steps_check | ウォームアップの手数（int 0 以上）が学習の総手数（int 1 以上）未満なら ok。以上なら problems に入れる |
+| U9398 | neo_train_warmup_steps_text | ウォームアップの手数（int 0 以上）を「ウォームアップ N 手」にする。0 のときは「ウォームアップなし」 |
+| U9399 | neo_train_clip_norm_check | 勾配の切り取り（float）が 0.0 より大きく 10.0 以下なら ok。範囲外は problems に入れる。int は TypeError |
+| U9400 | neo_train_clip_norm_text | 勾配の切り取り（float）を「切り取り N.N」にする。0 以下は ValueError |
+| U9401 | neo_train_weight_decay_check | 重みの減衰（float）が 0.0 以上 0.5 以下なら ok。範囲外は problems に入れる |
+| U9402 | neo_train_weight_decay_text | 重みの減衰（float）を「減衰 N.NNN」にする。負は ValueError |
+| U9403 | neo_train_dropout_check | ドロップアウトの割合（float）が 0.0 以上 0.5 以下なら ok。範囲外は problems に入れる |
+| U9404 | neo_train_dropout_text | ドロップアウトの割合（float）を「脱落 N%」にする。範囲外は ValueError |
+| U9405 | neo_train_log_every_check | 記録の間隔（int、手数）が 1 以上 100000 以下なら ok。範囲外は problems に入れる |
+| U9406 | neo_train_log_every_text | 記録の間隔（int、手数）を「N 手ごとに記録」にする。範囲外は ValueError |
+| U9407 | neo_train_eval_every_check | 評価の間隔（int、手数）が 1 以上 100000 以下なら ok。範囲外は problems に入れる |
+| U9408 | neo_train_eval_every_text | 評価の間隔（int、手数）を「N 手ごとに評価」にする。範囲外は ValueError |
+| U9409 | neo_train_precision_label | 計算の精度（str: fp32・fp16・bf16）を表示名に変える。他は ValueError |
+| U9410 | neo_train_precision_check | 計算の精度（str）が fp32・fp16・bf16 のいずれかなら ok。他は problems に入れる |
+| U9411 | neo_train_offload_label | 退避の方式（str: none・cpu・disk）を表示名に変える。他は ValueError |
+| U9412 | neo_train_offload_check | 退避の方式（str）が none・cpu・disk のいずれかなら ok。他は problems に入れる |
+| U9413 | neo_train_resume_state_label | 再開の状態（str: fresh・resumed・finished）を表示名に変える。他は ValueError |
+| U9414 | neo_train_resume_state_check | 再開の状態（str）が fresh・resumed・finished のいずれかなら ok。他は problems に入れる |
+| U9415 | neo_train_budget_check | 学習の上限時間（float、時間）が 0.0 より大きく 720.0 以下なら ok。範囲外は problems に入れる |
+| U9416 | neo_train_budget_text | 学習の上限時間（float、時間）を「上限 N.N 時間」にする。0 以下は ValueError |
+
+注記（第二十二陣の名前の対応）: 同名の既存モジュールとの衝突を避けるため、`neo_eval_delta_check` は `neo_eval_delta_check_u9377`、`neo_eval_metric_check` は `neo_eval_metric_check_u9379` の名前で実装しています。`neo_eval_sample_count_text` は仕様どおり、`neo_eval_sample_count_check_u9380` とは別に実装しています。

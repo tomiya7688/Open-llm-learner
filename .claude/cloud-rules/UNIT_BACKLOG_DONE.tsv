@@ -2346,3 +2346,79 @@ U9337	80	60	計画の名前（str）を前後の空白を取り「計画: 名前
 U9338	80	60	記憶の範囲（str: session・project・global）を表示名に変える。他は ValueError（`core/cmd/mods/train/neo_agent_memory_scope_label.py`）	docs/design/language-neo-orchestrator.md
 U9339	80	60	記憶の範囲（str）が session・project・global のいずれかなら ok。他は problems に入れる（`core/cmd/mods/train/neo_agent_memory_scope_check.py`）	docs/design/language-neo-orchestrator.md
 U9340	80	60	引き継ぎの文字数（int 0 以上）が上限（int 1 以上）以下なら ok。超えたら problems に入れる（`core/cmd/mods/train/neo_agent_handoff_limit_check.py`）	docs/design/language-neo-orchestrator.md
+U9341	80	60	データの行数（int 0 以上）を「N 行」にする。0 のときは「データなし」（`core/cmd/mods/train/neo_data_line_count_text_u9341.py`）	docs/design/language-neo-orchestrator.md
+U9342	80	60	データの行数（int）が 0 以上 10000000 以下なら ok。超えたら problems に入れる（`core/cmd/mods/train/neo_data_line_count_check.py`）	docs/design/language-neo-orchestrator.md
+U9343	80	60	1 行の文字数（int 0 以上）が上限（int 1 以上）以下なら ok。超えたら problems に入れる（`core/cmd/mods/train/neo_data_line_length_check.py`）	docs/design/language-neo-orchestrator.md
+U9344	80	60	1 行の文字数（int 0 以上）を「N 文字」にする。負は ValueError（`core/cmd/mods/train/neo_data_line_length_text.py`）	docs/design/language-neo-orchestrator.md
+U9345	80	60	空の行の数（int 0 以上）と全行数（int 1 以上）から「空 N%」を整数に四捨五入する。空が全行を超えたら ValueError（`core/cmd/mods/train/neo_data_empty_ratio_text.py`）	docs/design/language-neo-orchestrator.md
+U9346	80	60	空の行の数（int）が全行数（int 1 以上）以下なら ok。超えたら problems に入れる（`core/cmd/mods/train/neo_data_empty_ratio_check.py`）	docs/design/language-neo-orchestrator.md
+U9347	80	60	重複の割合（float、0.0〜1.0）が 0.2 以下なら ok。超えたら problems に入れる。int は TypeError（`core/cmd/mods/train/neo_data_dup_ratio_check.py`）	docs/design/language-neo-orchestrator.md
+U9348	80	60	重複の割合（float、0.0〜1.0）を「重複 N.N%」にする。範囲外は ValueError（`core/cmd/mods/train/neo_data_dup_ratio_text.py`）	docs/design/language-neo-orchestrator.md
+U9349	80	60	文字コード（str: utf-8・utf-16・shift_jis・euc_jp）を表示名に変える。他は ValueError（`core/cmd/mods/train/neo_data_encoding_label.py`）	docs/design/language-neo-orchestrator.md
+U9350	80	60	文字コード（str）が utf-8・utf-16・shift_jis・euc_jp のいずれかなら ok。他は problems に入れる（`core/cmd/mods/train/neo_data_encoding_check_u9350.py`）	docs/design/language-neo-orchestrator.md
+U9351	80	60	データの形式（str: txt・md・jsonl・csv）を表示名に変える。他は ValueError（`core/cmd/mods/train/neo_data_file_kind_label.py`）	docs/design/language-neo-orchestrator.md
+U9352	80	60	データの形式（str）が txt・md・jsonl・csv のいずれかなら ok。他は problems に入れる（`core/cmd/mods/train/neo_data_file_kind_check.py`）	docs/design/language-neo-orchestrator.md
+U9353	80	60	学習と検証の割合（float、0.0 より大きく 1.0 未満）なら ok。範囲外は problems に入れる（`core/cmd/mods/train/neo_data_split_ratio_check.py`）	docs/design/language-neo-orchestrator.md
+U9354	80	60	学習と検証の割合（float）を「学習 N% / 検証 M%」にする。範囲外は ValueError（`core/cmd/mods/train/neo_data_split_ratio_text.py`）	docs/design/language-neo-orchestrator.md
+U9355	80	60	並べ替えの設定（bool）を「並べ替える」「並べ替えない」に変える。非 bool は TypeError（`core/cmd/mods/train/neo_data_shuffle_label.py`）	docs/design/language-neo-orchestrator.md
+U9356	80	60	データの分け方の種（int 0 以上 2^32 − 1 以下）なら ok。範囲外は problems に入れる（`core/cmd/mods/train/neo_data_seed_check.py`）	docs/design/language-neo-orchestrator.md
+U9357	80	60	トークンの数（int 0 以上）を「N トークン」にする。千以上は「N.N 千トークン」にする（`core/cmd/mods/train/neo_data_token_count_text.py`）	docs/design/language-neo-orchestrator.md
+U9358	80	60	トークンの数（int）が 0 以上 10^12 以下なら ok。超えたら problems に入れる（`core/cmd/mods/train/neo_data_token_count_check.py`）	docs/design/language-neo-orchestrator.md
+U9359	80	60	最小の文字数（int 1 以上）が最大の文字数（int 1 以上）以下なら ok。逆なら problems に入れる（`core/cmd/mods/train/neo_data_min_len_check.py`）	docs/design/language-neo-orchestrator.md
+U9360	80	60	最小と最大の文字数（int 1 以上）を「N〜M 文字」にする。最小が最大を超えたら ValueError（`core/cmd/mods/train/neo_data_min_len_text.py`）	docs/design/language-neo-orchestrator.md
+U9361	80	60	ラベルの種類（int 0 以上）を「ラベル N 種」にする。0 のときは「ラベルなし」（`core/cmd/mods/train/neo_data_label_count_text.py`）	docs/design/language-neo-orchestrator.md
+U9362	80	60	ラベルの種類（int）が 0 以上 1000 以下なら ok。超えたら problems に入れる（`core/cmd/mods/train/neo_data_label_count_check.py`）	docs/design/language-neo-orchestrator.md
+U9363	80	60	データのライセンス（str: own・cc0・cc_by・cc_by_sa・other）を表示名に変える。他は ValueError（`core/cmd/mods/train/neo_data_license_label.py`）	docs/design/language-neo-orchestrator.md
+U9364	80	60	データのライセンス（str）が own・cc0・cc_by・cc_by_sa・other のいずれかなら ok。他は problems に入れる（`core/cmd/mods/train/neo_data_license_check.py`）	docs/design/language-neo-orchestrator.md
+U9365	80	60	個人情報の疑い（bool）を「疑いあり」「疑いなし」に変える。非 bool は TypeError（`core/cmd/mods/train/neo_data_pii_flag_label.py`）	docs/design/language-neo-orchestrator.md
+U9366	80	60	個人情報の疑いの件数（int 0 以上）が 0 なら ok。1 以上なら problems に入れる（`core/cmd/mods/train/neo_data_pii_count_check.py`）	docs/design/language-neo-orchestrator.md
+U9367	80	60	個人情報の疑いの件数（int 0 以上）を「疑い N 件」にする。0 のときは「疑いなし」（`core/cmd/mods/train/neo_data_pii_count_text.py`）	docs/design/language-neo-orchestrator.md
+U9368	80	60	データセットの名前（str）が空白だけでなく、80 文字以下なら ok。空白だけや超えた時は problems に入れる（`core/cmd/mods/train/neo_data_name_check.py`）	docs/design/language-neo-orchestrator.md
+U9369	80	60	データセットの名前（str）を前後の空白を取り「データ: 名前」にする。空白だけなら ValueError（`core/cmd/mods/train/neo_data_name_text.py`）	docs/design/language-neo-orchestrator.md
+U9370	80	60	データの版（str）が「v」と整数（1 以上）の形（例 v12）なら ok。他は problems に入れる（`core/cmd/mods/train/neo_data_version_check.py`）	docs/design/language-neo-orchestrator.md
+U9371	80	60	データの版（int 1 以上）を「v N」にする。0 以下は ValueError（`core/cmd/mods/train/neo_data_version_text.py`）	docs/design/language-neo-orchestrator.md
+U9372	80	60	データの出どころ（str: manual・import・generated・shared）を表示名に変える。他は ValueError（`core/cmd/mods/train/neo_data_source_kind_label.py`）	docs/design/language-neo-orchestrator.md
+U9373	80	60	データの出どころ（str）が manual・import・generated・shared のいずれかなら ok。他は problems に入れる（`core/cmd/mods/train/neo_data_source_kind_check.py`）	docs/design/language-neo-orchestrator.md
+U9374	80	60	評価の点数（float 0.0〜100.0）を「N.N 点」にする。範囲外は ValueError（`core/cmd/mods/train/neo_eval_score_text_u9374.py`）	docs/design/language-neo-orchestrator.md
+U9375	80	60	評価の点数（float）が 0.0 以上 100.0 以下なら ok。範囲外は problems に入れる。int は TypeError（`core/cmd/mods/train/neo_eval_score_check.py`）	docs/design/language-neo-orchestrator.md
+U9376	80	60	前回との差（float）を「+N.N」「-N.N」「±0.0」の形にする。NaN は ValueError（`core/cmd/mods/train/neo_eval_delta_text_u9376.py`）	docs/design/language-neo-orchestrator.md
+U9377	80	60	前回との差（float）が −50.0 以上 50.0 以下なら ok。範囲外は problems に入れる（`core/cmd/mods/train/neo_eval_delta_check.py`）	docs/design/language-neo-orchestrator.md
+U9378	80	60	評価の指標（str: loss・accuracy・perplexity・rouge）を表示名に変える。他は ValueError（`core/cmd/mods/train/neo_eval_metric_label_u9378.py`）	docs/design/language-neo-orchestrator.md
+U9379	80	60	評価の指標（str）が loss・accuracy・perplexity・rouge のいずれかなら ok。他は problems に入れる（`core/cmd/mods/train/neo_eval_metric_check.py`）	docs/design/language-neo-orchestrator.md
+U9380	80	60	評価の件数（int 0 以上）を「評価 N 件」にする。0 のときは「評価なし」（`core/cmd/mods/train/neo_eval_sample_count_text.py`）	docs/design/language-neo-orchestrator.md
+U9381	80	60	評価の件数（int）が 1 以上 1000000 以下なら ok。範囲外は problems に入れる（`core/cmd/mods/train/neo_eval_sample_count_check_u9381.py`）	docs/design/language-neo-orchestrator.md
+U9382	80	60	評価の繰り返し回数（int）が 1 以上 20 以下なら ok。範囲外は problems に入れる（`core/cmd/mods/train/neo_eval_repeat_check.py`）	docs/design/language-neo-orchestrator.md
+U9383	80	60	評価の繰り返し回数（int）を「N 回繰り返す」にする。範囲外は ValueError（`core/cmd/mods/train/neo_eval_repeat_text.py`）	docs/design/language-neo-orchestrator.md
+U9384	80	60	評価にかかった時間（float 0 以上、秒）を「m 分 ss 秒」にする。負は ValueError（`core/cmd/mods/train/neo_eval_seconds_text.py`）	docs/design/language-neo-orchestrator.md
+U9385	80	60	評価にかかった時間（float）が 0 以上 86400 以下なら ok。超えたら problems に入れる（`core/cmd/mods/train/neo_eval_seconds_check.py`）	docs/design/language-neo-orchestrator.md
+U9386	80	60	最良の印（bool）を「最良」「他」に変える。非 bool は TypeError（`core/cmd/mods/train/neo_eval_best_label.py`）	docs/design/language-neo-orchestrator.md
+U9387	80	60	最良との差（float 0 以上）を「最良から N.N 点差」にする。負は ValueError（`core/cmd/mods/train/neo_eval_gap_text.py`）	docs/design/language-neo-orchestrator.md
+U9388	80	60	最良との差（float）が 0 以上 100 以下なら ok。範囲外は problems に入れる（`core/cmd/mods/train/neo_eval_gap_check.py`）	docs/design/language-neo-orchestrator.md
+U9389	80	60	評価報告の名前（str）が空白だけでなく、120 文字以下なら ok。空白だけや超えた時は problems に入れる（`core/cmd/mods/train/neo_eval_report_name_check.py`）	docs/design/language-neo-orchestrator.md
+U9390	80	60	評価報告の名前（str）を前後の空白を取り「報告: 名前」にする。空白だけなら ValueError（`core/cmd/mods/train/neo_eval_report_name_text.py`）	docs/design/language-neo-orchestrator.md
+U9391	80	60	学習の周回（int 0 以上）を「周回 N」にする。負は ValueError（`core/cmd/mods/train/neo_train_epoch_text.py`）	docs/design/language-neo-orchestrator.md
+U9392	80	60	学習の周回（int）が 0 以上 10000 以下なら ok。超えたら problems に入れる（`core/cmd/mods/train/neo_train_epoch_check.py`）	docs/design/language-neo-orchestrator.md
+U9393	80	60	バッチの大きさ（int）が 1 以上 4096 以下なら ok。範囲外は problems に入れる。bool は TypeError（`core/cmd/mods/train/neo_train_batch_size_check.py`）	docs/design/language-neo-orchestrator.md
+U9394	80	60	バッチの大きさ（int）を「バッチ N」にする。範囲外は ValueError（`core/cmd/mods/train/neo_train_batch_size_text.py`）	docs/design/language-neo-orchestrator.md
+U9395	80	60	勾配の積み上げ回数（int）が 1 以上 1024 以下なら ok。範囲外は problems に入れる（`core/cmd/mods/train/neo_train_grad_accum_check.py`）	docs/design/language-neo-orchestrator.md
+U9396	80	60	勾配の積み上げ回数（int）を「N 回分を積み上げ」にする。範囲外は ValueError（`core/cmd/mods/train/neo_train_grad_accum_text.py`）	docs/design/language-neo-orchestrator.md
+U9397	80	60	ウォームアップの手数（int 0 以上）が学習の総手数（int 1 以上）未満なら ok。以上なら problems に入れる（`core/cmd/mods/train/neo_train_warmup_steps_check.py`）	docs/design/language-neo-orchestrator.md
+U9398	80	60	ウォームアップの手数（int 0 以上）を「ウォームアップ N 手」にする。0 のときは「ウォームアップなし」（`core/cmd/mods/train/neo_train_warmup_steps_text.py`）	docs/design/language-neo-orchestrator.md
+U9399	80	60	勾配の切り取り（float）が 0.0 より大きく 10.0 以下なら ok。範囲外は problems に入れる。int は TypeError（`core/cmd/mods/train/neo_train_clip_norm_check.py`）	docs/design/language-neo-orchestrator.md
+U9400	80	60	勾配の切り取り（float）を「切り取り N.N」にする。0 以下は ValueError（`core/cmd/mods/train/neo_train_clip_norm_text.py`）	docs/design/language-neo-orchestrator.md
+U9401	80	60	重みの減衰（float）が 0.0 以上 0.5 以下なら ok。範囲外は problems に入れる（`core/cmd/mods/train/neo_train_weight_decay_check.py`）	docs/design/language-neo-orchestrator.md
+U9402	80	60	重みの減衰（float）を「減衰 N.NNN」にする。負は ValueError（`core/cmd/mods/train/neo_train_weight_decay_text.py`）	docs/design/language-neo-orchestrator.md
+U9403	80	60	ドロップアウトの割合（float）が 0.0 以上 0.5 以下なら ok。範囲外は problems に入れる（`core/cmd/mods/train/neo_train_dropout_check.py`）	docs/design/language-neo-orchestrator.md
+U9404	80	60	ドロップアウトの割合（float）を「脱落 N%」にする。範囲外は ValueError（`core/cmd/mods/train/neo_train_dropout_text.py`）	docs/design/language-neo-orchestrator.md
+U9405	80	60	記録の間隔（int、手数）が 1 以上 100000 以下なら ok。範囲外は problems に入れる（`core/cmd/mods/train/neo_train_log_every_check.py`）	docs/design/language-neo-orchestrator.md
+U9406	80	60	記録の間隔（int、手数）を「N 手ごとに記録」にする。範囲外は ValueError（`core/cmd/mods/train/neo_train_log_every_text.py`）	docs/design/language-neo-orchestrator.md
+U9407	80	60	評価の間隔（int、手数）が 1 以上 100000 以下なら ok。範囲外は problems に入れる（`core/cmd/mods/train/neo_train_eval_every_check.py`）	docs/design/language-neo-orchestrator.md
+U9408	80	60	評価の間隔（int、手数）を「N 手ごとに評価」にする。範囲外は ValueError（`core/cmd/mods/train/neo_train_eval_every_text.py`）	docs/design/language-neo-orchestrator.md
+U9409	80	60	計算の精度（str: fp32・fp16・bf16）を表示名に変える。他は ValueError（`core/cmd/mods/train/neo_train_precision_label.py`）	docs/design/language-neo-orchestrator.md
+U9410	80	60	計算の精度（str）が fp32・fp16・bf16 のいずれかなら ok。他は problems に入れる（`core/cmd/mods/train/neo_train_precision_check.py`）	docs/design/language-neo-orchestrator.md
+U9411	80	60	退避の方式（str: none・cpu・disk）を表示名に変える。他は ValueError（`core/cmd/mods/train/neo_train_offload_label.py`）	docs/design/language-neo-orchestrator.md
+U9412	80	60	退避の方式（str）が none・cpu・disk のいずれかなら ok。他は problems に入れる（`core/cmd/mods/train/neo_train_offload_check.py`）	docs/design/language-neo-orchestrator.md
+U9413	80	60	再開の状態（str: fresh・resumed・finished）を表示名に変える。他は ValueError（`core/cmd/mods/train/neo_train_resume_state_label.py`）	docs/design/language-neo-orchestrator.md
+U9414	80	60	再開の状態（str）が fresh・resumed・finished のいずれかなら ok。他は problems に入れる（`core/cmd/mods/train/neo_train_resume_state_check.py`）	docs/design/language-neo-orchestrator.md
+U9415	80	60	学習の上限時間（float、時間）が 0.0 より大きく 720.0 以下なら ok。範囲外は problems に入れる（`core/cmd/mods/train/neo_train_budget_check.py`）	docs/design/language-neo-orchestrator.md
+U9416	80	60	学習の上限時間（float、時間）を「上限 N.N 時間」にする。0 以下は ValueError（`core/cmd/mods/train/neo_train_budget_text.py`）	docs/design/language-neo-orchestrator.md
