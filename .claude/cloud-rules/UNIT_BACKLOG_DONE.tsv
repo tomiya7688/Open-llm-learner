@@ -1966,3 +1966,63 @@ U8957	80	90	実装: 運動量（float）が 0.0 以上 0.99 以下なら ok。�
 U8958	80	90	実装: 勾配の大きさ（float 0 以上）が 10 未満なら「安定」、10 以上 100 未満なら「大きい」、以上なら「発散の恐れ」（`core/cmd/mods/train/neo_grad_norm_label.py`）	docs/design/language-neo-orchestrator.md
 U8959	80	90	実装: 学習率（float）が 0 より大きく 1e-2 以下なら ok。超えたら problems に「学習率が大きい」（`core/cmd/mods/train/neo_lr_warn_check.py`）	docs/design/language-neo-orchestrator.md
 U8960	80	90	実装: 最良の基準（loss・ppl・acc を「損失」「困惑度」「正解率」）にする。他は ValueError（`core/cmd/mods/train/neo_best_metric_name_label.py`）	docs/design/language-neo-orchestrator.md
+U8961	80	90	実装: 空き容量（int 0 以上、バイト）が必要量（int 0 以上、バイト）以上なら ok。足りなければ problems に「空き容量が不足」（`core/cmd/mods/train/neo_disk_free_check.py`）	docs/design/language-neo-orchestrator.md
+U8962	80	90	実装: 空き容量（int 0 以上、バイト）を「N.N GB」（小数 1 桁、1024 進、切捨て）にする（`core/cmd/mods/train/neo_disk_free_text_u8962.py`）	docs/design/language-neo-orchestrator.md
+U8963	80	90	実装: 空きメモリ（float 0 以上、GB）が必要量（float 0 以上、GB）以上なら ok。足りなければ problems に「メモリが不足」（`core/cmd/mods/train/neo_ram_free_check_u8963.py`）	docs/design/language-neo-orchestrator.md
+U8964	80	90	実装: 利用するコア数（int 1 以上）を「N コア使用」にする。1 は「1 コアのみ」（`core/cmd/mods/train/neo_cpu_cores_text.py`）	docs/design/language-neo-orchestrator.md
+U8965	80	90	実装: CPU の使用率の上限（float 0.1〜1.0）が範囲内なら ok。範囲外は problems に「CPU 使用率の上限が範囲外」（`core/cmd/mods/train/neo_cpu_share_check_u8965.py`）	docs/design/language-neo-orchestrator.md
+U8966	80	90	実装: 処理の優先度（low・normal・high を「低い」「普通」「高い」）にする。他は ValueError（`core/cmd/mods/train/neo_priority_label.py`）	docs/design/language-neo-orchestrator.md
+U8967	80	90	実装: 時間帯（開始時・終了時、各 int 0〜23）から、開始と終了が同じなら problems に「時間帯が空」、それ以外は ok（`core/cmd/mods/train/neo_idle_window_check.py`）	docs/design/language-neo-orchestrator.md
+U8968	80	90	実装: 現在時（int 0〜23）が時間帯（開始・終了）に入るか判定する。終了が開始より小さい時は日をまたぐ。戻り値は bool（`core/cmd/mods/train/neo_hour_in_window_check.py`）	docs/design/language-neo-orchestrator.md
+U8969	80	90	実装: 停止の理由（user・thermal・memory・schedule を「利用者の操作」「温度が高い」「メモリ不足」「時間帯の外」）にする。他は ValueError（`core/cmd/mods/train/neo_pause_reason_label.py`）	docs/design/language-neo-orchestrator.md
+U8970	80	90	実装: 温度（float、摂氏）が 85 未満なら ok。85 以上は problems に「温度が高い」（`core/cmd/mods/train/neo_temp_check_u8970.py`）	docs/design/language-neo-orchestrator.md
+U8971	80	90	実装: 温度（float、摂氏）を「NN.N ℃」（小数 1 桁）にする。-273.15 未満は ValueError（`core/cmd/mods/train/neo_temp_label.py`）	docs/design/language-neo-orchestrator.md
+U8972	80	90	実装: オフロード（none・cpu・disk を「なし」「CPU へ退避」「ディスクへ退避」）にする。他は ValueError（`core/cmd/mods/train/neo_offload_mode_label.py`）	docs/design/language-neo-orchestrator.md
+U8973	80	90	実装: 退避の順番（list[str]）に重複が無く、空でなければ ok。違えば problems に理由（`core/cmd/mods/train/neo_evict_order_check.py`）	docs/design/language-neo-orchestrator.md
+U8974	80	90	実装: 常駐させるメモリ（int 0 以上、MB）を「常駐 N MB」にする（`core/cmd/mods/train/neo_resident_mb_text.py`）	docs/design/language-neo-orchestrator.md
+U8975	80	90	実装: GPU の使用率の上限（float 0.1〜1.0）が範囲内なら ok。範囲外は problems に「GPU 使用率の上限が範囲外」（`core/cmd/mods/train/neo_gpu_share_check.py`）	docs/design/language-neo-orchestrator.md
+U8976	80	90	実装: VRAM の留保（float 0 以上、GB）が空き VRAM（float 0 以上、GB）以下なら ok。超えたら problems に「留保が空きを超える」（`core/cmd/mods/train/neo_vram_reserve_check_u8976.py`）	docs/design/language-neo-orchestrator.md
+U8977	80	90	実装: 他の作業への譲り方（none・pause・release を「譲らない」「一時停止」「資源を解放」）にする。他は ValueError（`core/cmd/mods/train/neo_task_yield_label.py`）	docs/design/language-neo-orchestrator.md
+U8978	80	90	実装: 速さの設定（eco・balanced・fast を「省資源」「標準」「最速」）にする。他は ValueError（`core/cmd/mods/train/neo_speed_mode_label.py`）	docs/design/language-neo-orchestrator.md
+U8979	80	90	実装: 速さの設定（eco・balanced・fast）と利用可能コア数（int 1 以上）から、eco なら 1 以上、balanced なら半分（切上げ・1 以上）、fast なら全部を超えないことを確かめ、問題が無ければ ok（`core/cmd/mods/train/neo_speed_mode_threads_check.py`）	docs/design/language-neo-orchestrator.md
+U8980	80	90	実装: モデルの大きさ（tiny・small・medium・large）を「極小」「小」「中」「大」にする。他は ValueError（`core/cmd/mods/train/neo_model_size_class_label.py`）	docs/design/language-neo-orchestrator.md
+U8981	80	90	実装: モデルの必要メモリ（float 0 以上、GB）が利用可能メモリ（float 0 以上、GB）以下なら ok。超えたら problems に「モデルが載らない」（`core/cmd/mods/train/neo_model_fit_check.py`）	docs/design/language-neo-orchestrator.md
+U8982	80	90	実装: 必要メモリ（GB）・利用可能メモリ（GB）・退避先（none・cpu・disk）から、退避先 none で載らないなら problems に「退避が必要」、退避先があれば ok（`core/cmd/mods/train/neo_offload_plan_check.py`）	docs/design/language-neo-orchestrator.md
+U8983	80	90	実装: 文脈の長さ（int 1 以上）が上限（int 1 以上）以下なら ok。超えたら problems に「文脈が上限超過」（`core/cmd/mods/train/neo_context_len_check.py`）	docs/design/language-neo-orchestrator.md
+U8984	80	90	実装: 文脈の長さ（int 1 以上、トークン）を「N トークン」（3 桁区切り）にする（`core/cmd/mods/train/neo_context_len_text_u8984.py`）	docs/design/language-neo-orchestrator.md
+U8985	80	90	実装: 生成の長さ（int 1 以上）が上限（int 1 以上）以下なら ok。超えたら problems に「生成長が上限超過」（`core/cmd/mods/train/neo_generate_length_check.py`）	docs/design/language-neo-orchestrator.md
+U8986	80	90	実装: 温度（float）が 0.0 以上 2.0 以下なら ok。範囲外は problems に「温度が範囲外」（`core/cmd/mods/train/neo_temperature_check_u8986.py`）	docs/design/language-neo-orchestrator.md
+U8987	80	90	実装: top_p（float）が 0 より大きく 1.0 以下なら ok。範囲外は problems に「top_p が範囲外」（`core/cmd/mods/train/neo_top_p_check_u8987.py`）	docs/design/language-neo-orchestrator.md
+U8988	80	90	実装: top_k（int）が 0 以上なら ok。0 は「無効」として ok。負は problems に「top_k が範囲外」（`core/cmd/mods/train/neo_top_k_check_u8988.py`）	docs/design/language-neo-orchestrator.md
+U8989	80	90	実装: 繰り返しの罰（float）が 1.0 以上 2.0 以下なら ok。範囲外は problems に「繰り返しの罰が範囲外」（`core/cmd/mods/train/neo_repeat_penalty_check_u8989.py`）	docs/design/language-neo-orchestrator.md
+U8990	80	90	実装: 停止文字列（list[str]）が空でなく、各要素が空文字でなければ ok。違えば problems に理由（`core/cmd/mods/train/neo_stop_seq_check.py`）	docs/design/language-neo-orchestrator.md
+U8991	80	90	実装: 生成の乱数（fixed・random を「固定」「毎回変える」）にする。他は ValueError（`core/cmd/mods/train/neo_seed_mode_label.py`）	docs/design/language-neo-orchestrator.md
+U8992	80	90	実装: 速さ（float 0 以上、トークン毎秒）を「N.N トークン/秒」（小数 1 桁）にする（`core/cmd/mods/train/neo_tokens_per_sec_text_u8992.py`）	docs/design/language-neo-orchestrator.md
+U8993	80	90	実装: 応答までの時間（int 0 以上、ミリ秒）を「N.N 秒」（小数 1 桁、1000 で割る）にする（`core/cmd/mods/train/neo_latency_ms_text.py`）	docs/design/language-neo-orchestrator.md
+U8994	80	90	実装: 最初の 1 文字までの時間（int 0 以上、ミリ秒）が上限（int 1 以上、ミリ秒）以下なら ok。超えたら problems に「応答が遅い」（`core/cmd/mods/train/neo_first_token_check.py`）	docs/design/language-neo-orchestrator.md
+U8995	80	90	実装: 発言の役割（user・assistant・system を「利用者」「モデル」「設定」）にする。他は ValueError（`core/cmd/mods/train/neo_chat_role_label.py`）	docs/design/language-neo-orchestrator.md
+U8996	80	90	実装: 会話の往復数（int 0 以上）を「N 往復」にする（`core/cmd/mods/train/neo_chat_turn_count_text.py`）	docs/design/language-neo-orchestrator.md
+U8997	80	90	実装: 履歴の数（int 0 以上）が上限（int 1 以上）以下なら ok。超えたら problems に「履歴を切り詰める必要あり」（`core/cmd/mods/train/neo_chat_history_trim_check.py`）	docs/design/language-neo-orchestrator.md
+U8998	80	90	実装: 添付の枚数（int 0 以上）が上限（int 1 以上）以下なら ok。超えたら problems に「添付枚数が上限超過」（`core/cmd/mods/train/neo_image_attach_check.py`）	docs/design/language-neo-orchestrator.md
+U8999	80	90	実装: 画像の縦と横（各 int 1 以上）の画素数の積が上限（int 1 以上）以下なら ok。超えたら problems に「画像が大きすぎる」（`core/cmd/mods/train/neo_image_size_check_u8999.py`）	docs/design/language-neo-orchestrator.md
+U9000	80	90	実装: 画像の形式（png・jpg・webp）が許可の集まりに入っていれば ok。入っていなければ problems に「画像の形式が未対応」（`core/cmd/mods/train/neo_image_format_check.py`）	docs/design/language-neo-orchestrator.md
+U9001	80	90	実装: 画像の形式（png・jpg・webp）を「PNG」「JPEG」「WebP」にする。他は ValueError（`core/cmd/mods/train/neo_image_format_label.py`）	docs/design/language-neo-orchestrator.md
+U9002	80	90	実装: 画像の説明文（str）が空でなく 1000 字以下なら ok。空は problems に「説明が空」、超えたら「説明が長すぎる」（`core/cmd/mods/train/neo_image_prompt_check.py`）	docs/design/language-neo-orchestrator.md
+U9003	80	90	実装: 画像の用途（describe・generate・edit を「説明」「生成」「編集」）にする。他は ValueError（`core/cmd/mods/train/neo_image_task_label.py`）	docs/design/language-neo-orchestrator.md
+U9004	80	90	実装: 説明文の長さ（int 0 以上、字）が上限（int 1 以上、字）以下なら ok。超えたら problems に「説明が長い」（`core/cmd/mods/train/neo_caption_length_check_u9004.py`）	docs/design/language-neo-orchestrator.md
+U9005	80	90	実装: 文字認識の言語（ja・en・mixed を「日本語」「英語」「混在」）にする。他は ValueError（`core/cmd/mods/train/neo_ocr_lang_label_u9005.py`）	docs/design/language-neo-orchestrator.md
+U9006	80	90	実装: 書き出し先（ollama・openai・gguf・strata を「Ollama」「OpenAI 互換」「GGUF」「Strata」）にする。他は ValueError（`core/cmd/mods/train/neo_export_target_label.py`）	docs/design/language-neo-orchestrator.md
+U9007	80	90	実装: 書き出しの前提（重み・設定・語彙の 3 つのうち、真偽の値（bool）が全部 True）なら ok。足りないものは problems に列挙する（順番どおり）（`core/cmd/mods/train/neo_export_ready_check.py`）	docs/design/language-neo-orchestrator.md
+U9008	80	90	実装: 書き出しの名前（str）が英小文字・数字・ハイフンだけで、先頭が英小文字、64 字以下なら ok。違えば problems に「名前の形式が違う」（`core/cmd/mods/train/neo_export_name_check_u9008.py`）	docs/design/language-neo-orchestrator.md
+U9009	80	90	実装: 書き出しの版の印（str、空でない）を「:印」の形にする。空は ValueError（`core/cmd/mods/train/neo_export_tag_text.py`）	docs/design/language-neo-orchestrator.md
+U9010	80	90	実装: モデル設定の行の集まり（list[str]）に FROM の行が 1 つあれば ok。無いか 2 つ以上なら problems に理由（`core/cmd/mods/train/neo_ollama_modelfile_check.py`）	docs/design/language-neo-orchestrator.md
+U9011	80	90	実装: モデルの識別名（str）が英数字・ハイフン・ドット・コロン・スラッシュだけで、1〜128 字なら ok。違えば problems に「識別名の形式が違う」（`core/cmd/mods/train/neo_openai_model_id_check.py`）	docs/design/language-neo-orchestrator.md
+U9012	80	90	実装: ポート番号（int）が 1024 以上 65535 以下なら ok。範囲外は problems に「ポートが範囲外」（`core/cmd/mods/train/neo_strata_port_check.py`）	docs/design/language-neo-orchestrator.md
+U9013	80	90	実装: 待ち受けの宛先（str）が local・localhost・0.0.0.0 のいずれかなら ok。それ以外は problems に「宛先が未対応」（`core/cmd/mods/train/neo_server_host_check.py`）	docs/design/language-neo-orchestrator.md
+U9014	80	90	実装: API キー（str）が空でなければ ok。空は problems に「API キーが未設定」。キーの値はどの戻り値にも入れない（`core/cmd/mods/train/neo_api_key_present_check_u9014.py`）	docs/design/language-neo-orchestrator.md
+U9015	80	90	実装: API キー（str）を「先頭 4 字 + ****」の形にする。4 字以下の時は「****」だけにする（`core/cmd/mods/train/neo_api_key_mask_text_u9015.py`）	docs/design/language-neo-orchestrator.md
+U9016	80	90	実装: 利用の許諾（str、空でない）が許可の集まり（list[str]）に入っていれば ok。入っていなければ problems に「許諾が未確認」（`core/cmd/mods/train/neo_license_check_u9016.py`）	docs/design/language-neo-orchestrator.md
+U9017	80	90	実装: 許諾の名前（str、空でない）を「許諾: 名前」にする。空は ValueError（`core/cmd/mods/train/neo_license_text_u9017.py`）	docs/design/language-neo-orchestrator.md
+U9018	80	90	実装: モデルの説明書の節の集まり（list[str]）に必須の節（用途・学習データ・制限・評価）が全部あれば ok。足りないものを名前順に problems に入れる（`core/cmd/mods/train/neo_model_card_section_check.py`）	docs/design/language-neo-orchestrator.md
+U9019	80	90	実装: 制限の文（str、空でない）を「制限: 文」にする。空は ValueError（`core/cmd/mods/train/neo_model_card_limit_text.py`）	docs/design/language-neo-orchestrator.md
+U9020	80	90	実装: 説明書の版（int 1 以上）と作成日（str、YYYY-MM-DD）から「版 N（作成 日付）」にする。形式が違えば ValueError（`core/cmd/mods/train/neo_model_card_version_text.py`）	docs/design/language-neo-orchestrator.md

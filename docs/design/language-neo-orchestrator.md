@@ -662,3 +662,71 @@ Tomiya Language Neo は、単一の手法ではなく「手法を組み合わせ
 | U8958 | neo_grad_norm_label | 勾配の大きさ（float 0 以上）が 10 未満なら「安定」、10 以上 100 未満なら「大きい」、以上なら「発散の恐れ」 |
 | U8959 | neo_lr_warn_check | 学習率（float）が 0 より大きく 1e-2 以下なら ok。超えたら problems に「学習率が大きい」 |
 | U8960 | neo_best_metric_name_label | 最良の基準（loss・ppl・acc を「損失」「困惑度」「正解率」）にする。他は ValueError |
+
+## 21. 第十五陣（U8961〜U9020）
+
+> 目的: 空き容量・資源の留保・時間帯・速さの設定、会話と画像の入力の検査、書き出し先・許諾・説明書の検査を支える関数を 60 件追加する。配線は別単位で行う。
+> 名前の衝突: 下表で `_u89xx` などの接尾辞が付いた名前は、既存モジュールと衝突したため改名した。
+
+| ID | モジュール | 仕様 |
+| --- | --- | --- |
+| U8961 | neo_disk_free_check | 空き容量（int 0 以上、バイト）が必要量（int 0 以上、バイト）以上なら ok。足りなければ problems に「空き容量が不足」 |
+| U8962 | neo_disk_free_text_u8962 | 空き容量（int 0 以上、バイト）を「N.N GB」（小数 1 桁、1024 進、切捨て）にする |
+| U8963 | neo_ram_free_check_u8963 | 空きメモリ（float 0 以上、GB）が必要量（float 0 以上、GB）以上なら ok。足りなければ problems に「メモリが不足」 |
+| U8964 | neo_cpu_cores_text | 利用するコア数（int 1 以上）を「N コア使用」にする。1 は「1 コアのみ」 |
+| U8965 | neo_cpu_share_check_u8965 | CPU の使用率の上限（float 0.1〜1.0）が範囲内なら ok。範囲外は problems に「CPU 使用率の上限が範囲外」 |
+| U8966 | neo_priority_label | 処理の優先度（low・normal・high を「低い」「普通」「高い」）にする。他は ValueError |
+| U8967 | neo_idle_window_check | 時間帯（開始時・終了時、各 int 0〜23）から、開始と終了が同じなら problems に「時間帯が空」、それ以外は ok |
+| U8968 | neo_hour_in_window_check | 現在時（int 0〜23）が時間帯（開始・終了）に入るか判定する。終了が開始より小さい時は日をまたぐ。戻り値は bool |
+| U8969 | neo_pause_reason_label | 停止の理由（user・thermal・memory・schedule を「利用者の操作」「温度が高い」「メモリ不足」「時間帯の外」）にする。他は ValueError |
+| U8970 | neo_temp_check_u8970 | 温度（float、摂氏）が 85 未満なら ok。85 以上は problems に「温度が高い」 |
+| U8971 | neo_temp_label | 温度（float、摂氏）を「NN.N ℃」（小数 1 桁）にする。-273.15 未満は ValueError |
+| U8972 | neo_offload_mode_label | オフロード（none・cpu・disk を「なし」「CPU へ退避」「ディスクへ退避」）にする。他は ValueError |
+| U8973 | neo_evict_order_check | 退避の順番（list[str]）に重複が無く、空でなければ ok。違えば problems に理由 |
+| U8974 | neo_resident_mb_text | 常駐させるメモリ（int 0 以上、MB）を「常駐 N MB」にする |
+| U8975 | neo_gpu_share_check | GPU の使用率の上限（float 0.1〜1.0）が範囲内なら ok。範囲外は problems に「GPU 使用率の上限が範囲外」 |
+| U8976 | neo_vram_reserve_check_u8976 | VRAM の留保（float 0 以上、GB）が空き VRAM（float 0 以上、GB）以下なら ok。超えたら problems に「留保が空きを超える」 |
+| U8977 | neo_task_yield_label | 他の作業への譲り方（none・pause・release を「譲らない」「一時停止」「資源を解放」）にする。他は ValueError |
+| U8978 | neo_speed_mode_label | 速さの設定（eco・balanced・fast を「省資源」「標準」「最速」）にする。他は ValueError |
+| U8979 | neo_speed_mode_threads_check | 速さの設定（eco・balanced・fast）と利用可能コア数（int 1 以上）から、eco なら 1 以上、balanced なら半分（切上げ・1 以上）、fast なら全部を超えないことを確かめ、問題が無ければ ok |
+| U8980 | neo_model_size_class_label | モデルの大きさ（tiny・small・medium・large）を「極小」「小」「中」「大」にする。他は ValueError |
+| U8981 | neo_model_fit_check | モデルの必要メモリ（float 0 以上、GB）が利用可能メモリ（float 0 以上、GB）以下なら ok。超えたら problems に「モデルが載らない」 |
+| U8982 | neo_offload_plan_check | 必要メモリ（GB）・利用可能メモリ（GB）・退避先（none・cpu・disk）から、退避先 none で載らないなら problems に「退避が必要」、退避先があれば ok |
+| U8983 | neo_context_len_check | 文脈の長さ（int 1 以上）が上限（int 1 以上）以下なら ok。超えたら problems に「文脈が上限超過」 |
+| U8984 | neo_context_len_text_u8984 | 文脈の長さ（int 1 以上、トークン）を「N トークン」（3 桁区切り）にする |
+| U8985 | neo_generate_length_check | 生成の長さ（int 1 以上）が上限（int 1 以上）以下なら ok。超えたら problems に「生成長が上限超過」 |
+| U8986 | neo_temperature_check_u8986 | 温度（float）が 0.0 以上 2.0 以下なら ok。範囲外は problems に「温度が範囲外」 |
+| U8987 | neo_top_p_check_u8987 | top_p（float）が 0 より大きく 1.0 以下なら ok。範囲外は problems に「top_p が範囲外」 |
+| U8988 | neo_top_k_check_u8988 | top_k（int）が 0 以上なら ok。0 は「無効」として ok。負は problems に「top_k が範囲外」 |
+| U8989 | neo_repeat_penalty_check_u8989 | 繰り返しの罰（float）が 1.0 以上 2.0 以下なら ok。範囲外は problems に「繰り返しの罰が範囲外」 |
+| U8990 | neo_stop_seq_check | 停止文字列（list[str]）が空でなく、各要素が空文字でなければ ok。違えば problems に理由 |
+| U8991 | neo_seed_mode_label | 生成の乱数（fixed・random を「固定」「毎回変える」）にする。他は ValueError |
+| U8992 | neo_tokens_per_sec_text_u8992 | 速さ（float 0 以上、トークン毎秒）を「N.N トークン/秒」（小数 1 桁）にする |
+| U8993 | neo_latency_ms_text | 応答までの時間（int 0 以上、ミリ秒）を「N.N 秒」（小数 1 桁、1000 で割る）にする |
+| U8994 | neo_first_token_check | 最初の 1 文字までの時間（int 0 以上、ミリ秒）が上限（int 1 以上、ミリ秒）以下なら ok。超えたら problems に「応答が遅い」 |
+| U8995 | neo_chat_role_label | 発言の役割（user・assistant・system を「利用者」「モデル」「設定」）にする。他は ValueError |
+| U8996 | neo_chat_turn_count_text | 会話の往復数（int 0 以上）を「N 往復」にする |
+| U8997 | neo_chat_history_trim_check | 履歴の数（int 0 以上）が上限（int 1 以上）以下なら ok。超えたら problems に「履歴を切り詰める必要あり」 |
+| U8998 | neo_image_attach_check | 添付の枚数（int 0 以上）が上限（int 1 以上）以下なら ok。超えたら problems に「添付枚数が上限超過」 |
+| U8999 | neo_image_size_check_u8999 | 画像の縦と横（各 int 1 以上）の画素数の積が上限（int 1 以上）以下なら ok。超えたら problems に「画像が大きすぎる」 |
+| U9000 | neo_image_format_check | 画像の形式（png・jpg・webp）が許可の集まりに入っていれば ok。入っていなければ problems に「画像の形式が未対応」 |
+| U9001 | neo_image_format_label | 画像の形式（png・jpg・webp）を「PNG」「JPEG」「WebP」にする。他は ValueError |
+| U9002 | neo_image_prompt_check | 画像の説明文（str）が空でなく 1000 字以下なら ok。空は problems に「説明が空」、超えたら「説明が長すぎる」 |
+| U9003 | neo_image_task_label | 画像の用途（describe・generate・edit を「説明」「生成」「編集」）にする。他は ValueError |
+| U9004 | neo_caption_length_check_u9004 | 説明文の長さ（int 0 以上、字）が上限（int 1 以上、字）以下なら ok。超えたら problems に「説明が長い」 |
+| U9005 | neo_ocr_lang_label_u9005 | 文字認識の言語（ja・en・mixed を「日本語」「英語」「混在」）にする。他は ValueError |
+| U9006 | neo_export_target_label | 書き出し先（ollama・openai・gguf・strata を「Ollama」「OpenAI 互換」「GGUF」「Strata」）にする。他は ValueError |
+| U9007 | neo_export_ready_check | 書き出しの前提（重み・設定・語彙の 3 つのうち、真偽の値（bool）が全部 True）なら ok。足りないものは problems に列挙する（順番どおり） |
+| U9008 | neo_export_name_check_u9008 | 書き出しの名前（str）が英小文字・数字・ハイフンだけで、先頭が英小文字、64 字以下なら ok。違えば problems に「名前の形式が違う」 |
+| U9009 | neo_export_tag_text | 書き出しの版の印（str、空でない）を「:印」の形にする。空は ValueError |
+| U9010 | neo_ollama_modelfile_check | モデル設定の行の集まり（list[str]）に FROM の行が 1 つあれば ok。無いか 2 つ以上なら problems に理由 |
+| U9011 | neo_openai_model_id_check | モデルの識別名（str）が英数字・ハイフン・ドット・コロン・スラッシュだけで、1〜128 字なら ok。違えば problems に「識別名の形式が違う」 |
+| U9012 | neo_strata_port_check | ポート番号（int）が 1024 以上 65535 以下なら ok。範囲外は problems に「ポートが範囲外」 |
+| U9013 | neo_server_host_check | 待ち受けの宛先（str）が local・localhost・0.0.0.0 のいずれかなら ok。それ以外は problems に「宛先が未対応」 |
+| U9014 | neo_api_key_present_check_u9014 | API キー（str）が空でなければ ok。空は problems に「API キーが未設定」。キーの値はどの戻り値にも入れない |
+| U9015 | neo_api_key_mask_text_u9015 | API キー（str）を「先頭 4 字 + ****」の形にする。4 字以下の時は「****」だけにする |
+| U9016 | neo_license_check_u9016 | 利用の許諾（str、空でない）が許可の集まり（list[str]）に入っていれば ok。入っていなければ problems に「許諾が未確認」 |
+| U9017 | neo_license_text_u9017 | 許諾の名前（str、空でない）を「許諾: 名前」にする。空は ValueError |
+| U9018 | neo_model_card_section_check | モデルの説明書の節の集まり（list[str]）に必須の節（用途・学習データ・制限・評価）が全部あれば ok。足りないものを名前順に problems に入れる |
+| U9019 | neo_model_card_limit_text | 制限の文（str、空でない）を「制限: 文」にする。空は ValueError |
+| U9020 | neo_model_card_version_text | 説明書の版（int 1 以上）と作成日（str、YYYY-MM-DD）から「版 N（作成 日付）」にする。形式が違えば ValueError |
