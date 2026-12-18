@@ -730,3 +730,31 @@ Tomiya Language Neo は、単一の手法ではなく「手法を組み合わせ
 | U9018 | neo_model_card_section_check | モデルの説明書の節の集まり（list[str]）に必須の節（用途・学習データ・制限・評価）が全部あれば ok。足りないものを名前順に problems に入れる |
 | U9019 | neo_model_card_limit_text | 制限の文（str、空でない）を「制限: 文」にする。空は ValueError |
 | U9020 | neo_model_card_version_text | 説明書の版（int 1 以上）と作成日（str、YYYY-MM-DD）から「版 N（作成 日付）」にする。形式が違えば ValueError |
+
+## 22. 第十六陣（U9021〜U9040）
+
+> 目的: モデルの名前・版・タグ、覚え書き、データの名前・分け方・行数・重複・長さ・形式・約束の版を検査し、表示する関数を 20 件追加する。配線は別単位で行う。
+> 名前の衝突: 下表で `_u90xx` などの接尾辞が付いた名前は、既存モジュールと衝突したため改名した。
+
+| ID | モジュール | 仕様 |
+| --- | --- | --- |
+| U9021 | neo_model_name_check_u9021 | モデルの名前（str）が空でなく 80 字以下なら ok。違えば problems に「名前の形式が違う」 |
+| U9022 | neo_model_name_text | モデルの名前（str、空でない）を「モデル: 名前」にする。空は ValueError |
+| U9023 | neo_model_version_bump_text | 版（int 1 以上）を 1 つ進めて「版 N」にする |
+| U9024 | neo_model_tag_list_check | タグ（list[str]）が 10 件以下で、空文字が無ければ ok。違えば problems に理由 |
+| U9025 | neo_model_tag_join_text | タグ（list[str]、空の要素なし）を「、」で結んで「タグ: a、b」にする。空の一覧は「タグ: なし」 |
+| U9026 | neo_run_note_check | 実行の覚え書き（str）が 500 字以下なら ok。超えたら problems に「覚え書きが長すぎる」 |
+| U9027 | neo_run_note_trim_text | 覚え書き（str）の前後の空白を除き、100 字を超える分は「…」で切って返す |
+| U9028 | neo_dataset_name_check_u9028 | データの名前（str）が英小文字・数字・ハイフン・アンダースコアだけで、1〜64 字なら ok。違えば problems に「データ名の形式が違う」 |
+| U9029 | neo_dataset_split_names_check | データの分け方の名前（list[str]）が train・valid・test を全部含めば ok。足りないものを名前順に problems に入れる |
+| U9030 | neo_dataset_line_count_text | 行数（int 0 以上）を「N 行」（3 桁区切り）にする。負は ValueError |
+| U9031 | neo_dataset_empty_check | 行数（int 0 以上）が 1 以上なら ok。0 は problems に「データが空」 |
+| U9032 | neo_dataset_dup_rate_check | 重複の割合（float 0〜1）が 0.1 以下なら ok。超えたら problems に「重複が多い」 |
+| U9033 | neo_dataset_dup_rate_text | 重複の割合（float 0〜1）を「重複 NN.N%」（小数 1 桁、四捨五入）にする |
+| U9034 | neo_dataset_token_mean_text | 平均の長さ（float 0 以上、トークン）を「平均 N.N トークン」（小数 1 桁）にする |
+| U9035 | neo_dataset_long_row_check | 最長の行（int 0 以上、トークン）が上限（int 1 以上）以下なら ok。超えたら problems に「長すぎる行がある」 |
+| U9036 | neo_dataset_lang_label | データの言語（ja・en・mixed を「日本語」「英語」「混在」）にする。他は ValueError |
+| U9037 | neo_dataset_format_check | データの形式（jsonl・txt・csv・md のいずれか）なら ok。それ以外は problems に「データ形式が未対応」 |
+| U9038 | neo_dataset_format_label | データの形式（jsonl・txt・csv・md）を「JSON Lines」「テキスト」「CSV」「Markdown」にする。他は ValueError |
+| U9039 | neo_dataset_split_ratio_check | 学習・検証・試験の割合（各 float 0 以上、合計 1.0 ± 1e-6）なら ok。外れたら problems に「割合の合計が 1 でない」 |
+| U9040 | neo_dataset_contract_version_text | データの約束（contract）の版（int 1 以上）を「データ約束 vN」にする。0 以下は ValueError |
