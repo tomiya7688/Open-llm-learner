@@ -3,6 +3,7 @@
 #  "処理":["目標と上限を検査する","モデルに transcript を渡して出力を得る","ACTION なら許可された道具を呼び観察を追記する","FINAL なら答えを返して終わる","上限に達したら max_steps で終わる"],
 #  "引数":[],"戻り値":[],"副作用":{"ファイル":"なし（呼び出し側の成果物を読むだけ）"}}
 import inspect
+import threading
 import time
 import json
 import os
@@ -22,6 +23,9 @@ MAX_STEPS_LIMIT = 8
 DEFAULT_MAX_STEPS = 4
 MAX_NEW_LIMIT = 256
 OBSERVATION_LIMIT = 500
+RUN_ID_LIMIT = 64  # 中断の名前（run_id）の字数の上限（W41）
+RUN_LOCK = threading.Lock()  # 中断の登録簿を守る錠（W41）
+RUN_INTERRUPTS = {}  # 実行中の agent_run の run_id → 中断の旗（threading.Event）（W41）
 
 
 # {"責務":{"tool_build_request":"txt2img_request の道具。画像生成 Runtime への要求を返す"},
@@ -352,20 +356,67 @@ def call_generate(prompt, generate, deadline):
     return generate(prompt)
 
 
-# {"責務":{"run_flow":"目標を入れ、モデルの行動と道具の観察を上限まで繰り返す（Flow）"},
-#  "処理":["モデルに目標と transcript を渡す","行動が無ければ注意の観察を追記する","ACTION は道具を呼んで観察を追記する","FINAL で答えを返す","上限に達したら max_steps で返す"],
-#  "引数":{"goal":"目標","generate":"文字列を受け取り文字列を返す関数（Model）","max_steps":"1〜8 の整数"},
-#  "戻り値":{"status":"final か max_steps","answer":"答えか null","steps":"各ステップの記録の一覧"},
+# {"責務":{"need_run_id":"run_id が空でない文字列で、字数の上限内かを確かめる（W41）"},"引数":{"run_id":"要求の run_id"},"戻り値":"なし","エラー":"不正なら ValueError"}
+def need_run_id(run_id):
+    if not isinstance(run_id, str) or not (1 <= len(run_id) <= RUN_ID_LIMIT):
+        raise ValueError(f"run_id は 1 から {RUN_ID_LIMIT} 字の文字列にしてください")
+
+
+# {"責務":{"register_run":"実行の中断の旗を登録簿に足す（W41）"},"引数":{"run_id":"実行の名前（need_run_id を通ったもの）"},"戻り値":"中断の旗（立つと中断される）","エラー":"同じ run_id が実行中なら ValueError","副作用":"登録簿に旗を足す"}
+def register_run(run_id):
+    with RUN_LOCK:
+        if run_id in RUN_INTERRUPTS:
+            raise ValueError("同じ run_id の実行が動いています")
+        flag = threading.Event()
+        RUN_INTERRUPTS[run_id] = flag
+        return flag
+
+
+# {"責務":{"unregister_run":"終わった実行の旗を登録簿から外す（W41）"},"引数":{"run_id":"実行の名前"},"戻り値":"なし","エラー":"なし","副作用":"登録簿から外す（無ければ何もしない）"}
+def unregister_run(run_id):
+    with RUN_LOCK:
+        RUN_INTERRUPTS.pop(run_id, None)
+
+
+# {"責務":{"interrupt_run":"動いている実行に中断の旗を立てる（W41）"},"引数":{"run_id":"中断する実行の名前"},"戻り値":"旗を立てたら True、動いていなければ False","エラー":"なし","副作用":"旗を立てる"}
+def interrupt_run(run_id):
+    with RUN_LOCK:
+        flag = RUN_INTERRUPTS.get(run_id)
+    if flag is None:
+        return False
+    flag.set()
+    return True
+
+
+# {"責務":{"agent_interrupt_op":"動いている agent_run を次の段の前で止めるよう要求する（op: agent_interrupt。W41）"},"処理":["run_id の形を確かめる","登録簿に同じ名前の実行があれば中断の旗を立てる"],"引数":{"req":"{run_id: 中断する実行の名前}"},"戻り値":{"accepted":"旗を立てられたか（動いていない時は false）"},"エラー":"run_id が不正なら ValueError（INVALID_INPUT）","副作用":"中断の旗を立てる"}
+def agent_interrupt_op(req):
+    run_id = req.get("run_id") if isinstance(req, dict) else None
+    need_run_id(run_id)
+    return {"accepted": interrupt_run(run_id)}
+
+
+# {"責務":{"run_flow":"目標を入れ、モデルの行動と道具の観察を上限まで繰り返す（Flow）。中断の確認で次の段の前に止まれる（W41）"},
+#  "処理":["モデルに目標と transcript を渡す","行動が無ければ注意の観察を追記する","ACTION は道具を呼んで観察を追記する","FINAL で答えを返す","上限に達したら max_steps で返す","各段の前と道具の実行の前に中断を確かめ、中断なら status を interrupted で返す"],
+#  "引数":{"goal":"目標","generate":"文字列を受け取り文字列を返す関数（Model）","max_steps":"1〜8 の整数","tools":"道具の許可","max_seconds":"時間の上限（省略可）","interrupted":"中断されたら真を返す関数（省略可）"},
+#  "戻り値":{"status":"final・max_steps・budget・interrupted のいずれか","answer":"答えか null","steps":"各ステップの記録の一覧"},
 #  "エラー":"目標・上限が不正なら ValueError"}
-def run_flow(goal, generate, max_steps=DEFAULT_MAX_STEPS, tools=None, max_seconds=None):
-    # {"責務":{"run_flow":"目標を行動の列で解く。手数の上限と、任意の時間の上限（予算）を守る"},"引数":{"goal":"目標","generate":"次の行を作る関数","max_steps":"手数の上限","tools":"道具の許可","max_seconds":"時間の上限（省略可）"},"戻り値":{"result":"状態（final・max_steps・budget）と答え・行動の列"}}
+def run_flow(goal, generate, max_steps=DEFAULT_MAX_STEPS, tools=None, max_seconds=None, interrupted=None):
+    # {"責務":{"run_flow":"目標を行動の列で解く。手数の上限と、任意の時間の上限（予算）を守る。中断の確認で次の段の前に止まれる（W41）"},"引数":{"goal":"目標","generate":"次の行を作る関数","max_steps":"手数の上限","tools":"道具の許可","max_seconds":"時間の上限（省略可）","interrupted":"中断の確認の関数（省略可）"},"戻り値":{"result":"状態（final・max_steps・budget・interrupted）と答え・行動の列"}}
     started = time.monotonic()
     goal = need_text(goal, "goal", MAX_GOAL)
     if not isinstance(max_steps, int) or isinstance(max_steps, bool) or not (1 <= max_steps <= MAX_STEPS_LIMIT):
         raise ValueError(f"max_steps は 1 から {MAX_STEPS_LIMIT} の整数にしてください")
     transcript = [f"GOAL: {goal}"]
     steps = []
+
+    # {"責務":{"stop_requested":"中断の確認の関数があり、中断されているかを返す（W41）"},"引数":{},"戻り値":"中断されていれば真","エラー":"なし","副作用":"なし"}
+    def stop_requested():
+        return interrupted is not None and interrupted()
+
     for _ in range(max_steps):
+        if stop_requested():  # 次の段の前に中断を確かめる（W41）
+            steps.append({"kind": "interrupted", "action": None, "observation": "中断"})
+            return {"status": "interrupted", "answer": None, "steps": steps}
         if max_seconds is not None and time.monotonic() - started > max_seconds:  # 時間の予算（U292）
             return {"status": "budget", "answer": None, "steps": steps}
         try:
@@ -381,6 +432,9 @@ def run_flow(goal, generate, max_steps=DEFAULT_MAX_STEPS, tools=None, max_second
             steps.append({"kind": "none", "action": None, "observation": obs})
             transcript.append(obs)
             continue
+        if stop_requested():  # 生成の間に中断されたら、道具は実行しない（W41）
+            steps.append({"kind": "interrupted", "action": None, "observation": "中断"})
+            return {"status": "interrupted", "answer": None, "steps": steps}
         result = call_tool(line["body"], tools)
         steps.append({"kind": "action", "action": line["body"], "observation": result["observation"]})
         transcript.append(f"{ACTION_PREFIX}{line['body']}")
@@ -454,7 +508,18 @@ def agent_run(req):
     if max_seconds is not None and (isinstance(max_seconds, bool) or not isinstance(max_seconds, (int, float))
                                     or not 0 < max_seconds <= 600):
         raise ValueError("max_seconds は 0 より大きく 600 以下の数にしてください")
-    result = run_flow(goal, generate, max_steps, tools=allowed, max_seconds=max_seconds)
+    # run_id が有れば中断の旗を登録する（agent_interrupt から立てられる。W41）。終わったら必ず外す
+    run_id = req.get("run_id")
+    flag = None
+    if run_id is not None:
+        need_run_id(run_id)
+        flag = register_run(run_id)
+    try:
+        result = run_flow(goal, generate, max_steps, tools=allowed, max_seconds=max_seconds,
+                          interrupted=flag.is_set if flag is not None else None)
+    finally:
+        if run_id is not None:
+            unregister_run(run_id)
     # 道具の一覧（tool_catalog）があり、質問に合う道具が選ばれた時だけ、計画の情報として道具名を添える（U665）
     hint = plan_tool_hint(goal, req.get("tool_catalog"))
     if hint is not None:

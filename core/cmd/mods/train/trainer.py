@@ -1392,6 +1392,23 @@ def gate_should_pause(cfg, hour):
     return schedule_gate.action_for(hour, win["start"], win["end"], True) == "pause"
 
 
+# {"責務":{"ngram_train_gated":"N-gram の学習を、時間帯（run_window）の判定の内でだけ行う（W42）。時間帯の外なら成果物を書かずに止まり、保存先と理由を返す"},
+#  "処理":["run_window の形を _check_gate_keys で検査する","run_window が無ければ従来どおり ngram.ngram_train を呼ぶ","今の時で gate_should_pause を調べ、外なら止まった記録（保存先・理由）を返す","時間帯の内なら ngram.ngram_train を呼ぶ"],
+#  "引数":{"req":"ngram_train と同じ入力（run_window を含めてよい）"},
+#  "戻り値":{"result":"従来の結果。止まった時は paused・paused_by_gate・paused_step・reason・out_dir を持つ辞書"},
+#  "副作用":{"ファイル":"時間帯の内でだけ ngram.json を書く（止まった時は書かない）"},
+#  "エラー":{"InputError":"run_window の形が正しくない"}}
+def ngram_train_gated(req):
+    _check_gate_keys(req)
+    if gate_should_pause(req, read_gate_hour()):
+        # 時間帯の外（W42）。N-gram は一度に作るので途中保存は無く、保存先と理由だけ返す
+        out_dir = req.get("out_dir")
+        emit("paused_by_gate", {"step": 0, "steps": 0, "reason": "outside_window"})
+        return {"out_dir": out_dir, "paused": True, "paused_by_gate": True, "paused_step": 0,
+                "checkpoint": None, "reason": "outside_window"}
+    return ngram.ngram_train(req)  # 時間帯の内、または時間帯なし（従来どおり）
+
+
 # {"責務":{"apply_plan_keep":"保存後に checkpoint_limits.plan_keep で削る世代を決め、記録してから保存先の中だけで消す（U3806）"},
 #  "処理":["上限が両方とも None なら何もしない","世代の一覧から plan_keep で削除名を得る","削除名を emit で記録する","一覧にあり、保存先の直下にある実ファイルだけを消す"],
 #  "引数":{"out_dir":"保存先","cfg":"学習設定"},"戻り値":{"deleted":"消した名前の一覧"},
@@ -2029,9 +2046,10 @@ def _train_body(req, stop_event):
             # 時間帯の外（U3801）。直前までの状態を保存してから、きれいに止める
             save_checkpoint(ckpt_path, model, opt, step - 1, curve, gen, sig,
                             early={"best_loss": best_loss, "best_step": best_step, "bad": bad, "best_state": best_state})
-            emit("paused_by_gate", {"step": step - 1, "steps": cfg["steps"]})
+            emit("paused_by_gate", {"step": step - 1, "steps": cfg["steps"], "reason": "outside_window"})
             return {"out_dir": out_dir, "arch": cfg["arch"], "steps": cfg["steps"], "paused": True,
-                    "paused_by_gate": True, "paused_step": step - 1, "checkpoint": ckpt_path, "limits": limits}
+                    "paused_by_gate": True, "paused_step": step - 1, "checkpoint": ckpt_path, "limits": limits,
+                    "reason": "outside_window"}  # 止まった理由（W42）。時間帯の外
         if w_offloader is not None:
             try:
                 w_offloader.restore()  # 反復の最初に、退避した重み・勾配を戻す（U722）
@@ -3796,13 +3814,14 @@ OPS = {
     "txt2img_save": txt2img.txt2img_save,
     "agent_run": agent.agent_run,
     "agent_tools": agent.agent_tools_op,
+    "agent_interrupt": agent.agent_interrupt_op,
     "preflight": preflight_op,
     "image_preflight": image_preflight.image_preflight,
     "split_check": split_check.split_check,
     "target_json_check": target_json.target_json_check,
     "contract_check": contract_columns.contract_check,
     "runtime_contract": runtime_contract_op,
-    "ngram_train": ngram.ngram_train,
+    "ngram_train": ngram_train_gated,  # 時間帯の判定つき（W42）。時間帯なしは ngram.ngram_train と同じ
     "rule_build": rule_recipe.rule_build,
     "rule_run": rule_recipe.rule_run,
     "bm25_build": bm25.bm25_build,

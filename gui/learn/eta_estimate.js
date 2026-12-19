@@ -29,7 +29,13 @@
     return "残り 約 " + minutes + " 分";
   }
 
-  var api = { estimateRemainingSeconds: estimateRemainingSeconds, remainingText: remainingText };
+  // {"責務":"画面に出す残り時間を一つに決める。サーバーの eta_seconds を整えた文字があればそれを優先し、無い時だけ推定を出す","処理":["serverText が空でない文字なら、それをそのまま返す（推定は足さない）","無ければ remainingText で推定の一行を作って返す"],"引数":{"serverText":"サーバーの eta_seconds を画面の文字にしたもの（eta_seconds が無ければ空文字）","elapsedSec":"経過時間の秒（推定用）","step":"進んだ step 数（推定用）","steps":"総 step 数（推定用）"},"戻り値":"残り時間の表示文字列。一つだけ返す（サーバー優先、無ければ推定）","副作用":"なし","エラー":"例外は投げない"}
+  function chooseRemainingText(serverText, elapsedSec, step, steps) {
+    if (typeof serverText === "string" && serverText !== "") { return serverText; }
+    return remainingText(elapsedSec, step, steps);
+  }
+
+  var api = { estimateRemainingSeconds: estimateRemainingSeconds, remainingText: remainingText, chooseRemainingText: chooseRemainingText };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; }
   if (root) { root.OllEtaEstimate = api; }
 })(typeof window !== "undefined" ? window : (typeof self !== "undefined" ? self : undefined));

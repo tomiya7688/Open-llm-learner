@@ -108,3 +108,17 @@ Import
 をUI/Docsへ表示します。
 
 「設計上可能」と「公式保証済み」を混同しません。
+
+## 9. GUI の Node 試験を一括で回す（W47）
+
+`tools/gui` の Node 試験（`test_*.js` と `*.test.js`、直下のファイル）を一つのコマンドで回し、失敗の件数を出します。
+
+```bash
+bash tools/gui/run_all.sh
+```
+
+- 各ファイルを `node --test` で一つずつ順に動かします（Playwright の Chromium を同時に多く起動しないため）。
+- 1 ファイルの上限は既定 240 秒で、`PER_FILE_TIMEOUT=60 bash tools/gui/run_all.sh` のように変えられます。上限を超えたファイルは失敗（終了コード 124）として 1 件に数えます。
+- 結果は「試験ファイル数・失敗したファイル数・成功した試験の件数・失敗した試験の件数」と、失敗したファイル名の一覧で出ます。失敗したファイルの詳細ログは一時ディレクトリに残り、そのパスを表示します。全て成功した時は終了コード 0、失敗が一つでもあれば 1 です。
+- 全件は約 100 秒（67 ファイル、481 件）です。長い時は `timeout 300 bash tools/gui/run_all.sh` のように上限を付けます。
+- Python の試験（`test_learn_eval_display.py` など）と、Playwright を使う `browser_*_flow.js` は対象外です。

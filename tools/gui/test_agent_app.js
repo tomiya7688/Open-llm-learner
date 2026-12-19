@@ -135,7 +135,10 @@ test('U719: 送信の形が agent_run の引数と一致し、既定は最小限
   assert.strictEqual(posts[0].url, '/ops/agent_run');
   assert.strictEqual(posts[0].auth, null);
   const body = posts[0].body;
-  assert.deepStrictEqual(body, { goal: 'こんにちは', model_dir: 'models/ng', max_steps: 4, max_seconds: 60, tools: ['ngram_generate'] });
+  // run_id は実行ごとの名前（中断 op が使う。W41）。字数の上限内の文字列であることを確かめ、残りの形は従来どおり比べる
+  assert.ok(typeof body.run_id === 'string' && body.run_id.length >= 1 && body.run_id.length <= 64, 'run_id は 1〜64 字の文字列');
+  const { run_id: _runId, ...sent } = body;
+  assert.deepStrictEqual(sent, { goal: 'こんにちは', model_dir: 'models/ng', max_steps: 4, max_seconds: 60, tools: ['ngram_generate'] });
   // agent.py の agent_run が読む鍵（req.get("x")・req["x"]）の中にあること、型が検査と合うこと
   const src = fs.readFileSync(AGENT_PY, 'utf8');
   const fn = src.slice(src.indexOf('def agent_run(req):'));

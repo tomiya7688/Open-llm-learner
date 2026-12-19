@@ -8,6 +8,7 @@ import os
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -114,6 +115,110 @@ class AgentTest(unittest.TestCase):
             agent.agent_run({"goal": "x"})
         with self.assertRaises(ValueError):
             agent.agent_run({"goal": "x", "model_dir": "m", "max_new_tokens": 0})
+
+
+# {"責務":{"ToolInterruptTest":"道具の実行の中断（W41）の試験。中断の旗が次の段の前と道具の前で効き、結果に「中断」が出ることを確かめる"},"処理":["旗を立てた時の run_flow の振る舞いを確かめる","中断の op の受理・拒否を確かめる","agent_run が run_id の旗を run_flow へ渡し、終わったら登録を外すことを確かめる"],"引数":[],"戻り値":[],"副作用":{"ファイル":"一時フォルダに N-gram の成果物を書く"}}
+class ToolInterruptTest(unittest.TestCase):
+
+    def setUp(self):
+        # {"責務":{"setUp":"試験ごとに、登録簿を空にして始める"},"処理":["RUN_INTERRUPTS を空にする"],"引数":[],"戻り値":[],"副作用":{"登録簿":"空にする"}}
+        agent.RUN_INTERRUPTS.clear()
+
+    def test_flag_set_before_first_step_stops_without_generating(self):
+        # {"責務":{"test_flag_set_before_first_step_stops_without_generating":"旗が最初から立っていれば、生成も道具も使わず中断になることを確かめる"},"処理":["旗を立てた状態で run_flow を呼ぶ","生成が呼ばれず、status が interrupted で、中断の段が一つ残ることを確かめる"],"引数":[],"戻り値":[],"副作用":{}}
+        calls = []
+        res = agent.run_flow("目標", lambda p: calls.append(1) or "FINAL: x", max_steps=3, interrupted=lambda: True)
+        self.assertEqual(res["status"], "interrupted")
+        self.assertIsNone(res["answer"])
+        self.assertEqual(calls, [])
+        self.assertEqual(res["steps"], [{"kind": "interrupted", "action": None, "observation": "中断"}])
+
+    def test_flag_set_during_tool_stops_at_next_step(self):
+        # {"責務":{"test_flag_set_during_tool_stops_at_next_step":"道具の実行の中に旗が立つと、次の段の前で止まることを確かめる"},"処理":["道具が旗を立てる","二段目の前で止まり、道具は一回しか呼ばれないことを確かめる"],"引数":[],"戻り値":[],"副作用":{}}
+        flag = {"on": False}
+        tool_calls = []
+
+        def tool(args):
+            tool_calls.append(args)
+            flag["on"] = True  # 道具の実行の途中で中断が届いた、という場面
+            return "ok"
+
+        gen = scripted(['ACTION: {"tool": "t", "args": {}}'] * 3)
+        res = agent.run_flow("目標", gen, max_steps=3, tools={"t": tool}, interrupted=lambda: flag["on"])
+        self.assertEqual(res["status"], "interrupted")
+        self.assertEqual(len(tool_calls), 1)
+        self.assertEqual([s["kind"] for s in res["steps"]], ["action", "interrupted"])
+        self.assertEqual(res["steps"][-1]["observation"], "中断")
+
+    def test_flag_set_during_generation_skips_the_tool(self):
+        # {"責務":{"test_flag_set_during_generation_skips_the_tool":"生成の間に旗が立つと、その段の道具は実行されないことを確かめる"},"処理":["生成が旗を立てて ACTION を返す","道具が呼ばれず、中断になることを確かめる"],"引数":[],"戻り値":[],"副作用":{}}
+        flag = {"on": False}
+        tool_calls = []
+
+        def gen(prompt):
+            flag["on"] = True  # 生成の間に中断が届いた、という場面
+            return 'ACTION: {"tool": "t", "args": {}}'
+
+        res = agent.run_flow("目標", gen, max_steps=2, tools={"t": lambda a: tool_calls.append(a) or "x"},
+                             interrupted=lambda: flag["on"])
+        self.assertEqual(res["status"], "interrupted")
+        self.assertEqual(tool_calls, [])
+        self.assertEqual(res["steps"], [{"kind": "interrupted", "action": None, "observation": "中断"}])
+
+    def test_without_interrupt_function_the_flow_is_unchanged(self):
+        # {"責務":{"test_without_interrupt_function_the_flow_is_unchanged":"中断の関数を渡さない時は、従来どおり final で終わることを確かめる"},"処理":["中断なしで FINAL を返す生成を使う","final で終わることを確かめる"],"引数":[],"戻り値":[],"副作用":{}}
+        res = agent.run_flow("目標", scripted(["FINAL: 答え"]), max_steps=1)
+        self.assertEqual(res["status"], "final")
+        self.assertEqual(res["answer"], "答え")
+
+    def test_interrupt_op_accepts_only_running_runs(self):
+        # {"責務":{"test_interrupt_op_accepts_only_running_runs":"動いている run_id は受理し、動いていない run_id は拒否することを確かめる"},"処理":["登録が無い時は accepted が false","登録すると true になり旗が立つ","外すと再び false"],"引数":[],"戻り値":[],"副作用":{}}
+        self.assertEqual(agent.agent_interrupt_op({"run_id": "run-a"}), {"accepted": False})
+        flag = agent.register_run("run-a")
+        self.assertFalse(flag.is_set())
+        self.assertEqual(agent.agent_interrupt_op({"run_id": "run-a"}), {"accepted": True})
+        self.assertTrue(flag.is_set())
+        agent.unregister_run("run-a")
+        self.assertEqual(agent.agent_interrupt_op({"run_id": "run-a"}), {"accepted": False})
+
+    def test_interrupt_op_and_register_reject_bad_run_id(self):
+        # {"責務":{"test_interrupt_op_and_register_reject_bad_run_id":"run_id の型・空・字数の上限の不正を拒否することを確かめる"},"処理":["空・型違い・上限超えを ValueError にする","同じ名前の二重登録を拒否する"],"引数":[],"戻り値":[],"副作用":{}}
+        for bad in ({}, {"run_id": ""}, {"run_id": 3}, {"run_id": "x" * (agent.RUN_ID_LIMIT + 1)}):
+            with self.assertRaises(ValueError):
+                agent.agent_interrupt_op(bad)
+        agent.register_run("dup")
+        with self.assertRaises(ValueError):
+            agent.register_run("dup")
+
+    def test_agent_run_passes_flag_and_unregisters_after_run(self):
+        # {"責務":{"test_agent_run_passes_flag_and_unregisters_after_run":"agent_run が run_id の旗を run_flow へ渡し、終わったら登録を外すことを確かめる"},"処理":["run_flow を観測する関数に差し替える","観測の中で中断 op を呼び、旗が run_flow から見えることを確かめる","終わった後に登録簿から外れていることを確かめる"],"引数":[],"戻り値":[],"副作用":{"ファイル":"一時フォルダに N-gram の成果物を書く"}}
+        seen = {}
+        real_run_flow = agent.run_flow
+
+        def spy(goal, generate, max_steps=None, tools=None, max_seconds=None, interrupted=None):
+            seen["before"] = interrupted()
+            seen["accepted"] = agent.agent_interrupt_op({"run_id": "wire-1"})["accepted"]
+            seen["after"] = interrupted()
+            return real_run_flow(goal, scripted(["FINAL: ok"]), max_steps, tools=tools, interrupted=interrupted)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            data = os.path.join(tmp, "data.txt")
+            with open(data, "wb") as f:
+                f.write(b"ACTION: abc FINAL: abc " * 40)
+            model = os.path.join(tmp, "model")
+            ngram.ngram_train({"dataset": data, "out_dir": model, "order": 4})
+            with unittest.mock.patch.object(agent, "run_flow", side_effect=spy):
+                res = agent.agent_run({"goal": "abc", "model_dir": model, "max_steps": 1,
+                                       "max_new_tokens": 8, "seed": 0, "run_id": "wire-1"})
+        self.assertEqual(seen, {"before": False, "accepted": True, "after": True})
+        self.assertEqual(res["status"], "interrupted")  # 旗が立ったので、run_flow は次の段の前で止まる
+        self.assertNotIn("wire-1", agent.RUN_INTERRUPTS)
+
+    def test_agent_run_rejects_bad_run_id_before_running(self):
+        # {"責務":{"test_agent_run_rejects_bad_run_id_before_running":"agent_run が不正な run_id を実行の前に拒否し、登録を残さないことを確かめる"},"処理":["型の違う run_id で agent_run を呼ぶ","ValueError と、登録簿が空のままであることを確かめる"],"引数":[],"戻り値":[],"副作用":{}}
+        with self.assertRaises(ValueError):
+            agent.agent_run({"goal": "x", "model_dir": "m", "run_id": 7})
+        self.assertEqual(agent.RUN_INTERRUPTS, {})
 
 
 if __name__ == "__main__":

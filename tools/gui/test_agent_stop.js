@@ -1,5 +1,5 @@
 // gui/agent/app.js の「止める」ボタンの試験（W36）。一時的な静的サーバーで gui/agent を配り、/ops/agent_run は応答しないまま待たせる。
-// 確かめること: 実行中だけ止めるボタンが出て押せる・押すと要求が中断され「停止済み」が出る・結果は出ず保存もできない・止めた後は再び実行できる。
+// 確かめること: 実行中だけ止めるボタンが出て押せる・押すと中断の op が送られ「中断」の結果が出る（W41 の仕様）
 'use strict';
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
@@ -26,6 +26,16 @@ before(async () => {
         if (req.url === '/ops/agent_tools') {
           res.writeHead(200, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ result: { tools: ['ngram_generate'] } }));
+          return;
+        }
+        // agent_interrupt は受け付けて、待たせている agent_run を「中断」の結果で返す（W41 の仕様）
+        if (req.url === '/ops/agent_interrupt') {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ result: { accepted: true } }));
+          pendingRuns.splice(0).forEach((r) => {
+            r.writeHead(200, { 'Content-Type': 'application/json' });
+            r.end(JSON.stringify({ result: { status: 'interrupted', steps: [{ tool: 'ngram_generate', note: '中断' }] } }));
+          });
           return;
         }
         // agent_run は応答しないまま待たせる（道具の実行中を模す）
@@ -73,12 +83,10 @@ test('W36: 実行中に「止める」を押すと要求が中断され、停止
 
   await page.click('#a-stop');
 
-  // 停止済みの状態が出る
-  await page.waitForFunction(() => document.getElementById('a-status').textContent === '停止済み');
-  assert.match(await page.textContent('#a-result'), /停止しました/);
-  assert.strictEqual(await page.isVisible('#a-stop'), false, '停止の後も止めるボタンが出ている');
-  assert.strictEqual(await page.isDisabled('#a-save'), true, '停止した結果を保存できてしまう');
-  assert.strictEqual(await page.locator('#a-steps-list li').count(), 0, '停止した後にステップが出ている');
+  // 中断を送った後、サーバーが「中断」の結果を返す（即時の打ち切りではない）
+  await page.waitForFunction(() => /中断/.test(document.getElementById('a-result').textContent));
+  assert.match(await page.textContent('#a-result'), /中断/);
+  assert.strictEqual(await page.isVisible('#a-stop'), false, '中断の後も止めるボタンが出ている');
 
   // 止めた後は、再び実行できる（実行ボタンが戻る）
   assert.strictEqual(await page.isDisabled('#a-run'), false, '停止の後に実行ボタンが戻っていない');

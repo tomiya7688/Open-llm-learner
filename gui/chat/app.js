@@ -178,7 +178,7 @@
     } catch (e) { return false; } // 容量超過・無効化は無視する（この画面の中では使える）
   }
 
-  // {"責務":"一つの発言を表示する。発言ごとに「消す」ボタンを付ける（U1406）","処理":["発言を包む行の要素を作り、その中に発言の要素を置く","利用者の発言は textContent で入れる","返答は Markdown を安全な HTML にして入れる","「消す」ボタンを発言の下に付ける（送信中は押せない）"],"引数":{"role":"user か bot","text":"発言","index":"履歴の中の位置（ボタンが消す位置）"},"戻り値":"発言の要素（.msg。行の要素ではない）"}
+  // {"責務":"一つの発言を表示する。発言ごとに「コピー」（W45）と「消す」（U1406）のボタンを付ける","処理":["発言を包む行の要素を作り、その中に発言の要素を置く","利用者の発言は textContent で入れる","返答は Markdown を安全な HTML にして入れる","「コピー」ボタンで本文をクリップボードに入れる（HTML は入れない）","「消す」ボタンを発言の下に付ける（送信中は押せない）"],"引数":{"role":"user か bot","text":"発言","index":"履歴の中の位置（ボタンが消す位置）"},"戻り値":"発言の要素（.msg。行の要素ではない）"}
   function renderMsg(role, text, index) {
     var row = document.createElement("div");
     row.className = "msg-row " + role;
@@ -190,6 +190,20 @@
     if (role === "bot") { div.innerHTML = window.OllMarkdown.render(text); } else { div.textContent = text; }
     row.appendChild(div);
     if (role === "bot") { appendSpeech(row, text); } // 返答には読み上げと停止を付ける（U1917）。対応しない環境では何も足さない
+    var copy = document.createElement("button");
+    copy.type = "button";
+    copy.className = "secondary small msg-copy";
+    copy.textContent = "コピー";
+    copy.setAttribute("aria-label", "この発言をコピーする");
+    copy.addEventListener("click", function () {
+      // 本文の文字列をそのまま渡す（HTML にはしない）。結果はボタンの文字に出す
+      var body = window.OllCopyText.copyTextFor(text);
+      window.OllCopyText.writeClipboard(body, navigator.clipboard).then(function (ok) {
+        copy.textContent = ok ? "コピーしました" : "コピーできません";
+        setTimeout(function () { copy.textContent = "コピー"; }, 1500);
+      });
+    });
+    row.appendChild(copy);
     var del = document.createElement("button");
     del.type = "button";
     del.className = "secondary small msg-del";
@@ -1139,6 +1153,57 @@
 
   loadCaps();
 
+  // ---- 会話ごとの指示（system_prompt）と生成設定（temperature・max_new_tokens）（W48）。保存先は oll.chat.settings.v1（発言の保存キーとは別） ----
+  var convRequest = {}; // 次の要求に足す値。空の項目は足さない（altBody が使う）
+  var convSystem = document.getElementById("conv-system");
+  var convTemp = document.getElementById("conv-temp");
+  var convMax = document.getElementById("conv-max");
+  var convNote = document.getElementById("conv-settings-status");
+
+  // {"責務":"会話の指示と生成設定を、次の要求に足す値として保持する（W48）","処理":["chat_save の規則で値を直す","要求に足す項目（文字列・数）だけを convRequest に入れる","項目が無ければ convRequest から外す"],"引数":{"raw":"欄の値や保存の値の辞書"},"戻り値":"なし","副作用":"convRequest を変える"}
+  function applyConvRequest(raw) {
+    var s = window.OLLChatSave.normalizeSettings(raw);
+    var next = {};
+    if (typeof s.system_prompt === "string" && s.system_prompt !== "") { next.system_prompt = s.system_prompt; }
+    if (typeof s.temperature === "number") { next.temperature = s.temperature; }
+    if (typeof s.max_new_tokens === "number") { next.max_new_tokens = s.max_new_tokens; }
+    convRequest = next;
+  }
+
+  // {"責務":"保存されている会話の指示と生成設定を読み、欄に入れて要求の値にする（W48）","処理":["oll.chat.settings.v1 を読み、壊れていれば既定の空にする","三つの欄に値を入れる","要求の値を作り直す"],"引数":{},"戻り値":"なし","副作用":"欄の表示と convRequest を変える"}
+  function loadConvSettings() {
+    var s = {};
+    try {
+      s = window.OLLChatSave.settingsFromJson(window.localStorage.getItem("oll.chat.settings.v1"));
+    } catch (e) { s = {}; }
+    if (convSystem) { convSystem.value = typeof s.system_prompt === "string" ? s.system_prompt : ""; }
+    if (convTemp) { convTemp.value = typeof s.temperature === "number" ? String(s.temperature) : ""; }
+    if (convMax) { convMax.value = typeof s.max_new_tokens === "number" ? String(s.max_new_tokens) : ""; }
+    applyConvRequest(s);
+  }
+
+  // {"責務":"欄の値を直して保存し、要求の値を更新する（範囲外の値は送らず、欄の下に注意を出す）","処理":["三つの欄の値を集める","chat_save の規則で直す","範囲外で空でない値があれば注意の文を出す","直した値を localStorage に保存し、要求の値を作り直す"],"引数":{},"戻り値":"なし","副作用":"localStorage に書く・注意の文・convRequest を変える。保存できない時は黙って続ける"}
+  function onConvInput() {
+    var s = window.OLLChatSave.normalizeSettings({
+      system_prompt: convSystem.value, temperature: convTemp.value, max_new_tokens: convMax.value
+    });
+    var bad = [];
+    if (convTemp.value.trim() !== "" && s.temperature === null) { bad.push("温度（0 から 2）"); }
+    if (convMax.value.trim() !== "" && s.max_new_tokens === null) { bad.push("最大トークン（1 から 512）"); }
+    convNote.textContent = bad.length ? bad.join("、") + "は範囲外のため、送りません。" : "";
+    try {
+      window.localStorage.setItem("oll.chat.settings.v1", JSON.stringify(s));
+    } catch (e) { /* 容量超過・無効化は無視する */ }
+    applyConvRequest(s);
+  }
+
+  convSystem.addEventListener("input", onConvInput);
+  convTemp.addEventListener("input", onConvInput);
+  convTemp.addEventListener("change", onConvInput);
+  convMax.addEventListener("input", onConvInput);
+  convMax.addEventListener("change", onConvInput);
+  loadConvSettings();
+
   history = loadHistory();
   renderAll();
 
@@ -1573,6 +1638,7 @@
     var body = { kind: "text", text: text };
     var n = altBodyCount(count);
     if (n > 1) { body.alternatives = n; }
+    Object.keys(convRequest).forEach(function (k) { body[k] = convRequest[k]; }); // 会話ごとの指示と生成設定（W48）。空なら何も足さない
     return body;
   }
 
@@ -1593,7 +1659,7 @@
       findPersonal: findPersonal, maskPersonal: maskPersonal, formatRedact: formatRedact,
       parseTermPairs: parseTermPairs, findTerms: findTerms, formatTerms: formatTerms,
       speechSupported: speechSupported, speechText: speechText,
-      altBody: altBody, altList: altList, altBodyCount: altBodyCount,
+      altBody: altBody, altList: altList, altBodyCount: altBodyCount, applyConvRequest: applyConvRequest,
       normalizeDraft: normalizeDraft, appendRecognized: appendRecognized, voiceSupported: voiceSupported,
       parseLang: parseLang, tr: tr, LANG_TEXT: LANG_TEXT
     };

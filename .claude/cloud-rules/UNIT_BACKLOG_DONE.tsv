@@ -2454,3 +2454,11 @@ U9975	9975	600	接続（W37 モデル取得の進捗）	docs/design/wiring-round
 U9976	9976	600	接続（W38 残り時間の推定）	docs/design/wiring-round-5.md
 U9977	9977	600	接続（W39 入力データの検査結果）	docs/design/wiring-round-5.md
 U9978	9978	600	接続（W40 再開時の途中経過の件数）	docs/design/wiring-round-5.md
+U9981	9981	600	接続（サーバー側の中断）	docs/design/wiring-round-6.md
+U9982	9982	600	接続（時間帯の判定の確認）	docs/design/wiring-round-6.md
+U9983	9983	600	接続（残り時間の一本化）	docs/design/wiring-round-6.md
+U9984	9984	600	接続（生成の停止と再生成）	docs/design/wiring-round-6.md
+U9985	9985	600	接続（発言のコピーと描画）	docs/design/wiring-round-6.md
+U9986	9986	600	接続（画面の煙試験）	docs/design/wiring-round-6.md
+U9987	9987	600	接続（試験の一括実行）	docs/design/wiring-round-6.md
+U9988	9988	600	接続（会話ごとの指示と生成設定）	docs/design/wiring-round-6.md

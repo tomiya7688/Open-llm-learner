@@ -28,6 +28,19 @@
     <label for="model-select">モデル</label>
     <select id="model-select"></select>
   </div>
+  <details id="conv-settings" class="settings">
+    <summary>会話の指示と生成設定</summary>
+    <div class="settings-grid">
+      <label for="conv-system">指示（システムプロンプト。空なら送りません）</label>
+      <textarea id="conv-system" rows="3" maxlength="2000" autocomplete="off"></textarea>
+      <label for="conv-temp">温度（0 から 2。空なら送りません）</label>
+      <input id="conv-temp" type="number" min="0" max="2" step="0.1" inputmode="decimal" autocomplete="off">
+      <label for="conv-max">最大トークン（1 から 512。空なら送りません）</label>
+      <input id="conv-max" type="number" min="1" max="512" step="1" inputmode="numeric" autocomplete="off">
+    </div>
+    <p id="conv-settings-status" class="status" role="status" aria-live="polite"></p>
+    <p class="status">入力した値はこの端末に保存され、再読込後も残ります。次の送信の要求に含めます。</p>
+  </details>
   <button id="chat-save" type="button" class="secondary small">会話を保存</button>
   <button id="chat-text-export" type="button" class="secondary small">会話を書き出す</button>
   <form id="chat-title-box" class="toolbar">
@@ -181,6 +194,7 @@
 <script src="/static/image_attach.js"></script>
 <script src="/static/history_search.js"></script>
 <script src="/static/chat_save.js"></script>
+<script src="/static/copy_text.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>

@@ -982,9 +982,13 @@
     if (!last) { el.textContent = evalText; }
     else {
       var parts = ["経過 " + OllLearnOps.formatElapsed(last.elapsed_seconds)];
-      if (typeof last.eta_seconds === "number") { parts.push("残り約 " + OllLearnOps.formatElapsed(last.eta_seconds)); }
-      // 残り時間の推定（W38）。経過時間と進んだ割合（step / steps）から見込む。見込めない時は「推定できません」
-      if (typeof OllEtaEstimate !== "undefined") { parts.push(OllEtaEstimate.remainingText(last.elapsed_seconds, last.step, last.steps)); }
+      // 残り時間は一つだけ出す（W43）。サーバーの eta_seconds があればそれを優先し、無い時だけ推定（W38）を出す
+      var serverEta = typeof last.eta_seconds === "number" ? "残り約 " + OllLearnOps.formatElapsed(last.eta_seconds) : "";
+      if (typeof OllEtaEstimate !== "undefined") {
+        parts.push(OllEtaEstimate.chooseRemainingText(serverEta, last.elapsed_seconds, last.step, last.steps));
+      } else if (serverEta) {
+        parts.push(serverEta);
+      }
       if (typeof last.loss === "number") { parts.push("損失 " + fmt(last.loss)); }
       if (typeof last.step === "number" && typeof last.steps === "number") { parts.push("step " + last.step + " / " + last.steps); }
       // 損失の傾き（U3306）。既に画面にある損失の列だけから作る。読み込まれていない時は従来の行のまま

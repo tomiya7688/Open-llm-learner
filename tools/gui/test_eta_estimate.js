@@ -53,3 +53,29 @@ test('remainingText: 見込めない時は「残り時間は推定できませ�
   assert.strictEqual(ETA.remainingText(undefined, undefined, undefined), '残り時間は推定できません');
   assert.strictEqual(ETA.remainingText(100, 10, 0), '残り時間は推定できません');
 });
+
+// W43: 残り時間は一つだけ出す。サーバーの eta_seconds（整えた文字）を優先し、無い時だけ推定を出す。
+test('chooseRemainingText: サーバーの文字があればそれだけを返し、推定は足さない', () => {
+  assert.strictEqual(ETA.chooseRemainingText('残り約 2分0秒', 100, 25, 100), '残り約 2分0秒');
+  assert.strictEqual(ETA.chooseRemainingText('残り約 2分0秒', undefined, undefined, undefined), '残り約 2分0秒');
+});
+
+test('chooseRemainingText: サーバーの文字が無い時だけ推定（「残り 約 N 分」か「推定できません」）を出す', () => {
+  assert.strictEqual(ETA.chooseRemainingText('', 100, 25, 100), '残り 約 5 分');
+  assert.strictEqual(ETA.chooseRemainingText(undefined, 100, 0, 100), '残り時間は推定できません');
+  assert.strictEqual(ETA.chooseRemainingText(null, 100, 25, 100), '残り 約 5 分');
+});
+
+test('chooseRemainingText: 結果は必ず一つの文字列（残り時間の行が二つにならない）', () => {
+  const out = ETA.chooseRemainingText('残り約 1分0秒', 100, 25, 100);
+  assert.strictEqual(typeof out, 'string');
+  assert.strictEqual(out.split('残り').length - 1, 1);
+});
+
+test('app.js: 残り時間を parts に入れるのは一箇所だけ（eta_seconds と推定を二重に出さない）', () => {
+  const fs = require('fs');
+  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'gui', 'learn', 'app.js'), 'utf8');
+  const pushes = src.split('\n').filter((l) => /parts\.push\(.*(残り約|remainingText|chooseRemainingText)/.test(l));
+  assert.strictEqual(pushes.length, 1, '残り時間の push は一つだけのはず: ' + pushes.join(' | '));
+  assert.ok(src.includes('OllEtaEstimate.chooseRemainingText(serverEta'));
+});

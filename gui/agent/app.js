@@ -24,6 +24,7 @@
   var busy = false;
   var lastResult = null; // 画面に出している最後の結果（保存ボタンが使う）
   var controller = null; // 実行中の agent_run の要求を中断する AbortController（停止ボタンが使う）
+  var currentRunId = null; // 実行中の agent_run の名前（サーバーの中断 op agent_interrupt が使う。W41）
 
   // {"責務":"文字列が整数を表すか調べて数にする（安全な整数の範囲だけ）","引数":{"s":"入力の文字列"},"戻り値":"整数。整数でなければ null"}
   function toInt(s) {
@@ -47,6 +48,11 @@
     var items = Array.isArray(v) ? v : (typeof v === "string" ? v.split("\n") : null);
     if (items === null || items.some(function (x) { return typeof x !== "string"; })) { return null; }
     return items.map(function (x) { return x.trim(); }).filter(function (x) { return x !== ""; });
+  }
+
+  // {"責務":"実行ごとの名前（run_id）を作る。中断 op が同じ実行を指すために使う（agent.py の上限 64 字に収まる）","戻り値":"run-（時刻）-（乱数）の文字列"}
+  function newRunId() {
+    return "run-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
   }
 
   // {"責務":"エージェントの入力を確かめ、agent_run へ送る要求を作る。誤りのある値は req に入れない","処理":["goal は空白を除いて 1〜500 字","model_dir は空でない文字列","max_steps は 1〜8 の整数（空なら既定の 4）","max_seconds は 0 より大きく 600 以下の数（空なら送らない）","tools は許可した名前の配列（空でもよい。省略すると既定の道具が全部使えてしまうため、必ず送る）"],"datasets・model_dirs は一行一つの一覧（空なら送らない）。選んだ道具が要る一覧が空なら誤り"],"引数":{"v":"{goal, model_dir, max_steps, max_seconds, tools(配列), datasets, model_dirs}"},"戻り値":"{ok, req, errors}"}
@@ -92,13 +98,14 @@
     return { kind: String(s.kind === undefined ? "" : s.kind), action: act, observation: obs };
   }
 
-  // {"責務":"結果の状態を一行の説明にする","引数":{"r":"agent_run の結果"},"戻り値":"文字列"}
+  // {"責務":"結果の状態を一行の説明にする（中断された結果は「中断」と出す。W41）","引数":{"r":"agent_run の結果"},"戻り値":"文字列"}
   function describeResult(r) {
     var n = r && Array.isArray(r.steps) ? r.steps.length : 0;
     if (!r) { return "結果がありません"; }
     if (r.status === "final") { return "完了（" + n + " ステップ）。答え: " + (r.answer === null || r.answer === undefined ? "" : r.answer); }
     if (r.status === "max_steps") { return "手数の上限で止まりました（" + n + " ステップ）"; }
     if (r.status === "budget") { return "時間の上限で止まりました（" + n + " ステップ）"; }
+    if (r.status === "interrupted") { return "中断（" + n + " ステップ）"; }
     return "状態: " + r.status + "（" + n + " ステップ）";
   }
 
@@ -172,14 +179,23 @@
     });
   }
 
-  // {"責務":"実行中の agent_run の要求を中断する。押せるのは実行中だけで、中断の表示（停止中）を出す","引数":{},"副作用":"controller を中断し、停止中の表示にする（サーバー側の実行は止めない。画面側の中断）"}
+  // {"責務":"実行中の agent_run を、サーバーの中断 op（agent_interrupt）で次の段の前に止めるよう頼む。結果は受け取り、「中断」と表示する（W41）","引数":{},"副作用":"POST /ops/agent_interrupt を呼ぶ。送れなければ停止ボタンを戻す"}
   function stopRun() {
-    if (!busy || !controller) { return; }
+    if (!busy || !currentRunId) { return; }
     var status = document.getElementById("a-status");
     status.className = "status";
-    status.textContent = "停止中…";
+    status.textContent = "中断を送っています…（次の段で止まります）";
     document.getElementById("a-stop").disabled = true;
-    controller.abort();
+    callOp("agent_interrupt", { run_id: currentRunId }).then(function (doc) {
+      if (doc && doc.accepted === true) { status.textContent = "中断を受け付けました（次の段で止まります）"; return; }
+      // 受け付けられなかった時は、すでに終わった実行か登録前の実行。停止ボタンを戻す
+      status.textContent = "中断できませんでした（実行中ではありません）";
+      document.getElementById("a-stop").disabled = false;
+    }).catch(function (e) {
+      status.textContent = "中断を送れませんでした: " + String(e.message || e);
+      status.className = "status error";
+      document.getElementById("a-stop").disabled = false;
+    });
   }
 
   // {"責務":"画面の入力を集める","戻り値":"validateAgent に渡す辞書"}
@@ -209,6 +225,8 @@
     if (!chk.ok) { return; }
     busy = true;
     controller = typeof AbortController === "function" ? new AbortController() : null;
+    chk.req.run_id = newRunId();
+    currentRunId = chk.req.run_id;
     document.getElementById("a-run").disabled = true;
     document.getElementById("a-stop").disabled = false;
     document.getElementById("a-stop").hidden = false;
@@ -238,6 +256,7 @@
     }).then(function () {
       busy = false;
       controller = null;
+      currentRunId = null;
       document.getElementById("a-run").disabled = false;
       document.getElementById("a-stop").hidden = true;
       document.getElementById("a-stop").disabled = true;
