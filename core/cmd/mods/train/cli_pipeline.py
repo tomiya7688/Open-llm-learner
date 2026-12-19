@@ -4,6 +4,7 @@
 #  "引数":{},"戻り値":{},"副作用":{"ファイル":"学習・パッケージ・配信の op の副作用に従う（この入口は書かない）"},
 #  "補足":["serve_main の起動口から train-all の時だけ呼ばれる（配信の起動はしない）","配信の手順は GGUF が必要。n-gram の成果物では GGUF を作れず、その手順で止まって報告される"]}
 import argparse
+import contextlib
 import json
 import re
 import sys
@@ -312,7 +313,23 @@ def window_from_req(req):
     return window
 
 
-# {"責務":{"train_all_op":"学習画面から train-all（学習・パッケージ化・配信）を 1 回で実行する op。既存の引数の定義と手順の作成を使い、学習が時間帯の外で止まったら作らずに理由を返す（W25・X72）"},"処理":["req の dataset・out_dir・package_dir を必須の文字列として検査する","任意の arch・export_target・export_dir を train-all の引数に直し、既存の build_parser で解析する（誤りは ValueError）","build_spec で手順を作り、run_pausing_before_package で学習から順に実行する","時間帯の外で止まったら package_dir と export_dir は null にする（作っていない）","結果に成果物の場所（model_dir・package_dir・export_dir）を足して返す"],"引数":{"req":"{dataset, out_dir, package_dir, arch（省略時 ngram）, export_target（省略可）, export_dir（export_target と一緒）, window（省略可・開始-終了の文字列。画面が送る）, run_window（省略可・{start, end} の時）}"},"戻り値":{"ok":"全部成功なら真（止まった時は偽）","steps":"手順ごとの {op, ok, result または error}","artifacts":"{model_dir, package_dir, export_dir（作らない時は null）}","paused":"時間帯の外で止まった時だけ真","reason":"止まった理由（outside_window など）。止まった時だけ","skipped":"止まったため作らなかった op の名前の一覧。止まった時だけ"},"副作用":{"ファイル":"学習の成果物・パッケージ・配信の書き出し先に書く（止まった時はパッケージと配信を書かない）"},"エラー":"引数の誤りは ValueError（INVALID_INPUT として返る）。手順の失敗は steps の報告に入れて ok を偽にする"}
+# {"責務":{"_record_cap_deletions":"学習の保存で件数・容量の上限（apply_checkpoint_cap）が消した世代の名前を、引数の一覧へ集める（Z132）。trainer の関数を一時的に包み、with を抜ける時に元へ戻す"},"処理":["trainer.apply_checkpoint_cap を控えて、消した名前を返す包み関数に差し替える","包み関数は元の関数を呼び、戻った削除名を一覧へ足す","with を抜けたら（例外時も）元の関数へ戻す"],"引数":{"record":"消した名前を足す一覧（呼び出し側が持つ）"},"戻り値":{"なし":"contextmanager（with 文で使う）"},"副作用":{"ファイル":"なし（trainer の関数を with の間だけ差し替える）"},"補足":["trainer.save_periodic_checkpoint は削除名を捨てるため、ここで記録する"]}
+@contextlib.contextmanager
+def _record_cap_deletions(record):
+    import trainer  # 学習の関数を読む時にだけ読み込む（torch などを使うため）
+    original = trainer.apply_checkpoint_cap  # 元の関数を控え、後で戻す
+    def recording(out_dir, cfg):
+        deleted = original(out_dir, cfg)  # 元の処理（件数・容量の上限で消す）をそのまま行う
+        record.extend(deleted)  # 消した名前だけを足す
+        return deleted
+    trainer.apply_checkpoint_cap = recording
+    try:
+        yield record
+    finally:
+        trainer.apply_checkpoint_cap = original  # 例外があっても元へ戻す
+
+
+# {"責務":{"train_all_op":"学習画面から train-all（学習・パッケージ化・配信）を 1 回で実行する op。既存の引数の定義と手順の作成を使い、学習が時間帯の外で止まったら作らずに理由を返す（W25・X72）"},"処理":["req の dataset・out_dir・package_dir を必須の文字列として検査する","任意の arch・export_target・export_dir を train-all の引数に直し、既存の build_parser で解析する（誤りは ValueError）","build_spec で手順を作り、run_pausing_before_package で学習から順に実行する","時間帯の外で止まったら package_dir と export_dir は null にする（作っていない）","結果に成果物の場所（model_dir・package_dir・export_dir）を足して返す"],"引数":{"req":"{dataset, out_dir, package_dir, arch（省略時 ngram）, export_target（省略可）, export_dir（export_target と一緒）, window（省略可・開始-終了の文字列。画面が送る）, run_window（省略可・{start, end} の時）}"},"戻り値":{"ok":"全部成功なら真（止まった時は偽）","steps":"手順ごとの {op, ok, result または error}","artifacts":"{model_dir, package_dir, export_dir（作らない時は null）}","checkpoint_cap_deleted":"学習の保存で件数・容量の上限が消した世代の名前の一覧（上限が無い・消さなかった時は空）（Z132）","paused":"時間帯の外で止まった時だけ真","reason":"止まった理由（outside_window など）。止まった時だけ","skipped":"止まったため作らなかった op の名前の一覧。止まった時だけ"},"副作用":{"ファイル":"学習の成果物・パッケージ・配信の書き出し先に書く（止まった時はパッケージと配信を書かない）"},"エラー":"引数の誤りは ValueError（INVALID_INPUT として返る）。手順の失敗は steps の報告に入れて ok を偽にする"}
 def train_all_op(req):
     if not isinstance(req, dict):
         raise ValueError("train_all の要求は辞書で渡してください")
@@ -336,7 +353,10 @@ def train_all_op(req):
     spec = build_spec(args)  # 配信の書き出し先が無い等の誤りは ValueError のまま返す
     window = window_from_req(req)  # 時間帯（省略可）。誤りは理由つきで止め、あれば学習の段階へ渡す
     spec = add_window_to_spec(spec, window)  # 時間帯が無ければ手順は変えない（従来どおり）
-    res = run_pausing_before_package(spec)  # 学習が時間帯の外で止まったら、パッケージ化と配信を作らない（X72）
+    cap_deleted = []  # 学習の保存で上限が消した世代の名前（Z132）
+    with _record_cap_deletions(cap_deleted):
+        res = run_pausing_before_package(spec)  # 学習が時間帯の外で止まったら、パッケージ化と配信を作らない（X72）
+    res["checkpoint_cap_deleted"] = list(dict.fromkeys(cap_deleted))  # 重複を除き、消した順に返す（Z132）
     paused = bool(res.get("paused"))
     res["artifacts"] = {
         "model_dir": args.out_dir,

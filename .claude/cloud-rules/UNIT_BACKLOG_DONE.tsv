@@ -2509,3 +2509,9 @@ U12125	125	400	試験: gru の段階応答の経路を試験する	docs/design/w
 U12126	126	400	試験: 一括実行でチェックポイントの上限が保存に適用される	docs/design/wiring-round-12.md
 U12127	127	400	文書: チェックポイントの上限と会話の指示の利用手順	docs/design/wiring-round-12.md
 U12128	128	300	文書: 第十二陣の設計書の状態更新	docs/design/wiring-round-12.md
+U13131	131	300	試験: チャットの段階応答のエラーを画面に出す	docs/design/wiring-round-13.md
+U13132	132	400	実装: 一括実行の結果に、保存の上限で消したものを出す	docs/design/wiring-round-13.md
+U13133	133	400	試験: パッケージ画面で会話の指示の保存と削除を試験する	docs/design/wiring-round-13.md
+U13134	134	400	試験: gru のパッケージをチャットの段階応答で端から端まで通す	docs/design/wiring-round-13.md
+U13135	135	300	実装: 上限の結果を学習の結果欄に一行で出す	docs/design/wiring-round-13.md
+U13136	136	200	文書: 第十三陣の設計書の状態更新	docs/design/wiring-round-13.md

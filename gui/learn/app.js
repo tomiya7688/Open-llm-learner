@@ -756,7 +756,8 @@
       list.unshift(req.out_dir);
       saveList(list);
       renderArtifacts();
-      return "学習が終わりました" + resumeNote + "。保存先: " + req.out_dir + (r.perplexity !== undefined ? "（perplexity " + fmt(r.perplexity) + "）" : "");
+      var capNote = capRemovedLine(trainEvents); // 上限で消した件数の一行（Z135）。0 件の時は空で、従来の文と同じ
+      return "学習が終わりました" + resumeNote + "。保存先: " + req.out_dir + (r.perplexity !== undefined ? "（perplexity " + fmt(r.perplexity) + "）" : "") + (capNote ? " " + capNote : "");
     }, function (ev) { addProgress(eventLine(ev)); trainEvents.push(ev); renderMetrics(); });
   });
   // ---- 拡散（テキスト）の入口（U952）: 上級者向けの欄から diffusion_train・diffusion_generate を呼ぶ。送る値は既存の op の引数だけ ----
@@ -1455,6 +1456,16 @@
     return { ok: Object.keys(errors).length === 0, req: Object.keys(errors).length === 0 ? req : {}, errors: errors };
   }
 
+  // {"責務":"学習の進捗の列から、上限（件数・容量）のために消したチェックポイントの件数を一行の文にする（Z135）。件数が 0 なら空文字を返し、何も出さない","処理":["events のうち name が checkpoint_cap の行の data.delete の個数を足す","0 件なら空文字を返す","1 件以上なら「上限のため古いチェックポイントを N 件消しました。」を返す"],"引数":{"events":"学習の EVENT 行の列（{name, data} の配列）"},"戻り値":"表示用の一行。消していなければ空文字","補足":"checkpoint_cap は削除の前に記録される候補の数で数える。消せなかった候補（OSError）は含まれない場合がある","副作用":"なし"}
+  function capRemovedLine(events) {
+    // 記録された削除候補の数を足す（checkpoint_cap は消す前に出るため、消せなかった分は数えない）
+    var n = 0;
+    (events || []).forEach(function (ev) {
+      if (ev && ev.name === "checkpoint_cap" && ev.data && Array.isArray(ev.data.delete)) { n += ev.data.delete.length; }
+    });
+    return n > 0 ? "上限のため古いチェックポイントを " + n + " 件消しました。" : "";
+  }
+
   // {"責務":"チェックポイントの件数・合計容量・上限を一行の文にする（Z116）。消す候補は数だけを書き、まだ消さないことを明記する","引数":{"r":"checkpoint_status の result（count・total_bytes・max_count・max_bytes・delete）"},"戻り値":"表示用の文字列"}
   function ckptStatusText(r) {
     var mb = Math.round((r.total_bytes / 1048576) * 10) / 10;
@@ -1929,6 +1940,6 @@
     renderUtilityFields();
   })();
 
-  window.LearnApp = { validateCkptStatus: validateCkptStatus, ckptStatusText: ckptStatusText, refreshCkptStatus: refreshCkptStatus, envSummary: envSummary, idleLabel: idleLabel, validateTrain: validateTrain, validateEval: validateEval, eventLine: eventLine, formatBytes: formatBytes, describeSummary: describeSummary, instructionSummary: instructionSummary, validateTrial: validateTrial, validateFilesList: validateFilesList, validateFilesDelete: validateFilesDelete, validateCheckpointDelete: validateCheckpointDelete, validateEnvSetup: validateEnvSetup, localityWarning: localityWarning, renderLocality: renderLocality, gatePauseText: gatePauseText, isOutsideWindowPause: isOutsideWindowPause };
+  window.LearnApp = { validateCkptStatus: validateCkptStatus, ckptStatusText: ckptStatusText, capRemovedLine: capRemovedLine, refreshCkptStatus: refreshCkptStatus, envSummary: envSummary, idleLabel: idleLabel, validateTrain: validateTrain, validateEval: validateEval, eventLine: eventLine, formatBytes: formatBytes, describeSummary: describeSummary, instructionSummary: instructionSummary, validateTrial: validateTrial, validateFilesList: validateFilesList, validateFilesDelete: validateFilesDelete, validateCheckpointDelete: validateCheckpointDelete, validateEnvSetup: validateEnvSetup, localityWarning: localityWarning, renderLocality: renderLocality, gatePauseText: gatePauseText, isOutsideWindowPause: isOutsideWindowPause };
   renderArtifacts();
 })();

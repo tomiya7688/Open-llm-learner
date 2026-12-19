@@ -16,3 +16,16 @@
 
 - 各項目に、画面または CLI で使える形の試験が一つ以上あること。
 - 既存の試験が通ること。
+
+## 3. 実装の結果
+
+| 項目 | 結果 | 試験 |
+| --- | --- | --- |
+| Z131 段階応答のエラー表示 | 実装済み（400 と途中切断の文言）。画面の失敗行は代用で確認 | tools/gui/test_chat_stream_errors.js（6 件 OK） |
+| Z132 一括実行の上限の結果 | 実装済み（消した名前を checkpoint_cap_deleted に出す。trainer.py は対象外のため包みで取得） | core/cmd/mods/train/test_train_all_cap_report.py（17 件 OK を含む） |
+| Z133 会話の指示の保存と削除 | 実装済み（保存・読み・空白上書き） | core/cmd/mods/train/test_package_prompt_roundtrip.py（OK） |
+| Z134 gru の端から端まで | 実装済み（学習・パッケージ・段階応答・done 行） | core/cmd/mods/train/test_gru_end_to_end.py（2 件 OK） |
+| Z135 上限の結果の一行 | 実装済み（0 件は無表示） | tools/gui/test_learn_cap_line.js（learn app と合わせ 15 件 OK） |
+| Z136 設計書の状態 | 本節で更新 | - |
+
+未確認: 実ブラウザでの表示、学習の実行全体から結果欄までの端から端、CLI の run_with_window と run_with_eval 経路への上限の結果の追加、trainer.py 側で戻り値を返す形への変更（現在は包みで取得）。
