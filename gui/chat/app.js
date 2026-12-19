@@ -337,9 +337,8 @@
     tokenInput.focus();
   }
 
-  // {"責務":"POST /package の JSON 応答を取る","処理":["JSON を送る（トークンがあれば Authorization: Bearer を付ける）","401 なら入力欄を出して例外にする","応答の本文を読み、ok でなければ error を例外にする"],
-  //  "引数":{"body":"送る辞書","signal":"AbortSignal"},"戻り値":"Promise（応答の辞書）","エラー":"通信の失敗・中止・HTTP の失敗は例外"}
-  function post(body, signal) {
+  // {"責務":"POST /package の応答を取る。段階応答（NDJSON）なら一片ごとに onPiece へ本文の全体を渡す（Z102）","処理":["JSON を送る（トークンがあれば Authorization: Bearer を付ける）","NDJSON の応答なら readPieces で行を読み、最後の done の辞書を返す","それ以外は応答の本文を JSON として読む","401 なら入力欄を出して例外にする。ok でなければ error を例外にする"],"引数":{"body":"送る辞書","signal":"AbortSignal","onPiece":"(全文)=>なし。段階応答の時だけ使う（省略可）"},"戻り値":"Promise（応答の辞書）","エラー":"通信の失敗・中止・HTTP の失敗は例外。中止の時は onPiece で渡し済みの本文が画面に残る"}
+  function post(body, signal, onPiece) {
     var headers = { "Content-Type": "application/json" };
     if (token) { headers.Authorization = "Bearer " + token; }
     return fetch("/package", {
@@ -348,6 +347,10 @@
       body: JSON.stringify(body),
       signal: signal
     }).then(function (res) {
+      var ctype = res.headers.get("Content-Type") || "";
+      if (res.ok && onPiece && ctype.indexOf("application/x-ndjson") === 0 && res.body && res.body.getReader) {
+        return readPieces(res.body.getReader(), onPiece).then(function (doc) { return { ok: true, status: res.status, doc: doc }; });
+      }
       return res.json().then(function (doc) { return { ok: res.ok, status: res.status, doc: doc }; });
     }).then(function (r) {
       if (r.status === 401) { askToken(); throw new Error("認証が必要です。トークンを入力してください"); }
@@ -360,6 +363,41 @@
       tokenBox.hidden = true;
       return r.doc;
     });
+  }
+
+  // {"責務":"段階応答の NDJSON を一行ずつ読み、text の行で本文を伸ばして onPiece へ渡す（Z102）","処理":["チャンクを UTF-8 として読み、改行で行に切る（途中の行は次のチャンクへ回す）","text の行は本文に足して全文を onPiece へ渡す","done の行で読み終え、本文と done の数を辞書にして返す","done の無いまま終わったら途中で切れたとして例外にする（それまでの本文は onPiece で渡し済み）"],"引数":{"reader":"ReadableStream のリーダー","onPiece":"(全文)=>なし"},"戻り値":"Promise（{text, done:true, pieces}）","エラー":"done が無いまま切れた時・行の形が違う時は例外。中止（AbortError）はそのまま伝える"}
+  function readPieces(reader, onPiece) {
+    var dec = new TextDecoder();
+    var buf = "";
+    var full = "";
+    var finished = false;
+    var doneCount = 0;
+    // {"責務":"一行を読み、text なら本文を伸ばし、done なら完了を記録する","引数":{"line":"NDJSON の一行"},"副作用":"full・finished・doneCount を変え、onPiece を呼ぶ","エラー":"JSON として読めない行は例外"}
+    function handle(line) {
+      if (!line.trim()) { return; }
+      var item;
+      try { item = JSON.parse(line); } catch (e) { throw new Error("段階応答の形が正しくありません"); }
+      if (typeof item.error === "string") { throw new Error(item.error); }
+      if (typeof item.text === "string") { full += item.text; onPiece(full); return; }
+      if (item.done === true) { finished = true; doneCount = typeof item.pieces === "number" ? item.pieces : 0; }
+    }
+    // {"責務":"読み込みを一片ずつ進める","戻り値":"Promise（完了の時に {text, done:true, pieces}）","副作用":"buf と本文を変える"}
+    function pump() {
+      return reader.read().then(function (chunk) {
+        if (chunk.done) {
+          buf += dec.decode();
+          if (buf) { handle(buf); buf = ""; }
+          if (!finished) { throw new Error("応答が途中で切れました"); }
+          return { text: full, done: true, pieces: doneCount };
+        }
+        buf += dec.decode(chunk.value, { stream: true });
+        var lines = buf.split("\n");
+        buf = lines.pop();
+        lines.forEach(handle);
+        return pump();
+      });
+    }
+    return pump();
   }
 
   // {"責務":"トークンを受け取り、メモリに置いて機能の取得をやり直す","処理":["入力欄の値を読み、欄を空にする","空なら何もしない","機能の取得をやり直す"],"副作用":"メモリのトークンを変える。保存はしない"}
@@ -405,9 +443,7 @@
     }).catch(function () { /* 機能が無い配信では表示しない */ });
   }
 
-  // {"責務":"一回分の要求を送り、返答を表示する","処理":["fresh なら利用者の発言を履歴に足す","AbortController つきで POST する","onDoc で返答を表示する。中止された時は理由を出す"],
-  //  "引数":{"body":"POST の本文","userText":"履歴に足す利用者の発言（fresh の時だけ）","kind":"履歴の kind（image・gen・null）","fresh":"新しい発言なら true（再生成は false）","onDoc":"応答の辞書を表示する関数","previewUrl":"送った画像の表示用 URL（省略可。fresh の時だけ利用者の発言の下に img で出す）"},
-  //  "副作用":"通信・履歴の保存・画面の更新"}
+  // {"責務":"一回分の要求を送り、返答を表示する。段階応答は届いた本文を都度画面と履歴に出し、停止しても残す（Z102）","処理":["fresh なら利用者の発言を履歴に足す","AbortController つきで POST する。stream の時は一片ごとに本文を画面と履歴へ反映する","段階応答で本文が出ていれば、完了の表示だけ出す。出ていなければ onDoc で返答を表示する","中止された時は理由を出す（届いた本文は消さない）。段階応答の時は画面を作り直して保存する"],"引数":{"body":"POST の本文","userText":"履歴に足す利用者の発言（fresh の時だけ）","kind":"履歴の kind（image・gen・null）","fresh":"新しい発言なら true（再生成は false）","onDoc":"応答の辞書を表示する関数","previewUrl":"送った画像の表示用 URL（省略可。fresh の時だけ利用者の発言の下に img で出す）"},"副作用":"通信・履歴の保存・画面の更新"}
   function exchange(body, userText, kind, fresh, onDoc, previewUrl) {
     if (fresh) {
       var userEl = add("user", userText, kind);
@@ -418,8 +454,10 @@
     status.textContent = "送信中…（「停止」で止められます）";
     controller = new AbortController();
     if (!modelSwitch.hidden && modelSelect.value) { body.model = modelSelect.value; } // models が 2 件以上の時、選んだ model を付ける（U452）
-    return post(body, controller.signal).then(function (doc) {
-      onDoc(doc);
+    var live = body.stream === true ? { el: null, idx: -1 } : null; // 段階応答の表示の状態（本文が届いた時に一件を作る）
+    var onPiece = live ? function (full) { showLive(live, full); } : null;
+    return post(body, controller.signal, onPiece).then(function (doc) {
+      if (live && live.el) { status.textContent = "段階応答が完了しました。"; } else { onDoc(doc); }
       refreshResources();
     }).catch(function (err) {
       status.textContent = err && err.name === "AbortError" ? "停止しました。" : "失敗しました: " + err.message;
@@ -427,8 +465,21 @@
     }).then(function () {
       controller = null;
       setBusy(false);
+      if (live && live.el) { saveHistory(); renderAll(); } // 操作の部品（コピー・消す）を本文の全文で作り直す
       input.focus();
     });
+  }
+
+  // {"責務":"段階応答の届いた本文を、返答の一件として画面と履歴に出す（Z102）","処理":["まだ一件が無ければ bot の発言を足す（履歴にも入る）","一件があれば、履歴の本文と画面の表示を全文に置き換える","表示は末尾へ送る"],"引数":{"live":"表示の状態。el（画面の要素）と idx（履歴の位置）を持つ","full":"ここまでに届いた本文の全文"},"副作用":"履歴・画面を変える（保存はしない。完了か中止の時にまとめて保存する）"}
+  function showLive(live, full) {
+    if (!live.el) {
+      live.el = add("bot", full);
+      live.idx = history.length - 1;
+    } else {
+      history[live.idx].text = full;
+      live.el.innerHTML = window.OllMarkdown.render(full);
+    }
+    log.scrollTop = log.scrollHeight;
   }
 
   // {"責務":"失敗の対処文を欄に出す・隠す（U950）。学習画面の showHint（U542）と同じ規則","引数":{"text":"対処文。文字列でなければ空として隠す"},"戻り値":"なし","副作用":"chat-hint 欄の表示を変える（textContent で入れる）"}
@@ -1671,7 +1722,8 @@
       speechSupported: speechSupported, speechText: speechText,
       altBody: altBody, altList: altList, altBodyCount: altBodyCount, applyConvRequest: applyConvRequest,
       normalizeDraft: normalizeDraft, appendRecognized: appendRecognized, voiceSupported: voiceSupported,
-      parseLang: parseLang, tr: tr, LANG_TEXT: LANG_TEXT
+      parseLang: parseLang, tr: tr, LANG_TEXT: LANG_TEXT,
+      post: post, readPieces: readPieces, showLive: showLive
     };
   }
 })();

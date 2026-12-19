@@ -21,6 +21,7 @@ KINDS = ("text", "image_generate", "image_describe")
 ROLE_KIND = {"conversation": "text", "image_gen": "txt2img", "image_describe": "img2txt"}
 # 画像生成の指示文を作る時の前置き。会話モデルは、この続きとして指示文を書く
 INSTRUCTION = "画像の指示: {text}\n指示文: "
+SYSTEM_PROMPT_FILE = "system_prompt.txt"  # 会話の指示を保存するファイル（パッケージのフォルダ直下）
 
 
 # {"責務":{"_artifact_kind":"成果物のフォルダが、どの役割の成果物かを返す"},
@@ -162,9 +163,45 @@ def package_stream(req):
                                            "temperature": temperature, "seed": seed})
 
 
+# {"責務":{"_system_prompt_state":"パッケージのフォルダの system_prompt.txt の有無と、空白を除いた内容の有無を返す（本文は返さない）"},
+#  "処理":["ファイルが無ければ exists と has_content を false にする","ファイルがあれば UTF-8 で読み、前後の空白を除いて空かを確かめる","本文は戻り値に入れない"],
+#  "引数":{"package_dir":"パッケージのフォルダ"},"戻り値":{"exists":"ファイルの有無（bool）","has_content":"空白を除いた内容の有無（bool）"},
+#  "エラー":"読めないファイルは OSError、UTF-8 でない内容は UnicodeDecodeError（呼び出し側へ返す）","副作用":{"ファイル":"読むだけ"}}
+def _system_prompt_state(package_dir):
+    path = os.path.join(package_dir, SYSTEM_PROMPT_FILE)
+    if not os.path.isfile(path):
+        return {"exists": False, "has_content": False}
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    return {"exists": True, "has_content": text.strip() != ""}
+
+
+# {"責務":{"package_system_prompt_save":"会話の指示を、パッケージのフォルダの system_prompt.txt に保存する（op: package_system_prompt_save）。空白だけの指示は無しとして、ファイルを消す"},
+#  "処理":["package.json を確かめ、パッケージとして読めるかを確かめる","指示が None または空白だけなら system_prompt.txt を消す（無ければ何もしない）","それ以外は前後の空白を除いた指示を atomic に書く"],
+#  "引数":{"req":"package_dir・system_prompt（文字列・必須）"},
+#  "戻り値":{"exists":"保存後にファイルがあるか（bool）","has_content":"保存後に内容があるか（bool）"},
+#  "エラー":"パッケージの誤り・system_prompt が文字列でないのは ValueError",
+#  "副作用":{"ファイル":"パッケージのフォルダの system_prompt.txt を書く、または消す"}}
+def package_system_prompt_save(req):
+    package_dir = req.get("package_dir")
+    _load(package_dir)
+    system_prompt = req.get("system_prompt")
+    if system_prompt is not None and not isinstance(system_prompt, str):
+        raise ValueError("system_prompt は文字列にしてください")
+    path = os.path.join(package_dir, SYSTEM_PROMPT_FILE)
+    text = (system_prompt or "").strip()
+    # 空白だけの指示は無しとして扱い、古いファイルを残さない
+    if text == "":
+        if os.path.isfile(path):
+            os.remove(path)
+        return {"exists": False, "has_content": False}
+    atomic_io.atomic_write(path, text.encode("utf-8"))
+    return {"exists": True, "has_content": True}
+
+
 # {"責務":{"package_describe":"パッケージの役割と種類の記述を返す。会話の指示（system_prompt）が空でなく入っているかを system_prompt に入れる"},
 #  "処理":["package_dir から役割を読み、種類ごとに使えるかを書く","system_prompt が無い（None）なら指示なし（false）","文字列でなければ ValueError","前後の空白を除いて空なら指示なし（false）、残れば指示あり（true）"],
-#  "引数":{"req":"package_dir・system_prompt（会話の指示・任意）"},"戻り値":{"roles":"役割の名前の並び","kinds":"種類 → {available・input・output}","http":"POST /package","system_prompt":"指示の有無（bool）"},
+#  "引数":{"req":"package_dir・system_prompt（会話の指示・任意）"},"戻り値":{"roles":"役割の名前の並び","kinds":"種類 → {available・input・output}","http":"POST /package","system_prompt":"要求で指示が渡されたか（bool）","system_prompt_file":"system_prompt.txt の {exists・has_content}（本文は含まない）"},
 #  "エラー":"パッケージの誤り・system_prompt が文字列でないのは ValueError","副作用":{"ファイル":"読むだけ"}}
 def package_describe(req):
     roles = _load(req.get("package_dir"))
@@ -183,7 +220,10 @@ def package_describe(req):
     for kind, (role, inp, out) in shapes.items():
         needed = ["conversation", role] if kind == "image_generate" else [role]
         kinds[kind] = {"available": all(r in roles for r in needed), "input": inp, "output": out}
-    return {"roles": sorted(roles), "kinds": kinds, "http": "POST /package", "system_prompt": has_system}
+    # 保存された会話の指示（system_prompt.txt）の有無と内容の有無だけを返す。本文は返さない
+    saved = _system_prompt_state(req.get("package_dir"))
+    return {"roles": sorted(roles), "kinds": kinds, "http": "POST /package", "system_prompt": has_system,
+            "system_prompt_file": saved}
 
 
 # {"責務":{"_fit_bytes":"文を、UTF-8 で指定のバイト数以内に切る（文字の途中では切らない）"},

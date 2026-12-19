@@ -2486,3 +2486,11 @@ U10013	10013	600	接続（第九陣 Z96）	docs/design/wiring-round-9.md
 U10014	10014	600	接続（第九陣 Z97）	docs/design/wiring-round-9.md
 U10015	10015	600	接続（第九陣 Z98）	docs/design/wiring-round-9.md
 U10016	10016	600	接続（第九陣 Z99）	docs/design/wiring-round-9.md
+U10101	101	600	実装: チャット画面の段階表示（stream の断片を逐次描画）	docs/design/wiring-round-10.md
+U10102	102	500	実装: チャット画面の中断ボタンと段階表示の連携	docs/design/wiring-round-10.md
+U10103	103	600	実装: 会話の指示を system_prompt.txt に保存し package_describe で読む	docs/design/wiring-round-10.md
+U10104	104	400	試験: 一括実行の gru を画面から通す煙試験	docs/design/wiring-round-10.md
+U10105	105	700	実装: チェックポイントの件数と容量の上限（古い順に削除）	docs/design/wiring-round-10.md
+U10106	106	400	試験: 学習画面の時間帯入力の画面試験	docs/design/wiring-round-10.md
+U10107	107	300	試験: エージェント画面の中断文言の反例試験	docs/design/wiring-round-10.md
+U10108	108	400	試験: gru と ngram の評価値の並べ表示	docs/design/wiring-round-10.md
