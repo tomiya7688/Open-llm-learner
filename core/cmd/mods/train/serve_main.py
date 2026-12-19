@@ -59,6 +59,7 @@ LEARN_OPS = LEARN_OPS + ("seq2seq_train",)  # 学習画面の課題欄の翻訳�
 LEARN_OPS = LEARN_OPS + ("img2txt_train",)  # 学習画面の課題欄の画像説明（img2txt）の学習（W21）
 LEARN_OPS = LEARN_OPS + ("train_all",)  # 学習画面の「train-all を実行」から呼ぶ op（W25）。cli_pipeline.train_all_op を trainer.OPS に登録する
 LEARN_OPS = LEARN_OPS + ("txt2img_train",)  # 学習画面の課題欄の画像生成（txt2img）の学習（W21）
+LEARN_OPS = LEARN_OPS + ("checkpoint_status",)  # 学習画面のチェックポイントの件数・容量・上限の欄（Z116）。読むだけの op
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 
 
@@ -589,6 +590,8 @@ def with_ops(base):
             import assist_ops6
             for assist6_name, assist6_func in assist_ops6.OPS.items():  # 学習データの作成の四つの op（U4001・U4002）。学習の状態には触れない
                 trainer.OPS.setdefault(assist6_name, assist6_func)
+            import checkpoint_status  # チェックポイントの件数・容量・上限の op（Z116）
+            trainer.OPS.setdefault("checkpoint_status", checkpoint_status.checkpoint_status_op)
             import assist_ops7
             for assist7_name, assist7_func in assist_ops7.OPS.items():  # 書式のひな形と記録の表の三つの op（U4111・U4112）。学習の状態には触れない
                 trainer.OPS.setdefault(assist7_name, assist7_func)

@@ -32,6 +32,7 @@ import time_split  # 時間枠ごとの判定（U573・U930）
 import resource_modes
 import checkpoint_retention
 import checkpoint_limit  # 保持数と合計容量の上限で削る保存を選ぶ（U3303）
+import checkpoint_cap  # 保存のたびに件数・容量の上限で消すものを決める（Z111）
 import schedule_gate  # 時間帯による実行・停止の判定（U3801）
 import gguf_support_table  # GGUF に書ける構造の対応表（V4105）
 import checkpoint_limits  # 保持数・容量の上限で削る名前の判定（U3806）
@@ -128,6 +129,8 @@ DEFAULTS = {
     "run_window": None,  # 学習を動かす時間帯 {"start": 時, "end": 時}（0〜23。省略は時間帯なしで従来どおり。U3801）
     "plan_keep_max_count": None,  # 保存後に plan_keep で残す世代の件数（1 以上。省略は何もしない。U3806）
     "plan_keep_max_bytes": None,  # 保存後に plan_keep で残す世代の合計バイト（1 以上。省略は何もしない。U3806）
+    "cap_max_count": 0,  # 保存のたびに残す世代の件数の上限（0 以下は無効。Z111）
+    "cap_max_bytes": 0,  # 保存のたびに残す世代の合計バイトの上限（0 以下は無効。Z111）
     "checkpoint_min_free_bytes": 0,  # 保存の直前に必要な保存先の空きバイト（0 は検査なし。U441）
     "resume": False,
     "lora_rank": 0,
@@ -1442,6 +1445,41 @@ def apply_plan_keep(out_dir, cfg):
     return deleted
 
 
+# {"責務":{"apply_checkpoint_cap":"保存のたびに checkpoint_cap.plan_cap で消す世代を決め、記録してから保存先の中だけで消す（Z111）"},"処理":["件数と容量の上限が両方とも 0 以下なら何もしない","世代の一覧に更新時刻を付けて plan_cap で削除名を得る","最新の世代は削除から外す","削除名を emit で記録する","一覧にあり、保存先の直下にある実ファイルだけを消す"],"引数":{"out_dir":"保存先","cfg":"学習設定（cap_max_count と cap_max_bytes を読む）"},"戻り値":{"deleted":"消した名前の一覧"},"副作用":{"ファイル":"out_dir 直下の世代ファイルを消す","出力":"checkpoint_cap を出す"},"エラー":"消せない時は学習を止めず無視する"}
+def apply_checkpoint_cap(out_dir, cfg):
+    # 上限が省略（None）や 0 以下の時は無効
+    max_count = cfg.get("cap_max_count") or 0
+    max_bytes = cfg.get("cap_max_bytes") or 0
+    if max_count <= 0 and max_bytes <= 0:
+        return []
+    gens = checkpoint_retention.list_generations(out_dir)
+    if not gens:
+        return []
+    items = [{"name": os.path.basename(path), "step": step, "mtime": os.path.getmtime(path), "bytes": size}
+             for step, path, size, _ in gens]
+    names = checkpoint_cap.plan_cap(items, max_count, max_bytes)
+    # 最新の世代は、容量の上限が小さくても消さない（学習を再開できるよう守る）
+    newest = max(items, key=lambda i: i["step"])["name"]
+    names = [n for n in names if n != newest]
+    if not names:
+        return []
+    emit("checkpoint_cap", {"delete": names})  # 削除の前に記録する
+    root = os.path.realpath(out_dir)
+    known = {i["name"] for i in items}
+    deleted = []
+    for name in names:
+        path = os.path.join(out_dir, name)
+        # 一覧にある名前で、実体が保存先の直下にあるものだけを消す
+        if name not in known or os.path.dirname(os.path.realpath(path)) != root:
+            continue
+        try:
+            os.remove(path)
+            deleted.append(name)
+        except OSError:
+            pass
+    return deleted
+
+
 # {"責務":{"save_periodic_checkpoint":"定期保存を世代ファイルとして書き、最新の保存を更新し、保持上限を守る（U441）。退避の hook があれば保存の直前に書く先を決める（U481）"},
 #  "処理":["hook があれば before_save(checkpoint, 見込み) を呼び、返った警告を checkpoint_warning として出す","保存の直前に空きの下限を確かめ、足りなければ古い世代を消す","世代ファイルを（退避時は退避先に）書き、checkpoint.pt を同じ実体にして置き換える","個数と合計容量の上限を超えた古い世代を消す","SpillError は学習を止めず、警告を出して保存を見送る","警告は warnings に足し、学習は止めない"],
 #  "引数":{"out_dir":"保存先","ckpt_path":"最新の保存のパス","cfg":"設定","losses":"反復数から損失への辞書（更新する）","warnings":"警告の一覧（更新する）","model":"モデル","opt":"最適化器","step":"反復","curve":"損失の曲線","gen":"乱数","sig":"構造の署名","early":"早期終了の状態","hook":"CapacityHook か None（既定 None は従来どおり）","valid_loss":"この反復で測った検証の損失（U548）。有限の数なら最良の判定に使い、None なら学習の曲線の最後の損失を使う","thick":"分厚い検証（U571）の関数 thick(step, valid_loss) -> 報告の辞書、または None（既定。従来どおり何もしない）","thick_best":"真かつ報告が不合格の時、その反復を最良の候補から外す（U718）。既定 False は従来どおり"},
@@ -1471,6 +1509,7 @@ def save_periodic_checkpoint(out_dir, ckpt_path, cfg, losses, warnings, model, o
         new += post["warnings"]
         new += apply_checkpoint_limit(out_dir, cfg, losses, keep_best)  # 明示された上限（U3303）。省略時は何もしない
         apply_plan_keep(out_dir, cfg)  # plan_keep の上限（U3806）。省略時は何もしない
+        apply_checkpoint_cap(out_dir, cfg)  # 件数と容量の上限（Z111）。0 以下は無効
     except Exception as e:  # 退避の失敗は学習を止めず、保存を見送る（hook が無い時は従来どおり例外を返す）
         if hook is None or not _is_spill_failure(e):
             raise

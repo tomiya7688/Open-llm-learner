@@ -1,0 +1,61 @@
+# 学習画面の「チェックポイントの件数・合計容量・上限」の欄に出す情報を作る（Z116）。ファイルは消さず、読むだけ。
+
+import os
+import re
+
+import checkpoint_cap
+
+# チェックポイントのファイル名（checkpoint.pt と checkpoint-stepNNN.pt）
+CKPT_NAME = re.compile(r"^checkpoint(-step[0-9]+)?\.pt$")
+
+
+# {"責務":{"_check_limit":"上限の値が 0 以上の int（bool 以外）かを確かめる"},"処理":["bool でないか確かめる","int か確かめる","0 未満でないか確かめる"],"引数":{"value":"確かめる上限","label":"エラー文に出す項目名"},"戻り値":{"value":"確かめた上限"},"副作用":{"対象":"なし"},"エラー":{"ValueError":"int でない・bool・負の値"}}
+def _check_limit(value, label):
+    # 上限は 0 以上の整数（0 は上限なし）
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise ValueError(f"{label} は 0 以上の整数である必要があります")
+    return value
+
+
+# {"責務":{"_scan":"保存先の直下にあるチェックポイントの名前・更新時刻・大きさを集める"},"処理":["保存先が実フォルダでなければ空の一覧を返す","直下の通常のファイルのうち名前が CKPT_NAME に合うものだけを集める（リンクは除く）"],"引数":{"out_dir":"学習の保存先"},"戻り値":{"entries":"[{name, mtime, bytes}] の一覧"},"副作用":{"対象":"保存先の直下を読むだけ"}}
+def _scan(out_dir):
+    # 保存先が無い時は、まだ一つも保存されていないとみなす
+    if not os.path.isdir(out_dir):
+        return []
+    entries = []
+    for name in sorted(os.listdir(out_dir)):
+        path = os.path.join(out_dir, name)
+        # リンクや、チェックポイントの名前でないものは数えない
+        if os.path.islink(path) or not os.path.isfile(path) or not CKPT_NAME.match(name):
+            continue
+        st = os.stat(path)
+        entries.append({"name": name, "mtime": st.st_mtime, "bytes": st.st_size})
+    return entries
+
+
+# {"責務":{"checkpoint_status":"保存先のチェックポイントの件数・合計容量と、上限を超えた時に消す候補の名前を返す（Z116）"},"処理":["保存先（空でない文字列）と上限（0 以上の整数）を確かめる","直下のチェックポイントを集める","件数と合計容量を数える","checkpoint_cap.plan_cap で上限を超えた時に消す候補を求める（ファイルは消さない）"],"引数":{"req":"{out_dir: 文字列, max_count: 整数（0 は上限なし）, max_bytes: 整数（0 は上限なし）}"},"戻り値":{"result":"{out_dir, count, total_bytes, max_count, max_bytes, delete: 消す候補の名前（古い順）, over: 候補が一つでもあるか}"},"副作用":{"対象":"読むだけ"},"エラー":{"ValueError":"out_dir が空・文字列でない、上限が不正"}}
+def checkpoint_status(req):
+    # 要求は辞書でなければならない
+    if not isinstance(req, dict):
+        raise ValueError("要求は辞書である必要があります")
+    out_dir = req.get("out_dir")
+    if not isinstance(out_dir, str) or not out_dir.strip():
+        raise ValueError("out_dir は空でない文字列で指定してください")
+    out_dir = out_dir.strip()
+    max_count = _check_limit(req.get("max_count", 0), "max_count")
+    max_bytes = _check_limit(req.get("max_bytes", 0), "max_bytes")
+    entries = _scan(out_dir)
+    delete = checkpoint_cap.plan_cap(entries, max_count, max_bytes)
+    total = sum(item["bytes"] for item in entries)
+    return {"result": {"out_dir": out_dir, "count": len(entries), "total_bytes": total,
+                       "max_count": max_count, "max_bytes": max_bytes,
+                       "delete": delete, "over": len(delete) > 0}}
+
+
+# {"責務":{"checkpoint_status_op":"checkpoint_status を POST /ops/checkpoint_status の入口として包む（不正な入力は 400）"},"処理":["checkpoint_status を呼ぶ","ValueError は trainer.InputError（400）にする"],"引数":{"req":"要求の辞書"},"戻り値":{"result":"checkpoint_status の戻り値"},"エラー":{"InputError":"入力の誤り（400）"}}
+def checkpoint_status_op(req):
+    try:
+        return checkpoint_status(req)
+    except ValueError as exc:
+        import trainer  # 重い読込みは誤りの時まで遅らせる
+        raise trainer.InputError(str(exc)) from exc

@@ -2494,3 +2494,11 @@ U10105	105	700	実装: チェックポイントの件数と容量の上限（古
 U10106	106	400	試験: 学習画面の時間帯入力の画面試験	docs/design/wiring-round-10.md
 U10107	107	300	試験: エージェント画面の中断文言の反例試験	docs/design/wiring-round-10.md
 U10108	108	400	試験: gru と ngram の評価値の並べ表示	docs/design/wiring-round-10.md
+U11111	111	500	実装: チェックポイント上限を保存処理へ組み込む	docs/design/wiring-round-11.md
+U11112	112	400	実装: package_run が system_prompt.txt を会話の指示にする	docs/design/wiring-round-11.md
+U11113	113	300	実装: 学習画面の会話の指示の表示を system_prompt.txt に合わせる	docs/design/wiring-round-11.md
+U11114	114	500	試験: チャットの中断でサーバー側の生成が止まる	docs/design/wiring-round-11.md
+U11115	115	500	試験: 段階応答の NDJSON を実サーバーと結合して試験する	docs/design/wiring-round-11.md
+U11116	116	600	実装: 学習画面にチェックポイントの一覧と上限を表示する	docs/design/wiring-round-11.md
+U11117	117	500	試験: gru を小設定で一括実行の学習から評価まで通す	docs/design/wiring-round-11.md
+U11118	118	300	文書: 第十一陣の設計書の状態更新	docs/design/wiring-round-11.md

@@ -285,10 +285,12 @@
     return "種類: " + (ok.length ? ok.join(", ") : "なし") + " / 大きさ: " + formatBytes(r ? r.size_bytes : undefined);
   }
 
-  // {"責務":"会話の指示の扱いを学習画面の一行で説明する（Z94）。指示の有無は表示せず、成果物に保存しない旨だけを返す","引数":{},"戻り値":"「会話の指示は実行時に渡す（成果物には保存しない）」の固定文言","補足":"package_describe の system_prompt 判定は変えない。表示は「指示なし」と断定しない"}
-  function instructionSummary() {
-    // 成果物には会話の指示を保存しないため、有無ではなく扱いの説明だけを出す
-    return "会話の指示は実行時に渡す（成果物には保存しない）";
+  // {"責務":"package_describe の system_prompt_file から、学習画面の会話の指示の一行を作る（Z113）。本文は出さず、system_prompt.txt の有無だけを示す","引数":{"r":"package_describe の result（system_prompt_file に {exists・has_content} を持つ辞書）"},"戻り値":"「会話の指示: あり（system_prompt.txt）」または「会話の指示: 無し」","補足":"空白だけの system_prompt.txt は内容が無いので「無し」にする（保存時に消える扱いと揃える）。値が無い・壊れている時も「無し」"}
+  function instructionSummary(r) {
+    // サーバーが返した system_prompt_file の内容の有無だけを見る（本文は受け取らない）
+    var f = r && typeof r.system_prompt_file === "object" ? r.system_prompt_file : null;
+    var has = !!(f && f.exists && f.has_content);
+    return has ? "会話の指示: あり（system_prompt.txt）" : "会話の指示: 無し";
   }
 
   // {"責務":"試し打ちの入力を確かめ、package_run へ送る要求を作る（U562）","引数":{"v":"{model, text, max} の文字列"},"戻り値":"{ok, req, errors}。errors は {項目名: 日本語の理由}。長さ・文脈の上限超えも拒否する"}
@@ -376,14 +378,14 @@
       desc.type = "button"; desc.className = "secondary small"; desc.textContent = "種類と大きさ";
       var info = document.createElement("span");
       info.className = "status"; info.setAttribute("role", "status");
-      var instr = document.createElement("span"); // 会話の指示の有無（Z94）。種類と大きさの欄とは別に一行で出す
+      var instr = document.createElement("span"); // 会話の指示の有無（Z113）。種類と大きさの欄とは別に一行で出す
       instr.className = "status"; instr.setAttribute("role", "status");
       desc.addEventListener("click", function () {
         info.textContent = "調べています…";
         instr.textContent = "";
         callOp("package_describe", { package_dir: p }).then(function (res) {
           info.textContent = describeSummary(res.result);
-          instr.textContent = instructionSummary();
+          instr.textContent = instructionSummary(res.result); // 会話の指示の有無は package_describe の結果から出す（Z113）
         }).catch(function (e) { info.textContent = "調べられません: " + String(e.message || e); });
       });
       li.appendChild(span); li.appendChild(use); li.appendChild(cmpA); li.appendChild(cmpB); li.appendChild(cont); li.appendChild(desc); li.appendChild(del); li.appendChild(info); li.appendChild(instr);
@@ -1434,6 +1436,64 @@
   }
 
   document.getElementById("eval-pick-compare").addEventListener("click", comparePicked);
+  document.getElementById("ckpt-refresh").addEventListener("click", refreshCkptStatus); // チェックポイントの欄（Z116）は利用者が押した時だけ読む（入力のたびに送らない）
+
+  // {"責務":"チェックポイントの欄（Z116）の入力を確かめ、checkpoint_status へ送る要求を作る。上限の欄が空なら上限なし（0）","処理":["保存先は前後の空白を除いて空でないこと","件数の上限と容量の上限は、空（0 と同じ）か 1 以上の整数であること"],"引数":{"v":"{out_dir, max_count, max_bytes} の文字列"},"戻り値":"{ok, req, errors}。errors は {項目名: 理由}。ok が偽なら req は空"}
+  function validateCkptStatus(v) {
+    var errors = {};
+    var req = {};
+    var out = String(v.out_dir || "").trim();
+    if (out === "") { errors.out_dir = "保存先が空の時は確かめません"; }
+    else { req.out_dir = out; }
+    ["max_count", "max_bytes"].forEach(function (k) {
+      var raw = String(v[k] || "").trim();
+      if (raw === "") { req[k] = 0; return; }
+      var n = toInt(raw);
+      if (n === null || n < 1) { errors[k] = k + " は 1 以上の整数にしてください（空は上限なし）"; }
+      else { req[k] = n; }
+    });
+    return { ok: Object.keys(errors).length === 0, req: Object.keys(errors).length === 0 ? req : {}, errors: errors };
+  }
+
+  // {"責務":"チェックポイントの件数・合計容量・上限を一行の文にする（Z116）。消す候補は数だけを書き、まだ消さないことを明記する","引数":{"r":"checkpoint_status の result（count・total_bytes・max_count・max_bytes・delete）"},"戻り値":"表示用の文字列"}
+  function ckptStatusText(r) {
+    var mb = Math.round((r.total_bytes / 1048576) * 10) / 10;
+    var capCount = r.max_count > 0 ? String(r.max_count) + " 件" : "なし";
+    var capBytes = r.max_bytes > 0 ? String(r.max_bytes) + " バイト" : "なし";
+    var text = "チェックポイント: " + r.count + " 件・合計 " + mb + " MB。上限: 件数 " + capCount + " / 容量 " + capBytes + "。";
+    var over = (r.delete || []).length;
+    return text + (over > 0 ? "上限を超えています。古い " + over + " 件は消す候補です（まだ消していません）。" : "上限の内です。");
+  }
+
+  // {"責務":"保存先のチェックポイントの欄を checkpoint_status で更新する（Z116）。古い応答で新しい表示を上書きしない","処理":["入力を validateCkptStatus で確かめ、誤りは欄に出して送らない","callOp で checkpoint_status を呼ぶ","応答が最新の要求のものだけ表示する","失敗は理由を欄に出す（学習は止めない）"],"副作用":"POST /ops/checkpoint_status を呼び、ckpt-status の表示を書き換える"}
+  var ckptSeq = 0;
+  function refreshCkptStatus() {
+    var statusEl = document.getElementById("ckpt-status");
+    if (!statusEl) { return Promise.resolve(); }
+    var chk = validateCkptStatus({
+      out_dir: document.getElementById("t-out").value,
+      max_count: document.getElementById("t-ckpt-count").value,
+      max_bytes: document.getElementById("t-ckpt-bytes").value
+    });
+    if (!chk.ok) {
+      var first = Object.keys(chk.errors).map(function (k) { return chk.errors[k]; }).join(" / ");
+      statusEl.textContent = chk.errors.out_dir ? "チェックポイント: 保存先を入れてから押してください。" : first;
+      statusEl.className = chk.errors.out_dir ? "status" : "status error";
+      return Promise.resolve();
+    }
+    var seq = ++ckptSeq;
+    statusEl.textContent = "チェックポイントを調べています…";
+    statusEl.className = "status";
+    return callOp("checkpoint_status", chk.req).then(function (res) {
+      if (seq !== ckptSeq) { return; } // 古い応答は捨てる
+      statusEl.textContent = ckptStatusText((res && res.result) || {});
+      statusEl.className = "status";
+    }).catch(function (e) {
+      if (seq !== ckptSeq) { return; }
+      statusEl.textContent = "チェックポイントを取れません: " + String(e.message || e);
+      statusEl.className = "status error";
+    });
+  }
 
   // {"責務":"置き場の一覧を取って表示する。続けて各成果物の評価の要約を読む（U1408）","引数":{"keep":"状態の文を残すなら true（削除の直後）"},"副作用":"POST /ops/artifact_list を呼び、表示を更新する。評価の要約は benchmark_history_read を件数ぶん呼ぶ（読むだけ）"}
   function listFiles(keep) {
@@ -1869,6 +1929,6 @@
     renderUtilityFields();
   })();
 
-  window.LearnApp = { envSummary: envSummary, idleLabel: idleLabel, validateTrain: validateTrain, validateEval: validateEval, eventLine: eventLine, formatBytes: formatBytes, describeSummary: describeSummary, instructionSummary: instructionSummary, validateTrial: validateTrial, validateFilesList: validateFilesList, validateFilesDelete: validateFilesDelete, validateCheckpointDelete: validateCheckpointDelete, validateEnvSetup: validateEnvSetup, localityWarning: localityWarning, renderLocality: renderLocality, gatePauseText: gatePauseText, isOutsideWindowPause: isOutsideWindowPause };
+  window.LearnApp = { validateCkptStatus: validateCkptStatus, ckptStatusText: ckptStatusText, refreshCkptStatus: refreshCkptStatus, envSummary: envSummary, idleLabel: idleLabel, validateTrain: validateTrain, validateEval: validateEval, eventLine: eventLine, formatBytes: formatBytes, describeSummary: describeSummary, instructionSummary: instructionSummary, validateTrial: validateTrial, validateFilesList: validateFilesList, validateFilesDelete: validateFilesDelete, validateCheckpointDelete: validateCheckpointDelete, validateEnvSetup: validateEnvSetup, localityWarning: localityWarning, renderLocality: renderLocality, gatePauseText: gatePauseText, isOutsideWindowPause: isOutsideWindowPause };
   renderArtifacts();
 })();

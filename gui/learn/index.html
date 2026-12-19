@@ -147,6 +147,8 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
         </div>
       </details>
     </form>
+    <p id="ckpt-status" class="status" aria-live="polite">チェックポイント: 「チェックポイントを数える」を押すと、件数・合計容量・上限を表示します。</p>
+    <button id="ckpt-refresh" type="button" class="secondary">チェックポイントを数える</button>
     <div class="toolbar">
       <button id="train-start" type="submit" form="train-form">学習を開始</button>
       <button id="train-stop" type="button" class="secondary" disabled>学習を停止</button>

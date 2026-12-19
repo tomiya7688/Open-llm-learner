@@ -212,7 +212,7 @@ test('Z94: 種類と大きさの横に、会話の指示の扱い（実行時に
   const { server, port } = await startLearn((req, res, name, body) => {
     if (name === 'train') return sendJson(res, 200, { result: {}, events: [] });
     const withInstr = body.package_dir === 'models/pkg';
-    return sendJson(res, 200, { result: { roles: ['conversation'], kinds: { text: { available: true } }, size_bytes: 1024, system_prompt: withInstr }, events: [] });
+    return sendJson(res, 200, { result: { roles: ['conversation'], kinds: { text: { available: true } }, size_bytes: 1024, system_prompt_file: { exists: withInstr, has_content: withInstr } }, events: [] });
   });
   try {
     await withPage(port, async (page) => {
@@ -223,15 +223,15 @@ test('Z94: 種類と大きさの横に、会話の指示の扱い（実行時に
         await page.waitForFunction((n) => document.getElementById('artifacts').children.length === n, out === 'models/pkg' ? 1 : 2);
       }
       const rows = page.locator('#artifacts li');
-      const note = '会話の指示は実行時に渡す（成果物には保存しない）';
+      const noteWith = '会話の指示: あり（system_prompt.txt）';
+      const noteNone = '会話の指示: 無し';
       await rows.nth(1).locator('button:has-text("種類と大きさ")').click();
-      await page.waitForFunction((t) => document.querySelectorAll('#artifacts li')[1].textContent.includes(t), note);
+      await page.waitForFunction((t) => document.querySelectorAll('#artifacts li')[1].textContent.includes(t), noteWith);
       await rows.nth(0).locator('button:has-text("種類と大きさ")').click();
-      await page.waitForFunction((t) => document.querySelectorAll('#artifacts li')[0].textContent.includes(t), note);
-      assert.doesNotMatch(await rows.nth(0).innerText(), /指示なし/); // 「指示なし」と断定しない
+      await page.waitForFunction((t) => document.querySelectorAll('#artifacts li')[0].textContent.includes(t), noteNone);
       assert.match(await rows.nth(0).innerText(), /種類: text \/ 大きさ: 1\.0 KB/); // 既存の表示は変わらない
-      const fmt = await page.evaluate(() => [LearnApp.instructionSummary({ system_prompt: true }), LearnApp.instructionSummary({ system_prompt: false }), LearnApp.instructionSummary(undefined)]);
-      assert.deepStrictEqual(fmt, [note, note, note]);
+      const fmt = await page.evaluate(() => [LearnApp.instructionSummary({ system_prompt_file: { exists: true, has_content: true } }), LearnApp.instructionSummary({ system_prompt_file: { exists: false, has_content: false } }), LearnApp.instructionSummary(undefined)]);
+      assert.deepStrictEqual(fmt, [noteWith, noteNone, noteNone]);
     });
   } finally { server.close(); }
 });

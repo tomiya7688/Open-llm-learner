@@ -49,7 +49,7 @@ class TrainAllGruEvalTest(unittest.TestCase):
         self._cfg.stop()
         self._tmp.cleanup()
 
-    # {"責務":{"test_gru_train_all_runs_train_then_eval_with_nonempty_result":"gru の一括実行が学習→評価を通し、評価の結果が空でないことを確かめる"},"処理":["train-all の引数を組む","run_with_eval を呼び終了コードを見る","出力の最後の行を JSON として読み、評価が省かれず損失と困惑度が入ることを確かめる"],"引数":{},"戻り値":"なし","副作用":{"ファイル":"一時フォルダ"},"エラー":"評価が省かれる・空になる時は AssertionError"}
+    # {"責務":{"test_gru_train_all_runs_train_then_eval_with_nonempty_result":"gru の一括実行が学習→パッケージ化→評価を通し、評価の結果（損失・困惑度）が数値で返ることを確かめる"},"処理":["train-all の引数を組む","run_with_eval を呼び終了コードを見る","出力の最後の行を JSON として読み、学習・パッケージ化・評価の手順が順に成功したことを確かめる","評価の損失が有限の正の数、困惑度が有限で 1 以上であることを確かめる","成果物（モデルの出力先）に書かれたファイルがあることを確かめる"],"引数":{},"戻り値":"なし","副作用":{"ファイル":"一時フォルダ"},"エラー":"評価が省かれる・空になる・数値でない時は AssertionError"}
     def test_gru_train_all_runs_train_then_eval_with_nonempty_result(self):
         # gru の一括実行は終了コード 0 で、評価を省かず、損失と困惑度の値を出す
         argv = ["train-all", "--dataset", str(self.dataset), "--out-dir", str(self.out_dir),
@@ -60,12 +60,43 @@ class TrainAllGruEvalTest(unittest.TestCase):
         self.assertEqual(code, 0, msg=buf.getvalue())
         report = json.loads(buf.getvalue().strip().splitlines()[-1])
         self.assertTrue(report["ok"])
+        # 手順は 学習 → パッケージ化 → 評価 の順に、すべて成功していること
+        steps = report["steps"]
+        ops = [s.get("op") for s in steps]
+        self.assertIn(cli_pipeline.NEURAL_EVAL_OP, ops, msg=f"評価の手順が無い: {ops}")
+        self.assertTrue(all(s.get("ok") for s in steps), msg=f"失敗した手順がある: {steps}")
+        eval_index = ops.index(cli_pipeline.NEURAL_EVAL_OP)
+        self.assertGreater(eval_index, 0, msg=f"評価が学習より前にある: {ops}")
+        self.assertEqual(ops[eval_index - 1], ops[1], msg=f"評価の前の手順が想定と違う: {ops}")
+        # 評価の要点は省かれず、損失と困惑度が数値で入る
         ev = report["eval"]
         self.assertFalse(ev.get("skipped"), msg=f"評価が省かれた: {ev}")
+        self.assertEqual(ev.get("op"), cli_pipeline.NEURAL_EVAL_OP)
         self.assertIsNotNone(ev.get("loss"), msg=f"評価の損失が空: {ev}")
+        self.assertIsInstance(ev["loss"], float, msg=f"評価の損失が数値でない: {ev}")
         self.assertTrue(math.isfinite(ev["loss"]))
+        self.assertGreater(ev["loss"], 0.0, msg=f"評価の損失が正でない: {ev}")
         self.assertIsNotNone(ev.get("perplexity"), msg=f"評価の困惑度が空: {ev}")
+        self.assertIsInstance(ev["perplexity"], float, msg=f"評価の困惑度が数値でない: {ev}")
+        self.assertTrue(math.isfinite(ev["perplexity"]))
+        self.assertGreaterEqual(ev["perplexity"], 1.0, msg=f"困惑度が 1 未満: {ev}")
+        # 学習の成果物（モデルの出力先）に実ファイルが書かれていること
+        written = [p for p in self.out_dir.rglob("*") if p.is_file()]
+        self.assertTrue(written, msg="モデルの出力先に成果物が無い")
 
+    # {"責務":{"test_gru_eval_perplexity_is_exp_of_loss":"gru の評価で返る困惑度が、損失（自然対数）の指数と一致することを確かめる"},"処理":["train-all を --eval 付きで実行し、評価の要点を取り出す","困惑度が exp(損失) と相対誤差 1e-6 以内で一致することを確かめる"],"引数":{},"戻り値":"なし","副作用":{"ファイル":"一時フォルダ"},"エラー":"一致しない時は AssertionError"}
+    def test_gru_eval_perplexity_is_exp_of_loss(self):
+        # 損失は自然対数なので、困惑度は exp(損失) と一致する
+        argv = ["train-all", "--dataset", str(self.dataset), "--out-dir", str(self.out_dir),
+                "--package-dir", str(self.package_dir), "--arch", "gru", "--eval"]
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = cli_pipeline.run_with_eval(argv)
+        self.assertEqual(code, 0, msg=buf.getvalue())
+        ev = json.loads(buf.getvalue().strip().splitlines()[-1])["eval"]
+        expected = math.exp(ev["loss"])
+        self.assertTrue(math.isclose(ev["perplexity"], expected, rel_tol=1e-6),
+                        msg=f"困惑度 {ev['perplexity']} が exp(損失) {expected} と一致しない")
 
 if __name__ == "__main__":
     unittest.main()

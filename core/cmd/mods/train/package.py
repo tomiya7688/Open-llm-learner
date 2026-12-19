@@ -176,6 +176,16 @@ def _system_prompt_state(package_dir):
     return {"exists": True, "has_content": text.strip() != ""}
 
 
+# {"責務":{"_read_system_prompt":"パッケージのフォルダの system_prompt.txt の本文を返す。ファイルが無ければ None を返す"},"処理":["ファイルが無ければ None を返す","ファイルがあれば UTF-8 で読み、本文をそのまま返す（前後の空白は除かない）"],"引数":{"package_dir":"パッケージのフォルダ"},"戻り値":{"text":"保存された会話の指示の本文、またはファイルが無い時は None"},"エラー":"読めないファイルは OSError、UTF-8 でない内容は UnicodeDecodeError（呼び出し側へ返す）","副作用":{"ファイル":"読むだけ"}}
+def _read_system_prompt(package_dir):
+    # 指示ファイルが無ければ None を返し、呼び出し側で指示なしとして扱わせる
+    path = os.path.join(package_dir, SYSTEM_PROMPT_FILE)
+    if not os.path.isfile(path):
+        return None
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
 # {"責務":{"package_system_prompt_save":"会話の指示を、パッケージのフォルダの system_prompt.txt に保存する（op: package_system_prompt_save）。空白だけの指示は無しとして、ファイルを消す"},
 #  "処理":["package.json を確かめ、パッケージとして読めるかを確かめる","指示が None または空白だけなら system_prompt.txt を消す（無ければ何もしない）","それ以外は前後の空白を除いた指示を atomic に書く"],
 #  "引数":{"req":"package_dir・system_prompt（文字列・必須）"},
@@ -250,7 +260,7 @@ def _with_system(system_prompt, text):
     return instruction + "\n" + text
 
 
-# {"責務":{"package_run":"種類と入力に従って、パッケージの役割を呼び、結果を返す（op: package_run）"}, "処理":["種類を確かめ、必要な役割が package.json にあるかを確かめる","text は会話モデルの返答を返し、system_prompt があれば利用者の文の前に置く（空なら置かない）","image_generate は会話モデルに指示文を書かせ、txt2img_save で out_path に画像を書く","image_describe は画像から説明文を作る"], "引数":{"req":"package_dir・kind（text・image_generate・image_describe、既定 text）・text（text と image_generate）・system_prompt（text の会話の指示、任意）・pixels（image_describe）・out_path（image_generate）・max_new_tokens（既定 40）・temperature（既定 0）・seed（既定 0）"}, "戻り値":{"kind":"種類","text":"text と image_describe の結果","prompt":"image_generate が書いた指示文","out_path":"image_generate の保存先","height":"縦","width":"横"}, "エラー":"種類・役割・入力の誤りは ValueError"}
+# {"責務":{"package_run":"種類と入力に従って、パッケージの役割を呼び、結果を返す（op: package_run）"}, "処理":["種類を確かめ、必要な役割が package.json にあるかを確かめる","text は会話モデルの返答を返す。会話の指示は、要求に system_prompt があればそれを、無ければ system_prompt.txt の本文を使い、利用者の文の前に置く（空なら置かない）","image_generate は会話モデルに指示文を書かせ、txt2img_save で out_path に画像を書く","image_describe は画像から説明文を作る"], "引数":{"req":"package_dir・kind（text・image_generate・image_describe、既定 text）・text（text と image_generate）・system_prompt（text の会話の指示、任意）・pixels（image_describe）・out_path（image_generate）・max_new_tokens（既定 40）・temperature（既定 0）・seed（既定 0）"}, "戻り値":{"kind":"種類","text":"text と image_describe の結果","prompt":"image_generate が書いた指示文","out_path":"image_generate の保存先","height":"縦","width":"横"}, "エラー":"種類・役割・入力の誤りは ValueError"}
 def package_run(req):
     kind = req.get("kind", "text")
     if kind not in KINDS:
@@ -273,8 +283,12 @@ def package_run(req):
     if "conversation" not in roles:
         raise ValueError("このパッケージに会話モデル（conversation）がありません")
     if kind == "text":
-        # 会話の指示があれば、利用者の文の前に置いて要求にする
-        prompt = _with_system(req.get("system_prompt"), text)
+        # 要求に指示が無い（None）時だけ、保存された system_prompt.txt を指示として使う
+        system_prompt = req.get("system_prompt")
+        if system_prompt is None:
+            system_prompt = _read_system_prompt(req.get("package_dir"))
+        # 指示があれば、利用者の文の前に置いて要求にする
+        prompt = _with_system(system_prompt, text)
         res = _write_text(roles["conversation"], prompt, max_new, temperature, seed)
         return {"kind": kind, "text": res["continuation"]}
     # image_generate: 会話モデルが指示文を書き、その文で画像を作る
