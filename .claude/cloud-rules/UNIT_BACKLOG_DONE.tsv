@@ -2462,3 +2462,11 @@ U9985	9985	600	接続（発言のコピーと描画）	docs/design/wiring-round-
 U9986	9986	600	接続（画面の煙試験）	docs/design/wiring-round-6.md
 U9987	9987	600	接続（試験の一括実行）	docs/design/wiring-round-6.md
 U9988	9988	600	接続（会話ごとの指示と生成設定）	docs/design/wiring-round-6.md
+U9991	9991	600	接続（パッケージの会話の指示）	docs/design/wiring-round-7.md
+U9992	9992	600	接続（train-all の時間帯停止の後続）	docs/design/wiring-round-7.md
+U9993	9993	600	接続（gru の配信の通し）	docs/design/wiring-round-7.md
+U9994	9994	600	接続（学習画面の学習の種類）	docs/design/wiring-round-7.md
+U9995	9995	600	接続（エージェント停止の実機）	docs/design/wiring-round-7.md
+U9996	9996	600	接続（チャットコピーの実機）	docs/design/wiring-round-7.md
+U9997	9997	600	接続（Python 試験の一括）	docs/design/wiring-round-7.md
+U9998	9998	600	接続（第六陣の設計書の状態）	docs/design/wiring-round-7.md

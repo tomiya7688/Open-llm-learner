@@ -188,11 +188,21 @@ def _fit_bytes(text, limit):
     return data[:limit].decode("utf-8", errors="ignore").rstrip()
 
 
-# {"責務":{"package_run":"種類と入力に従って、パッケージの役割を呼び、結果を返す（op: package_run）"},
-#  "処理":["種類を確かめ、必要な役割が package.json にあるかを確かめる","text は会話モデルの返答を返す","image_generate は会話モデルに指示文を書かせ、txt2img_save で out_path に画像を書く","image_describe は画像から説明文を作る"],
-#  "引数":{"req":"package_dir・kind（text・image_generate・image_describe、既定 text）・text（text と image_generate）・pixels（image_describe）・out_path（image_generate）・max_new_tokens（既定 40）・temperature（既定 0）・seed（既定 0）"},
-#  "戻り値":{"kind":"種類","text":"text と image_describe の結果","prompt":"image_generate が書いた指示文","out_path":"image_generate の保存先","height":"縦","width":"横"},
-#  "エラー":"種類・役割・入力の誤りは ValueError"}
+# {"責務":{"_with_system":"会話の指示（system_prompt）を、利用者の文の前に置いた要求の文字列を返す"}, "処理":["system_prompt が無い（None）なら利用者の文をそのまま返す","文字列でなければ ValueError","前後の空白を除いて空なら従来どおり利用者の文だけを返す","空でなければ指示・改行・利用者の文の順に並べる"], "引数":{"system_prompt":"会話の指示（str・任意）","text":"利用者の文"}, "戻り値":{"prompt":"会話モデルに渡す要求の文字列"}, "エラー":"system_prompt が文字列でなければ ValueError", "副作用":{}}
+def _with_system(system_prompt, text):
+    # 指示が無い・空の時は、従来どおり利用者の文だけを要求にする
+    if system_prompt is None:
+        return text
+    if not isinstance(system_prompt, str):
+        raise ValueError("system_prompt は文字列にしてください")
+    instruction = system_prompt.strip()
+    if not instruction:
+        return text
+    # 指示を先頭に置き、応答の前に読ませる
+    return instruction + "\n" + text
+
+
+# {"責務":{"package_run":"種類と入力に従って、パッケージの役割を呼び、結果を返す（op: package_run）"}, "処理":["種類を確かめ、必要な役割が package.json にあるかを確かめる","text は会話モデルの返答を返し、system_prompt があれば利用者の文の前に置く（空なら置かない）","image_generate は会話モデルに指示文を書かせ、txt2img_save で out_path に画像を書く","image_describe は画像から説明文を作る"], "引数":{"req":"package_dir・kind（text・image_generate・image_describe、既定 text）・text（text と image_generate）・system_prompt（text の会話の指示、任意）・pixels（image_describe）・out_path（image_generate）・max_new_tokens（既定 40）・temperature（既定 0）・seed（既定 0）"}, "戻り値":{"kind":"種類","text":"text と image_describe の結果","prompt":"image_generate が書いた指示文","out_path":"image_generate の保存先","height":"縦","width":"横"}, "エラー":"種類・役割・入力の誤りは ValueError"}
 def package_run(req):
     kind = req.get("kind", "text")
     if kind not in KINDS:
@@ -215,7 +225,9 @@ def package_run(req):
     if "conversation" not in roles:
         raise ValueError("このパッケージに会話モデル（conversation）がありません")
     if kind == "text":
-        res = _write_text(roles["conversation"], text, max_new, temperature, seed)
+        # 会話の指示があれば、利用者の文の前に置いて要求にする
+        prompt = _with_system(req.get("system_prompt"), text)
+        res = _write_text(roles["conversation"], prompt, max_new, temperature, seed)
         return {"kind": kind, "text": res["continuation"]}
     # image_generate: 会話モデルが指示文を書き、その文で画像を作る
     if req.get("base_url"):

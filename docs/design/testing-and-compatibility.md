@@ -109,16 +109,17 @@ Import
 
 「設計上可能」と「公式保証済み」を混同しません。
 
-## 9. GUI の Node 試験を一括で回す（W47）
+## 9. Node と Python の試験を一括で回す（W47・X77）
 
-`tools/gui` の Node 試験（`test_*.js` と `*.test.js`、直下のファイル）を一つのコマンドで回し、失敗の件数を出します。
+`tools/gui` の Node 試験（`test_*.js` と `*.test.js`、直下のファイル）と、Python 試験（`tools/gui` と `core/cmd/mods/train` の直下の `test_*.py`）を一つのコマンドで回し、件数と失敗の件数を出します。
 
 ```bash
 bash tools/gui/run_all.sh
 ```
 
-- 各ファイルを `node --test` で一つずつ順に動かします（Playwright の Chromium を同時に多く起動しないため）。
-- 1 ファイルの上限は既定 240 秒で、`PER_FILE_TIMEOUT=60 bash tools/gui/run_all.sh` のように変えられます。上限を超えたファイルは失敗（終了コード 124）として 1 件に数えます。
-- 結果は「試験ファイル数・失敗したファイル数・成功した試験の件数・失敗した試験の件数」と、失敗したファイル名の一覧で出ます。失敗したファイルの詳細ログは一時ディレクトリに残り、そのパスを表示します。全て成功した時は終了コード 0、失敗が一つでもあれば 1 です。
-- 全件は約 100 秒（67 ファイル、481 件）です。長い時は `timeout 300 bash tools/gui/run_all.sh` のように上限を付けます。
-- Python の試験（`test_learn_eval_display.py` など）と、Playwright を使う `browser_*_flow.js` は対象外です。
+- Node は各ファイルを `node --test` で、Python は各ファイルを `python3 -m unittest` で、一つずつ順に動かします（Playwright の Chromium を同時に多く起動しないため）。Python は各ファイルのフォルダを作業場所にして動かし、同じフォルダの部品を import できるようにします。
+- 1 ファイルの上限は、Node が既定 240 秒（`PER_FILE_TIMEOUT`）、Python が既定 120 秒（`PY_PER_FILE_TIMEOUT`）です。例: `PY_PER_FILE_TIMEOUT=60 bash tools/gui/run_all.sh`。上限を超えたファイルは終了コード 124 の失敗として、1 件に数えます。
+- Python の件数は unittest の `Ran N tests` と、最後の `OK` または `FAILED (failures=…, errors=…)` の行から読みます。読めない失敗（タイムアウトや読み込みの失敗）は 1 件として数えます。飛ばした試験は失敗に数えず、飛ばし件数として別に出します。
+- 結果は Node と Python を分けて「試験ファイル数・失敗したファイル数・成功と失敗の件数」を出し、合計も出します。失敗したファイル名の一覧と、詳細ログの一時ディレクトリのパスも出ます。全て成功した時は終了コード 0、失敗が一つでもあれば 1 です。
+- Python の試験は `core/cmd/mods/train` だけで約 2200 ファイルあり、1 ファイルが約 1 秒かかるため、全件は数十分かかります（実測の全件の時間は未計測）。全件を一度に回す時は、時間を気にせず別の端末や背景で実行してください。`.pyc` は書かない（`PYTHONDONTWRITEBYTECODE=1`）ので、リポジトリは汚れません。
+- Playwright を使う `browser_*_flow.js` は、この一括の対象外です（別に回します）。

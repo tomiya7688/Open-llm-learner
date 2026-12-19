@@ -27,11 +27,22 @@ class TrainAllOpTest(unittest.TestCase):
             "package_dir": str(root / "pkg"),
         }
         self.calls = []
+        self.train_result = None  # 学習の段階の結果（None なら空の結果。止まりの試験で辞書を入れる）
+        self.train_ok = True  # False なら学習の段階を失敗させる
 
         def fake_run(payload):
-            # {"責務":{"fake_run":"pipeline_run_op の偽物。渡された手順を記録し、全部成功の結果を返す"},"引数":{"payload":"{spec}"},"戻り値":"{ok, steps}"}
+            # {"責務":{"fake_run":"pipeline_run_op の偽物。渡された手順を記録し、学習の段階は設定どおり、それ以外は成功の結果を返す"},"引数":{"payload":"{spec}"},"戻り値":"{ok, steps}"}
             self.calls.append(payload["spec"])
-            return {"ok": True, "steps": [{"op": s["op"], "ok": True} for s in payload["spec"]["steps"]]}
+            out = []
+            for s in payload["spec"]["steps"]:
+                if s["op"] in (cli_pipeline.TRAIN_OP, cli_pipeline.NEURAL_TRAIN_OP):
+                    if not self.train_ok:
+                        out.append({"op": s["op"], "ok": False, "error": "学習に失敗"})
+                        return {"ok": False, "steps": out}
+                    out.append({"op": s["op"], "ok": True, "result": self.train_result or {}})
+                else:
+                    out.append({"op": s["op"], "ok": True, "result": {}})
+            return {"ok": True, "steps": out}
 
         self._patch = mock.patch.object(trainer, "pipeline_run_op", side_effect=fake_run)
         self._patch.start()
@@ -47,10 +58,14 @@ class TrainAllOpTest(unittest.TestCase):
             cli_pipeline.train_all_op(bad)
         self.assertEqual(self.calls, [])
 
+    def _ops(self):
+        # 呼び出しの手順（学習とパッケージ化は二回に分けて渡る）を順に連結した op の名前一覧
+        return [s["op"] for c in self.calls for s in c["steps"]]
+
     def test_without_export_runs_train_then_package_and_reports_artifacts(self):
         # 配信なしは学習とパッケージ化の二手順。成果物の場所と配信なし（None）を返す
         res = cli_pipeline.train_all_op(self.req)
-        ops = [s["op"] for s in self.calls[0]["steps"]]
+        ops = self._ops()
         self.assertEqual(ops, [cli_pipeline.TRAIN_OP, cli_pipeline.PACKAGE_OP])
         self.assertTrue(res["ok"])
         self.assertEqual(res["artifacts"]["model_dir"], self.req["out_dir"])
@@ -61,15 +76,57 @@ class TrainAllOpTest(unittest.TestCase):
         # 配信の形式と書き出し先があれば、配信の手順が最後に付く
         export_dir = str(Path(self._tmp.name) / "export")
         res = cli_pipeline.train_all_op(dict(self.req, export_target="ollama", export_dir=export_dir))
-        ops = [s["op"] for s in self.calls[0]["steps"]]
+        ops = self._ops()
         self.assertEqual(ops[-1], cli_pipeline.EXPORT_OP)
         self.assertEqual(res["artifacts"]["export_dir"], export_dir)
+        self.assertTrue(res["ok"])
+        self.assertEqual([e["index"] for e in res["steps"]], [1, 2, 3])  # 二回に分けても番号は通し番号
 
     def test_export_target_without_dir_is_rejected(self):
         # 配信の形式だけで書き出し先が無い時は ValueError（手順は実行しない）
         with self.assertRaises(ValueError):
             cli_pipeline.train_all_op(dict(self.req, export_target="ollama"))
         self.assertEqual(self.calls, [])
+
+    def test_ngram_paused_outside_window_skips_package_and_reports_reason(self):
+        # N-gram が時間帯の外で止まったら、パッケージ化と配信を作らず、理由 outside_window を結果に出す
+        self.train_result = {"paused_by_gate": True, "paused": True, "reason": "outside_window", "out_dir": self.req["out_dir"]}
+        export_dir = str(Path(self._tmp.name) / "export")
+        res = cli_pipeline.train_all_op(dict(self.req, export_target="ollama", export_dir=export_dir))
+        self.assertEqual(self._ops(), [cli_pipeline.TRAIN_OP])  # 学習だけが動き、後続は渡されない
+        self.assertFalse(res["ok"])
+        self.assertTrue(res["paused"])
+        self.assertEqual(res["reason"], "outside_window")
+        self.assertEqual(res["skipped"], [cli_pipeline.PACKAGE_OP, cli_pipeline.EXPORT_OP])
+        self.assertIsNone(res["artifacts"]["package_dir"])
+        self.assertIsNone(res["artifacts"]["export_dir"])
+        self.assertEqual(res["artifacts"]["model_dir"], self.req["out_dir"])
+        self.assertFalse(Path(self.req["package_dir"]).exists())  # パッケージのフォルダも作られない
+
+    def test_gru_paused_by_window_skips_package(self):
+        # gru が時間帯（枠）の境界で止まった時も同じく、パッケージ化は作らず理由を返す
+        self.train_result = {"paused_by_window": True, "reason": "resume_wait"}
+        res = cli_pipeline.train_all_op(dict(self.req, arch="gru"))
+        self.assertEqual(self._ops(), [cli_pipeline.NEURAL_TRAIN_OP])
+        self.assertTrue(res["paused"])
+        self.assertEqual(res["reason"], "resume_wait")
+        self.assertIsNone(res["artifacts"]["package_dir"])
+
+    def test_train_failure_does_not_run_package(self):
+        # 学習が失敗したら、従来どおり止めて報告する。パッケージ化は動かず、止まりとは扱わない
+        self.train_ok = False
+        res = cli_pipeline.train_all_op(self.req)
+        self.assertEqual(self._ops(), [cli_pipeline.TRAIN_OP])
+        self.assertFalse(res["ok"])
+        self.assertNotIn("paused", res)
+        self.assertEqual(len(res["steps"]), 1)
+
+    def test_paused_reason_reads_only_pause_markers(self):
+        # 止まりの印（paused_by_gate・paused_by_window）が無い結果や辞書以外は理由を返さない
+        self.assertIsNone(cli_pipeline.paused_reason({"out_dir": "x"}))
+        self.assertIsNone(cli_pipeline.paused_reason(None))
+        self.assertEqual(cli_pipeline.paused_reason({"paused_by_gate": True, "reason": "outside_window"}), "outside_window")
+        self.assertEqual(cli_pipeline.paused_reason({"paused_by_window": True}), "paused")
 
     def test_learn_op_allowlist_contains_train_all(self):
         # 学習画面の許可リストに train_all があり、op の関数が呼べる

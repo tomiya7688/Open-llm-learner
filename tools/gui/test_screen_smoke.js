@@ -91,7 +91,61 @@ async function checkScreen(browser, screen) {
   return { name: screen.name, ok: missing.length === 0 && errors.length === 0, missing, errors };
 }
 
-// {"責務":"3 画面の煙試験を順に回し、結果を表示して失敗の件数を返す","処理":["ブラウザを起動する","各画面を checkScreen で確かめ、一行ずつ表示する","ブラウザを閉じる","失敗の件数を返す"],"戻り値":"Promise（失敗の件数）"}
+// {"責務":"JSON の応答（200）を作る","引数":{"obj":"応答にする値"},"戻り値":"page.route の fulfill に渡す {status, contentType, body}"}
+function jsonReply(obj) {
+  return { status: 200, contentType: 'application/json', body: JSON.stringify(obj) };
+}
+
+// {"責務":"エージェントの「止める」ボタンを実機で確かめる。実行中の agent_run は応答せず保留し、止めると agent_interrupt が送られて「中断」の結果が出ることを見る（W36・X75）","処理":["agent_run の要求を保留し、agent_interrupt が来たら保留を「中断」の結果で返す","実行欄に入力して実行し、止めるボタンが出て押せるまで待つ","押した後、agent_interrupt が送られ、結果欄に「中断」が出て、止めるボタンが消えれば PASS とする","コンソールのエラーが無いことも確かめる"],"引数":{"browser":"Browser"},"戻り値":"Promise（{name, ok, detail, errors}）"}
+async function checkAgentStop(browser) {
+  const screen = SCREENS.find((s) => s.name === 'エージェント');
+  const page = await browser.newPage();
+  const errors = [];
+  const ops = [];
+  let held = null; // 保留している agent_run の route
+  page.on('console', (msg) => { if (msg.type() === 'error') { errors.push(msg.text()); } });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== ORIGIN) { return route.abort(); }
+    if (url.pathname === '/ops/agent_run') { ops.push('agent_run'); held = route; return; }
+    if (url.pathname === '/ops/agent_interrupt') {
+      ops.push('agent_interrupt');
+      if (held) { held.fulfill(jsonReply({ result: { status: 'interrupted', steps: [{ tool: 'ngram_generate', note: '中断' }] } })); held = null; }
+      return route.fulfill(jsonReply({ result: { accepted: true } }));
+    }
+    if (url.pathname === '/ops/agent_tools') { return route.fulfill(jsonReply({ result: { tools: ['ngram_generate'] } })); }
+    const reply = staticReply(url.pathname, screen);
+    if (reply) { return route.fulfill(reply); }
+    return route.fulfill(jsonReply({}));
+  });
+
+  let ok = false;
+  let detail = '';
+  try {
+    await page.goto(ORIGIN + screen.page, { waitUntil: 'load' });
+    await page.fill('#a-goal', 'テスト');
+    await page.fill('#a-model', 'models/ng');
+    await page.click('#a-run');
+    await page.waitForFunction(() => !document.getElementById('a-stop').hidden, null, { timeout: 5000 });
+    for (let i = 0; i < 100 && !ops.includes('agent_run'); i += 1) { await new Promise((r) => setTimeout(r, 50)); }
+    if (!ops.includes('agent_run')) { throw new Error('agent_run の要求が届いていない'); }
+    await page.click('#a-stop');
+    await page.waitForFunction(() => /中断/.test(document.getElementById('a-result').textContent), null, { timeout: 5000 });
+    const hidden = await page.isHidden('#a-stop');
+    const sentInterrupt = ops.includes('agent_interrupt');
+    ok = sentInterrupt && hidden && errors.length === 0;
+    detail = (sentInterrupt ? '' : ' agent_interrupt が送られていない') + (hidden ? '' : ' 止めるボタンが消えない') + (errors.length ? ` エラー: ${errors.slice(0, 3).join(' | ')}` : '');
+  } catch (e) {
+    detail = ` 例外: ${String(e && e.message ? e.message : e).split('\n')[0]}`;
+  } finally {
+    if (held) { try { held.abort(); } catch (e) { /* 既に閉じていれば何もしない */ } }
+    await page.close();
+  }
+  return { name: 'エージェントの停止', ok, detail, errors };
+}
+
+// {"責務":"3 画面の煙試験と、エージェントの停止の確認を順に回し、結果を表示して失敗の件数を返す","処理":["ブラウザを起動する","各画面を checkScreen で確かめ、一行ずつ表示する","エージェントの停止を checkAgentStop で確かめ、一行表示する","ブラウザを閉じる","失敗の件数を返す"],"戻り値":"Promise（失敗の件数）"}
 async function main() {
   const browser = await launchBrowser();
   let failed = 0;
@@ -102,10 +156,13 @@ async function main() {
       const detail = (r.missing.length ? ` 欄なし: ${r.missing.join(', ')}` : '') + (r.errors.length ? ` エラー: ${r.errors.slice(0, 3).join(' | ')}` : '');
       console.log(`${r.ok ? 'PASS' : 'FAIL'} ${r.name}${detail}`);
     }
+    const stop = await checkAgentStop(browser);
+    if (!stop.ok) { failed += 1; }
+    console.log(`${stop.ok ? 'PASS' : 'FAIL'} ${stop.name}${stop.detail}`);
   } finally {
     await browser.close();
   }
-  console.log(`画面の煙試験: ${SCREENS.length} 件中 失敗 ${failed} 件`);
+  console.log(`画面の煙試験: ${SCREENS.length + 1} 件中 失敗 ${failed} 件`);
   return failed;
 }
 

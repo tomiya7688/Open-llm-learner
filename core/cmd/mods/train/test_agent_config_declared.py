@@ -87,7 +87,7 @@ class AgentConfigDeclaredTest(unittest.TestCase):
         path = self._decl([self._probe()])
         captured = {}
 
-        def fake_flow(goal, generate, max_steps=4, tools=None, max_seconds=None):
+        def fake_flow(goal, generate, max_steps=4, tools=None, max_seconds=None, interrupted=None):
             captured["tools"] = tools
             return {"status": "final", "answer": "ok", "steps": []}
 

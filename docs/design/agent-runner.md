@@ -33,7 +33,7 @@
 ## 5. 入出力（op: agent_run）
 
 - 入力: `goal`（1〜500 字の文字列）、`model_dir`（N-gram の成果物）、`max_steps`（1〜8、既定 4）、`max_new_tokens`（1〜256、既定 64）、`seed`（整数、既定 0）。
-- 出力: `status`（`final` または `max_steps`）、`answer`（`final` の時の文、他は null）、`steps`（各ステップの種類・行動・観察）。
+- 出力: `status`（`final`・`max_steps`・`budget`・`interrupted` のどれか）、`answer`（`final` の時の文、他は null）、`steps`（各ステップの種類・行動・観察）。`budget` は `max_seconds` の超過（[予算](#予算u292)）、`interrupted` は中断の要求（[中断](#中断w41)）で止まった時です。
 - 不正な入力は INVALID_INPUT。
 
 ## 6. 試験
@@ -87,6 +87,14 @@
 
 - 要求の `max_seconds`（0 より大きく 600 以下）を付けると、時間の予算を超えた時点で止まり、状態は `budget` になります。手数の上限（`max_steps`）と合わせて、どちらかを超えたら止まります。
 - 制限: 実装済み（U640）。一回の生成の途中でも、字（トークン）の間で予算を確かめ、超えたら止めて `budget` にします。生成関数が `deadline` 引数を受け取る時だけ期限を渡し（`call_generate`）、`ngram_generate` は `deadline` を超えると `GenerateTimeout`（`BudgetExceeded`）を送出します。`max_seconds` が無い時は従来どおりです。道具としての `ngram_generate` や他の道具の実行の途中では止まりません。試験は `test_agent_budget_mid_generation.py`。
+
+## 中断（W41）
+
+- 実装済み: 実行の名前（`run_id`）を付けた `agent_run` は、サーバーの op `agent_interrupt`（要求 `{run_id}`）で中断できます。`agent_interrupt` は `{accepted}` を返し、動いていない実行や登録前の名前には `accepted: false` を返します。
+- 仕組み: `run_flow` は各段の前と道具の実行の前に中断の確認（`interrupted` の関数）を行います。中断なら生成や道具を呼ばず、`status` を `interrupted` にして、`steps` の末尾に `kind: interrupted`（観察は「中断」）を一つ残します。道具の実行の途中は止めず、次の段の前で止まります。
+- 登録簿: `RUN_INTERRUPTS`（`run_id` から旗への対応）を `RUN_LOCK` で守り、実行の終わりに必ず外します。`run_id` の形が不正なら `INVALID_INPUT` です。
+- 画面: `gui/agent/app.js` の停止ボタンは `agent_interrupt` を呼び、「中断を受け付けました（次の段で止まります）」と出します。結果の状態が `interrupted` なら「中断（N ステップ）」と表示します。
+- 試験: `core/cmd/mods/train/test_agent.py`（旗を最初から立てた時の停止、道具の実行の後の停止）、`tools/gui/test_agent_stop.js`（停止ボタンの送信と表示）。
 
 ## 宣言による道具の登録（U345）
 

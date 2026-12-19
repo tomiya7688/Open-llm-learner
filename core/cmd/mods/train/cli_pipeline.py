@@ -257,12 +257,36 @@ def run_with_eval(argv):
     return 0 if res.get("ok") else 1
 
 
-# {"責務":{"train_all_op":"学習画面から train-all（学習・パッケージ化・配信）を 1 回で実行する op。既存の引数の定義と手順の作成と pipeline_run_op を使い、結果と成果物の場所を返す（W25）"},
-#  "処理":["req の dataset・out_dir・package_dir を必須の文字列として検査する","任意の arch・export_target・export_dir を train-all の引数に直し、既存の build_parser で解析する（誤りは ValueError）","build_spec で手順を作り、trainer.pipeline_run_op で順に実行する","結果の ok と手順の報告に、成果物の場所（model_dir・package_dir・export_dir）を足して返す"],
-#  "引数":{"req":"{dataset, out_dir, package_dir, arch（省略時 ngram）, export_target（省略可）, export_dir（export_target と一緒）}"},
-#  "戻り値":{"ok":"全部成功なら真","steps":"手順ごとの {op, ok, result または error}","artifacts":"{model_dir, package_dir, export_dir（配信しない時は null）}"},
-#  "副作用":{"ファイル":"学習の成果物・パッケージ・配信の書き出し先に書く（既存の op と同じ）"},
-#  "エラー":"引数の誤りは ValueError（INVALID_INPUT として返る）。手順の失敗は steps の報告に入れて ok を偽にする"}
+# {"責務":{"paused_reason":"学習の手順の結果が時間帯の外などで止まった時、その理由を返す（止まっていなければ None）"},"処理":["結果が辞書でなければ None を返す","paused_by_gate か paused_by_window が真なら、結果の reason を返す（無ければ paused と返す）","どちらも無ければ None を返す"],"引数":{"result":"学習の手順の結果（pipeline の steps の先頭の result）"},"戻り値":{"reason":"止まった理由の文字列、止まっていなければ None"},"副作用":{"ファイル":"なし"}}
+def paused_reason(result):
+    if not isinstance(result, dict):
+        return None
+    if result.get("paused_by_gate") or result.get("paused_by_window"):
+        return result.get("reason") or "paused"
+    return None
+
+
+# {"責務":{"run_pausing_before_package":"手順を学習の段階と後続（パッケージ化・配信）に分け、学習が時間帯の外などで止まったら後続を作らずに止める。止まらなければ後続も順に実行する"},"処理":["学習の段階（手順の先頭 1 件）だけを trainer.pipeline_run_op で実行する","失敗なら、その報告をそのまま返す（後続は実行しない。従来と同じ）","paused_reason で止まりを調べ、止まっていれば後続を作らず paused・reason・skipped（省いた op の名前）を付けて返す","止まっていなければ後続を pipeline_run_op で実行し、報告を連結して番号を振り直す"],"引数":{"spec":"build_spec が作った手順の辞書（先頭が学習）"},"戻り値":{"result":"ok と steps（連結した報告）。止まった時は paused・reason・skipped を追加する"},"副作用":{"ファイル":"手順の op の副作用に従う（止まった時は後続の成果物を書かない）"},"エラー":"手順の形の誤りは pipeline の ValueError（trainer.pipeline_run_op 側で INVALID_INPUT になる）","補足":["止まった時は ok を偽にする（全部成功なら真、の契約を保つ）。理由は reason に出す"]}
+def run_pausing_before_package(spec):
+    import trainer  # torch などを使うため、学習の op を呼ぶ時にだけ読み込む
+    steps = spec["steps"]
+    first = trainer.pipeline_run_op({"spec": {"steps": steps[:1]}})  # 学習の段階だけを先に動かす
+    report = list(first.get("steps", []))
+    if not first.get("ok"):
+        return {"ok": False, "steps": report}
+    reason = paused_reason(report[0].get("result"))
+    if reason is not None:
+        # 時間帯の外で止まった。成果物が無いので後続（パッケージ化・配信）は作らない
+        return {"ok": False, "paused": True, "reason": reason,
+                "skipped": [s["op"] for s in steps[1:]], "steps": report}
+    rest = trainer.pipeline_run_op({"spec": {"steps": steps[1:]}}) if len(steps) > 1 else {"ok": True, "steps": []}
+    report += rest.get("steps", [])
+    for i, entry in enumerate(report, 1):
+        entry["index"] = i  # 二回に分けて実行したので、番号を通し番号に振り直す
+    return {"ok": bool(rest.get("ok")), "steps": report}
+
+
+# {"責務":{"train_all_op":"学習画面から train-all（学習・パッケージ化・配信）を 1 回で実行する op。既存の引数の定義と手順の作成を使い、学習が時間帯の外で止まったら作らずに理由を返す（W25・X72）"},"処理":["req の dataset・out_dir・package_dir を必須の文字列として検査する","任意の arch・export_target・export_dir を train-all の引数に直し、既存の build_parser で解析する（誤りは ValueError）","build_spec で手順を作り、run_pausing_before_package で学習から順に実行する","時間帯の外で止まったら package_dir と export_dir は null にする（作っていない）","結果に成果物の場所（model_dir・package_dir・export_dir）を足して返す"],"引数":{"req":"{dataset, out_dir, package_dir, arch（省略時 ngram）, export_target（省略可）, export_dir（export_target と一緒）}"},"戻り値":{"ok":"全部成功なら真（止まった時は偽）","steps":"手順ごとの {op, ok, result または error}","artifacts":"{model_dir, package_dir, export_dir（作らない時は null）}","paused":"時間帯の外で止まった時だけ真","reason":"止まった理由（outside_window など）。止まった時だけ","skipped":"止まったため作らなかった op の名前の一覧。止まった時だけ"},"副作用":{"ファイル":"学習の成果物・パッケージ・配信の書き出し先に書く（止まった時はパッケージと配信を書かない）"},"エラー":"引数の誤りは ValueError（INVALID_INPUT として返る）。手順の失敗は steps の報告に入れて ok を偽にする"}
 def train_all_op(req):
     if not isinstance(req, dict):
         raise ValueError("train_all の要求は辞書で渡してください")
@@ -284,11 +308,11 @@ def train_all_op(req):
     except SystemExit:
         raise ValueError("train-all の引数が正しくありません（arch・export_target の値を確かめてください）")
     spec = build_spec(args)  # 配信の書き出し先が無い等の誤りは ValueError のまま返す
-    import trainer  # torch などを使うため、学習の op を呼ぶ時にだけ読み込む
-    res = trainer.pipeline_run_op({"spec": spec})
+    res = run_pausing_before_package(spec)  # 学習が時間帯の外で止まったら、パッケージ化と配信を作らない（X72）
+    paused = bool(res.get("paused"))
     res["artifacts"] = {
         "model_dir": args.out_dir,
-        "package_dir": args.package_dir,
-        "export_dir": args.export_dir if args.export_target else None,
+        "package_dir": None if paused else args.package_dir,
+        "export_dir": None if paused or not args.export_target else args.export_dir,
     }
     return res

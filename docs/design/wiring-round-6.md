@@ -23,3 +23,8 @@
 - 既に画面にある操作は、到達を試験で確かめるだけにし、重複して作らない。
 - 完了後、親が試験を再実行し、通ったものだけを commit する。
 - 保存キー oll.chat.history.v1 は変えない。
+
+## 3. 実装の結果（W41・W43）
+
+- W41: サーバーの op `agent_interrupt` と、`run_flow` の段ごとの中断の確認を実装しました。詳細は [エージェントの実行器](agent-runner.md) の「中断（W41）」です。試験は `core/cmd/mods/train/test_agent.py`、`tools/gui/test_agent_stop.js`。
+- W43: 残り時間は `gui/learn/app.js` で一つだけ出します。サーバーの `eta_seconds` があればそれを優先し、無い時だけ `gui/learn/eta_estimate.js` の推定を出します。試験は `tools/gui/test_eta_estimate.js`。
