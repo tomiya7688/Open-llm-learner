@@ -128,6 +128,36 @@ class TrainAllOpTest(unittest.TestCase):
         self.assertEqual(cli_pipeline.paused_reason({"paused_by_gate": True, "reason": "outside_window"}), "outside_window")
         self.assertEqual(cli_pipeline.paused_reason({"paused_by_window": True}), "paused")
 
+    def test_window_text_is_passed_to_train_step_as_run_window(self):
+        # 画面の window（文字列 22-7）は学習の段階の run_window {start, end} に変わり、実行される（Z92）
+        cli_pipeline.train_all_op(dict(self.req, window=" 22-7 "))
+        self.assertEqual(self.calls[0]["steps"][0]["args"]["run_window"], {"start": 22, "end": 7})
+
+    def test_invalid_window_is_rejected_with_reason_before_running(self):
+        # 範囲外・開始と終了が同じ・形の誤りは、理由つきの ValueError にし、手順を一つも実行しない（Z92）
+        cases = {"24-3": "0〜23", "5-5": "別の時", "22時": "開始-終了", "99-1": "0〜23"}
+        for text, reason in cases.items():
+            with self.subTest(window=text):
+                with self.assertRaises(ValueError) as cm:
+                    cli_pipeline.train_all_op(dict(self.req, window=text))
+                self.assertIn(reason, str(cm.exception))
+        self.assertEqual(self.calls, [])
+
+    def test_run_window_dict_is_checked_too(self):
+        # 従来の辞書の形（run_window）も範囲外と同じ時を拒否し、正しい値は通す（既存の正しい値の動作は変えない）
+        with self.assertRaises(ValueError):
+            cli_pipeline.train_all_op(dict(self.req, run_window={"start": 25, "end": 3}))
+        with self.assertRaises(ValueError):
+            cli_pipeline.train_all_op(dict(self.req, run_window={"start": 4, "end": 4}))
+        self.assertEqual(self.calls, [])
+        cli_pipeline.train_all_op(dict(self.req, run_window={"start": 22, "end": 7}))
+        self.assertEqual(self.calls[0]["steps"][0]["args"]["run_window"], {"start": 22, "end": 7})
+
+    def test_empty_window_keeps_old_behavior(self):
+        # 時間帯が空（window が空文字・無し）なら手順は変えない（従来どおり run_window を入れない）
+        cli_pipeline.train_all_op(dict(self.req, window="  "))
+        self.assertNotIn("run_window", self.calls[0]["steps"][0]["args"])
+
     def test_learn_op_allowlist_contains_train_all(self):
         # 学習画面の許可リストに train_all があり、op の関数が呼べる
         self.assertIn("train_all", serve_main.LEARN_OPS)

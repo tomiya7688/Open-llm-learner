@@ -122,10 +122,6 @@ def _write_text(model_dir, prompt, max_new_tokens, temperature, seed):
     return {"continuation": res["continuation"]}
 
 
-# {"責務":{"package_describe":"パッケージの役割と、使える種類を外部アプリに伝える記述を返す（op: package_describe）"},
-#  "処理":["package.json を読み、役割の一覧を作る","各種類について、必要な役割が揃っているかを確かめる","入力と出力の形を種類ごとに書く"],
-#  "引数":{"req":"package_dir"},"戻り値":{"roles":"役割の名前の並び","kinds":"種類 → {available・input・output}"},
-#  "エラー":"パッケージの誤りは ValueError"}
 # {"責務":{"package_stream":"会話の返答（kind が text）を、増えた文字列の一覧として逐次返す生成器"},
 #  "処理":["要求を package_run と同じ規則で検査する（kind は text だけ）","system_prompt があれば _with_system で利用者の文の前に置く（空なら従来どおり）",
 #    "会話モデルが N-gram なら ngram.generate_iter、それ以外は trainer.generate_text_iter を使う",
@@ -166,8 +162,17 @@ def package_stream(req):
                                            "temperature": temperature, "seed": seed})
 
 
+# {"責務":{"package_describe":"パッケージの役割と種類の記述を返す。会話の指示（system_prompt）が空でなく入っているかを system_prompt に入れる"},
+#  "処理":["package_dir から役割を読み、種類ごとに使えるかを書く","system_prompt が無い（None）なら指示なし（false）","文字列でなければ ValueError","前後の空白を除いて空なら指示なし（false）、残れば指示あり（true）"],
+#  "引数":{"req":"package_dir・system_prompt（会話の指示・任意）"},"戻り値":{"roles":"役割の名前の並び","kinds":"種類 → {available・input・output}","http":"POST /package","system_prompt":"指示の有無（bool）"},
+#  "エラー":"パッケージの誤り・system_prompt が文字列でないのは ValueError","副作用":{"ファイル":"読むだけ"}}
 def package_describe(req):
     roles = _load(req.get("package_dir"))
+    # 会話の指示は保存されず、要求ごとに渡される。ここでは渡されたかだけを返す
+    system_prompt = req.get("system_prompt")
+    if system_prompt is not None and not isinstance(system_prompt, str):
+        raise ValueError("system_prompt は文字列にしてください")
+    has_system = isinstance(system_prompt, str) and system_prompt.strip() != ""
     shapes = {
         "text": ("conversation", {"text": "string"}, {"text": "string"}),
         "image_generate": ("image_gen", {"text": "string", "out_path": "string（呼び出し側のファイル）"},
@@ -178,7 +183,7 @@ def package_describe(req):
     for kind, (role, inp, out) in shapes.items():
         needed = ["conversation", role] if kind == "image_generate" else [role]
         kinds[kind] = {"available": all(r in roles for r in needed), "input": inp, "output": out}
-    return {"roles": sorted(roles), "kinds": kinds, "http": "POST /package"}
+    return {"roles": sorted(roles), "kinds": kinds, "http": "POST /package", "system_prompt": has_system}
 
 
 # {"責務":{"_fit_bytes":"文を、UTF-8 で指定のバイト数以内に切る（文字の途中では切らない）"},

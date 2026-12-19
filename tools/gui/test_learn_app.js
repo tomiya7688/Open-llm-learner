@@ -208,6 +208,34 @@ test('U482: 学習中だけ停止ボタンが使え、/ops/stop へ実行中の�
   } finally { server.close(); }
 });
 
+test('Z94: 種類と大きさの横に、会話の指示の扱い（実行時に渡す・保存しない）を一行で出す', async () => {
+  const { server, port } = await startLearn((req, res, name, body) => {
+    if (name === 'train') return sendJson(res, 200, { result: {}, events: [] });
+    const withInstr = body.package_dir === 'models/pkg';
+    return sendJson(res, 200, { result: { roles: ['conversation'], kinds: { text: { available: true } }, size_bytes: 1024, system_prompt: withInstr }, events: [] });
+  });
+  try {
+    await withPage(port, async (page) => {
+      for (const out of ['models/pkg', 'models/plain']) {
+        await page.fill('#t-dataset', 'data.txt');
+        await page.fill('#t-out', out);
+        await page.click('#train-start');
+        await page.waitForFunction((n) => document.getElementById('artifacts').children.length === n, out === 'models/pkg' ? 1 : 2);
+      }
+      const rows = page.locator('#artifacts li');
+      const note = '会話の指示は実行時に渡す（成果物には保存しない）';
+      await rows.nth(1).locator('button:has-text("種類と大きさ")').click();
+      await page.waitForFunction((t) => document.querySelectorAll('#artifacts li')[1].textContent.includes(t), note);
+      await rows.nth(0).locator('button:has-text("種類と大きさ")').click();
+      await page.waitForFunction((t) => document.querySelectorAll('#artifacts li')[0].textContent.includes(t), note);
+      assert.doesNotMatch(await rows.nth(0).innerText(), /指示なし/); // 「指示なし」と断定しない
+      assert.match(await rows.nth(0).innerText(), /種類: text \/ 大きさ: 1\.0 KB/); // 既存の表示は変わらない
+      const fmt = await page.evaluate(() => [LearnApp.instructionSummary({ system_prompt: true }), LearnApp.instructionSummary({ system_prompt: false }), LearnApp.instructionSummary(undefined)]);
+      assert.deepStrictEqual(fmt, [note, note, note]);
+    });
+  } finally { server.close(); }
+});
+
 test('U483: 成果物の一覧から package_describe を呼び、種類と大きさを表示する。失敗は理由を出す', async () => {
   const seen = [];
   const { server, port } = await startLearn((req, res, name, body) => {

@@ -56,6 +56,14 @@ test('時間帯の形や範囲が誤りなら、呼ばずに案内を返す', ()
   assert.match(t.buildTrainAllRequest({ ...base, window: '22-x' }).error, /開始-終了/);
 });
 
+test('時間帯の誤りは、理由の文を案内として返し、要求には入らない（Z92）', () => {
+  assert.match(t.parseWindowText('24-3').error, /0〜23/);
+  assert.match(t.parseWindowText('5-5').error, /別の時/);
+  const r = t.buildTrainAllRequest({ ...base, window: '24-3' });
+  assert.strictEqual(r.ok, false);
+  assert.strictEqual('window' in (r.req || {}), false);
+});
+
 test('parseWindowText は空を有効（値は空文字）として返す', () => {
   assert.deepStrictEqual(t.parseWindowText(''), { ok: true, value: '', error: '' });
   assert.deepStrictEqual(t.parseWindowText(undefined), { ok: true, value: '', error: '' });

@@ -56,6 +56,7 @@ class CliPipelineEvalTest(unittest.TestCase):
             cli_pipeline.NEURAL_TRAIN_OP: make(cli_pipeline.NEURAL_TRAIN_OP, {"out_dir": str(self.out_dir)}),
             cli_pipeline.PACKAGE_OP: make(cli_pipeline.PACKAGE_OP, {"out_dir": str(self.package_dir)}),
             cli_pipeline.EVAL_OP: make(cli_pipeline.EVAL_OP, {"nll": 0.5, "perplexity": 1.6487, "bytes": 200}),
+            cli_pipeline.NEURAL_EVAL_OP: make(cli_pipeline.NEURAL_EVAL_OP, {"loss": 0.5, "perplexity": 1.6487}),
             cli_pipeline.EXPORT_OP: make(cli_pipeline.EXPORT_OP, {"model_dir": str(self.out_dir)}),
         }
         out = io.StringIO()
@@ -83,15 +84,16 @@ class CliPipelineEvalTest(unittest.TestCase):
         self.assertNotIn(cli_pipeline.EVAL_OP, [op for op, _ in calls])
         self.assertNotIn("eval", json.loads(out))
 
-    def test_gru_with_eval_skips_evaluation_with_reason_and_does_not_fail(self):
-        # gru には評価の操作が無いので、評価は呼ばず理由を出力に入れ、失敗にしない
+    def test_gru_with_eval_runs_evaluate_op_after_train_and_package(self):
+        # gru も評価する（方針）。学習・パッケージ化の後に trainer の evaluate op を呼び、loss と perplexity を JSON に出す
         calls, code, out = self._run_with(self._argv("--arch", "gru", "--eval"))
         self.assertEqual(code, 0)
-        self.assertEqual([op for op, _ in calls], [cli_pipeline.NEURAL_TRAIN_OP, cli_pipeline.PACKAGE_OP])
+        self.assertEqual([op for op, _ in calls],
+                         [cli_pipeline.NEURAL_TRAIN_OP, cli_pipeline.PACKAGE_OP, cli_pipeline.NEURAL_EVAL_OP])
+        self.assertEqual(calls[2][1], {"model_dir": str(self.out_dir), "dataset": str(self.dataset)})
         report = json.loads(out)
         self.assertTrue(report["ok"])
-        self.assertTrue(report["eval"]["skipped"])
-        self.assertIn("gru", report["eval"]["reason"])
+        self.assertEqual(report["eval"], {"op": cli_pipeline.NEURAL_EVAL_OP, "loss": 0.5, "perplexity": 1.6487})
 
     def test_evaluation_failure_returns_1(self):
         # 評価が失敗したら、終了コードは 1 で、標準出力の ok は false になる

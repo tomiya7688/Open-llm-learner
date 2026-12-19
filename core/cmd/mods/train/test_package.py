@@ -116,6 +116,15 @@ class PackageTest(unittest.TestCase):
         self.assertEqual(res["roles"], ["conversation", "image_describe", "image_gen"])
         self.assertTrue(all(k["available"] for k in res["kinds"].values()))
 
+    def test_describe_reports_instruction_presence(self):
+        # 会話の指示は要求ごとに渡すので、無し・空白だけ・ある場合を system_prompt の真偽で返す
+        base = {"package_dir": self.pkg}
+        self.assertFalse(package.package_describe(base)["system_prompt"])
+        self.assertFalse(package.package_describe({**base, "system_prompt": "  \n "})["system_prompt"])
+        self.assertTrue(package.package_describe({**base, "system_prompt": "簡潔に答えてください"})["system_prompt"])
+        with self.assertRaises(ValueError):
+            package.package_describe({**base, "system_prompt": 3})
+
     def test_describe_marks_missing_roles(self):
         # 画像説明の役割が無いパッケージでは、その種類は使えないと書く
         only = os.path.join(self.tmp.name, "only_conv_desc")

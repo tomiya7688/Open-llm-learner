@@ -52,3 +52,25 @@ test('W27: 時間帯の外で止まった時だけ理由（時間帯の外）と
   assert.strictEqual(r.completed, '');
   assert.strictEqual(r.empty, '');
 });
+
+test('Z96: paused が真かつ reason が outside_window なら、理由を一行で出す', async () => {
+  const out = 'models/night2';
+  const r = await page.evaluate((o) => ({
+    pausedReason: LearnApp.gatePauseText({ paused: true, reason: 'outside_window' }, o),
+    pausedOnly: LearnApp.gatePauseText({ paused: true, reason: 'user_active' }, o),
+    reasonOnly: LearnApp.gatePauseText({ paused: false, reason: 'outside_window' }, o),
+    detectPaused: LearnApp.isOutsideWindowPause({ paused: true, reason: 'outside_window' }),
+    detectGate: LearnApp.isOutsideWindowPause({ paused_by_gate: true }),
+    detectNone: LearnApp.isOutsideWindowPause({ paused: false }),
+    detectNull: LearnApp.isOutsideWindowPause(null),
+  }), out);
+  assert.ok(r.pausedReason.includes('時間帯の外'), 'paused と outside_window で理由「時間帯の外」が出る');
+  assert.ok(r.pausedReason.endsWith(out), '保存先が末尾に出る');
+  assert.ok(!r.pausedReason.includes('\n'), '理由は一行');
+  assert.strictEqual(r.pausedOnly, '', '別の理由（user_active）では出さない');
+  assert.strictEqual(r.reasonOnly, '', 'paused が偽なら出さない');
+  assert.strictEqual(r.detectPaused, true);
+  assert.strictEqual(r.detectGate, true, '従来の paused_by_gate の印も真');
+  assert.strictEqual(r.detectNone, false);
+  assert.strictEqual(r.detectNull, false);
+});

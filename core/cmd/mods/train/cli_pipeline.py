@@ -161,9 +161,11 @@ def run_with_window(argv):
     return 0 if res.get("ok") else 1
 
 
-EVAL_OP = "ngram_evaluate"  # 評価の op。n-gram の成果物の損失（自然対数の nll）と困惑度を返す（W19）
+EVAL_OP = "ngram_evaluate"  # n-gram の評価の op。成果物の損失（自然対数の nll）と困惑度を返す（W19）
+NEURAL_EVAL_OP = "evaluate"  # 神経モデル（gru）の評価の op。成果物の損失（loss）と困惑度（perplexity）を返す
+EVAL_OPS = {"ngram": EVAL_OP, "gru": NEURAL_EVAL_OP}  # --arch の値と評価の op の対応（評価の無い --arch は含めない）
+EVAL_ARCHES = tuple(EVAL_OPS)  # 評価を行う --arch の一覧（EVAL_OPS の鍵）
 EVAL_FLAG = "--eval"  # 学習の後に評価を行う指定（W19）
-EVAL_ARCHES = ("ngram",)  # 評価の op がある --arch。gru など他は評価の操作が無いため省く
 
 
 # {"責務":{"split_eval_flag":"argv から --eval を取り除き、指定の有無と残りの引数を返す"},
@@ -178,35 +180,38 @@ def split_eval_flag(argv):
 
 
 # {"責務":{"eval_step":"学習の成果物を評価する手順を作る（評価の op が無い --arch は None を返す）"},
-#  "処理":["--arch が EVAL_ARCHES に含まれれば ngram_evaluate の手順を作る","含まれなければ None を返す（理由は eval_skip_reason で得る）"],
+#  "処理":["--arch に対応する評価の op（EVAL_OPS）を選び、学習の成果物（out_dir）と評価データ（dataset）を渡す手順を作る","対応する評価の op が無い --arch は None を返す（理由は eval_skip_reason で得る）"],
 #  "引数":{"args":"解析済みの引数"},
 #  "戻り値":{"step":"評価の手順の辞書（評価しない時は None）"},
 #  "副作用":{"ファイル":"なし"}}
 def eval_step(args):
-    if args.arch not in EVAL_ARCHES:
+    op = EVAL_OPS.get(args.arch)  # 対応する評価の op。無い --arch は None
+    if op is None:
         return None
-    return {"op": EVAL_OP, "args": {"model_dir": args.out_dir, "dataset": args.dataset}}
+    return {"op": op, "args": {"model_dir": args.out_dir, "dataset": args.dataset}}
 
 
-# {"責務":{"eval_skip_reason":"評価を省いた理由を利用者向けの文で返す"},
+# {"責務":{"eval_skip_reason":"評価を省いた理由を利用者向けの文で返す（対応する評価の op が無い --arch の時だけ使う）"},
 #  "引数":{"args":"解析済みの引数"},"戻り値":"理由の文（str）"}
 def eval_skip_reason(args):
-    return f"--arch {args.arch} には評価の操作（{EVAL_OP}）が無いため、評価を省きました"
+    return f"--arch {args.arch} には評価の操作が無いため、評価を省きました"
 
 
 # {"責務":{"eval_summary":"パイプラインの結果から、標準出力に出す評価の要点を作る"},
-#  "処理":["省いた理由があれば skipped と reason を返す","評価の手順が成功していれば、損失（nll）と困惑度（perplexity）を取り出す","評価の手順が無い・失敗していれば skipped で返す"],
+#  "処理":["省いた理由があれば skipped と reason を返す","評価の手順（EVAL_OPS の op）が成功していれば、損失と困惑度を取り出す","評価の手順が無い・失敗していれば skipped で返す"],
 #  "引数":{"res":"trainer.pipeline_run_op の結果","reason":"評価を省いた理由（省かなければ None）"},
 #  "戻り値":{"eval":"skipped と reason を持つ辞書、または op・loss・perplexity を持つ辞書"},
 #  "副作用":{"ファイル":"なし"}}
 def eval_summary(res, reason):
     if reason is not None:
         return {"skipped": True, "reason": reason}
+    eval_ops = set(EVAL_OPS.values())
     for entry in res.get("steps", []):
-        if entry.get("op") == EVAL_OP and entry.get("ok"):
+        if entry.get("op") in eval_ops and entry.get("ok"):
             result = entry.get("result", {})
-            # 損失は ngram_evaluate の nll（自然対数）をそのまま使う
-            return {"op": EVAL_OP, "loss": result.get("nll"), "perplexity": result.get("perplexity")}
+            # 損失は n-gram の nll（自然対数）と神経モデルの loss（自然対数）を、どちらもそのまま使う
+            loss = result["nll"] if "nll" in result else result.get("loss")
+            return {"op": entry.get("op"), "loss": loss, "perplexity": result.get("perplexity")}
     return {"skipped": True, "reason": "評価の手順が実行されませんでした"}
 
 
@@ -275,7 +280,39 @@ def run_pausing_before_package(spec):
     return {"ok": bool(rest.get("ok")), "steps": report}
 
 
-# {"責務":{"train_all_op":"学習画面から train-all（学習・パッケージ化・配信）を 1 回で実行する op。既存の引数の定義と手順の作成を使い、学習が時間帯の外で止まったら作らずに理由を返す（W25・X72）"},"処理":["req の dataset・out_dir・package_dir を必須の文字列として検査する","任意の arch・export_target・export_dir を train-all の引数に直し、既存の build_parser で解析する（誤りは ValueError）","build_spec で手順を作り、run_pausing_before_package で学習から順に実行する","時間帯の外で止まったら package_dir と export_dir は null にする（作っていない）","結果に成果物の場所（model_dir・package_dir・export_dir）を足して返す"],"引数":{"req":"{dataset, out_dir, package_dir, arch（省略時 ngram）, export_target（省略可）, export_dir（export_target と一緒）, run_window（省略可・{start, end} の時）}"},"戻り値":{"ok":"全部成功なら真（止まった時は偽）","steps":"手順ごとの {op, ok, result または error}","artifacts":"{model_dir, package_dir, export_dir（作らない時は null）}","paused":"時間帯の外で止まった時だけ真","reason":"止まった理由（outside_window など）。止まった時だけ","skipped":"止まったため作らなかった op の名前の一覧。止まった時だけ"},"副作用":{"ファイル":"学習の成果物・パッケージ・配信の書き出し先に書く（止まった時はパッケージと配信を書かない）"},"エラー":"引数の誤りは ValueError（INVALID_INPUT として返る）。手順の失敗は steps の報告に入れて ok を偽にする"}
+# {"責務":{"window_from_req":"train_all の要求の時間帯を検査し、学習の段階へ渡す {start, end} の辞書にする。画面の window（開始-終了の文字列）と run_window（辞書）の両方を受け、形の誤り・範囲外（0〜23 以外）・開始と終了が同じ時は理由つきで止める（Z92）"},
+#  "処理":["window が文字列で空でなければ、「0〜99 の数字-0〜99 の数字」の形を確かめて {start, end} にする（誤りは理由つきの ValueError）","window が無い（None・空）なら run_window を使う。あれば start と end だけを持つ辞書か確かめる","start と end が 0〜23 の整数か確かめる（範囲外は理由つきの ValueError）","start と end が同じ時なら理由つきの ValueError にする","どちらも無ければ None を返す（時間帯なし・従来どおり）"],
+#  "引数":{"req":"train_all の要求の辞書（window・run_window は省略可）"},
+#  "戻り値":{"window":"{start: int, end: int} の辞書。時間帯が無ければ None"},
+#  "副作用":{"ファイル":"なし"},
+#  "エラー":{"ValueError":"形・範囲・同じ時の誤り（利用者向けの日本語の理由）"},
+#  "補足":["画面は window（文字列）を送るため、それを受けるのが主。run_window は従来の辞書の形を受けるための互換"]}
+def window_from_req(req):
+    text = req.get("window")
+    if text is not None and not isinstance(text, str):
+        raise ValueError("時間帯は 開始-終了 の文字列で入れてください（例: 22-7）")
+    if isinstance(text, str) and text.strip():
+        m = re.fullmatch(r"([0-9]{1,2})-([0-9]{1,2})", text.strip())
+        if m is None:
+            raise ValueError("時間帯は 開始-終了 の時で入れてください（例: 22-7）。空にすると時間帯は使いません。")
+        window = {"start": int(m.group(1)), "end": int(m.group(2))}
+    elif req.get("run_window") is not None:
+        raw = req.get("run_window")
+        if not isinstance(raw, dict) or set(raw) != {"start", "end"}:
+            raise ValueError("run_window は start と end（時）を持つ辞書で指定してください")
+        window = {"start": raw["start"], "end": raw["end"]}
+    else:
+        return None  # 時間帯なし（従来どおり）
+    for key in ("start", "end"):
+        v = window[key]
+        if not isinstance(v, int) or isinstance(v, bool) or not 0 <= v <= 23:
+            raise ValueError("時間帯の時は 0〜23 の範囲で入れてください。")
+    if window["start"] == window["end"]:
+        raise ValueError("時間帯の開始と終了は別の時にしてください。")
+    return window
+
+
+# {"責務":{"train_all_op":"学習画面から train-all（学習・パッケージ化・配信）を 1 回で実行する op。既存の引数の定義と手順の作成を使い、学習が時間帯の外で止まったら作らずに理由を返す（W25・X72）"},"処理":["req の dataset・out_dir・package_dir を必須の文字列として検査する","任意の arch・export_target・export_dir を train-all の引数に直し、既存の build_parser で解析する（誤りは ValueError）","build_spec で手順を作り、run_pausing_before_package で学習から順に実行する","時間帯の外で止まったら package_dir と export_dir は null にする（作っていない）","結果に成果物の場所（model_dir・package_dir・export_dir）を足して返す"],"引数":{"req":"{dataset, out_dir, package_dir, arch（省略時 ngram）, export_target（省略可）, export_dir（export_target と一緒）, window（省略可・開始-終了の文字列。画面が送る）, run_window（省略可・{start, end} の時）}"},"戻り値":{"ok":"全部成功なら真（止まった時は偽）","steps":"手順ごとの {op, ok, result または error}","artifacts":"{model_dir, package_dir, export_dir（作らない時は null）}","paused":"時間帯の外で止まった時だけ真","reason":"止まった理由（outside_window など）。止まった時だけ","skipped":"止まったため作らなかった op の名前の一覧。止まった時だけ"},"副作用":{"ファイル":"学習の成果物・パッケージ・配信の書き出し先に書く（止まった時はパッケージと配信を書かない）"},"エラー":"引数の誤りは ValueError（INVALID_INPUT として返る）。手順の失敗は steps の報告に入れて ok を偽にする"}
 def train_all_op(req):
     if not isinstance(req, dict):
         raise ValueError("train_all の要求は辞書で渡してください")
@@ -297,9 +334,7 @@ def train_all_op(req):
     except SystemExit:
         raise ValueError("train-all の引数が正しくありません（arch・export_target の値を確かめてください）")
     spec = build_spec(args)  # 配信の書き出し先が無い等の誤りは ValueError のまま返す
-    window = req.get("run_window")  # 時間帯（省略可）。あれば学習の段階へ渡し、時間帯の外で止められるようにする
-    if window is not None and not isinstance(window, dict):
-        raise ValueError("run_window は start と end（時）を持つ辞書で指定してください")
+    window = window_from_req(req)  # 時間帯（省略可）。誤りは理由つきで止め、あれば学習の段階へ渡す
     spec = add_window_to_spec(spec, window)  # 時間帯が無ければ手順は変えない（従来どおり）
     res = run_pausing_before_package(spec)  # 学習が時間帯の外で止まったら、パッケージ化と配信を作らない（X72）
     paused = bool(res.get("paused"))
