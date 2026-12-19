@@ -2502,3 +2502,10 @@ U11115	115	500	試験: 段階応答の NDJSON を実サーバーと結合して�
 U11116	116	600	実装: 学習画面にチェックポイントの一覧と上限を表示する	docs/design/wiring-round-11.md
 U11117	117	500	試験: gru を小設定で一括実行の学習から評価まで通す	docs/design/wiring-round-11.md
 U11118	118	300	文書: 第十一陣の設計書の状態更新	docs/design/wiring-round-11.md
+U12121	121	400	試験: checkpoint_status を HTTP の往復で試験する	docs/design/wiring-round-12.md
+U12123	123	500	実装: 段階応答の神経モデルの経路でも会話の指示を使う	docs/design/wiring-round-12.md
+U12124	124	400	試験: チャットの段階表示を実サーバーの段階応答と通して試験する	docs/design/wiring-round-12.md
+U12125	125	400	試験: gru の段階応答の経路を試験する	docs/design/wiring-round-12.md
+U12126	126	400	試験: 一括実行でチェックポイントの上限が保存に適用される	docs/design/wiring-round-12.md
+U12127	127	400	文書: チェックポイントの上限と会話の指示の利用手順	docs/design/wiring-round-12.md
+U12128	128	300	文書: 第十二陣の設計書の状態更新	docs/design/wiring-round-12.md
