@@ -54,14 +54,24 @@
     return isFinite(n) ? n : null;
   }
 
-  // {"責務":"学習の入力（フォームの値）を trainer.settings の検査に合わせて確かめ、送る要求を作る。夜間コードレビューの組（review_preset）は選んだ時だけ入れる","引数":{"v":"{dataset,out_dir,arch,steps,batch_size,lr,seed,valid_fraction,d_model,n_layer,n_head,context,device,precision} の文字列"},"戻り値":"{ok, req, errors}。errors は {項目名: 理由}。ok が偽なら req は空"}
+  // {"責務":"学習の入力（フォームの値）を trainer.settings の検査に合わせて確かめ、送る要求を作る。学習の種類（kind）が ngram・gru の時はそれを arch に入れ、空なら構造（arch）の欄の値（transformer・lstm・ngram・gru）を使う。夜間コードレビューの組（review_preset）は選んだ時だけ入れる","処理":["arch は transformer・lstm・ngram・gru のどれか（kind が空でない時は kind の検査を先に行い、req.arch に kind を入れる）"],"引数":{"v":"{dataset,out_dir,arch,kind,steps,batch_size,lr,seed,valid_fraction,d_model,n_layer,n_head,context,device,precision} の文字列（kind は省略可）"},"戻り値":"{ok, req, errors}。errors は {項目名: 理由}。ok が偽なら req は空"}
   function validateTrain(v) {
     var errors = {};
     var req = {};
     ["dataset", "out_dir"].forEach(function (k) {
       if (typeof v[k] !== "string" || v[k].trim() === "") { errors[k] = k + " は空でない文字列で指定してください"; } else { req[k] = v[k].trim(); }
     });
-    if (["transformer", "lstm"].indexOf(v.arch) < 0) { errors.arch = "arch は transformer か lstm にしてください"; } else { req.arch = v.arch; }
+    // 学習の種類（kind）が ngram か gru の時は、その値を arch に入れる。空（既定・欄が無い時を含む）の時は従来どおり arch の欄（transformer・lstm）を検査して使う
+    var kindText = typeof v.kind === "string" ? v.kind.trim() : "";
+    if (kindText !== "" && ["ngram", "gru"].indexOf(kindText) < 0) {
+      errors.kind = "学習の種類は ngram か gru にしてください";
+    } else if (kindText !== "") {
+      req.arch = kindText;
+    } else if (["transformer", "lstm", "ngram", "gru"].indexOf(v.arch) < 0) {
+      errors.arch = "arch は transformer・lstm・ngram・gru のどれかにしてください";
+    } else {
+      req.arch = v.arch;
+    }
     if (["auto", "cpu", "cuda"].indexOf(v.device) < 0) { errors.device = "device は auto、cpu、cuda のどれかにしてください"; } else { req.device = v.device; }
     if (["fp32", "bf16"].indexOf(v.precision) < 0) { errors.precision = "precision は fp32 か bf16 にしてください"; } else { req.precision = v.precision; }
     var limits = { steps: 1000000, batch_size: Infinity, d_model: Infinity, n_layer: Infinity, n_head: Infinity, context: 1024 };
@@ -491,7 +501,7 @@
     }).catch(function (e) { st.textContent = String(e.message || e); });
   }
 
-  var TRAIN_MAP = { dataset: "t-dataset", out_dir: "t-out", arch: "t-arch", steps: "t-steps", batch_size: "t-batch", lr: "t-lr", seed: "t-seed", valid_fraction: "t-valid", d_model: "t-dmodel", n_layer: "t-layer", n_head: "t-head", context: "t-context", device: "t-device", precision: "t-precision", resume: "t-resume", lora_rank: "t-lora-rank", lora_target: "t-lora-target", checkpoint_every: "t-ckpt-every", checkpoint_keep_last: "t-ckpt-keep", keep_checkpoints: "t-ckpt-count", checkpoint_max_bytes: "t-ckpt-bytes", review_preset: "t-night-preset", run_window_start: "t-win-start", run_window_end: "t-win-end" };
+  var TRAIN_MAP = { dataset: "t-dataset", out_dir: "t-out", arch: "t-arch", kind: "t-kind", steps: "t-steps", batch_size: "t-batch", lr: "t-lr", seed: "t-seed", valid_fraction: "t-valid", d_model: "t-dmodel", n_layer: "t-layer", n_head: "t-head", context: "t-context", device: "t-device", precision: "t-precision", resume: "t-resume", lora_rank: "t-lora-rank", lora_target: "t-lora-target", checkpoint_every: "t-ckpt-every", checkpoint_keep_last: "t-ckpt-keep", keep_checkpoints: "t-ckpt-count", checkpoint_max_bytes: "t-ckpt-bytes", review_preset: "t-night-preset", run_window_start: "t-win-start", run_window_end: "t-win-end" };
 
   // {"責務":"学習の時間帯（開始と終了の時）を確かめ、両方が整数で正しい時だけ要求の run_window に入れる。両方空の時は何も入れない（従来どおり）","処理":["両方空なら何もしない（キーを入れない）","片方だけ空なら、空の欄に誤りを出す","0〜23 の整数（時）だけを受け、開始と終了が同じ時は拒否する","誤りは errors に入れ、req には入れない","正しい時だけ {start, end} を req.run_window に入れる"],"引数":{"v":"フォームの値（run_window_start・run_window_end。無い時は未指定）","req":"送る要求（更新する）","errors":"誤りの辞書（更新する）"},"戻り値":"なし"}
   function validateRunWindow(v, req, errors) {
@@ -1573,13 +1583,14 @@
     });
   }
 
-  // {"責務":"学習・パッケージ化・配信を一度に実行する（train_all を呼ぶ）。入力が足りなければ呼ばずに案内を出す。結果は成否と成果物の場所を画面に出す","処理":["入力の欄の値を OllTrainAllRequest.buildTrainAllRequest で検査する","通れば callOp(train_all) を呼ぶ（学習の時間がかかる旨を状態の文に出す）","成功・失敗の文と成果物の場所を summarizeTrainAll で作って出す","通信の失敗は文言を状態の文に出す"],"副作用":"通信（POST /ops/train_all）・画面の表示・成果物の書き出し（サーバー側）"}
+  // {"責務":"学習・パッケージ化・配信を一度に実行する（train_all を呼ぶ）。入力が足りなければ呼ばずに案内を出す。時間帯の欄は空なら要求に入れず、入れた時だけ window として送る。結果は成否と成果物の場所を画面に出す","処理":["入力の欄の値（時間帯を含む）を OllTrainAllRequest.buildTrainAllRequest で検査する","通れば callOp(train_all) を呼ぶ（学習の時間がかかる旨を状態の文に出す）","成功・失敗の文と成果物の場所を summarizeTrainAll で作って出す","通信の失敗は文言を状態の文に出す"],"副作用":"通信（POST /ops/train_all）・画面の表示・成果物の書き出し（サーバー側）"}
   function runTrainAll() {
     var chk = OllTrainAllRequest.buildTrainAllRequest({
       dataset: document.getElementById("trainall-dataset").value,
       outDir: document.getElementById("trainall-out-dir").value,
       packageDir: document.getElementById("trainall-package-dir").value,
       arch: document.getElementById("trainall-arch").value,
+      window: document.getElementById("trainall-window").value,
       exportTarget: document.getElementById("trainall-export-target").value,
       exportDir: document.getElementById("trainall-export-dir").value
     });

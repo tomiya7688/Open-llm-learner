@@ -138,7 +138,7 @@ test('U491: seed は 0 から 4294967295 まで、lr は 0 より大きく 1 未
 test('U491: d_model は n_head で割り切れる時だけ通す。arch・device・precision は既知の語だけ', async () => {
   assert.strictEqual((await checkTrain({ d_model: '30', n_head: '4' })).ok, false);
   assert.strictEqual((await checkTrain({ d_model: '32', n_head: '4' })).ok, true);
-  assert.strictEqual((await checkTrain({ arch: 'gru' })).ok, false);
+  assert.strictEqual((await checkTrain({ arch: 'gru' })).ok, true); // Y81: validateTrain は ngram・gru の両方を受ける
   assert.strictEqual((await checkTrain({ arch: 'lstm' })).ok, true);
   assert.strictEqual((await checkTrain({ device: 'gpu' })).ok, false);
   assert.strictEqual((await checkTrain({ precision: 'fp16' })).ok, false);

@@ -65,6 +65,45 @@ class PackageSystemPromptTest(unittest.TestCase):
             _, seen = self._run_capturing(req)
             self.assertEqual(seen, ["the team"], msg=str(req_extra))
 
+    def test_stream_system_prompt_comes_before_request(self):
+        # 段階応答（package_stream）でも、指示が利用者の文の前に入り、応答が空でないことを確かめる
+        instruction = "丁寧に答えてください"
+        seen = []
+        original = ngram.generate_iter
+
+        def spy(table, prompt_bytes, *args, **kwargs):
+            seen.append(prompt_bytes.decode("utf-8"))
+            return original(table, prompt_bytes, *args, **kwargs)
+
+        with mock.patch.object(ngram, "generate_iter", side_effect=spy):
+            pieces = list(package.package_stream({"package_dir": self.pkg, "kind": "text", "text": "the team",
+                                                  "system_prompt": instruction, "max_new_tokens": 8}))
+        self.assertEqual(seen, [instruction + "\n" + "the team"])
+        self.assertLess(seen[0].index(instruction), seen[0].index("the team"))
+        self.assertNotEqual("".join(pieces).strip(), "")
+
+    def test_stream_blank_system_prompt_keeps_plain_request(self):
+        # 段階応答で指示が空・空白だけ・無しの時は、要求が利用者の文だけになる（従来どおり）
+        for req_extra in ({}, {"system_prompt": ""}, {"system_prompt": "   \n"}, {"system_prompt": None}):
+            seen = []
+            original = ngram.generate_iter
+
+            def spy(table, prompt_bytes, *args, _seen=seen, _orig=original, **kwargs):
+                _seen.append(prompt_bytes.decode("utf-8"))
+                return _orig(table, prompt_bytes, *args, **kwargs)
+
+            req = {"package_dir": self.pkg, "kind": "text", "text": "the team", "max_new_tokens": 8}
+            req.update(req_extra)
+            with mock.patch.object(ngram, "generate_iter", side_effect=spy):
+                list(package.package_stream(req))
+            self.assertEqual(seen, ["the team"], msg=str(req_extra))
+
+    def test_stream_non_string_system_prompt_is_refused(self):
+        # 段階応答でも、文字列でない指示は生成の前に ValueError で拒否する
+        with self.assertRaises(ValueError):
+            list(package.package_stream({"package_dir": self.pkg, "kind": "text", "text": "the team",
+                                         "system_prompt": 123}))
+
     def test_non_string_system_prompt_is_refused(self):
         # 文字列でない指示は、生成の前に ValueError で拒否する
         with self.assertRaises(ValueError):

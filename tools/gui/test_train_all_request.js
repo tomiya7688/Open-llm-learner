@@ -37,6 +37,31 @@ test('配信の形式と書き出し先が両方あれば、要求に入る。�
   assert.strictEqual(r.req.export_dir, './exports/a');
 });
 
+test('時間帯の欄が空なら window は要求に入らない（従来どおり）', () => {
+  const r = t.buildTrainAllRequest({ ...base, window: '  ' });
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual('window' in r.req, false);
+});
+
+test('時間帯の欄に 開始-終了 を入れると、前後の空白を除いて要求の window に入る', () => {
+  const r = t.buildTrainAllRequest({ ...base, window: ' 22-7 ' });
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.req.window, '22-7');
+});
+
+test('時間帯の形や範囲が誤りなら、呼ばずに案内を返す', () => {
+  assert.strictEqual(t.buildTrainAllRequest({ ...base, window: '22時' }).ok, false);
+  assert.strictEqual(t.buildTrainAllRequest({ ...base, window: '24-3' }).ok, false);
+  assert.strictEqual(t.buildTrainAllRequest({ ...base, window: '5-5' }).ok, false);
+  assert.match(t.buildTrainAllRequest({ ...base, window: '22-x' }).error, /開始-終了/);
+});
+
+test('parseWindowText は空を有効（値は空文字）として返す', () => {
+  assert.deepStrictEqual(t.parseWindowText(''), { ok: true, value: '', error: '' });
+  assert.deepStrictEqual(t.parseWindowText(undefined), { ok: true, value: '', error: '' });
+  assert.strictEqual(t.parseWindowText('0-23').ok, true);
+});
+
 test('成功の結果は成功の文と成果物・パッケージ・配信の場所を出す', () => {
   const s = t.summarizeTrainAll({ ok: true, steps: [], artifacts: { model_dir: './models/a', package_dir: './pkg/a', export_dir: null } });
   assert.strictEqual(s.ok, true);

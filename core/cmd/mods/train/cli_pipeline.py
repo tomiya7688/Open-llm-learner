@@ -129,12 +129,7 @@ def add_window_to_spec(spec, window):
     return spec
 
 
-# {"責務":{"run_with_window":"--window 付きの train-all を、学習の段階に時間帯を渡して順に実行する。--window が無ければ run と同じ"},
-#  "処理":["--window が無ければ run(argv) をそのまま返す（従来どおり）","--window の値を parse_window で検査し、誤りは終了コード 2 にする","引数を解析し、build_spec で手順を作る（誤りは終了コード 2）","手順の学習に run_window を入れ、trainer.pipeline_run_op で順に実行する","結果を JSON 1 行で出し、全部成功なら 0、失敗なら 1 を返す"],
-#  "引数":{"argv":"train-all を含む引数の一覧"},"戻り値":"終了コード（0・1・2）",
-#  "副作用":{"出力":"標準出力へ手順ごとの報告（JSON 1 行）、標準エラーへ誤りの理由"},
-#  "エラー":"--window の誤りや引数の誤りは 2、手順の失敗は 1（例外は理由を標準エラーへ出す）",
-#  "補足":["serve_main の train-all の起動口は現在 run を呼ぶ。--window を実際の CLI で通すには、その呼び先をこの関数へ変える必要がある"]}
+# {"責務":{"run_with_window":"--window 付きの train-all を、学習の段階に時間帯を渡して順に実行する。--window が無ければ run と同じ"},"処理":["--window が無ければ run(argv) をそのまま返す（従来どおり）","--window の値を parse_window で検査し、誤りは終了コード 2 にする","引数を解析し、build_spec で手順を作る（誤りは終了コード 2）","手順の学習に run_window を入れ、run_pausing_before_package で学習を先に動かす。時間帯の外で止まればパッケージ化と配信を作らず、paused・reason・skipped を結果に出す","結果を JSON 1 行で出し、全部成功なら 0、失敗なら 1 を返す"],"引数":{"argv":"train-all を含む引数の一覧"},"戻り値":"終了コード（0・1・2）","副作用":{"出力":"標準出力へ手順ごとの報告（JSON 1 行）、標準エラーへ誤りの理由"},"エラー":"--window の誤りや引数の誤りは 2、手順の失敗は 1（例外は理由を標準エラーへ出す）","補足":["serve_main の train-all の起動口は現在 run を呼ぶ。--window を実際の CLI で通すには、その呼び先をこの関数へ変える必要がある"]}
 def run_with_window(argv):
     try:
         rest, window_text = split_window_arg(argv)
@@ -157,9 +152,8 @@ def run_with_window(argv):
     except ValueError as exc:
         print(f"引数が不正です: {exc}", file=sys.stderr)
         return 2
-    import trainer  # torch などを使うため、このコマンドを実行する時にだけ読み込む
     try:
-        res = trainer.pipeline_run_op({"spec": spec})
+        res = run_pausing_before_package(spec)  # 時間帯の外で止まれば、パッケージ化と配信を作らず理由を結果に出す（Y85）
     except Exception as exc:  # 学習の入口の誤りも、利用者に理由を出して終了させる
         print(f"実行できません: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
@@ -216,11 +210,7 @@ def eval_summary(res, reason):
     return {"skipped": True, "reason": "評価の手順が実行されませんでした"}
 
 
-# {"責務":{"run_with_eval":"train-all の --eval 指定を読み、学習の後に評価を実行して結果を JSON に含める。指定が無ければ run_with_window をそのまま使う"},
-#  "処理":["--eval が無ければ run_with_window(argv) を返す（従来の動き）","--window と --eval を除いて引数を解析する（誤りは終了コード 2）","build_spec で手順を作り、評価の手順を学習とパッケージ化の後に挟む（評価の無い --arch は理由だけ残す）","時間帯があれば add_window_to_spec で学習の段階へ渡す","trainer.pipeline_run_op で順に実行し、結果へ eval の要点を足して標準出力に JSON 1 行で出す","全部成功なら 0、どこかの手順が失敗したら 1 を返す"],
-#  "引数":{"argv":"train-all を含む引数の一覧"},"戻り値":"終了コード（0・1・2）",
-#  "副作用":{"出力":"標準出力へ JSON 1 行、標準エラーへ誤りの理由"},
-#  "エラー":"引数・--window の誤りは 2、手順の失敗は 1（例外は理由を標準エラーへ出す）"}
+# {"責務":{"run_with_eval":"train-all の --eval 指定を読み、学習の後に評価を実行して結果を JSON に含める。指定が無ければ run_with_window をそのまま使う"},"処理":["--eval が無ければ run_with_window(argv) を返す（従来の動き）","--window と --eval を除いて引数を解析する（誤りは終了コード 2）","build_spec で手順を作り、評価の手順を学習とパッケージ化の後に挟む（評価の無い --arch は理由だけ残す）","時間帯があれば add_window_to_spec で学習の段階へ渡す","run_pausing_before_package で学習を先に動かし、時間帯の外で止まれば評価・パッケージ化・配信を作らず paused・reason・skipped を付ける。止まらなければ順に実行し、結果へ eval の要点を足して標準出力に JSON 1 行で出す","全部成功なら 0、どこかの手順が失敗したら 1 を返す"],"引数":{"argv":"train-all を含む引数の一覧"},"戻り値":"終了コード（0・1・2）","副作用":{"出力":"標準出力へ JSON 1 行、標準エラーへ誤りの理由"},"エラー":"引数・--window の誤りは 2、手順の失敗は 1（例外は理由を標準エラーへ出す）"}
 def run_with_eval(argv):
     split = split_eval_flag(argv)
     if not split["eval"]:
@@ -246,9 +236,8 @@ def run_with_eval(argv):
         reason = eval_skip_reason(args)
     else:
         spec["steps"].insert(2, step)  # 学習（0）・パッケージ化（1）の後、配信の前
-    import trainer  # torch などを使うため、このコマンドを実行する時にだけ読み込む
     try:
-        res = trainer.pipeline_run_op({"spec": spec})
+        res = run_pausing_before_package(spec)  # 時間帯の外で止まれば、パッケージ化と配信を作らず理由を結果に出す（Y85）
     except Exception as exc:  # 学習の入口の誤りも、利用者に理由を出して終了させる
         print(f"実行できません: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
@@ -286,7 +275,7 @@ def run_pausing_before_package(spec):
     return {"ok": bool(rest.get("ok")), "steps": report}
 
 
-# {"責務":{"train_all_op":"学習画面から train-all（学習・パッケージ化・配信）を 1 回で実行する op。既存の引数の定義と手順の作成を使い、学習が時間帯の外で止まったら作らずに理由を返す（W25・X72）"},"処理":["req の dataset・out_dir・package_dir を必須の文字列として検査する","任意の arch・export_target・export_dir を train-all の引数に直し、既存の build_parser で解析する（誤りは ValueError）","build_spec で手順を作り、run_pausing_before_package で学習から順に実行する","時間帯の外で止まったら package_dir と export_dir は null にする（作っていない）","結果に成果物の場所（model_dir・package_dir・export_dir）を足して返す"],"引数":{"req":"{dataset, out_dir, package_dir, arch（省略時 ngram）, export_target（省略可）, export_dir（export_target と一緒）}"},"戻り値":{"ok":"全部成功なら真（止まった時は偽）","steps":"手順ごとの {op, ok, result または error}","artifacts":"{model_dir, package_dir, export_dir（作らない時は null）}","paused":"時間帯の外で止まった時だけ真","reason":"止まった理由（outside_window など）。止まった時だけ","skipped":"止まったため作らなかった op の名前の一覧。止まった時だけ"},"副作用":{"ファイル":"学習の成果物・パッケージ・配信の書き出し先に書く（止まった時はパッケージと配信を書かない）"},"エラー":"引数の誤りは ValueError（INVALID_INPUT として返る）。手順の失敗は steps の報告に入れて ok を偽にする"}
+# {"責務":{"train_all_op":"学習画面から train-all（学習・パッケージ化・配信）を 1 回で実行する op。既存の引数の定義と手順の作成を使い、学習が時間帯の外で止まったら作らずに理由を返す（W25・X72）"},"処理":["req の dataset・out_dir・package_dir を必須の文字列として検査する","任意の arch・export_target・export_dir を train-all の引数に直し、既存の build_parser で解析する（誤りは ValueError）","build_spec で手順を作り、run_pausing_before_package で学習から順に実行する","時間帯の外で止まったら package_dir と export_dir は null にする（作っていない）","結果に成果物の場所（model_dir・package_dir・export_dir）を足して返す"],"引数":{"req":"{dataset, out_dir, package_dir, arch（省略時 ngram）, export_target（省略可）, export_dir（export_target と一緒）, run_window（省略可・{start, end} の時）}"},"戻り値":{"ok":"全部成功なら真（止まった時は偽）","steps":"手順ごとの {op, ok, result または error}","artifacts":"{model_dir, package_dir, export_dir（作らない時は null）}","paused":"時間帯の外で止まった時だけ真","reason":"止まった理由（outside_window など）。止まった時だけ","skipped":"止まったため作らなかった op の名前の一覧。止まった時だけ"},"副作用":{"ファイル":"学習の成果物・パッケージ・配信の書き出し先に書く（止まった時はパッケージと配信を書かない）"},"エラー":"引数の誤りは ValueError（INVALID_INPUT として返る）。手順の失敗は steps の報告に入れて ok を偽にする"}
 def train_all_op(req):
     if not isinstance(req, dict):
         raise ValueError("train_all の要求は辞書で渡してください")
@@ -308,6 +297,10 @@ def train_all_op(req):
     except SystemExit:
         raise ValueError("train-all の引数が正しくありません（arch・export_target の値を確かめてください）")
     spec = build_spec(args)  # 配信の書き出し先が無い等の誤りは ValueError のまま返す
+    window = req.get("run_window")  # 時間帯（省略可）。あれば学習の段階へ渡し、時間帯の外で止められるようにする
+    if window is not None and not isinstance(window, dict):
+        raise ValueError("run_window は start と end（時）を持つ辞書で指定してください")
+    spec = add_window_to_spec(spec, window)  # 時間帯が無ければ手順は変えない（従来どおり）
     res = run_pausing_before_package(spec)  # 学習が時間帯の外で止まったら、パッケージ化と配信を作らない（X72）
     paused = bool(res.get("paused"))
     res["artifacts"] = {

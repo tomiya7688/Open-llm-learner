@@ -20,7 +20,7 @@ import user_hints
 
 LOOPBACK = {"127.0.0.1"}
 IMAGE_SIZE_MAX = 256  # 画面が画像を縮小する一辺の上限（画素）。画面の canvas の大きさに合わせる
-ALLOWED = {"kind", "text", "pixels", "max_new_tokens", "temperature", "seed", "base_url", "width", "height", "stream", "model", "alternatives"}
+ALLOWED = {"kind", "text", "pixels", "max_new_tokens", "temperature", "seed", "base_url", "width", "height", "stream", "model", "alternatives", "system_prompt"}
 
 
 # {"責務":{"_packages":"配信する成果物のフォルダを、名前（フォルダ名）から引ける辞書にする"},

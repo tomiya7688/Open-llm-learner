@@ -127,9 +127,10 @@ def _write_text(model_dir, prompt, max_new_tokens, temperature, seed):
 #  "引数":{"req":"package_dir"},"戻り値":{"roles":"役割の名前の並び","kinds":"種類 → {available・input・output}"},
 #  "エラー":"パッケージの誤りは ValueError"}
 # {"責務":{"package_stream":"会話の返答（kind が text）を、増えた文字列の一覧として逐次返す生成器"},
-#  "処理":["要求を package_run と同じ規則で検査する（kind は text だけ）","会話モデルが N-gram なら ngram.generate_iter、それ以外は trainer.generate_text_iter を使う",
+#  "処理":["要求を package_run と同じ規則で検査する（kind は text だけ）","system_prompt があれば _with_system で利用者の文の前に置く（空なら従来どおり）",
+#    "会話モデルが N-gram なら ngram.generate_iter、それ以外は trainer.generate_text_iter を使う",
 #    "バイトの途中で切れる字は、UTF-8 の増分の復号で崩さずに返す"],
-#  "引数":{"req":"package_dir・text・max_new_tokens・temperature・seed"},
+#  "引数":{"req":"package_dir・text・system_prompt（任意）・max_new_tokens・temperature・seed"},
 #  "戻り値":"増えた文字列（str）を順に yield する生成器","エラー":"誤りは ValueError（package_run と同じ規則）",
 #  "副作用":{"ファイル":"なし"}}
 def package_stream(req):
@@ -141,6 +142,8 @@ def package_stream(req):
         raise ValueError("text は空でない文字列にしてください")
     if "conversation" not in roles:
         raise ValueError("このパッケージに会話モデル（conversation）がありません")
+    # 会話の指示があれば、利用者の文の前に置いて要求にする（指示の誤りは生成の前に ValueError）
+    prompt = _with_system(req.get("system_prompt"), text)
     max_new = req.get("max_new_tokens", 40)
     if not isinstance(max_new, int) or isinstance(max_new, bool) or not (1 <= max_new <= 512):
         raise ValueError("max_new_tokens は 1 から 512 の整数にしてください")
@@ -150,7 +153,7 @@ def package_stream(req):
     if os.path.exists(os.path.join(model_dir, NGRAM_FILE)):
         table, order, k = ngram.ngram_load(model_dir)
         dec = codecs.getincrementaldecoder("utf-8")(errors="replace")
-        for b in ngram.generate_iter(table, text.encode("utf-8"), order, k, max_new, seed):
+        for b in ngram.generate_iter(table, prompt.encode("utf-8"), order, k, max_new, seed):
             piece = dec.decode(bytes([b]))
             if piece:
                 yield piece
@@ -159,7 +162,7 @@ def package_stream(req):
             yield tail
         return
     import trainer
-    yield from trainer.generate_text_iter({"model_dir": model_dir, "prompt": text, "max_new_tokens": max_new,
+    yield from trainer.generate_text_iter({"model_dir": model_dir, "prompt": prompt, "max_new_tokens": max_new,
                                            "temperature": temperature, "seed": seed})
 
 
