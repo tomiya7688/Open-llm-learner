@@ -285,6 +285,12 @@
     return "種類: " + (ok.length ? ok.join(", ") : "なし") + " / 大きさ: " + formatBytes(r ? r.size_bytes : undefined);
   }
 
+  // {"責務":"会話の指示の扱いを学習画面の一行で説明する（Z94）。指示の有無は表示せず、成果物に保存しない旨だけを返す","引数":{},"戻り値":"「会話の指示は実行時に渡す（成果物には保存しない）」の固定文言","補足":"package_describe の system_prompt 判定は変えない。表示は「指示なし」と断定しない"}
+  function instructionSummary() {
+    // 成果物には会話の指示を保存しないため、有無ではなく扱いの説明だけを出す
+    return "会話の指示は実行時に渡す（成果物には保存しない）";
+  }
+
   // {"責務":"試し打ちの入力を確かめ、package_run へ送る要求を作る（U562）","引数":{"v":"{model, text, max} の文字列"},"戻り値":"{ok, req, errors}。errors は {項目名: 日本語の理由}。長さ・文脈の上限超えも拒否する"}
   function validateTrial(v) {
     var errors = {};
@@ -370,13 +376,17 @@
       desc.type = "button"; desc.className = "secondary small"; desc.textContent = "種類と大きさ";
       var info = document.createElement("span");
       info.className = "status"; info.setAttribute("role", "status");
+      var instr = document.createElement("span"); // 会話の指示の有無（Z94）。種類と大きさの欄とは別に一行で出す
+      instr.className = "status"; instr.setAttribute("role", "status");
       desc.addEventListener("click", function () {
         info.textContent = "調べています…";
+        instr.textContent = "";
         callOp("package_describe", { package_dir: p }).then(function (res) {
           info.textContent = describeSummary(res.result);
+          instr.textContent = instructionSummary();
         }).catch(function (e) { info.textContent = "調べられません: " + String(e.message || e); });
       });
-      li.appendChild(span); li.appendChild(use); li.appendChild(cmpA); li.appendChild(cmpB); li.appendChild(cont); li.appendChild(desc); li.appendChild(del); li.appendChild(info);
+      li.appendChild(span); li.appendChild(use); li.appendChild(cmpA); li.appendChild(cmpB); li.appendChild(cont); li.appendChild(desc); li.appendChild(del); li.appendChild(info); li.appendChild(instr);
       ul.appendChild(li);
     });
     if (continueBase !== null && list.indexOf(continueBase) < 0) { // 一覧から外した元は選び直す（U1202）
@@ -715,9 +725,16 @@
   document.getElementById("print-train").addEventListener("click", function () { window.print(); }); // 印刷（U1502）
   document.getElementById("print-eval").addEventListener("click", function () { window.print(); });
 
-  // {"責務":"時間帯（run_window）の外で学習が止まった時の、画面に出す理由の文を作る（W27）","処理":["paused_by_gate が真でなければ空文字を返す（従来どおり）","真なら理由を「時間帯の外」にし、保存先と再開の手順を添えた文を返す"],"引数":{"r":"学習の応答の result（paused_by_gate を読む）","outDir":"学習の保存先"},"戻り値":"止まった理由の文。時間帯の外で止まっていなければ空文字","副作用":"なし"}
+  // {"責務":"学習の応答が時間帯の外で止まった時を判定する（Z96）","処理":["paused_by_gate が真なら真を返す（従来の印）","paused が真かつ reason が outside_window でも真を返す（止まりの結果の形）","それ以外は偽を返す"],"引数":{"r":"学習の応答の result"},"戻り値":"時間帯の外で止まっていれば真、そうでなければ偽","副作用":"なし"}
+  function isOutsideWindowPause(r) {
+    if (!r) { return false; } // 結果が無い時は止まっていない
+    if (r.paused_by_gate === true) { return true; } // 従来の印（W27）
+    return r.paused === true && r.reason === "outside_window"; // 止まりの形（paused・reason）でも時間帯の外と分かる（Z96）
+  }
+
+  // {"責務":"時間帯（run_window）の外で学習が止まった時の、画面に出す理由の文を作る（W27）","処理":["isOutsideWindowPause が偽なら空文字を返す（従来どおり）","真なら理由を「時間帯の外」にし、保存先と再開の手順を添えた文を返す"],"引数":{"r":"学習の応答の result（paused_by_gate・paused・reason を読む）","outDir":"学習の保存先"},"戻り値":"止まった理由の文。時間帯の外で止まっていなければ空文字","副作用":"なし"}
   function gatePauseText(r, outDir) {
-    if (!r || r.paused_by_gate !== true) { return ""; } // 時間帯の外で止まっていない時は何も出さない
+    if (!isOutsideWindowPause(r)) { return ""; } // 時間帯の外で止まっていない時は何も出さない
     // 理由の文字列はサーバーの neo_pause_reason_label の「schedule」に対応する「時間帯の外」を使う
     return "時間帯の外のため一時停止しました（理由: 時間帯の外）。途中の状態を保存しました。時間帯に入ったら「チェックポイントから再開」を選ぶと続きから学習します。保存先: " + outDir;
   }
@@ -728,8 +745,8 @@
     if (!busy) { progress.textContent = ""; trainEvents = []; renderMetrics(); }
     run("train", validateTrain, TRAIN_MAP, "train-status", function (res, req) {
       var r = res.result || {};
-      setTrainState(r.stopped ? "停止済み" : (r.paused_by_gate === true ? "一時停止" : "完了")); // 停止で終わったら「停止済み」、時間帯の外で止まったら「一時停止」、完走したら「完了」（W23・W27）
-      if (r.paused_by_gate === true) { return gatePauseText(r, req.out_dir); } // 時間帯の外の停止は理由を出す（W27）
+      setTrainState(r.stopped ? "停止済み" : (isOutsideWindowPause(r) ? "一時停止" : "完了")); // 停止で終わったら「停止済み」、時間帯の外で止まったら「一時停止」、完走したら「完了」（W23・W27・Z96）
+      if (isOutsideWindowPause(r)) { return gatePauseText(r, req.out_dir); } // 時間帯の外の停止は理由を出す（W27・Z96）
       var rs = trainEvents.filter(function (e) { return e && e.name === "resume" && e.data; })[0]; // 再開の出力（W3）。この実行で再開したかを画面に出す
       var resumeNote = !rs ? "" : (rs.data.from_step > 0 ? "（step " + rs.data.from_step + " から再開しました）" : "（チェックポイントが無いため最初から学習しました）");
       if (r.stopped) { return "学習を停止しました（step " + r.stopped_at_step + "）。途中の状態を保存しました。「チェックポイントから再開」を選んで同じ設定で開始すると続きから学習します。保存先: " + req.out_dir; } // 完走していないので一覧には入れない
@@ -1583,13 +1600,16 @@
     });
   }
 
-  // {"責務":"学習・パッケージ化・配信を一度に実行する（train_all を呼ぶ）。入力が足りなければ呼ばずに案内を出す。時間帯の欄は空なら要求に入れず、入れた時だけ window として送る。結果は成否と成果物の場所を画面に出す","処理":["入力の欄の値（時間帯を含む）を OllTrainAllRequest.buildTrainAllRequest で検査する","通れば callOp(train_all) を呼ぶ（学習の時間がかかる旨を状態の文に出す）","成功・失敗の文と成果物の場所を summarizeTrainAll で作って出す","通信の失敗は文言を状態の文に出す"],"副作用":"通信（POST /ops/train_all）・画面の表示・成果物の書き出し（サーバー側）"}
+  // {"責務":"学習・パッケージ化・配信を一度に実行する（train_all を呼ぶ）。入力が足りなければ呼ばずに案内を出す。学習の種類は学習画面の t-kind が空でなければその値を、空なら一括実行の欄（trainall-arch）の値を arch に使う。時間帯の欄は空なら要求に入れず、入れた時だけ window として送る。結果は成否と成果物の場所を画面に出す","処理":["学習の種類（t-kind）が空でなければ arch に使い、空なら一括実行の欄（trainall-arch）の値を使う","入力の欄の値（時間帯を含む）を OllTrainAllRequest.buildTrainAllRequest で検査する","通れば callOp(train_all) を呼ぶ（学習の時間がかかる旨を状態の文に出す）","成功・失敗の文と成果物の場所を summarizeTrainAll で作って出す","通信の失敗は文言を状態の文に出す"],"副作用":"通信（POST /ops/train_all）・画面の表示・成果物の書き出し（サーバー側）"}
   function runTrainAll() {
+    // 学習の種類（t-kind）が選ばれていればその値を優先し、空なら一括実行の欄の値を使う
+    var kindValue = document.getElementById("t-kind").value;
+    var arch = kindValue ? kindValue : document.getElementById("trainall-arch").value;
     var chk = OllTrainAllRequest.buildTrainAllRequest({
       dataset: document.getElementById("trainall-dataset").value,
       outDir: document.getElementById("trainall-out-dir").value,
       packageDir: document.getElementById("trainall-package-dir").value,
-      arch: document.getElementById("trainall-arch").value,
+      arch: arch,
       window: document.getElementById("trainall-window").value,
       exportTarget: document.getElementById("trainall-export-target").value,
       exportDir: document.getElementById("trainall-export-dir").value
@@ -1849,6 +1869,6 @@
     renderUtilityFields();
   })();
 
-  window.LearnApp = { envSummary: envSummary, idleLabel: idleLabel, validateTrain: validateTrain, validateEval: validateEval, eventLine: eventLine, formatBytes: formatBytes, describeSummary: describeSummary, validateTrial: validateTrial, validateFilesList: validateFilesList, validateFilesDelete: validateFilesDelete, validateCheckpointDelete: validateCheckpointDelete, validateEnvSetup: validateEnvSetup, localityWarning: localityWarning, renderLocality: renderLocality, gatePauseText: gatePauseText };
+  window.LearnApp = { envSummary: envSummary, idleLabel: idleLabel, validateTrain: validateTrain, validateEval: validateEval, eventLine: eventLine, formatBytes: formatBytes, describeSummary: describeSummary, instructionSummary: instructionSummary, validateTrial: validateTrial, validateFilesList: validateFilesList, validateFilesDelete: validateFilesDelete, validateCheckpointDelete: validateCheckpointDelete, validateEnvSetup: validateEnvSetup, localityWarning: localityWarning, renderLocality: renderLocality, gatePauseText: gatePauseText, isOutsideWindowPause: isOutsideWindowPause };
   renderArtifacts();
 })();

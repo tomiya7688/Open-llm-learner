@@ -1158,32 +1158,40 @@
   var convSystem = document.getElementById("conv-system");
   var convTemp = document.getElementById("conv-temp");
   var convMax = document.getElementById("conv-max");
+  var convStream = document.getElementById("conv-stream");
   var convNote = document.getElementById("conv-settings-status");
 
-  // {"責務":"会話の指示と生成設定を、次の要求に足す値として保持する（W48）","処理":["chat_save の規則で値を直す","要求に足す項目（文字列・数）だけを convRequest に入れる","項目が無ければ convRequest から外す"],"引数":{"raw":"欄の値や保存の値の辞書"},"戻り値":"なし","副作用":"convRequest を変える"}
+  // {"責務":"会話の指示・生成設定と段階応答の選択を、次の要求に足す値として保持する（W48・Z91）","処理":["chat_save の規則で値を直す","要求に足す項目（文字列・数）だけを convRequest に入れる","段階応答の選択が ON（true）の時だけ stream を入れる","項目が無ければ convRequest から外す"],"引数":{"raw":"欄の値や保存の値の辞書（stream は任意の項目）"},"戻り値":"なし","副作用":"convRequest を変える"}
   function applyConvRequest(raw) {
     var s = window.OLLChatSave.normalizeSettings(raw);
     var next = {};
     if (typeof s.system_prompt === "string" && s.system_prompt !== "") { next.system_prompt = s.system_prompt; }
     if (typeof s.temperature === "number") { next.temperature = s.temperature; }
     if (typeof s.max_new_tokens === "number") { next.max_new_tokens = s.max_new_tokens; }
+    // 既定は OFF。ON の時だけ stream を入れる（Z91）
+    if (window.OLLChatSave.normalizeStream(raw && raw.stream)) { next.stream = true; }
     convRequest = next;
   }
 
-  // {"責務":"保存されている会話の指示と生成設定を読み、欄に入れて要求の値にする（W48）","処理":["oll.chat.settings.v1 を読み、壊れていれば既定の空にする","三つの欄に値を入れる","要求の値を作り直す"],"引数":{},"戻り値":"なし","副作用":"欄の表示と convRequest を変える"}
+  // {"責務":"保存されている会話の指示・生成設定と段階応答の選択を読み、欄に入れて要求の値にする（W48・Z91）","処理":["oll.chat.settings.v1 を読み、壊れていれば既定の空・OFF にする","三つの欄と段階応答の選択に値を入れる","要求の値を作り直す"],"引数":{},"戻り値":"なし","副作用":"欄の表示と convRequest を変える"}
   function loadConvSettings() {
     var s = {};
+    var stream = false;
     try {
-      s = window.OLLChatSave.settingsFromJson(window.localStorage.getItem("oll.chat.settings.v1"));
-    } catch (e) { s = {}; }
+      var text = window.localStorage.getItem("oll.chat.settings.v1");
+      s = window.OLLChatSave.settingsFromJson(text);
+      stream = window.OLLChatSave.streamFromJson(text);
+    } catch (e) { s = {}; stream = false; }
     if (convSystem) { convSystem.value = typeof s.system_prompt === "string" ? s.system_prompt : ""; }
     if (convTemp) { convTemp.value = typeof s.temperature === "number" ? String(s.temperature) : ""; }
     if (convMax) { convMax.value = typeof s.max_new_tokens === "number" ? String(s.max_new_tokens) : ""; }
-    applyConvRequest(s);
+    if (convStream) { convStream.checked = stream; }
+    applyConvRequest(Object.assign({}, s, { stream: stream }));
   }
 
-  // {"責務":"欄の値を直して保存し、要求の値を更新する（範囲外の値は送らず、欄の下に注意を出す）","処理":["三つの欄の値を集める","chat_save の規則で直す","範囲外で空でない値があれば注意の文を出す","直した値を localStorage に保存し、要求の値を作り直す"],"引数":{},"戻り値":"なし","副作用":"localStorage に書く・注意の文・convRequest を変える。保存できない時は黙って続ける"}
+  // {"責務":"欄の値を直して保存し、要求の値を更新する（範囲外の値は送らず、欄の下に注意を出す。段階応答の選択も保存する）","処理":["三つの欄と段階応答の選択の値を集める","chat_save の規則で直す","範囲外で空でない値があれば注意の文を出す","直した値と段階応答の選択を localStorage に保存し、要求の値を作り直す"],"引数":{},"戻り値":"なし","副作用":"localStorage に書く・注意の文・convRequest を変える。保存できない時は黙って続ける"}
   function onConvInput() {
+    var stream = convStream ? convStream.checked === true : false;
     var s = window.OLLChatSave.normalizeSettings({
       system_prompt: convSystem.value, temperature: convTemp.value, max_new_tokens: convMax.value
     });
@@ -1192,9 +1200,9 @@
     if (convMax.value.trim() !== "" && s.max_new_tokens === null) { bad.push("最大トークン（1 から 512）"); }
     convNote.textContent = bad.length ? bad.join("、") + "は範囲外のため、送りません。" : "";
     try {
-      window.localStorage.setItem("oll.chat.settings.v1", JSON.stringify(s));
+      window.localStorage.setItem("oll.chat.settings.v1", window.OLLChatSave.settingsToJson(s, stream));
     } catch (e) { /* 容量超過・無効化は無視する */ }
-    applyConvRequest(s);
+    applyConvRequest(Object.assign({}, s, { stream: stream }));
   }
 
   convSystem.addEventListener("input", onConvInput);
@@ -1202,6 +1210,7 @@
   convTemp.addEventListener("change", onConvInput);
   convMax.addEventListener("input", onConvInput);
   convMax.addEventListener("change", onConvInput);
+  if (convStream) { convStream.addEventListener("change", onConvInput); }
   loadConvSettings();
 
   history = loadHistory();
@@ -1633,12 +1642,13 @@
     return Math.min(3, Math.max(1, v));
   }
 
-  // {"責務":"文の送信の要求を作る（U2010）","処理":["案が一つなら従来どおり kind と text だけにする","案が二つ以上なら alternatives を足す（段階応答は使わない）"],"引数":{"text":"利用者の文","count":"案の数（1〜3）"},"戻り値":"要求の辞書"}
+  // {"責務":"文の送信の要求を作る（U2010・Z91）","処理":["案が一つなら従来どおり kind と text だけにする","案が二つ以上なら alternatives を足す（段階応答は使わない）","会話ごとの指示と生成設定を足す（stream は段階応答の選択が ON の一件の時だけ足す）"],"引数":{"text":"利用者の文","count":"案の数（1〜3）"},"戻り値":"要求の辞書"}
   function altBody(text, count) {
     var body = { kind: "text", text: text };
     var n = altBodyCount(count);
     if (n > 1) { body.alternatives = n; }
-    Object.keys(convRequest).forEach(function (k) { body[k] = convRequest[k]; }); // 会話ごとの指示と生成設定（W48）。空なら何も足さない
+    Object.keys(convRequest).forEach(function (k) { if (k !== "stream") { body[k] = convRequest[k]; } }); // 会話ごとの指示と生成設定（W48）。空なら何も足さない
+    if (n === 1 && convRequest.stream === true) { body.stream = true; } // 途中まで表示（Z91）。ON の時だけ一件の要求に stream を送る
     return body;
   }
 

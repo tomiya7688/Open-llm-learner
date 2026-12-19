@@ -37,6 +37,8 @@
       <input id="conv-temp" type="number" min="0" max="2" step="0.1" inputmode="decimal" autocomplete="off">
       <label for="conv-max">最大トークン（1 から 512。空なら送りません）</label>
       <input id="conv-max" type="number" min="1" max="512" step="1" inputmode="numeric" autocomplete="off">
+      <label for="conv-stream">途中まで表示（段階応答。ON の時だけ stream を送ります）</label>
+      <input id="conv-stream" type="checkbox" autocomplete="off">
     </div>
     <p id="conv-settings-status" class="status" role="status" aria-live="polite"></p>
     <p class="status">入力した値はこの端末に保存され、再読込後も残ります。次の送信の要求に含めます。</p>

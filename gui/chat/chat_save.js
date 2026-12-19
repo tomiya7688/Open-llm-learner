@@ -79,9 +79,34 @@
     }
   }
 
+  // {"責務":"段階応答の選択（stream）を真偽値に直す（ON は true の時だけ。既定は OFF）","処理":["値が true（真偽値）の時だけ true を返す","それ以外（文字列・数・無し）は false を返す"],"引数":{"v":"任意の値"},"戻り値":"真偽値","副作用":"なし"}
+  function normalizeStream(v) {
+    // 「途中まで表示」は既定で OFF。文字列などの値は ON とみなさない
+    return v === true;
+  }
+
+  // {"責務":"会話の指示・生成設定と段階応答の選択を、保存用の JSON の文字列にする（段階応答は ON の時だけ項目を足す。OFF の保存の形は従来どおり）","処理":["normalizeSettings で指示・温度・最大トークンを直す","指示・温度・最大トークンの三つの辞書を作る","stream が ON（true）の時だけ stream: true を足す","JSON の文字列にする"],"引数":{"settings":"会話の指示と生成設定の辞書","stream":"段階応答の選択（真偽値として読む）"},"戻り値":"JSON の文字列","副作用":"なし"}
+  function settingsToJson(settings, stream) {
+    var s = normalizeSettings(settings);
+    var out = { system_prompt: s.system_prompt, temperature: s.temperature, max_new_tokens: s.max_new_tokens };
+    if (normalizeStream(stream)) { out.stream = true; }
+    return JSON.stringify(out);
+  }
+
+  // {"責務":"保存用の JSON の文字列から段階応答の選択を読む（壊れていれば OFF）","処理":["JSON として読む（失敗したら false を返す）","オブジェクトなら stream の項目を normalizeStream で真偽値にする","それ以外は false を返す"],"引数":{"text":"localStorage から読んだ文字列（null や空も可）"},"戻り値":"真偽値","副作用":"なし"}
+  function streamFromJson(text) {
+    try {
+      var o = JSON.parse(text || "null");
+      return normalizeStream(o && typeof o === "object" ? o.stream : null);
+    } catch (e) {
+      return false;
+    }
+  }
+
   var api = {
     conversationToJson: conversationToJson, conversationToText: conversationToText,
     normalizeSettings: normalizeSettings, settingsToRequest: settingsToRequest, settingsFromJson: settingsFromJson,
+    normalizeStream: normalizeStream, settingsToJson: settingsToJson, streamFromJson: streamFromJson,
     SETTINGS_KEY: SETTINGS_KEY
   };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; }

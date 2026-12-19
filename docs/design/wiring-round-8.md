@@ -1,7 +1,7 @@
 # 接続の第八陣（8 件の並列作業）
 
 > 目的: 第七陣で残った欠けを埋める。学習画面の主フォームと一括実行の画面に、学習の種類と時間帯の欄を置く。段階応答と CLI の後続にも、会話の指示と時間帯の扱いを揃える。
-> 状態: 実施中
+> 状態: 一部完了（Y81〜Y87 は実装と試験が済み、Y88 は未実施）
 > 最終確認日: 2026-12-19
 
 ## 1. 作業一覧（並列 8 件）
@@ -22,3 +22,18 @@
 - 8 件はそれぞれ独立したサブエージェントに渡す。
 - 既に動いているものは、試験で到達を確かめるだけにし、重複して作らない。
 - 完了後、親が試験を再実行し、通ったものだけを commit する。
+
+## 3. 実装の結果
+
+確認日は 2026-12-19 です。Python の試験は `core/cmd/mods/train` で `python3 -m unittest` を、Node の試験は `tools/gui` で `node --test` を実行しました。
+
+- Y81（学習の種類の欄）: 実装済みです。主フォームの `t-kind` は既定が「構造の欄に従う」（空）で、ngram と gru を選べます。空の時は従来どおり arch の欄（transformer・lstm）を使います。表の完了条件にある「既定は ngram」とは異なるため、この結果を正とします。試験は `tools/gui/test_learn_kind_field.js` ほか関連の試験（5 ファイル・18 件）が通りました。
+- Y82（train-all の時間帯の欄）: 実装済みです。`trainall-window` の値は `train_all_request.js` で形を確かめ、正しい時だけ要求の window に入ります。空の時は入れません。関連する Node の試験（`tools/gui/test_learn_run_window.js` を含む）が通りました。
+- Y83（段階応答の会話の指示）: 実装済みです。`package.py` の `_with_system` が、指示を利用者の文の前に置きます。空の時は従来どおりです。試験 `core/cmd/mods/train/test_package_system.py` が通りました。
+- Y84（神経モデル経路の会話の指示）: 試験 `core/cmd/mods/train/test_neural_system_prompt.py` が通りました。指示が応答の前に入ることを確かめています。
+- Y85（CLI の時間帯と評価の停止）: 実装済みです。`run_with_window` と `run_with_eval` は、時間帯の外で止まると `package_build` と `runtime_export` を作らず、`paused`・`reason`・`skipped` を結果に出します。`serve_main.main` は `run_with_eval` を呼び、`--eval` が無い時は `run_with_window` と同じ動きになります。試験 `test_cli_pipeline_pause.py` と `test_cli_pipeline_window.py` が通りました。`cli_pipeline.py` の `run_with_window` の補足にある「serve_main は run を呼ぶ」は古い記述です。
+- Y86（train-all の実学習の時間帯停止）: 実装済みです。`test_train_all_real_window.py` は、過去の時間帯では N-gram の実学習が `outside_window` で止まり、パッケージと配信を作らないことを確かめます。時間帯の内では完了することも確かめます。試験が通りました。
+- Y87（チャットの指示から段階応答まで）: 煙試験 `tools/gui/test_chat_stream_settings.js`（4 件）が通りました。指示・温度・最大トークンが `package_stream` の要求まで届きます。
+- Y88（第七陣の設計書の更新）: 未実施です。`wiring-round-7.md` の X72・X74 の記述は、主フォームの GRU の選択肢と CLI の時間帯が実装された後も「未実装」のままです。次の作業で更新します。
+
+未確認の点: Y81 の既定の扱いは表の記述と異なります。Y88 は未実施です。上記の試験はこの確認の中で実行したものだけで、全体の試験は実行していません。
