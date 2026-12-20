@@ -2696,3 +2696,11 @@ W53	1	500	配線: parallel_pair_check の公開関数を utility_parallel_pair_o
 W54	2	500	配線: search_terms_dedupe の公開関数を utility_search_terms_op として配信に登録（wire_search_terms.py・試験）	docs/design/user-utilities-25.md
 W55	3	500	配線: image_filename_dedupe の公開関数を utility_image_filename_op として配信に登録（wire_image_filename.py・試験）	docs/design/user-utilities-25.md
 W56	4	500	配線: keep_plan_explain の公開関数を utility_keep_plan_op として配信に登録（wire_keep_plan.py・試験）	docs/design/user-utilities-25.md
+W57	5	150	配線: chat_export.to_markdown を utility_chat_export_op で配信する	docs/design/user-utilities-27.md
+W58	6	150	配線: doc_search.search を utility_doc_search_op で配信する	docs/design/user-utilities-27.md
+W59	7	150	配線: dataset_split の比率検査と分割を utility_dataset_split_op で配信する	docs/design/user-utilities-27.md
+W60	8	150	配線: csv_profile.profile_csv を utility_csv_profile_op で配信する	docs/design/user-utilities-27.md
+W61	9	150	配線: bilingual_pair_check を utility_bilingual_pair_op で配信する	docs/design/user-utilities-27.md
+W62	10	150	配線: dedupe_check の重複検査を utility_dedupe_check_op で配信する	docs/design/user-utilities-27.md
+W63	11	150	配線: date_format_ja.format_date_ja を utility_date_format_ja_op で配信する	docs/design/user-utilities-27.md
+W64	12	150	配線: dataset_normalize.normalize_lines を utility_dataset_normalize_op で配信する	docs/design/user-utilities-27.md
