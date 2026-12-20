@@ -1,17 +1,8 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-V01	172	400	視覚の既定プリセット（5 件）を学習の設定へ変換する純粋な関数	docs/design/vision-task-heads.md
-V02	173	400	凍結の範囲（線形・LoRA・全体）を設定から決める関数と検査	docs/design/vision-task-heads.md
-V03	174	400	分類のヘッド（softmax・sigmoid・角度マージン・kNN）の選択と検査	docs/design/vision-task-heads.md
-Q01	175	400	#135: hyena の位置を系列長に依らない基準にし、prefix 不変の試験を追加	docs/design/architecture-catalog.md
-Q02	176	400	#135: RWKV・RetNet・Mamba の状態引継ぎと全系列計算の一致試験	docs/design/architecture-catalog.md
-B01	177	400	#136: 小型モデル比較の記録形式（bpb・RAM・VRAM・速度・seed）を作る純粋な関数	docs/design/issue-follow-up-2026-12.md
-B02	178	400	#136: 損失から bits per byte を換算する関数と検査	docs/design/issue-follow-up-2026-12.md
-B03	179	400	#142: 段階蒸留の教師の切替計画（段階の列）を作る純粋な関数	docs/design/issue-follow-up-2026-12.md
-B04	180	400	#142: Layer Dropping の層選択計画（確率から層を落とす）	docs/design/issue-follow-up-2026-12.md
-B05	181	400	#142: カリキュラムの難易度順（長さ）の並べ替え	docs/design/issue-follow-up-2026-12.md
-B06	182	400	#145: 正規化した学習データの重複（汚染）検出	docs/design/issue-follow-up-2026-12.md
-B07	183	400	#145: 種類ごとの重みによるデータ配分の計算と検査	docs/design/issue-follow-up-2026-12.md
-B08	184	400	#143: 選好学習の比較データ（chosen と rejected）の形式検査	docs/design/issue-follow-up-2026-12.md
-B09	185	400	#141: 推論時学習の更新回数の上限検査	docs/design/issue-follow-up-2026-12.md
-B10	186	400	#144: 構造探索の候補（構造名と設定）を列挙する純粋な関数	docs/design/issue-follow-up-2026-12.md
 Q03	187	400	#135: RWKV・RetNet・Mamba に状態の受け渡し（前後に分けて渡す）を実装し、Q02 の skip を解消	docs/design/architecture-catalog.md
+C01	188	400	#137: BitNet b1.58 の 3 値量子化（-1・0・1 とスケール）を作る純粋な関数	docs/design/issue-follow-up-2026-12.md
+C02	189	400	#138: 重み共有の層の計画（n_layer を共有ブロックの列に割り付け）	docs/design/issue-follow-up-2026-12.md
+C03	190	400	#138: 適応計算量の停止判定（変化量が閾値未満で止める）	docs/design/issue-follow-up-2026-12.md
+C04	191	400	#143: 継続学習の経験再生（容量上限つき reservoir 抽出）	docs/design/issue-follow-up-2026-12.md
+C05	192	400	#146: 演算の中間表現（形と順序の検査）	docs/design/issue-follow-up-2026-12.md
+C06	193	400	#140: 空白と句読点による区切り位置の列	docs/design/issue-follow-up-2026-12.md
