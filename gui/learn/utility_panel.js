@@ -37,7 +37,8 @@
     "utility_text_chunks", "utility_code_records", "utility_rule_pairs", "utility_translation_check",
     "utility_template_render", "utility_template_names", "utility_records_table",
     "utility_glossary_check", "utility_proofread_diff",
-    "utility_pair_stats"
+    "utility_pair_stats",
+    "utility_rule_table_check"
   ];
 
   // ひな形の名前の選択肢（templates.list_names() と同じ並び。試験で一致を確かめる）
@@ -82,7 +83,8 @@
     utility_template_render: "書式のひな形の差し込み", utility_template_names: "書式のひな形の一覧",
     utility_records_table: "記録の表（Markdown・CSV）",
     utility_glossary_check: "用語集の検査（訳語の欠落）", utility_proofread_diff: "校正の差分（原文と修正文）",
-    utility_pair_stats: "対訳データの統計（件数・平均の長さ・空の件数）"
+    utility_pair_stats: "対訳データの統計（件数・平均の長さ・空の件数）",
+    utility_rule_table_check: "規則表の検査（規則の種類・対象・内容が揃っているか）"
   };
 
   // 入力欄の定義。画面はこの一覧から入力欄を作り、検査（validateUtility）は同じ key と label を使う
@@ -362,6 +364,10 @@
     // 対訳データの統計（H06）。対訳の組（[原文, 訳文] の列）を JSON で入れる
     utility_pair_stats: [
       field("pairs", "対訳の組（JSON の列。各件は [原文, 訳文] の二つの文字列）", "json", { placeholder: "例: [[\"猫\", \"cat\"], [\"犬\", \"\"]]" })
+    ],
+    // 規則表の検査（W17）。各行は規則の種類・対象・内容の三つの文字列を持つ JSON のオブジェクトの列
+    utility_rule_table_check: [
+      field("rows", "規則表の行（JSON の列。各件は {\"rule_kind\", \"target\", \"content\"}）", "json", { placeholder: "例: [{\"rule_kind\": \"語\", \"target\": \"猫\", \"content\": \"cat\"}]" })
     ]
   };
 
@@ -1104,6 +1110,12 @@
       });
       if (bad) { e.pairs = "各組は [原文, 訳文] の二つの文字列で入力してください"; }
       return { pairs: parsed };
+    },
+    // {"責務":"規則表の検査の要求を作る（行の JSON の列を受け、各行がオブジェクトかを確かめる。行の中の空の項目は op の検査の結果に出す）","処理":["JSON の列として読む（空の欄は空の列）","各行がオブジェクトかを確かめ、外れたら誤りにする"],"引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書（rows）"}
+    utility_rule_table_check: function (v, e) {
+      var rows = needJsonArray("utility_rule_table_check", v, "rows", e);
+      if (rows && !objectRows(rows)) { e.rows = "各行は { } で囲んだオブジェクトで入力してください"; }
+      return { rows: rows };
     }
   };
 
@@ -1360,7 +1372,25 @@
     });
   }
 
+  // {"責務":"規則表の検査の結果（{ok, problems}）を、問題の一覧の表の行にする（問題の文を一列にする）","処理":["problems が列でなければ空の列を返す","文字列の問題だけを {問題: 文} の行にする"],"引数":{"result":"utility_rule_table_check の結果"},"戻り値":"表の行の列（問題が無ければ空）","副作用":"なし","エラー":"なし"}
+  function ruleTableRows(result) {
+    var r = result && typeof result === "object" ? result : {};
+    if (!Array.isArray(r.problems)) { return []; }
+    return r.problems.filter(function (x) { return typeof x === "string"; }).map(function (x) {
+      return { "問題": x };
+    });
+  }
+
+  // {"責務":"規則表の検査の結果から、画面に出す一行の文を作る","処理":["ok が真なら問題が無い旨を返す","偽なら問題の件数を入れた文を返す"],"引数":{"result":"utility_rule_table_check の結果"},"戻り値":"例: 問題は 2 件あります。（問題が無ければ、問題はありません）","副作用":"なし","エラー":"なし"}
+  function ruleTableSummary(result) {
+    var r = result && typeof result === "object" ? result : {};
+    if (r.ok === true) { return "規則表の検査: 問題はありません"; }
+    return "規則表の検査: 問題は " + ruleTableRows(result).length + " 件あります";
+  }
+
   var api = {
+    ruleTableRows: ruleTableRows,
+    ruleTableSummary: ruleTableSummary,
     pairStatsRows: pairStatsRows,
     translationCheckRows: translationCheckRows,
     translationCheckSummary: translationCheckSummary,

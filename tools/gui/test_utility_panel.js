@@ -13,7 +13,9 @@ const R14_OPS = ['utility_template_render', 'utility_template_names', 'utility_r
 const G12_OPS = ['utility_glossary_check', 'utility_proofread_diff'];
 // 対訳データの統計（H06）は test_pair_stats_panel.js で確かめる
 const H06_OPS = ['utility_pair_stats'];
-const baseOps = ops.filter((n) => R14_OPS.indexOf(n) < 0 && G12_OPS.indexOf(n) < 0 && H06_OPS.indexOf(n) < 0);
+// 規則表の検査（W17）は test_utility_rule_table.js で確かめる
+const W17_OPS = ['utility_rule_table_check'];
+const baseOps = ops.filter((n) => R14_OPS.indexOf(n) < 0 && G12_OPS.indexOf(n) < 0 && H06_OPS.indexOf(n) < 0 && W17_OPS.indexOf(n) < 0);
 
 // 12 個の op の正常系の入力（欄の値は画面と同じく文字列）と、期待する要求の形
 const CASES = {

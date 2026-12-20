@@ -959,6 +959,29 @@
   }
   renderEviction();
 
+  // {"責務":"退避の見積もりの欄の実行ボタン。入力を要求にし、utility_evacuation_plan の summary の一行を退避欄に出す（W16）","処理":["OllEvacuationForm.buildRequest で入力を要求にする（誤りは欄の下に出して終える）","callOp で utility_evacuation_plan を呼ぶ","結果の summary を eviction-plan-summary に出す。失敗は理由を出す"],"引数":{},"戻り値":"なし","副作用":"eviction-plan-summary の文を書き換える。状態ファイルには触れない（読むだけの op）","エラー":"通信や検査の失敗は画面に文で出し、例外は投げない"}
+  (function initEvacuationPlan() {
+    var btn = document.getElementById("eviction-plan-run");
+    if (!btn || !window.OllEvacuationForm) { return; }
+    var out = document.getElementById("eviction-plan-summary");
+    btn.addEventListener("click", function () {
+      var F = window.OllEvacuationForm;
+      var built = F.buildRequest(document.getElementById("eviction-plan-gens").value,
+        document.getElementById("eviction-plan-free").value,
+        document.getElementById("eviction-plan-need").value);
+      if (!built.ok) { out.textContent = built.error; out.className = "status error"; return; }
+      out.className = "status";
+      out.textContent = "見積もっています…";
+      callOp("utility_evacuation_plan", built.req).then(function (res) {
+        var payload = res && res.result !== undefined ? res.result : res;
+        out.textContent = F.summaryText(payload) || "見積もりの結果を読めませんでした";
+      }).catch(function (e) {
+        out.textContent = "見積もりに失敗しました: " + String(e.message || e);
+        out.className = "status error";
+      });
+    });
+  })();
+
   // ---- 保存世代の容量の見積もり（H07）: 世代数と 1 件の大きさから容量を出す。計算は budget_estimate.js に任せ、サーバーの op は呼ばない ----
 
   // {"責務":"容量の見積もりの欄（bgt-count・bgt-size）の値から、結果の欄（bgt-result）の文を描く。読み取りだけで状態は書き換えない","処理":["二つの欄の値を OllBudgetEstimate.budgetText に渡す","誤りなら理由の文、正しければ合計バイトと GB の文が結果の欄に出る"],"引数":{},"戻り値":"なし","エラー":"例外は投げない","副作用":"bgt-result の表示を書き換える"}
@@ -1887,6 +1910,7 @@
     document.getElementById("util-lr-table").textContent = "";
     document.getElementById("util-check-table").textContent = "";
     document.getElementById("util-pair-table").textContent = "";
+    document.getElementById("util-rule-table").textContent = "";
     document.getElementById("util-out").hidden = false;
   }
 
@@ -1973,6 +1997,11 @@
       if (op === "utility_pair_stats") { // 対訳データの統計は件数・平均の長さ・空の件数を項目と値の表にする（H06）。JSON は従来どおり util-out に残る
         UP.renderResultTable(document, document.getElementById("util-pair-table"), UP.pairStatsRows(payload));
         statusEl.textContent = "対訳データの統計を表示しました";
+        return;
+      }
+      if (op === "utility_rule_table_check") { // 規則表の検査は問題の一覧を表にし、件数を一行で出す（W17）。JSON は従来どおり util-out に残る
+        UP.renderResultTable(document, document.getElementById("util-rule-table"), UP.ruleTableRows(payload));
+        statusEl.textContent = UP.ruleTableSummary(payload);
         return;
       }
       if (op === "utility_translation_check") { // 翻訳データの検査は正しい行の数と、誤りの行番号・理由の表を出す（U4003）

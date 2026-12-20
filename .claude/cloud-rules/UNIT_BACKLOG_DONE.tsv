@@ -2617,3 +2617,13 @@ Q102	406	400	生成文の長さの分布（length_histogram）	docs/design/user-
 Q103	407	400	チェックポイントの保持方針（plan_checkpoint_keep）	docs/design/user-utilities-16.md
 Q104	408	400	校正ルールの優先順位（resolve_proofread_rules）	docs/design/user-utilities-16.md
 N02	406	400	利用者: 生成画像の寸法（幅・高さ）の検査（0 以下・上限超え・倍数の要求）の純粋な関数と、補助機能の op への登録	docs/design/issue-follow-up-2026-12.md
+Q105	601	400	容量の制約: チェックポイントを容量順に一覧する（list_checkpoints_by_size）	docs/design/user-utilities-16.md
+Q106	602	400	容量の制約: 保存先の空き容量が足りない時の警告文（storage_space_warning）	docs/design/user-utilities-16.md
+Q107	603	400	容量の制約: 保持方針の結果を日本語の説明文にする（explain_keep_plan）	docs/design/user-utilities-16.md
+Q108	604	400	点検: 文字化け検査と長さの分布を一つの点検レポートにまとめる（build_check_report）	docs/design/user-utilities-16.md
+Q109	605	400	規則表: 行を規則の種類や対象で並び替える（sort_rule_rows）	docs/design/user-utilities-16.md
+Q110	606	400	文字化け: 検出した文字を取り除くか置き換えるかを選んで修復する（repair_bad_text）	docs/design/user-utilities-16.md
+W16	501	400	配線: 退避計画の操作（K01 の utility_evacuation_plan_op）を LEARN_OPS と学習画面の退避欄へ接続する	docs/design/user-utilities-16.md
+W17	502	400	配線: 規則表の検査（X03 の check_rule_rows）を補助機能の op と画面へ接続する	docs/design/user-utilities-16.md
+W18	503	400	配線: 文字化け検査（Q101）・長さの分布（Q102）・保持方針（Q103）・校正の優先順位（Q104）を補助機能の op と画面へ接続する	docs/design/user-utilities-16.md
+W19	504	400	配線: 生成画像の寸法検査（N02 の check_image_size）を補助機能の op と画像生成の入力欄へ接続する	docs/design/issue-follow-up-2026-12.md

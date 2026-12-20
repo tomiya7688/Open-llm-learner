@@ -68,6 +68,7 @@ LEARN_OPS = LEARN_OPS + ("utility_pair_stats",)  # 対訳データの統計（pa
 LEARN_OPS = LEARN_OPS + ("utility_time_window_check",)  # 推論時学習の上限の検査（time_train_limits.check_limits）の op（H05。assist_ops9 が trainer.OPS に登録する）
 LEARN_OPS = LEARN_OPS + ("utility_paragraph_split",)  # 長文の段落の境界での分割（paragraph_split）の op（P01。assist_ops9 が trainer.OPS に登録する）
 LEARN_OPS = LEARN_OPS + ("utility_eviction_read",)  # GPU 退避の計画の記録の読取り（W13。eviction_read_op が trainer.OPS に登録する。読むだけ）
+LEARN_OPS = LEARN_OPS + ("utility_evacuation_plan", "utility_rule_table_check", "utility_bad_text", "utility_length_histogram", "utility_checkpoint_keep", "utility_proofread_priority", "utility_image_size")  # 第十六陣（W16〜W19）の七つの op。assist_ops9 が trainer.OPS に登録する（読むだけ・計画だけで、ファイルは消さない）
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 
 

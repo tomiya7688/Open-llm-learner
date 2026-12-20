@@ -1,5 +1,1 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-W16	501	400	配線: 退避計画の操作（K01 の utility_evacuation_plan_op）を LEARN_OPS と学習画面の退避欄へ接続する	docs/design/user-utilities-16.md
-W17	502	400	配線: 規則表の検査（X03 の check_rule_rows）を補助機能の op と画面へ接続する	docs/design/user-utilities-16.md
-W18	503	400	配線: 文字化け検査（Q101）・長さの分布（Q102）・保持方針（Q103）・校正の優先順位（Q104）を補助機能の op と画面へ接続する	docs/design/user-utilities-16.md
-W19	504	400	配線: 生成画像の寸法検査（N02 の check_image_size）を補助機能の op と画像生成の入力欄へ接続する	docs/design/issue-follow-up-2026-12.md

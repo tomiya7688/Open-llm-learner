@@ -988,6 +988,23 @@
     capsNote = reason;
     imageNote.textContent = reason;
     imageBar.hidden = pickBtn.hidden && genBtn.hidden && reason === "";
+    updateImageSizeNote(caps);
+  }
+
+  // {"責務":"画像生成の寸法（配信の image_size と image_patch）に問題があれば、画像の操作欄の寸法の欄に問題の文を出す（W19）","処理":["寸法の純粋な関数（OLLImageSizeCheck）が無ければ何もしない","生成が使えず image_size が数で無ければ、欄を空にする","image_size を一辺とみなして幅・高さを検査し、問題があれば「、」でつないで出す","検査が例外になった時は、その理由を出す"],"引数":{"caps":"capabilities の辞書（null 可）"},"戻り値":"なし","副作用":"image-size-note の文を書き換える。送信はしない（表示のみ）","エラー":"例外は投げない（検査の失敗は欄に出す）"}
+  function updateImageSizeNote(caps) {
+    var el = document.getElementById("image-size-note");
+    var api = window.OLLImageSizeCheck;
+    if (!el || !api) { return; }
+    el.textContent = "";
+    if (!caps || !caps.image_generate || typeof caps.image_size !== "number") { return; }
+    var patch = typeof caps.image_patch === "number" && caps.image_patch >= 1 ? caps.image_patch : 1;
+    try {
+      var issues = api.checkImageSize(caps.image_size, caps.image_size, api.DEFAULT_MAX_SIDE, patch);
+      if (issues.length > 0) { el.textContent = "画像の寸法に問題があります: " + issues.join("、"); }
+    } catch (e) {
+      el.textContent = "画像の寸法を確かめられませんでした: " + e.message;
+    }
   }
 
   // {"責務":"画像ファイルを縮小し、POST できる画素の配列にする","処理":["ビットマップに読み、imageSide 四方の canvas に白地へ描く","channels が 3 なら H×W×3、1 なら H×W の濃淡にする"],

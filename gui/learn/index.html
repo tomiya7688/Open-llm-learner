@@ -345,6 +345,18 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     <h3 id="eviction-h">GPU 退避計画の記録（読み取りのみ）</h3>
     <p id="eviction-summary" class="hint" role="status" aria-live="polite">記録なし</p>
     <ol id="eviction-list" class="status" aria-labelledby="eviction-h"></ol>
+    <h4 id="eviction-plan-h">退避の見積もり（読み取りのみ・計画だけ）</h4>
+    <p class="hint">世代の一覧（JSON。各件は {"name", "step", "bytes"}）と空き・必要量（バイト）から、退避の対象を見積もります（ファイルは動かしません）。</p>
+    <label for="eviction-plan-gens">世代（JSON の列）</label>
+    <textarea id="eviction-plan-gens" rows="3" autocomplete="off">[]</textarea>
+    <label for="eviction-plan-free">空き（バイト）</label>
+    <input id="eviction-plan-free" type="text" inputmode="numeric" value="0" autocomplete="off">
+    <label for="eviction-plan-need">必要（バイト）</label>
+    <input id="eviction-plan-need" type="text" inputmode="numeric" value="0" autocomplete="off">
+    <div class="toolbar">
+      <button id="eviction-plan-run" type="button" class="secondary small">退避の見積もりを出す</button>
+    </div>
+    <p id="eviction-plan-summary" class="status" role="status" aria-live="polite" aria-labelledby="eviction-plan-h"></p>
     <h3 id="budget-h">保存世代の容量の見積もり</h3>
     <p class="hint">保存する世代の数と 1 件の大きさ（バイト）から、必要な容量を見積もります（学習はしません）。</p>
     <form id="budget-form" class="grid" novalidate>
@@ -520,6 +532,7 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     <div id="util-lr-table" class="result-text" aria-label="学習率の比較の表"></div>
     <div id="util-check-table" class="result-text" aria-label="翻訳データの誤りの一覧"></div>
     <div id="util-pair-table" class="result-text" aria-label="対訳データの統計の表"></div>
+    <div id="util-rule-table" class="result-text" aria-label="規則表の検査の問題の一覧"></div>
     <div id="util-export" class="toolbar" role="group" aria-label="結果の書き出し" hidden>
       <button id="util-csv" type="button">CSV で保存</button>
       <button id="util-md" type="button" hidden>Markdown でコピー</button>
@@ -599,6 +612,7 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
 <script src="/learn/static/learn_limits_form.js"></script>
 <script src="/learn/static/eval_history.js"></script>
 <script src="/learn/static/eviction_panel.js"></script>
+<script src="/learn/static/evacuation_plan_form.js"></script>
 <script src="/learn/static/utility_panel.js"></script>
 <script src="/learn/static/resume_button.js"></script>
 <script src="/learn/static/fetch_stage.js"></script>

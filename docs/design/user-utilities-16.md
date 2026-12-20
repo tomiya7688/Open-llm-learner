@@ -218,3 +218,37 @@
 
 - 関数: `resolve_proofread_rules(matches: list[dict]) -> list[dict]`。各要素は `{"start", "end", "priority", "rule"}`。重なるものは優先度の高い方を残し、同じ優先度なら先に書かれた方を残す。
 - 不正: `start` が `end` より大きい要素は `ValueError`。
+
+## 16.9 第三陣: 容量の制約がある利用者の補助（Q105〜Q110）
+
+> 目的: 記憶領域や保存容量に余裕が少ない利用者が、学習結果の保存と点検を自分で行えるようにする。すべて純粋な関数で、外部へ接続しない。
+
+### チェックポイントの一覧（容量順）（Q105）
+
+- 関数: `list_checkpoints_by_size(sizes: dict[str, int]) -> list[tuple[str, int]]`。大きいものから並べ、同じ大きさは名前の昇順。
+- 不正: 値が 0 未満または int でなければ `ValueError`。
+
+### 保存先の空き容量の警告（Q106）
+
+- 関数: `storage_space_warning(free_bytes: int, needed_bytes: int, margin: float = 0.1) -> str | None`。`free_bytes < needed_bytes * (1 + margin)` なら日本語の警告文、足りていれば `None`。
+- 不正: 値が 0 未満、`margin` が 0 未満なら `ValueError`。
+
+### 保持方針の説明文（Q107）
+
+- 関数: `explain_keep_plan(plan: dict) -> str`。`plan_checkpoint_keep` の結果（keep・delete）を、残す件数と消す件数を含む日本語 1 段落にする。
+- 不正: `keep` または `delete` の欠落は `ValueError`。
+
+### 学習結果の点検レポート（Q108）
+
+- 関数: `build_check_report(bad_text: list[dict], length_hist: dict) -> str`。Q101 の文字化け検査の結果と、Q102 の長さの分布を、見出し付きの日本語の一覧にまとめる。
+- 不正: 型が違えば `TypeError`。
+
+### 規則表の並び替え（Q109）
+
+- 関数: `sort_rule_rows(rows: list[dict], key: str) -> list[dict]`。`key` は `rule_kind` または `target` のみ。同じ値の中では入力の順を保つ。
+- 不正: 許されない `key` は `ValueError`。
+
+### 文字化けの修復の選択（Q110）
+
+- 関数: `repair_bad_text(lines: list[str], mode: str) -> list[str]`。`mode` は `remove`（制御文字と U+FFFD を取り除く）か `replace`（U+FFFD を `?` に置き換え、制御文字は取り除く）。
+- 不正: `mode` が二つ以外なら `ValueError`。

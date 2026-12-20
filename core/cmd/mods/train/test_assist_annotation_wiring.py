@@ -69,6 +69,14 @@ class AssistAnnotationWiringTest(unittest.TestCase):
                 "utility_search_normalize",
                 "utility_paragraph_split",
                 "utility_image_prompt",
+                # 第十六陣（W16〜W19）の七つの op（test_utility_wiring_round16 で個別に試験する）
+                "utility_evacuation_plan",
+                "utility_rule_table_check",
+                "utility_bad_text",
+                "utility_length_histogram",
+                "utility_checkpoint_keep",
+                "utility_proofread_priority",
+                "utility_image_size",
             },
         )
         # serve_main と同じ登録の形（setdefault）で trainer.OPS に入れ、そこから呼べることを確かめる
