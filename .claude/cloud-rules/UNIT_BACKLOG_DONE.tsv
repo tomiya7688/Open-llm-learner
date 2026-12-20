@@ -2655,3 +2655,4 @@ R25	25	400	配布前の機能: ファイルサイズの日本語表記（file_si
 R26	26	400	配布前の機能: 表の 1 セルの CSV 書き出し（csv_cell_escape.py）	docs/design/user-utilities-18.md
 R27	27	400	配布前の機能: 再試行の待ち時間（retry_backoff_delays.py）	docs/design/user-utilities-18.md
 R28	28	400	配布前の機能: 桁区切りの数の表記（number_group_ja.py）	docs/design/user-utilities-18.md
+R29	29	400	配布前の機能: モデル名の安全化（model_name_slug.py）	docs/design/user-utilities-18.md
