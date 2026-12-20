@@ -45,3 +45,18 @@
 | #143 | 継続学習の経験再生 | C04 | 容量上限つきの reservoir 抽出 |
 | #146 | 演算の中間表現（FPGA 向け） | C05 | 演算の列を辞書で表し、形と順序を検査 |
 | #140 | 文字の区切り規則 | C06 | 空白と句読点で区切る位置の列 |
+
+### 5.1 第二の波の実装結果（2026 年 12 月）
+
+| ID | Issue | 実装 | 試験 |
+| --- | --- | --- | --- |
+| Q03 | #135 | RWKV・RetNet・Mamba に forward_with_state を追加し、前後に分けた入力が一括と一致することを確かめる | test_state_continuation ほか 37 件 OK（skip なし） |
+| C01 | #137 | bitnet_quant.py の quantize_ternary（3 値量子化とスケール） | test_bitnet_quant OK |
+| C02 | #138 | shared_layer_plan.py の plan_shared_layers（共有ブロックへの循環割付） | test_shared_layer_plan OK |
+| C03 | #138 | adaptive_halt.py の should_halt（変化量が閾値未満で停止） | test_adaptive_halt OK |
+| C04 | #143 | replay_reservoir.py の reservoir_sample（Algorithm R、seed で再現） | test_replay_reservoir OK |
+| C05 | #146 | op_ir_check.py の check_ir（形・順序・重複の検査） | test_op_ir_check OK |
+| C06 | #140 | boundary_positions.py の boundary_positions（空白と句読点の区切り） | test_boundary_positions OK |
+
+- 上の純粋な関数は、学習画面・学習本体にはまだ配線していません。配線は後続の単位で行います。
+- Q03 の状態の受け渡しは、RWKV・RetNet・Mamba の 3 つに限ります。ほかの arch への拡張は別の単位です。

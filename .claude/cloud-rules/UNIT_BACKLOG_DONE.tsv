@@ -2553,3 +2553,10 @@ B07	183	400	#145: 種類ごとの重みによるデータ配分の計算と検�
 B08	184	400	#143: 選好学習の比較データ（chosen と rejected）の形式検査	docs/design/issue-follow-up-2026-12.md
 B09	185	400	#141: 推論時学習の更新回数の上限検査	docs/design/issue-follow-up-2026-12.md
 B10	186	400	#144: 構造探索の候補（構造名と設定）を列挙する純粋な関数	docs/design/issue-follow-up-2026-12.md
+Q03	187	400	#135: RWKV・RetNet・Mamba に状態の受け渡し（前後に分けて渡す）を実装し、Q02 の skip を解消	docs/design/architecture-catalog.md
+C01	188	400	#137: BitNet b1.58 の 3 値量子化（-1・0・1 とスケール）を作る純粋な関数	docs/design/issue-follow-up-2026-12.md
+C02	189	400	#138: 重み共有の層の計画（n_layer を共有ブロックの列に割り付け）	docs/design/issue-follow-up-2026-12.md
+C03	190	400	#138: 適応計算量の停止判定（変化量が閾値未満で止める）	docs/design/issue-follow-up-2026-12.md
+C04	191	400	#143: 継続学習の経験再生（容量上限つき reservoir 抽出）	docs/design/issue-follow-up-2026-12.md
+C05	192	400	#146: 演算の中間表現（形と順序の検査）	docs/design/issue-follow-up-2026-12.md
+C06	193	400	#140: 空白と句読点による区切り位置の列	docs/design/issue-follow-up-2026-12.md
