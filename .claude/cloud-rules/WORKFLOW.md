@@ -216,3 +216,14 @@ Claude-Session: https://claude.ai/code/session_01XBdQULposv2Hr6r71FdjC8
 - 8 件の結果を親が一括で確かめ（試験の再実行と I/O の検査）、通ったものだけを commit する。落ちたものは次の回に回す。
 - 作業の候補は、用途カタログ（docs/design/llm-use-cases.md）と利用者の想定から出す。
 
+
+## 22. 未完了の作業は同じターンで続ける（報告で止まらない）
+
+- 報告に「未完了」として挙げた項目（作業表の候補、既存の残件、配線の未接続など）は、その同じターンで順に着手する。報告の後に利用者へ「続けますか」と尋ねない。
+- 量のゲートが下限を超えていても、目安（5000 行）に届くまでは、同じターンで次の候補を並列に進める。
+- 手を付けられない項目（外部の仕様・資格情報・利用者の判断が必要なもの）だけを、理由を一行で書いて残す。それ以外は止まらない。
+- 報告の最後に質問を付けない。質問が必要な時だけ、理由と一緒に一度だけ尋ねる。
+
+Backlog-Update: 規則の追加（未完了は同じターンで続ける）
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01XBdQULposv2Hr6r71FdjC8
