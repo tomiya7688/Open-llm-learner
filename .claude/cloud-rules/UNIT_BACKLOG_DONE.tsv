@@ -2758,3 +2758,11 @@ W117	53	150	配線: neo_dataset_format_check の neo_dataset_format_check(fmt) �
 W118	54	150	配線: neo_vocab_size_check の neo_vocab_size_check(size) を配信 op にする	docs/design/user-utilities-30.md
 W119	55	150	配線: neo_train_eval_every_check の neo_train_eval_every_check(every) を配信 op にする	docs/design/user-utilities-30.md
 W120	56	150	配線: neo_agent_step_limit_check の neo_agent_step_limit_check(steps, limit) を配信 op にする	docs/design/user-utilities-30.md
+W121	57	90	配線: neo_chat_image_negative_check の neo_chat_image_negative_check(negative) を配信 op にする	docs/design/user-utilities-31.md
+W122	58	90	配線: neo_chat_image_quality_check の neo_chat_image_quality_check(quality) を配信 op にする	docs/design/user-utilities-31.md
+W123	59	90	配線: neo_checkpoint_keep_check の neo_checkpoint_keep_check(keep, saved) を配信 op にする	docs/design/user-utilities-31.md
+W124	60	90	配線: neo_checkpoint_interval_check の neo_checkpoint_interval_check(interval, total_steps) を配信 op にする	docs/design/user-utilities-31.md
+W125	61	90	配線: neo_model_param_check の neo_model_param_check(params, limit) を配信 op にする	docs/design/user-utilities-31.md
+W126	62	90	配線: neo_dataset_split_sum_check の neo_dataset_split_sum_check(ratios) を配信 op にする	docs/design/user-utilities-31.md
+W127	63	90	配線: neo_eval_pass_check の eval_pass_check(score, threshold) を配信 op にする	docs/design/user-utilities-31.md
+W128	64	90	配線: neo_agent_timeout_check の neo_agent_timeout_check(seconds, limit) を配信 op にする	docs/design/user-utilities-31.md
