@@ -2560,3 +2560,6 @@ C03	190	400	#138: 適応計算量の停止判定（変化量が閾値未満で�
 C04	191	400	#143: 継続学習の経験再生（容量上限つき reservoir 抽出）	docs/design/issue-follow-up-2026-12.md
 C05	192	400	#146: 演算の中間表現（形と順序の検査）	docs/design/issue-follow-up-2026-12.md
 C06	193	400	#140: 空白と句読点による区切り位置の列	docs/design/issue-follow-up-2026-12.md
+D02	195	400	利用者: 他のタスクが GPU を使う時の VRAM・RAM からの退避計画（退避先・順序・復帰）を決める純粋な関数	docs/design/issue-follow-up-2026-12.md
+D03	196	400	利用者: CPU のコア数の占有率（割合からスレッド数を決める。最低 1）の純粋な関数	docs/design/issue-follow-up-2026-12.md
+D04	197	400	利用者: 学習の優先度（低・標準・高）を OS の nice 値へ対応づける純粋な関数（範囲外は拒否）	docs/design/issue-follow-up-2026-12.md

@@ -60,3 +60,14 @@
 
 - 上の純粋な関数は、学習画面・学習本体にはまだ配線していません。配線は後続の単位で行います。
 - Q03 の状態の受け渡しは、RWKV・RetNet・Mamba の 3 つに限ります。ほかの arch への拡張は別の単位です。
+
+### 5.2 利用者の補助機能の純粋な関数（第三の波）
+
+| ID | 利用者の要望 | 実装 | 試験 |
+| --- | --- | --- | --- |
+| D02 | 他のタスクが GPU を使う時の退避 | vram_eviction_plan.py の plan_eviction（idle 時間の長い順に退避） | test_vram_eviction_plan 9 件 OK |
+| D03 | CPU の占有率の調整 | cpu_thread_budget.py の thread_count（最低 1、最大はコア数） | test_cpu_thread_budget 11 件 OK |
+| D04 | 学習の優先度 | priority_nice.py の nice_for（低 10・標準 0・高 -5） | test_priority_nice 6 件 OK |
+
+- 上の関数は、学習画面・学習本体にはまだ配線していません（後続の単位）。
+- 高の優先度（負の nice 値）は権限が要るため、関数は値だけを返し、権限の確認は呼び出し側で行います。
