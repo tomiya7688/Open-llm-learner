@@ -1,14 +1,6 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-Z147	147	400	neo_call の許可リストを CLI から一覧で出す（Z141 の後）	docs/design/wiring-round-14.md
-Z148	148	400	neo_call の結果を学習画面の一覧に出す（Z141 の後）	docs/design/wiring-round-14.md
-Z149	149	300	既存の neo_hf_token_mask_text を Hugging Face の入力欄の表示に配線	docs/design/wiring-round-14.md
-AR05	164	400	構造 Mamba を学習の arch として実装（学習・保存・生成の試験つき）	docs/design/architecture-catalog.md
-AR06	165	400	構造 xLSTM を学習の arch として実装（学習・保存・生成の試験つき）	docs/design/architecture-catalog.md
-AR07	166	400	構造 Mamba-2 を学習の arch として実装（学習・保存・生成の試験つき）	docs/design/architecture-catalog.md
-AR08	167	400	構造 TTT を学習の arch として実装（学習・保存・生成の試験つき）	docs/design/architecture-catalog.md
 AR09	168	400	構造 Gated DeltaNet を学習の arch として実装（学習・保存・生成の試験つき）	docs/design/architecture-catalog.md
 AR10	169	400	構造 Titans を学習の arch として実装（学習・保存・生成の試験つき）	docs/design/architecture-catalog.md
 AR11	170	400	構造 RWKV-7 を学習の arch として実装（学習・保存・生成の試験つき）	docs/design/architecture-catalog.md
 AR12	171	400	構造 H-Net を学習の arch として実装（学習・保存・生成の試験つき）	docs/design/architecture-catalog.md
-G01	170	400	ノードの組み合わせ G1: DSL の検査（一意・種類・端点・直列・次元・出口）	docs/design/node-graph-composition.md
 G02	171	400	ノードの組み合わせ G2: 直列の DSL を既存の学習の構造の設定へ変換	docs/design/node-graph-composition.md

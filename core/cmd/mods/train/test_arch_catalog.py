@@ -7,7 +7,7 @@ from arch_catalog import ARCHS, find_arch
 
 
 # {"責務":{"ArchCatalogTest":"一覧の件数・探索・不正な入力を試験する"},
-#  "処理":["件数と発表年の範囲を確かめる","実装済みは Transformer・S4・Hyena","探索は大文字と小文字を区別しない","型違いは TypeError"],
+#  "処理":["件数と発表年の範囲を確かめる","実装済みは Transformer・S4・Hyena・RWKV・RetNet・Mamba・xLSTM・Mamba-2・TTT","探索は大文字と小文字を区別しない","型違いは TypeError"],
 #  "引数":{},"戻り値":"なし（試験）","副作用":"なし","エラー":"なし",
 #  "補足":["一覧を増やす時は件数の期待値も直す"]}
 class ArchCatalogTest(unittest.TestCase):
@@ -17,10 +17,10 @@ class ArchCatalogTest(unittest.TestCase):
         years = [r["year"] for r in ARCHS if r.get("category", "architecture") == "architecture"]
         self.assertTrue(all(2017 <= y <= 2026 for y in years))
 
-    # 実装済みは Transformer・S4・Hyena・RWKV であることを確かめる
+    # 実装済みは Transformer・S4・Hyena・RWKV・RetNet・Mamba・xLSTM・Mamba-2・TTT であることを確かめる
     def test_implemented_set(self):
         impl = [r["name"] for r in ARCHS if r["implemented"]]
-        self.assertEqual(impl, ["Transformer", "S4", "Hyena", "RWKV", "RetNet"])
+        self.assertEqual(impl, ["Transformer", "S4", "Hyena", "RWKV", "RetNet", "Mamba", "xLSTM", "Mamba-2", "TTT"])
 
     # 探索は大文字と小文字を区別しないことを確かめる
     def test_find_case_insensitive(self):

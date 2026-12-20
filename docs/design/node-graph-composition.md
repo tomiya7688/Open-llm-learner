@@ -46,3 +46,8 @@
 ## 5. 配線先
 
 学習の入口（train）は、構造の名前の代わりに DSL を受け取れるようにする（G2）。DSL を使わない時の既存の挙動は変えない。
+
+
+## 6. G1 の実装結果
+
+検査は `core/cmd/mods/train/node_graph_check.py` の `check_graph` として実装した（純粋な関数で、問題の文字列の列を返し、問題が無ければ空の列）。試験は `core/cmd/mods/train/test_node_graph_check.py` の 13 件で、正しい例・id の重複・未知の種類・端点の欠落・次元の不一致・出口が無い場合・出口や入口が複数の場合・循環・形の違う入力を確かめ、`python3 -m unittest test_node_graph_check -q` で通っている。規則 6（出口が head か）は G2 で扱う。
