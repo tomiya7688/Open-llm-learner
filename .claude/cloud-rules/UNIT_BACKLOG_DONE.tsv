@@ -2730,3 +2730,5 @@ W101	19	200	配線: hf_model_fetch の取得先の検査（repo・ファイル�
 W102	20	200	配線: hf_live_check の fetch_config を配信 op（utility_hf_live_check_op）にする。取得の設定を検査し、結果を表示用の形にする	docs/design/first-language-model-training.md
 W81	21	200	配線: unchecked_items の unchecked_items(items, checked) を配信 op にする	docs/design/user-utilities-28.md
 W82	22	200	配線: unread_members の unread_members(roster, read) を配信 op にする	docs/design/user-utilities-28.md
+W83	23	200	配線: token_window_split の split_token_windows(token_ids, window, stride) を配信 op にする	docs/design/user-utilities-28.md
+W84	24	200	配線: trim_context の trim_context(messages, budget_tokens) を配信 op にする	docs/design/user-utilities-28.md
