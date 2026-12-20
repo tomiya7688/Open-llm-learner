@@ -2750,3 +2750,11 @@ W109	45	150	配線: neo_chat_image_seed_check の neo_chat_image_seed_check(seed
 W110	46	150	配線: neo_dataset_split_ratio_check の neo_dataset_split_ratio_check(train, valid, test) を配信 op にする	docs/design/user-utilities-29.md
 W111	47	150	配線: neo_model_license_check の neo_model_license_check(license_name) を配信 op にする	docs/design/user-utilities-29.md
 W112	48	150	配線: neo_export_name の export_filename(model, version) を配信 op にする	docs/design/user-utilities-29.md
+W113	49	150	配線: neo_context_fit_check の context_fit_check(context_len, max_len) を配信 op にする	docs/design/user-utilities-30.md
+W114	50	150	配線: neo_eval_regress_check の neo_eval_regress_check(now, prev) を配信 op にする	docs/design/user-utilities-30.md
+W115	51	150	配線: neo_chat_image_steps_check の neo_chat_image_steps_check(steps) を配信 op にする	docs/design/user-utilities-30.md
+W116	52	150	配線: neo_chat_image_resolution_check の neo_chat_image_resolution_check(width, height) を配信 op にする	docs/design/user-utilities-30.md
+W117	53	150	配線: neo_dataset_format_check の neo_dataset_format_check(fmt) を配信 op にする	docs/design/user-utilities-30.md
+W118	54	150	配線: neo_vocab_size_check の neo_vocab_size_check(size) を配信 op にする	docs/design/user-utilities-30.md
+W119	55	150	配線: neo_train_eval_every_check の neo_train_eval_every_check(every) を配信 op にする	docs/design/user-utilities-30.md
+W120	56	150	配線: neo_agent_step_limit_check の neo_agent_step_limit_check(steps, limit) を配信 op にする	docs/design/user-utilities-30.md
