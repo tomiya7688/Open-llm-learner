@@ -2649,3 +2649,4 @@ R20	20	400	配布前の機能: プロンプト雛形の埋め込み（prompt_tem
 R21	21	400	配布前の機能: トークン列の重なる窓への分割（token_window_split.py）	docs/design/user-utilities-18.md
 R22	22	400	配布前の機能: 期間の日本語表記（duration_format_ja.py）	docs/design/user-utilities-18.md
 R23	23	400	配布前の機能: 配布モデルのライセンス確認（model_license_check.py）	docs/design/user-utilities-18.md
+R18	18	400	配布前の機能: バッチ変更に合わせた学習率（lr_scale_by_batch.py）	docs/design/user-utilities-18.md

@@ -1,2 +1,1 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-R18	18	400	配布前の機能: バッチ変更に合わせた学習率（lr_scale_by_batch.py）	docs/design/user-utilities-18.md
