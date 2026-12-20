@@ -2,14 +2,6 @@
 W36	9	100	試験の拡充: W28〜W35 の全 op を一括で呼ぶ統合試験（test_assist_ops11_all.py。誤り入力の一覧と OPS の登録数を確かめる）	docs/design/user-utilities-22.md
 W103	21	150	試験の拡充: assist_ops17〜22 の全 op を一括で呼び、誤った入力が全て InputError になることと、登録数の一覧を確かめる（test_assist_ops17_22_all.py）	docs/design/user-utilities-28.md
 W104	22	100	試験の拡充: W95〜W102 の wire の誤り入力（型違い・キー欠落・空文字）を一括で確かめる（test_wire_w95_w102_errors.py）	docs/design/user-utilities-28.md
-W193	406	90	配線: 検査（neo_chat_export_name_check）を wire_chat_export_name_check で配信 op にする	docs/design/user-utilities-37.md
-W194	406	90	配線: 検査（neo_chat_folder_name_check）を wire_chat_folder_name_check で配信 op にする	docs/design/user-utilities-37.md
-W195	406	90	配線: 検査（neo_chat_font_size_check）を wire_chat_font_size_check で配信 op にする	docs/design/user-utilities-37.md
-W196	406	90	配線: 検査（neo_chat_history_trim_check）を wire_chat_history_trim_check で配信 op にする	docs/design/user-utilities-37.md
-W197	406	90	配線: 検査（neo_chat_image_aspect_check）を wire_chat_image_aspect_check で配信 op にする	docs/design/user-utilities-37.md
-W198	406	90	配線: 検査（neo_chat_image_batch_check）を wire_chat_image_batch_check で配信 op にする	docs/design/user-utilities-37.md
-W199	406	90	配線: 検査（neo_chat_image_type_check）を wire_chat_image_type_check で配信 op にする	docs/design/user-utilities-37.md
-W200	406	90	配線: 検査（neo_chat_import_format_check）を wire_chat_import_format_check で配信 op にする	docs/design/user-utilities-37.md
 W201	406	90	配線: 検査（neo_chat_keep_alive_check）を wire_chat_keep_alive_check で配信 op にする	docs/design/user-utilities-37.md
 W202	406	90	配線: 検査（neo_chat_keyboard_shortcut_check）を wire_chat_keyboard_shortcut_check で配信 op にする	docs/design/user-utilities-37.md
 W203	406	90	配線: 検査（neo_chat_language_code_check）を wire_chat_language_code_check で配信 op にする	docs/design/user-utilities-37.md
