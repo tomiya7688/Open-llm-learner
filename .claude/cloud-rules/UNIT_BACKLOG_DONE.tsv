@@ -2676,3 +2676,11 @@ W32	5	500	配線: split_eval_fixed_seed を utility_eval_split_op として配�
 W33	6	500	配線: should_stop_inference を utility_inference_stop_op として配信に登録（wire_inference_stop.py・試験）	docs/design/user-utilities-22.md
 W34	7	500	配線: storage_strategy の公開関数を utility_storage_plan_op として配信に登録（wire_storage_plan.py・試験）	docs/design/user-utilities-22.md
 W35	8	500	配線: run_compare の公開関数を utility_run_compare_op として配信に登録（wire_run_compare.py・試験）。assist_ops11 で W28〜W35 を束ねる	docs/design/user-utilities-22.md
+W37	1	500	配線: resource_summary の公開関数 を utility_resource_summary_op として配信に登録（wire_resource_summary.py・試験）	docs/design/user-utilities-23.md
+W38	2	500	配線: hardware_tier の公開関数 を utility_hardware_tier_op として配信に登録（wire_hardware_tier.py・試験）	docs/design/user-utilities-23.md
+W39	3	500	配線: preset_recommend の公開関数 を utility_preset_recommend_op として配信に登録（wire_preset_recommend.py・試験）	docs/design/user-utilities-23.md
+W40	4	500	配線: resource_contract の公開関数 を utility_resource_contract_op として配信に登録（wire_resource_contract.py・試験）	docs/design/user-utilities-23.md
+W41	5	500	配線: eval_overlap の公開関数 を utility_eval_overlap_op として配信に登録（wire_eval_overlap.py・試験）	docs/design/user-utilities-23.md
+W42	6	500	配線: data_mix_plan.plan_data_mix を utility_data_mix_plan_op として配信に登録（wire_data_mix_plan.py・試験）	docs/design/user-utilities-23.md
+W43	7	500	配線: lang_code_check の公開関数 を utility_lang_code_op として配信に登録（wire_lang_code.py・試験）	docs/design/user-utilities-23.md
+W44	8	500	配線: width_normalize_ja.normalize_width_ja を utility_width_normalize_op として配信に登録（wire_width_normalize.py・試験）	docs/design/user-utilities-23.md

@@ -315,3 +315,26 @@
   - 「基準の 240 キロパスカルに、乗る人の数ごとの増分を足し、雪の路面なら 10 下げる。範囲は 200〜350 に限る」を、代表的な値で確かめる
   - 「負の値や範囲外の入力は ValueError」
   - 「結果の単位（キロパスカル）と表示の形を確かめる」
+
+## 追補: 第十七陣の残りの純粋関数を配信 op に配線する（W37〜W44）
+
+> 目的: 配信 op から呼べない純粋関数を、利用者が使える op として登録する。純粋関数だけでは完了にしない（作業表の §21）。
+
+### 方針
+
+- 各関数を wire_<名前>.py の run(params: dict) -> dict で包み、型と必須キーを検査する。誤りは ValueError・TypeError で返す。
+- assist_ops12.py の OPS に登録し、serve_main の LEARN_OPS と trainer.OPS に加える。誤りは trainer.InputError に変える。
+- 試験は test_wire_<名前>.py と test_assist_ops12.py で、正常系・誤り系を確かめる。
+
+### 対象
+
+| ID | OP 名 | 元の関数 |
+| --- | --- | --- |
+| W37 | utility_resource_summary_op | resource_summary の公開関数 |
+| W38 | utility_hardware_tier_op | hardware_tier の公開関数 |
+| W39 | utility_preset_recommend_op | preset_recommend の公開関数 |
+| W40 | utility_resource_contract_op | resource_contract の公開関数 |
+| W41 | utility_eval_overlap_op | eval_overlap の公開関数 |
+| W42 | utility_data_mix_plan_op | data_mix_plan.plan_data_mix |
+| W43 | utility_lang_code_op | lang_code_check の公開関数 |
+| W44 | utility_width_normalize_op | width_normalize_ja.normalize_width_ja |
