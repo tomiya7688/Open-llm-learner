@@ -2642,3 +2642,10 @@ R12	712	400	学習: 損失の経過の要約（summarize_loss）	docs/design/use
 R13	713	400	保存: 保存名の安全検査（check_output_name）	docs/design/user-utilities-17.md
 R14	714	400	学習: 二つの実行結果の比較文（compare_runs）	docs/design/user-utilities-17.md
 R15	715	400	翻訳: 言語コードの検査（check_lang_code）	docs/design/user-utilities-17.md
+R16	16	400	配布前の機能: 空きメモリから入るバッチ数（batch_size_fit.py）	docs/design/user-utilities-18.md
+R17	17	400	配布前の機能: 目標バッチに届く勾配の積み上げ回数（grad_accum_plan.py）	docs/design/user-utilities-18.md
+R19	19	400	配布前の機能: チェックポイントの連番名（checkpoint_name_sequence.py）	docs/design/user-utilities-18.md
+R20	20	400	配布前の機能: プロンプト雛形の埋め込み（prompt_template_render.py）	docs/design/user-utilities-18.md
+R21	21	400	配布前の機能: トークン列の重なる窓への分割（token_window_split.py）	docs/design/user-utilities-18.md
+R22	22	400	配布前の機能: 期間の日本語表記（duration_format_ja.py）	docs/design/user-utilities-18.md
+R23	23	400	配布前の機能: 配布モデルのライセンス確認（model_license_check.py）	docs/design/user-utilities-18.md

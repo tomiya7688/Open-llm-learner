@@ -190,3 +190,64 @@
 - 実装ファイル: `core/cmd/mods/train/concrete_volume.py`
 - 関数名: `concrete_m3`
 - 試験名: `test_concrete_volume.py` の「縦と横と厚さを掛けて立方メートルで返す」
+
+## 追補: 学習の調整・データの整形・配布の確認（R16〜R23）
+
+> 目的: 一般の利用者が自分の機器で学習を回すときに必要な計算（バッチ・学習率・チェックポイント名・窓の切り出し）と、配布時のライセンス確認を、純粋な関数として追加する。
+> 状態: 設計中（R16〜R23）
+
+### R16 空きメモリから入るバッチ数（`batch_size_fit.py`）
+
+- 責務: 空きメモリと一件あたりのバイト数から、載せられる最大のバッチ数を求める。
+- 引数: `free_bytes`（int、0 以上）、`bytes_per_sample`（int、1 以上）、`reserve_bytes`（int、0 以上、既定の余裕）。
+- 戻り値: int（0 以上）。余裕を引いて割った商。空きが足りなければ 0。
+- エラー: 型が違う・負の値は TypeError / ValueError。
+
+### R17 目標のバッチになる勾配の積み上げ回数（`grad_accum_plan.py`）
+
+- 責務: 一度に載せられるバッチ（micro）から、目標の実効バッチに届く勾配の積み上げ回数を求める。
+- 引数: `micro_batch`（int、1 以上）、`target_batch`（int、1 以上）。
+- 戻り値: `(accum, effective)` の tuple。`accum` は `ceil(target / micro)`、`effective` は `accum * micro`。
+- エラー: 1 未満は ValueError。
+
+### R18 バッチ変更に合わせた学習率（`lr_scale_by_batch.py`）
+
+- 責務: 基準バッチから新しいバッチに変えたとき、学習率を線形比例で合わせる。
+- 引数: `base_lr`（float、0 より大きい）、`base_batch`（int、1 以上）、`new_batch`（int、1 以上）。
+- 戻り値: float（`base_lr * new_batch / base_batch`）。
+- エラー: 0 以下の学習率・バッチは ValueError。NaN と無限大も ValueError。
+
+### R19 チェックポイントの連番名（`checkpoint_name_sequence.py`）
+
+- 責務: 既存のファイル名から次の連番のチェックポイント名（`ckpt-0001` 形式）を決める。
+- 引数: `existing_names`（list of str）。名前が `ckpt-` と 4 桁数字で始まるものだけを数える。
+- 戻り値: str（最大の番号 + 1 を 4 桁にした名前）。無ければ `ckpt-0001`。
+- 補足: 入力は変更しない。番号が 9999 を超えたら ValueError。
+
+### R20 プロンプトの雛形の埋め込み（`prompt_template_render.py`）
+
+- 責務: `{name}` 形式の欄を値で置き換え、欠けた欄があれば止める。
+- 引数: `template`（str）、`values`（dict of str to str）。
+- 戻り値: str。
+- エラー: 欄に対応する値が無ければ KeyError。型が違えば TypeError。`{{` と `}}` は波括弧 1 個として扱う。
+
+### R21 トークン列の重なる窓への分割（`token_window_split.py`）
+
+- 責務: 長いトークン列を、一定の長さの窓に重なりを持たせて切り出す。
+- 引数: `token_ids`（list of int）、`window`（int、1 以上）、`stride`（int、1 以上、`window` 以下）。
+- 戻り値: list of list of int。最後の窓は残りの全部。空の入力は空のリスト。
+- エラー: `stride > window` は ValueError。
+
+### R22 期間の日本語表記（`duration_format_ja.py`）
+
+- 責務: 秒数を「1日2時間3分4秒」の日本語表記にする。
+- 引数: `seconds`（int または float、0 以上、有限）。
+- 戻り値: str。0 秒は「0秒」。小数は切り捨てる。
+- エラー: 負・NaN・無限大は ValueError。型が違えば TypeError。
+
+### R23 配布するモデルのライセンス確認（`model_license_check.py`）
+
+- 責務: モデルの説明に書かれたライセンス名が、配布で許されている名前の一覧に入っているかを確かめる。
+- 引数: `license_name`（str）、`allowed`（list of str、既定は `["MIT", "Apache-2.0", "CC-BY-4.0", "CC0-1.0"]`）。
+- 戻り値: `(ok, message)` の tuple。`ok` は bool、`message` は日本語の一文。
+- 補足: 大文字小文字は区別しない。空文字は不合格。一覧に無い名前は不合格にし、理由を `message` に書く。
