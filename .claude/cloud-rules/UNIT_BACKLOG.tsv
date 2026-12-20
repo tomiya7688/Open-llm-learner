@@ -1,6 +1,6 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-AR09	168	400	構造 Gated DeltaNet を学習の arch として実装（学習・保存・生成の試験つき）	docs/design/architecture-catalog.md
-AR10	169	400	構造 Titans を学習の arch として実装（学習・保存・生成の試験つき）	docs/design/architecture-catalog.md
-AR11	170	400	構造 RWKV-7 を学習の arch として実装（学習・保存・生成の試験つき）	docs/design/architecture-catalog.md
-AR12	171	400	構造 H-Net を学習の arch として実装（学習・保存・生成の試験つき）	docs/design/architecture-catalog.md
-G02	171	400	ノードの組み合わせ G2: 直列の DSL を既存の学習の構造の設定へ変換	docs/design/node-graph-composition.md
+V01	172	400	視覚の既定プリセット（5 件）を学習の設定へ変換する純粋な関数	docs/design/vision-task-heads.md
+V02	173	400	凍結の範囲（線形・LoRA・全体）を設定から決める関数と検査	docs/design/vision-task-heads.md
+V03	174	400	分類のヘッド（softmax・sigmoid・角度マージン・kNN）の選択と検査	docs/design/vision-task-heads.md
+Q01	175	400	#135: hyena の位置を系列長に依らない基準にし、prefix 不変の試験を追加	docs/design/architecture-catalog.md
+Q02	176	400	#135: RWKV・RetNet・Mamba の状態引継ぎと全系列計算の一致試験	docs/design/architecture-catalog.md

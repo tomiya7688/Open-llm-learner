@@ -51,3 +51,7 @@
 ## 6. G1 の実装結果
 
 検査は `core/cmd/mods/train/node_graph_check.py` の `check_graph` として実装した（純粋な関数で、問題の文字列の列を返し、問題が無ければ空の列）。試験は `core/cmd/mods/train/test_node_graph_check.py` の 13 件で、正しい例・id の重複・未知の種類・端点の欠落・次元の不一致・出口が無い場合・出口や入口が複数の場合・循環・形の違う入力を確かめ、`python3 -m unittest test_node_graph_check -q` で通っている。規則 6（出口が head か）は G2 で扱う。
+
+## 7. G2 の実装結果
+
+直列の DSL から学習の cfg への変換は `core/cmd/mods/train/node_graph_compile.py` の `compile_graph` として実装した。まず `check_graph` で検査し、問題や形式の違い（入口が embed でない、出口が head でない、block の arch の混在、arch の未知、dim の欠落）は ValueError にする。出力は arch・d_model（block の dim）・n_layer（block の数）を必ず持ち、block の n_head が指定されていれば n_head も持つ。head の vocab は学習の tokenizer で決まるので cfg に写さない。試験は `core/cmd/mods/train/test_node_graph_compile.py` の 9 件で、`python3 -m unittest test_node_graph_compile test_node_graph_check -q` で 22 件が通っている。trainer.py と serve_main.py には未接続（配線は別の作業で行う）。

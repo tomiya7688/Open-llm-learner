@@ -20,7 +20,7 @@ class ArchCatalogTest(unittest.TestCase):
     # 実装済みは Transformer・S4・Hyena・RWKV・RetNet・Mamba・xLSTM・Mamba-2・TTT であることを確かめる
     def test_implemented_set(self):
         impl = [r["name"] for r in ARCHS if r["implemented"]]
-        self.assertEqual(impl, ["Transformer", "S4", "Hyena", "RWKV", "RetNet", "Mamba", "xLSTM", "Mamba-2", "TTT"])
+        self.assertEqual(impl, ["Transformer", "S4", "Hyena", "RWKV", "RetNet", "Mamba", "xLSTM", "Mamba-2", "TTT", "Gated DeltaNet", "Titans", "RWKV-7", "H-Net"])
 
     # 探索は大文字と小文字を区別しないことを確かめる
     def test_find_case_insensitive(self):

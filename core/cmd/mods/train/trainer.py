@@ -100,7 +100,7 @@ VOCAB = 256
 BPE_SAMPLE_BYTES = 200000  # 統合の規則を学習に使う、学習データ先頭のバイト数
 # 種の上限。JSON の数を Go（float64）で正確に受け取れる範囲に収める
 MAX_SEED = 2**53 - 1
-ARCHES = ("transformer", "lstm", "gru", "llama", "hybrid", "moe", "s4", "hyena", "rwkv", "retnet", "mamba", "xlstm", "mamba2", "ttt")  # hybrid は線形状態と注意の交互（U463）
+ARCHES = ("transformer", "lstm", "gru", "llama", "hybrid", "moe", "s4", "hyena", "rwkv", "retnet", "mamba", "xlstm", "mamba2", "ttt", "gated_deltanet", "titans", "rwkv7", "hnet")  # hybrid は線形状態と注意の交互（U463）
 # 新しい成果物の前処理（BPE の区切り）。llama.cpp の既定の BPE（GPT-2 形式の区切り）と同じ
 PRE_TOKENIZER = "gpt2"
 # 学習手法（最適化の方法）。adamw は既定、sgd は運動量つきの確率的勾配降下
@@ -1126,6 +1126,18 @@ def make_model(cfg):
     if cfg["arch"] == "ttt":  # 推論時に内部を学習する系の言語モデル（AR08）。ttt_arch は torch を要するため、使う時に読む
         import ttt_arch
         return ttt_arch.TTTLM(cfg["d_model"], cfg["n_layer"], cfg["n_head"], vocab)
+    if cfg["arch"] == "gated_deltanet":  # ゲート付きのデルタ則の記憶更新（AR09）。gated_deltanet_arch は torch を要するため、使う時に読む
+        import gated_deltanet_arch
+        return gated_deltanet_arch.GatedDeltaNetLM(cfg["d_model"], cfg["n_layer"], cfg["n_head"], vocab)
+    if cfg["arch"] == "titans":  # 塊ごとに更新される長期記憶の言語モデル（AR10）。titans_arch は torch を要するため、使う時に読む
+        import titans_arch
+        return titans_arch.TitansLM(cfg["d_model"], cfg["n_layer"], cfg["n_head"], vocab)
+    if cfg["arch"] == "rwkv7":  # 動的な状態更新を持つ RWKV（AR11）。rwkv7_arch は torch を要するため、使う時に読む
+        import rwkv7_arch
+        return rwkv7_arch.RWKV7LM(cfg["d_model"], cfg["n_layer"], cfg["n_head"], vocab)
+    if cfg["arch"] == "hnet":  # 固定規則の区切りによる階層の言語モデル（AR12）。hnet_arch は torch を要するため、使う時に読む
+        import hnet_arch
+        return hnet_arch.HNetLM(cfg["d_model"], cfg["n_layer"], cfg["n_head"], vocab)
     model = TransformerLM(cfg["d_model"], cfg["n_layer"], cfg["n_head"], cfg["context"], vocab)
     if cfg.get("tie_weights"):
         model.tie_weights()  # 埋め込みと出力層で同じ重みを使う（パラメータ数が減る）

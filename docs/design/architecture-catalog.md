@@ -1,7 +1,7 @@
 # 言語処理の構造の一覧（2017〜2025）
 
 > 目的: Transformer の代替になりうる構造を、発表年と特徴つきで一覧にし、学習の arch として使えるようにする。
-> 状態: 設計（一覧の定数と探索は実装済み。S4・Hyena・RWKV・RetNet・Mamba・xLSTM・Mamba-2・TTT は学習の arch として実装済み。残りは未実装）
+> 状態: 設計（一覧の定数と探索は実装済み。S4・Hyena・RWKV・RetNet・Mamba・xLSTM・Mamba-2・TTT・Gated DeltaNet・Titans・RWKV-7・H-Net は学習の arch として実装済み。残りは未実装）
 > 最終確認日: 2026-12-20
 
 ## 1. 一覧
@@ -17,10 +17,10 @@
 | xLSTM | 2024 | LSTM の抜本的な改良 | 実装済み（xlstm） |
 | Mamba-2 | 2024 | 状態空間モデルの演算効率改善 | 実装済み（mamba2） |
 | TTT | 2024 | 推論中に内部記憶を学習 | 実装済み（ttt） |
-| Gated DeltaNet | 2024 | ゲート付きの記憶更新 | 未実装 |
-| Titans | 2025 | ニューラル長期記憶 | 未実装 |
-| RWKV-7 | 2025 | 高度な動的状態更新 | 未実装 |
-| H-Net | 2025 | 動的な文字列分割と階層処理 | 未実装 |
+| Gated DeltaNet | 2024 | ゲート付きの記憶更新 | 実装済み（gated_deltanet） |
+| Titans | 2025 | ニューラル長期記憶 | 実装済み（titans） |
+| RWKV-7 | 2025 | 高度な動的状態更新 | 実装済み（rwkv7） |
+| H-Net | 2025 | 動的な文字列分割と階層処理 | 実装済み（hnet） |
 
 補足: GRU と N-gram は、この一覧の外の既存の学習の構造（gru・ngram）として別に実装済みです。
 
