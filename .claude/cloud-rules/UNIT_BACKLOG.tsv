@@ -10,3 +10,4 @@ W91	31	200	配線: classify_char の classify_char(ch) を配信 op にする	do
 W92	28	200	配線: xml_tag_balance の xml_tag_balance(text) を配信 op にする	docs/design/user-utilities-28.md
 W93	29	200	配線: latex_math_delimiter_check の latex_math_delimiter_check(text) を配信 op にする	docs/design/user-utilities-28.md
 W94	30	200	配線: neo_chat_history_count_check の neo_chat_history_count_check(count) を配信 op にする	docs/design/user-utilities-28.md
+W103	21	150	試験の拡充: assist_ops17〜22 の全 op を一括で呼び、誤った入力が全て InputError になることと、登録数の一覧を確かめる（test_assist_ops17_22_all.py）	docs/design/user-utilities-28.md
