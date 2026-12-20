@@ -251,3 +251,49 @@
 - 引数: `license_name`（str）、`allowed`（list of str、既定は `["MIT", "Apache-2.0", "CC-BY-4.0", "CC0-1.0"]`）。
 - 戻り値: `(ok, message)` の tuple。`ok` は bool、`message` は日本語の一文。
 - 補足: 大文字小文字は区別しない。空文字は不合格。一覧に無い名前は不合格にし、理由を `message` に書く。
+
+## 追補 2: 読了時間・ファイルサイズ・表の書き出し・再試行（R24〜R27）
+
+### R24 読了時間の見積もり（`reading_time_estimate.py`）
+
+- 責務: 日本語の文字数から、読むのにかかる分数を見積もる。
+- 引数: `char_count`（int、0 以上）、`chars_per_minute`（int、1 以上、既定 500）。
+- 戻り値: int（分、切り上げ、0 文字なら 0）。
+- エラー: 負・型違いは ValueError / TypeError。
+
+### R25 ファイルサイズの日本語表記（`file_size_ja.py`）
+
+- 責務: バイト数を「1.5 MB」のような短い表記にする。
+- 引数: `num_bytes`（int、0 以上）。
+- 戻り値: str。単位は B・KB・MB・GB（1024 倍）。小数第 1 位まで、末尾の 0 は付けない。
+- エラー: 負・型違いは ValueError / TypeError。
+
+### R26 表の 1 セルの CSV 書き出し（`csv_cell_escape.py`）
+
+- 責務: 1 セルを CSV で安全に書けるように包む。
+- 引数: `value`（str）。
+- 戻り値: str。カンマ・ダブルクォート・改行を含むときは全体を二重引用符で囲み、中の `"` は `""` にする。それ以外はそのまま。
+- エラー: 型違いは TypeError。
+
+### R27 再試行の待ち時間（`retry_backoff_delays.py`）
+
+- 責務: 配布元からの取得が失敗したとき、指数的に延びる待ち時間の一覧を作る。
+- 引数: `attempts`（int、1 以上）、`base_seconds`（float、0 より大きく有限）、`cap_seconds`（float、`base_seconds` 以上）。
+- 戻り値: list of float。`attempts - 1` 個。i 番目は `min(base * 2**i, cap)`。
+- エラー: 範囲外は ValueError。型違いは TypeError。
+
+## 追補 3: 数の表記・モデル名の安全化（R28〜R29）
+
+### R28 桁区切りの数の表記（`number_group_ja.py`）
+
+- 責務: 整数を 3 桁ごとにカンマで区切った表記にする（例: 1234567 は「1,234,567」）。
+- 引数: `value`（int）。
+- 戻り値: str。負の数は先頭に「-」を付ける。
+- エラー: bool や小数などの型違いは TypeError。
+
+### R29 モデル名の安全化（`model_name_slug.py`）
+
+- 責務: 利用者が入力したモデル名を、ファイル名に使える安全な名前にする。
+- 引数: `name`（str）、`max_length`（int、1 以上、既定 64）。
+- 戻り値: str。英小文字・数字・`-`・`_` 以外を `-` にし、連続する `-` は 1 個にし、前後の `-` は取り除く。`max_length` で切る。
+- エラー: 変換後に空になれば ValueError。型違いは TypeError。

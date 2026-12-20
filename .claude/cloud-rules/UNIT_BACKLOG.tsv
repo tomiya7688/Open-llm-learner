@@ -1,1 +1,2 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
+R29	29	400	配布前の機能: モデル名の安全化（model_name_slug.py）	docs/design/user-utilities-18.md
