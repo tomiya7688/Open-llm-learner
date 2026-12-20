@@ -2774,3 +2774,11 @@ W133	401	90	配線: エージェントのログ行数の上限の検査（neo_ag
 W134	401	90	配線: エージェントの引き継ぎの長さの上限の検査（neo_agent_handoff_limit_check）を wire_agent_handoff_limit_check で配信 op にする	docs/design/user-utilities-32.md
 W135	401	90	配線: エージェントの時間制限の方式の検査（neo_agent_timeout_mode_check）を wire_agent_timeout_mode_check で配信 op にする	docs/design/user-utilities-32.md
 W136	401	90	配線: エージェントの道具の数の上限の検査（neo_agent_tool_count_check）を wire_agent_tool_count_check で配信 op にする	docs/design/user-utilities-32.md
+W137	402	90	配線: エージェントの操作の対象の範囲の検査（neo_agent_scope_check）を wire_agent_scope_check で配信 op にする	docs/design/user-utilities-33.md
+W138	402	90	配線: エージェントの役割の名前の検査（neo_agent_role_name_check）を wire_agent_role_name_check で配信 op にする	docs/design/user-utilities-33.md
+W139	402	90	配線: エージェントの道具の引数の数の検査（neo_agent_tool_arg_count_check）を wire_agent_tool_arg_count_check で配信 op にする	docs/design/user-utilities-33.md
+W140	402	90	配線: エージェントの記憶のキーの検査（neo_agent_memory_key_check）を wire_agent_memory_key_check で配信 op にする	docs/design/user-utilities-33.md
+W141	402	90	配線: エージェントの結果の形式の検査（neo_agent_result_format_check）を wire_agent_result_format_check で配信 op にする	docs/design/user-utilities-33.md
+W142	402	90	配線: エージェントの完了の割合の検査（neo_agent_done_ratio_check）を wire_agent_done_ratio_check で配信 op にする	docs/design/user-utilities-33.md
+W143	402	90	配線: エージェントの誤りの種類の検査（neo_agent_error_check）を wire_agent_error_check で配信 op にする	docs/design/user-utilities-33.md
+W144	402	90	配線: エージェントの計画の題名の検査（neo_agent_plan_title_check）を wire_agent_plan_title_check で配信 op にする	docs/design/user-utilities-33.md
