@@ -2,14 +2,6 @@
 W36	9	100	試験の拡充: W28〜W35 の全 op を一括で呼ぶ統合試験（test_assist_ops11_all.py。誤り入力の一覧と OPS の登録数を確かめる）	docs/design/user-utilities-22.md
 W103	21	150	試験の拡充: assist_ops17〜22 の全 op を一括で呼び、誤った入力が全て InputError になることと、登録数の一覧を確かめる（test_assist_ops17_22_all.py）	docs/design/user-utilities-28.md
 W104	22	100	試験の拡充: W95〜W102 の wire の誤り入力（型違い・キー欠落・空文字）を一括で確かめる（test_wire_w95_w102_errors.py）	docs/design/user-utilities-28.md
-W217	8	90	配線: 保存件数の検査（ckpt_count_check）を wire_ckpt_count_check で配信 op にする	docs/design/user-utilities-38.md
-W218	8	90	配線: 保存先の空き容量の検査（ckpt_disk_check）を wire_ckpt_disk_check で配信 op にする	docs/design/user-utilities-38.md
-W219	8	90	配線: 保存ファイル名の検査（ckpt_file_check）を wire_ckpt_file_check で配信 op にする	docs/design/user-utilities-38.md
-W220	8	90	配線: 保存間隔の検査（ckpt_interval_check）を wire_ckpt_interval_check で配信 op にする	docs/design/user-utilities-38.md
-W221	8	90	配線: 保存ステップ数の検査（checkpoint_every_check）を wire_checkpoint_every_check で配信 op にする	docs/design/user-utilities-38.md
-W222	8	90	配線: 1件の大きさの検査（checkpoint_size_check）を wire_checkpoint_size_check で配信 op にする	docs/design/user-utilities-38.md
-W223	8	90	配線: CLI フラグ名の検査（cli_flag_name_check）を wire_cli_flag_name_check で配信 op にする	docs/design/user-utilities-38.md
-W224	8	90	配線: 実行コマンドの安全検査（cmd_safety_check）を wire_cmd_safety_check で配信 op にする	docs/design/user-utilities-38.md
 W225	225	90	配線: 検査（neo_chat_draft_save_check）を wire_chat_draft_save_check で配信 op にする	docs/design/user-utilities-39.md
 W226	226	90	配線: 検査（neo_chat_history_count_check）を wire_chat_history_count_check で配信 op にする	docs/design/user-utilities-39.md
 W227	227	90	配線: 検査（neo_chat_image_attach_check）を wire_chat_image_attach_check で配信 op にする	docs/design/user-utilities-39.md
