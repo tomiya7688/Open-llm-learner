@@ -66,7 +66,8 @@ class GuiLimitWiringTest(unittest.TestCase):
             self.skipTest("node が必要")
         toint = _js_function(self.js, "toInt", "  function ")
         validate = _js_function(self.js, "validateAdvanced", "  // {\"責務\":\"評価の入力")
-        script = toint + "\n" + validate + """
+        limits = (APP_JS.parent / "learn_limits_form.js").read_text(encoding="utf-8")
+        script = "var window = globalThis;\n" + limits + "\n" + toint + "\n" + validate + """
 var cases = [
   { keep_checkpoints: "2", checkpoint_max_bytes: "4096" },
   { keep_checkpoints: "", checkpoint_max_bytes: "" },

@@ -82,4 +82,4 @@
   };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; }
   if (root) { root.OllLearnLimitsForm = api; }
-})(typeof window !== "undefined" ? window : (typeof self !== "undefined" ? self : undefined));
+})(typeof window !== "undefined" ? window : globalThis);
