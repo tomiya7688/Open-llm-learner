@@ -101,3 +101,18 @@
 ### 5.6 チェックポイントの保持上限（第七の波）
 
 - D01（checkpoint_retention.py の plan_retention）: 保持件数と合計バイトの上限を、最新 1 件を必ず残す規則で計画する純粋な関数。既存の enforce_retention（U441）とは別の関数で、既存の動作は変えていない。test_checkpoint_retention 27 件（既存 19 + 新規 8）OK。学習本体への配線は後続の単位。
+
+### 5.7 純粋な関数の配線（第八の波）
+
+| ID | 配線先 | 内容 | 判断 |
+| --- | --- | --- | --- |
+| W01 | 学習の保存経路（trainer.py） | 既存の保存削除（enforce_retention）と併用する plan_retention の opt-in（既定は何もしない） | 既存の削除を変えない。明示指定時は最良が消えうるため注意 |
+| W02 | OpenAI 互換 API（serve_openai.py） | 文脈の列を trim_context で予算内に収める（既定は無効） | gui のチャットは最新 1 件のみ送るため、配線は API 側 |
+| W03 | 学習の起動（resources.py・trainer.py） | CPU 占有率と優先度を、指定がある時だけ適用。高は権限が無い時 0 に戻し警告 | 指定なしは従来どおり |
+| W04 | GPU 退避（vram_eviction_record.py） | 退避計画を状態へ記録する（実際の移動はしない） | enough=False でも止めない |
+| W05 | 補助機能の op（assist_ops8.py・serve_main.py） | 用語集の検査と校正の差分を LEARN_OPS に登録 | 既存の登録の形に合わせる |
+| W06 | エージェントのツール呼出し（agent.py） | 定義がある道具だけ check_tool_args で検査 | 定義が無ければ従来どおり通す |
+| W07 | 再開の経路（trainer.py） | 再開の直後に check_resume_state で検査し、不正なら拒否 | 現行の状態ファイルに version が無いため、版は 1 を固定で渡す（実際の状態ファイルは後続で導入） |
+
+- W08（世代名の連番）は未完です。既存の世代名（checkpoint-step<8桁>.pt）は変えられないため、名前の検査だけを追加し（checkpoint_retention.check_generation_order）、読込みへの配線は後続の単位です。作業表に残しています。
+- 上の配線のうち、画面（gui）からの操作は未接続です。

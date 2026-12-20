@@ -12,6 +12,7 @@ import re
 import judgment
 import ngram
 import package
+import tool_args_check
 import tool_select
 import txt2img
 
@@ -316,9 +317,12 @@ def parse_line(text):
     return {"kind": "none", "body": ""}
 
 
-# {"責務":{"call_tool":"ACTION の本文を読み、許可された道具を呼んで観察の文字列を返す。失敗は ERROR の観察にする"},
-#  "引数":{"body":"ACTION の後ろの JSON 文字列"},"戻り値":{"observation":"観察の文字列（500 字まで）","ok":"成功したか"},"エラー":"なし（失敗は観察として返す）"}
-def call_tool(body, tools=None):
+# {"責務":{"call_tool":"ACTION の本文を読み、許可された道具を呼んで観察の文字列を返す。定義（schema）がある道具は呼ぶ前に引数を検査し、不正なら道具を呼ばずに拒否する。失敗は ERROR の観察にする"},
+#  "引数":{"body":"ACTION の後ろの JSON 文字列","tools":"道具の名前 → 実行関数の辞書（省略時は TOOLS）","schemas":"道具の名前 → 定義 {\"required\":{...},\"optional\":{...}} の辞書（省略時は検査しない）"},
+#  "戻り値":{"observation":"観察の文字列（500 字まで）","ok":"成功したか"},"エラー":"なし（失敗は観察として返す）",
+#  "副作用":"なし（道具の実行は、検査に通った時だけ行う）",
+#  "補足":"schemas に無い道具は定義が無いので検査せず、従来どおり呼ぶ"}
+def call_tool(body, tools=None, schemas=None):
     tools = TOOLS if tools is None else tools
     try:
         action = json.loads(body)
@@ -333,6 +337,15 @@ def call_tool(body, tools=None):
     fn = tools.get(name)
     if fn is None:
         return {"observation": f"ERROR: 許可されていない道具です: {name}", "ok": False}
+    # 定義がある道具だけ、呼ぶ前に引数を検査する。定義が不正なら道具は呼ばず ERROR にする。
+    schema = None if schemas is None else schemas.get(name)
+    if schema is not None:
+        try:
+            checked = tool_args_check.check_tool_args(args, schema)
+        except ValueError as e:
+            return {"observation": f"ERROR: ツール定義が不正です: {e}", "ok": False}
+        if not checked["ok"]:
+            return {"observation": "ERROR: " + " ".join(checked["errors"])[:OBSERVATION_LIMIT], "ok": False}
     try:
         out = str(fn(args))
     except ValueError as e:

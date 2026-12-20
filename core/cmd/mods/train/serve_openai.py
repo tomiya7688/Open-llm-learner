@@ -7,10 +7,16 @@ import json
 import os
 import time
 
+import chat_context_budget
+import chat_tokens
+import hf_tokenizer
 import serve_common
+from trainer import InputError
 
 MAX_NEW = 512  # 応答の長さの上限（package_run の上限に合わせる）
 DEFAULT_NEW = 64
+# 文脈の予算（トークン数）。None なら従来どおり全部の発言を送る（既定の挙動を変えないため）
+CONTEXT_BUDGET_TOKENS = None
 
 
 # {"責務":{"model_names":"成果物のフォルダの一覧を、名前（フォルダ名）から引ける辞書にする"},
@@ -84,11 +90,36 @@ def chat_doc(model, prompt, gen):
                       "total_tokens": prompt_tokens + completion}}
 
 
+# {"責務":{"budget_messages":"チャットの発言の列を、文脈の予算に収まる新しい発言だけにする（D06 の trim_context を配線する）"},
+#  "処理":["予算が None なら発言の列をそのまま返す（従来どおり）","messages_to_prompt で形を検査する（誤りは ValueError）","成果物の tokenizer.json を一度だけ読み、各発言のトークン数を数える（読めなければバイト数の概算）","trim_context で残す番号を求め、元の順序のまま発言を選ぶ"],
+#  "引数":{"messages":"JSON を読んだ messages（role と content の並び）","budget_tokens":"文脈の予算（1 以上の int）か None","model_dir":"成果物のフォルダ（tokenizer.json を探す。None 可）"},
+#  "戻り値":"残した発言の list（予算が None の時は messages そのもの）",
+#  "副作用":{"ファイル":"tokenizer.json を読むだけ"},
+#  "エラー":"形の誤りは ValueError（messages_to_prompt と同じ）。予算が 1 未満・bool・int でない時も ValueError",
+#  "補足":"最新の発言は予算を超えても必ず残る（trim_context の規則）。古い発言から落ちるので、会話の途中は飛ばさない"}
+def budget_messages(messages, budget_tokens, model_dir):
+    if budget_tokens is None:
+        return messages
+    # 形が正しいかは先に確かめる（不正な発言は数えずに ValueError にする）
+    messages_to_prompt(messages)
+    tok = None
+    if model_dir:
+        try:
+            tok = hf_tokenizer.load(os.path.join(model_dir, "tokenizer.json"))
+        except (InputError, OSError):
+            tok = None  # 読めない時は chat_tokens の概算（バイト数）に戻す
+    items = [{"role": m["role"], "text": m["content"],
+              "tokens": chat_tokens.count_tokens(None, m["content"], tokenizer=tok)["tokens"]}
+             for m in messages]
+    kept = chat_context_budget.trim_context(items, budget_tokens)["kept"]
+    return [messages[i] for i in kept]
+
+
 # {"責務":{"parse_chat":"POST /v1/chat/completions の本文を検査して、生成の値にする"},
 #  "処理":["model は配信の名前（無ければ先頭）から選ぶ","stream は真偽値だけを受け付ける（真なら SSE で返す。U947）","max_tokens・temperature・seed の型と範囲を確かめる"],
-#  "引数":{"body":"JSON を読んだ本文","names":"model_names の辞書"},
+#  "引数":{"body":"JSON を読んだ本文","names":"model_names の辞書","budget_tokens":"文脈の予算（None なら全部送る。D06）"},
 #  "戻り値":"(モデル名, フォルダ, prompt, max_new, temperature, seed)","エラー":"形の誤りは ValueError、未知の model は LookupError"}
-def parse_chat(body, names):
+def parse_chat(body, names, budget_tokens=CONTEXT_BUDGET_TOKENS):
     if not isinstance(body, dict):
         raise ValueError("本文は JSON の辞書にしてください")
     model = body.get("model", next(iter(names)))
@@ -96,7 +127,8 @@ def parse_chat(body, names):
         raise LookupError("未知の model です: " + str(model)[:80])
     if not isinstance(body.get("stream", False), bool):
         raise ValueError("stream は真偽値（true または false）にしてください")
-    prompt = messages_to_prompt(body.get("messages"))
+    messages = budget_messages(body.get("messages"), budget_tokens, names[model])
+    prompt = messages_to_prompt(messages)
     max_new = body.get("max_tokens", DEFAULT_NEW)
     if not isinstance(max_new, int) or isinstance(max_new, bool) or not 1 <= max_new <= MAX_NEW:
         raise ValueError(f"max_tokens は 1 から {MAX_NEW} の整数にしてください")

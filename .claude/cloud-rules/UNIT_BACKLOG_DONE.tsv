@@ -2573,3 +2573,10 @@ E04	205	400	利用者: 補足説明の挿入位置（語と句の境界の候補
 D06	199	400	利用者: チャットの文脈の上限（トークン数の予算に収まるよう古い発言を落とす）の純粋な関数	docs/design/issue-follow-up-2026-12.md
 D07	200	400	利用者: エージェントのツール呼出し引数の検査（必須キー・型・余計なキーの拒否）の純粋な関数	docs/design/issue-follow-up-2026-12.md
 D01	194	400	利用者: チェックポイントの保持件数と容量の上限（保持数・合計バイト・古い順に削除）を決める純粋な関数	docs/design/issue-follow-up-2026-12.md
+W01	210	400	配線: 学習の保存後に plan_retention（D01）を呼び、保持上限を超えた世代を削除する（trainer の保存経路）	docs/design/issue-follow-up-2026-12.md
+W02	211	400	配線: チャットの送信直前に trim_context（D06）を通し、文脈の予算を超えた古い発言を落とす	docs/design/issue-follow-up-2026-12.md
+W03	212	400	配線: 学習の起動時に thread_count（D03）と nice_for（D04）を適用する（serve_main の起動引数）	docs/design/issue-follow-up-2026-12.md
+W04	213	400	配線: GPU 占有の要求が来た時に plan_eviction（D02）で退避計画を作り、退避対象を記録する	docs/design/issue-follow-up-2026-12.md
+W05	214	400	配線: 補助機能の op に check_glossary（E02）と proofread_diff（E03）を登録する（serve_main の LEARN_OPS）	docs/design/issue-follow-up-2026-12.md
+W06	215	400	配線: エージェントのツール呼出しの直前に check_tool_args（D07）を通し、不正な呼出しを拒否する	docs/design/issue-follow-up-2026-12.md
+W07	216	400	配線: 再開の前に check_resume_state（E06）を通し、不正な状態ファイルを拒否する（学習の再開経路）	docs/design/issue-follow-up-2026-12.md

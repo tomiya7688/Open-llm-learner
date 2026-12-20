@@ -2,6 +2,9 @@
 # {"責務":{"module":"スレッド数と優先度の適用、RAM 上限の見積もり検査、一時停止の印の確認"}}
 import os
 
+import cpu_thread_budget
+import priority_nice
+
 
 # {"責務":{"apply_limits":"スレッド数の上限と、プロセス優先度の引き下げを適用する"},
 #  "処理":["threads が 1 以上なら torch.set_num_threads を呼ぶ","nice が 1 以上なら os.nice で増やす。失敗は例外にせず記録する"],
@@ -149,3 +152,41 @@ def apply_headroom_to_cfg(cfg, decision):
     if not halted and decision.get("parallel"):
         new_cfg["headroom_parallel"] = decision["parallel"]
     return new_cfg
+
+
+# {"責務":{"has_nice_privilege":"負の nice 値（優先度「高」）を OS に頼んでよい権限があるかを返す（W03）"},
+#  "処理":["os.geteuid が無い環境（Windows など）は権限なしとみなす","実効ユーザーが 0（root）なら権限ありとみなす","それ以外は権限なし"],
+#  "戻り値":{"allowed":"権限があれば True"},
+#  "副作用":"なし",
+#  "補足":"権限の判断は呼び出し側（budget_cfg）の責務。ここでは実効ユーザーの ID だけを見る。権限が無いのに os.nice を負の値で呼ぶと失敗するため、先に弾く"}
+def has_nice_privilege():
+    geteuid = getattr(os, "geteuid", None)
+    if geteuid is None:  # Windows など、実効ユーザーの概念が無い環境
+        return False
+    return geteuid() == 0
+
+
+# {"責務":{"budget_cfg":"要求の cpu_percent と priority から、スレッド数と nice 値を決めて学習設定へ重ねる（W03）"},
+#  "処理":["cpu_percent が無ければ threads は変えない。あれば cpu_thread_budget.thread_count でコア数から決める","priority が無ければ nice は変えない。あれば priority_nice.nice_for で nice 値を決める","nice 値が負（高）で権限が無ければ nice を 0 に戻し、警告を一件残す（学習は続ける）"],
+#  "引数":{"cfg":"学習設定（変更しない）","req":"要求の辞書。cpu_percent（1 から 100 の整数）と priority（\"低\"・\"標準\"・\"高\"）を任意で読む","cores":"論理コア数（1 以上の整数）","privileged":"負の nice 値を使ってよいかの判断。None なら has_nice_privilege の結果を使う"},
+#  "戻り値":{"(new_cfg, warnings)":"new_cfg は threads と nice を重ねた新しい設定。warnings は警告の文字列のリスト（無ければ空）"},
+#  "副作用":"なし（cfg は書き換えない。os.nice は呼ばない）",
+#  "エラー":"cpu_percent・priority の値が不正な時は ValueError（thread_count・nice_for のもの）。権限の不足は例外にせず警告にする",
+#  "補足":["指定が無い時は cfg をそのまま返し、既定の挙動（スレッド数の変更なし、nice 0）を保つ","権限の判断は呼び出し側の責務。負の nice 値を OS に頼む前に、ここで権限を確かめる"]}
+def budget_cfg(cfg, req, cores, privileged=None):
+    new_cfg = dict(cfg)
+    warnings = []
+    percent = req.get("cpu_percent")
+    if percent is not None:
+        new_cfg["threads"] = cpu_thread_budget.thread_count(cores, percent)
+    level = req.get("priority")
+    if level is not None:
+        nice = priority_nice.nice_for(level)
+        if privileged is None:
+            privileged = has_nice_privilege()
+        if nice < 0 and not privileged:
+            # 負の nice 値は権限が無いと失敗するため、頼まずに通常の優先度で続ける
+            warnings.append("優先度「高」は権限が無いため適用しません（標準のまま続けます）")
+            nice = 0
+        new_cfg["nice"] = nice
+    return new_cfg, warnings

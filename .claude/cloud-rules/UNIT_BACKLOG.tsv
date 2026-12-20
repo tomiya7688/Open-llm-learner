@@ -1,2 +1,7 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 D08	201	400	利用者: 翻訳の対訳データの対応検査（原文と訳文の組・空行・長さ比の上限）の純粋な関数	docs/design/issue-follow-up-2026-12.md
+W08	217	400	配線: 保存する世代の名前に layer_shard_name（D05）を使い、読込時に check_shard_order で連番を検査する	docs/design/issue-follow-up-2026-12.md
+W09	218	400	配線: チャットの表示前に check_markdown（E01）で検査し、問題があれば警告を添える	docs/design/issue-follow-up-2026-12.md
+W10	219	400	配線: 注記の位置（E04）と Markdown 表示（E01）をチャットの応答に適用する	docs/design/issue-follow-up-2026-12.md
+W11	220	400	配線: 翻訳の対訳データの検査（D08）を、翻訳の取り込み時に通して不正な組を除外する	docs/design/issue-follow-up-2026-12.md
+W12	221	400	配線: 学習の状態（進捗と設定）を、一時停止のたびに状態ファイルへ書き、再開時に check_resume_state（E06）で検査する	docs/design/issue-follow-up-2026-12.md

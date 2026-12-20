@@ -31,6 +31,7 @@ import idle_window  # 時間枠の形式の検査（U930）
 import time_split  # 時間枠ごとの判定（U573・U930）
 import resource_modes
 import checkpoint_retention
+import resume_state_check
 import checkpoint_limit  # 保持数と合計容量の上限で削る保存を選ぶ（U3303）
 import checkpoint_cap  # 保存のたびに件数・容量の上限で消すものを決める（Z111）
 import schedule_gate  # 時間帯による実行・停止の判定（U3801）
@@ -132,6 +133,8 @@ DEFAULTS = {
     "plan_keep_max_bytes": None,  # 保存後に plan_keep で残す世代の合計バイト（1 以上。省略は何もしない。U3806）
     "cap_max_count": 0,  # 保存のたびに残す世代の件数の上限（0 以下は無効。Z111）
     "cap_max_bytes": 0,  # 保存のたびに残す世代の合計バイトの上限（0 以下は無効。Z111）
+    "retention_max_count": None,  # 保存後に plan_retention で残す世代の件数（1 以上。省略は何もしない。W01）
+    "retention_max_bytes": None,  # 保存後に plan_retention で残す世代の合計バイト（1 以上。省略は何もしない。W01）
     "checkpoint_min_free_bytes": 0,  # 保存の直前に必要な保存先の空きバイト（0 は検査なし。U441）
     "resume": False,
     "lora_rank": 0,
@@ -1409,7 +1412,7 @@ def _check_gate_keys(cfg):
                 fail(f"run_window.{k} は 0〜23 の整数で指定してください")
         if win["start"] == win["end"]:
             fail("run_window の start と end は別の時にしてください")
-    for key in ("plan_keep_max_count", "plan_keep_max_bytes"):
+    for key in ("plan_keep_max_count", "plan_keep_max_bytes", "retention_max_count", "retention_max_bytes"):
         v = cfg.get(key)
         if v is not None and (not is_int(v) or v < 1):
             fail(f"{key} は 1 以上の整数で指定してください（省略すると何もしません）")
@@ -1516,6 +1519,46 @@ def apply_checkpoint_cap(out_dir, cfg):
     return deleted
 
 
+# {"責務":{"apply_retention_plan":"保存のたびに checkpoint_retention.plan_retention で削除対象を決め、記録してから保存先の中だけで消す（W01）"},
+#  "処理":["件数と容量の両方が省略なら何もしない","世代の一覧を作り、省略された側は全部が収まる値にして無効化する","plan_retention の delete を削除名とする（最新は plan_retention が必ず残す）","削除名を emit で記録する","一覧にあり、保存先の直下にある実ファイルだけを消す"],
+#  "引数":{"out_dir":"保存先","cfg":"学習設定（retention_max_count と retention_max_bytes を読む）"},
+#  "戻り値":{"deleted":"消した名前の一覧"},
+#  "副作用":{"ファイル":"out_dir 直下の世代ファイルを消す","出力":"checkpoint_retention を出す"},
+#  "エラー":"消せない時（OSError）は学習を止めず無視する。上限の形が不正な時は ValueError を返す（_check_gate_keys で先に弾く）",
+#  "補足":"enforce_retention が既存の経路で動くため、ここは明示された時だけ併用する。両方とも既定で省略なので、既存の挙動は変わらない"}
+def apply_retention_plan(out_dir, cfg):
+    max_count, max_bytes = cfg.get("retention_max_count"), cfg.get("retention_max_bytes")
+    if max_count is None and max_bytes is None:
+        return []
+    gens = checkpoint_retention.list_generations(out_dir)
+    if not gens:
+        return []
+    items = [{"name": os.path.basename(path), "step": step, "bytes": size} for step, path, size, _ in gens]
+    total = sum(i["bytes"] for i in items)
+    # 省略された側は全部が収まる値にして無効化する（plan_retention は 1 以上の int を要求する）
+    plan = checkpoint_retention.plan_retention(items,
+                                               max_count if max_count is not None else len(items) + 1,
+                                               max_bytes if max_bytes is not None else total + 1)
+    names = plan["delete"]
+    if not names:
+        return []
+    emit("checkpoint_retention", {"delete": names})  # 削除の前に記録する
+    root = os.path.realpath(out_dir)
+    known = {i["name"] for i in items}
+    deleted = []
+    for name in names:
+        path = os.path.join(out_dir, name)
+        # 一覧にある名前で、実体が保存先の直下にあるものだけを消す
+        if name not in known or os.path.dirname(os.path.realpath(path)) != root:
+            continue
+        try:
+            os.remove(path)
+            deleted.append(name)
+        except OSError:
+            pass
+    return deleted
+
+
 # {"責務":{"save_periodic_checkpoint":"定期保存を世代ファイルとして書き、最新の保存を更新し、保持上限を守る（U441）。退避の hook があれば保存の直前に書く先を決める（U481）"},
 #  "処理":["hook があれば before_save(checkpoint, 見込み) を呼び、返った警告を checkpoint_warning として出す","保存の直前に空きの下限を確かめ、足りなければ古い世代を消す","世代ファイルを（退避時は退避先に）書き、checkpoint.pt を同じ実体にして置き換える","個数と合計容量の上限を超えた古い世代を消す","SpillError は学習を止めず、警告を出して保存を見送る","警告は warnings に足し、学習は止めない"],
 #  "引数":{"out_dir":"保存先","ckpt_path":"最新の保存のパス","cfg":"設定","losses":"反復数から損失への辞書（更新する）","warnings":"警告の一覧（更新する）","model":"モデル","opt":"最適化器","step":"反復","curve":"損失の曲線","gen":"乱数","sig":"構造の署名","early":"早期終了の状態","hook":"CapacityHook か None（既定 None は従来どおり）","valid_loss":"この反復で測った検証の損失（U548）。有限の数なら最良の判定に使い、None なら学習の曲線の最後の損失を使う","thick":"分厚い検証（U571）の関数 thick(step, valid_loss) -> 報告の辞書、または None（既定。従来どおり何もしない）","thick_best":"真かつ報告が不合格の時、その反復を最良の候補から外す（U718）。既定 False は従来どおり"},
@@ -1546,6 +1589,7 @@ def save_periodic_checkpoint(out_dir, ckpt_path, cfg, losses, warnings, model, o
         new += apply_checkpoint_limit(out_dir, cfg, losses, keep_best)  # 明示された上限（U3303）。省略時は何もしない
         apply_plan_keep(out_dir, cfg)  # plan_keep の上限（U3806）。省略時は何もしない
         apply_checkpoint_cap(out_dir, cfg)  # 件数と容量の上限（Z111）。0 以下は無効
+        apply_retention_plan(out_dir, cfg)  # plan_retention の上限（W01）。省略時は何もしない
     except Exception as e:  # 退避の失敗は学習を止めず、保存を見送る（hook が無い時は従来どおり例外を返す）
         if hook is None or not _is_spill_failure(e):
             raise
@@ -2007,10 +2051,15 @@ def _train_body(req, stop_event):
     wopts = window_options(req, cfg)  # 時間枠（U930）。time_window が無ければ None で、従来と同じ動き
     ropts = recycle_options(req, cfg)  # 再配分の周期（U920）。明示した時だけ。不正は学習の開始前に InputError
     recycle_log = []  # 周期ごとの記録。ropts が None の時は空のまま（成果物・結果は従来と同じ）
-    limit_cfg = cfg
+    try:  # 要求の cpu_percent と priority があれば、スレッド数と nice 値を決める（W03）。指定が無ければ cfg のまま
+        budgeted, budget_warnings = resources.budget_cfg(cfg, req, os.cpu_count() or 1)
+    except ValueError as e:
+        fail(str(e))
+    limit_cfg = budgeted
     if hopts is not None:
-        limit_cfg = resources.apply_headroom_to_cfg(cfg, read_headroom_decision(hopts["cfg"]))  # 開始時に 1 回だけ重ねる（以降は走行中の判定が更新する）
+        limit_cfg = resources.apply_headroom_to_cfg(budgeted, read_headroom_decision(hopts["cfg"]))  # 開始時に 1 回だけ重ねる（以降は走行中の判定が更新する）
     limits = resources.apply_limits(limit_cfg)  # スレッド数と優先度（U400）。失敗は警告に残して続ける
+    limits["warnings"] = budget_warnings + limits["warnings"]  # 権限の不足など、W03 の警告を前に足す
     ok, reason = resources.check_ram_limit(cfg, hardware.detect())
     if not ok:
         fail(reason)
@@ -2096,6 +2145,12 @@ def _train_body(req, stop_event):
         emit("resume", {"from_step": 0, "steps": cfg["steps"], "note": "チェックポイントが無いため、最初から学習します"})
     if cfg["resume"] and os.path.exists(ckpt_path):
         ckpt = torch.load(ckpt_path, map_location=device, weights_only=True)
+        # 再開の直前に状態を検査する（W07）。現在の保存形式の版は 1 で、不正なら再開を拒否して理由を返す
+        state_check = resume_state_check.check_resume_state(
+            {"version": resume_state_check.SUPPORTED_VERSION, "step": ckpt.get("step"),
+             "arch": cfg["arch"], "checkpoint": os.path.basename(ckpt_path)})
+        if not state_check["ok"]:
+            fail("再開を拒否しました: " + "、".join(state_check["errors"]))
         if ckpt.get("signature") != sig:
             fail("チェックポイントの構造（arch・次元・層・頭・文脈・データの大きさ）が、今の設定と違います")
         if ckpt["step"] > cfg["steps"]:

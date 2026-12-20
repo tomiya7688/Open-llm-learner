@@ -40,6 +40,30 @@ def list_generations(out_dir):
     return items
 
 
+# {"責務":{"check_generation_order":"既存の世代ファイル名の列が、形式どおりで反復数の昇順・重複なしかを確かめる（読込み時の警告用）"},
+#  "処理":["各名前が GENERATION_RE に一致するかを確かめる","反復数が前の名前より大きいかを確かめる（欠番は保存間隔のため問題にしない）","問題は errors に日本語で集める"],
+#  "引数":{"names":"list_generations の名前の list（先頭から古い順）"},
+#  "戻り値":{"ok":"問題がなければ True","errors":"問題点の日本語の文の list"},
+#  "副作用":{"ファイル":"なし。names を変更しない"},
+#  "エラー":"names が list でない場合は ValueError。名前の不正は errors に入れる",
+#  "補足":["名前の形式は変えない（既存の成果物を読めなくしないため）","layer_shard_name（layer_0001 形式）は使わない。世代は保存間隔ごとの反復数なので連番ではなく、形式と昇順だけを検査する"]}
+def check_generation_order(names):
+    if not isinstance(names, list):
+        raise ValueError("names は list で指定してください。")
+    errors = []
+    prev = None
+    for position, name in enumerate(names, start=1):
+        m = GENERATION_RE.match(name) if isinstance(name, str) else None
+        if m is None:
+            errors.append(f"{position} 番目の名前 '{name}' は世代ファイルの形式ではありません。")
+            continue
+        step = int(m.group(1))
+        if prev is not None and step <= prev:
+            errors.append(f"{position} 番目の名前 '{name}' は前の世代より古い、または重複しています。")
+        prev = step
+    return {"ok": not errors, "errors": errors}
+
+
 # {"責務":{"total_bytes":"保存先の checkpoint 関連ファイルの合計容量を数える"},
 #  "処理":["最新の保存と世代ファイルの大きさを足す","同じ実体（ハードリンク）は一度だけ数える"],
 #  "引数":{"out_dir":"保存先","generations":"list_generations の結果"},"戻り値":{"bytes":"合計バイト数"}}
