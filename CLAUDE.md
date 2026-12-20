@@ -36,4 +36,5 @@
 - sonnet（`implementer-sonnet`）: 複雑な設計や判断。haiku が同じ作業で2回失敗した場合。
 - opus（`implementer-opus`）: 特に専門的な作業や特に複雑な設計。
 - 使用量を抑える: 実装以外は直接の1〜2回の操作で済むならサブエージェントを起動しない。同じ調査を重ねて頼まない。依頼文は対象と返答の上限を絞る。
+- 強制: `.claude/hooks/agent_tier_guard.py`（PreToolUse・Agent）が、haiku 以外（sonnet・opus・モデル未指定）を、それまでの合計に対して 5% 以内の時だけ許可する。超える時は拒否される。台帳は `.claude/hooks/agent_tier_ledger.json`。
 - このプロジェクトの基準: 定型（既存手法の組み合わせや試行の繰り返し）。呼び出し回数の目安 haiku 95 / sonnet 5 / opus 0。既に設計した手法の実装・実験の繰り返し・文書の追加は haiku。sonnet は手法を新しく決める時と haiku が2回失敗した時だけ。opus は利用者が指示した場合だけ。
