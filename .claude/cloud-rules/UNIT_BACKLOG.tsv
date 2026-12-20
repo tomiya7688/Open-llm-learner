@@ -1,7 +1,5 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 W36	9	100	試験の拡充: W28〜W35 の全 op を一括で呼ぶ統合試験（test_assist_ops11_all.py。誤り入力の一覧と OPS の登録数を確かめる）	docs/design/user-utilities-22.md
-W85	25	200	配線: split_bill の split_bill(total, people, mode, unit) を配信 op にする	docs/design/user-utilities-28.md
-W86	26	200	配線: dms_to_decimal の dms_to_decimal(degrees, minutes, seconds, hemisphere) を配信 op にする	docs/design/user-utilities-28.md
 W87	27	200	配線: to_standard の to_standard(text, region) を配信 op にする	docs/design/user-utilities-28.md
 W88	28	200	配線: list_format_names の list_format_names() を配信 op にする	docs/design/user-utilities-28.md
 W89	29	200	配線: iter_lines の iter_lines(path, encoding) を配信 op にする	docs/design/user-utilities-28.md

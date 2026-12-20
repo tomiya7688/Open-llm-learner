@@ -82,6 +82,7 @@ LEARN_OPS = LEARN_OPS + ("utility_hf_token_source_op", "utility_hf_token_display
 LEARN_OPS = LEARN_OPS + ("utility_hf_fetch_plan_op", "utility_hf_live_check_op")  # 第三十一陣の配信 op（W101〜W102。assist_ops20 が trainer.OPS に登録する）
 LEARN_OPS = LEARN_OPS + ("utility_unchecked_items_op", "utility_unread_members_op")  # 第三十二陣の配信 op（W81〜W82。assist_ops21 が trainer.OPS に登録する）
 LEARN_OPS = LEARN_OPS + ("utility_token_window_split_op", "utility_trim_context_op")  # 第三十三陣の配信 op（W83〜W84。assist_ops22 が trainer.OPS に登録する）
+LEARN_OPS = LEARN_OPS + ("utility_split_bill_op", "utility_dms_to_decimal_op")  # 第三十四陣の配信 op（W85〜W86。assist_ops23 が trainer.OPS に登録する）
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 
 
@@ -664,6 +665,9 @@ def with_ops(base):
             import assist_ops22
             for assist22_name, assist22_func in assist_ops22.OPS.items():  # 第三十三陣の配信 op（W83〜W84）。学習の状態には触れない
                 trainer.OPS.setdefault(assist22_name, assist22_func)
+            import assist_ops23
+            for assist23_name, assist23_func in assist_ops23.OPS.items():  # 第三十四陣の配信 op（W85〜W86）。学習の状態には触れない
+                trainer.OPS.setdefault(assist23_name, assist23_func)
             import eviction_read_op
             for eviction_name, eviction_func in eviction_read_op.OPS.items():  # GPU 退避の計画の記録の読取り（W13）。読むだけで書き込まない
                 trainer.OPS.setdefault(eviction_name, eviction_func)

@@ -2732,3 +2732,5 @@ W81	21	200	配線: unchecked_items の unchecked_items(items, checked) を配信
 W82	22	200	配線: unread_members の unread_members(roster, read) を配信 op にする	docs/design/user-utilities-28.md
 W83	23	200	配線: token_window_split の split_token_windows(token_ids, window, stride) を配信 op にする	docs/design/user-utilities-28.md
 W84	24	200	配線: trim_context の trim_context(messages, budget_tokens) を配信 op にする	docs/design/user-utilities-28.md
+W85	25	200	配線: split_bill の split_bill(total, people, mode, unit) を配信 op にする	docs/design/user-utilities-28.md
+W86	26	200	配線: dms_to_decimal の dms_to_decimal(degrees, minutes, seconds, hemisphere) を配信 op にする	docs/design/user-utilities-28.md
