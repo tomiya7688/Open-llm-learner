@@ -14,3 +14,5 @@ AR09	168	400	構造 Gated DeltaNet を学習の arch として実装（学習・
 AR10	169	400	構造 Titans を学習の arch として実装（学習・保存・生成の試験つき）	docs/design/architecture-catalog.md
 AR11	170	400	構造 RWKV-7 を学習の arch として実装（学習・保存・生成の試験つき）	docs/design/architecture-catalog.md
 AR12	171	400	構造 H-Net を学習の arch として実装（学習・保存・生成の試験つき）	docs/design/architecture-catalog.md
+G01	170	400	ノードの組み合わせ G1: DSL の検査（一意・種類・端点・直列・次元・出口）	docs/design/node-graph-composition.md
+G02	171	400	ノードの組み合わせ G2: 直列の DSL を既存の学習の構造の設定へ変換	docs/design/node-graph-composition.md
