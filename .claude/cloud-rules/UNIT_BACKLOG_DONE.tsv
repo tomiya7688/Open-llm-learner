@@ -2521,3 +2521,5 @@ Z143	143	250	雛形と表の画面の試験（U4132）	docs/design/wiring-round-
 Z144	144	500	第十陣の設計書の状態更新（U10109）	docs/design/wiring-round-14.md
 Z145	145	900	段階応答の上限（文字数と時間）を設定から配線（既存は使い、無いものだけ足す）	docs/design/wiring-round-14.md
 Z146	146	900	学習の保存先（永続フォルダ）の設定を学習の要求へ配線	docs/design/wiring-round-14.md
+AR01	160	400	構造 S4 を学習の arch として実装（学習・保存・生成の試験つき）	docs/design/architecture-catalog.md
+AR02	161	400	構造 Hyena を学習の arch として実装（学習・保存・生成の試験つき）	docs/design/architecture-catalog.md

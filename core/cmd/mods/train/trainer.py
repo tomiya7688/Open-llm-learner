@@ -80,6 +80,7 @@ import vit_encoder
 import txt2img
 import contract
 import ssm
+import s4_arch  # 対角近似の状態空間の言語モデル（学習の arch "s4"、AR01）
 import seq2seq  # 系列→系列の Transformer Encoder-Decoder（U650）
 import text_cnn
 import ngram
@@ -99,7 +100,7 @@ VOCAB = 256
 BPE_SAMPLE_BYTES = 200000  # 統合の規則を学習に使う、学習データ先頭のバイト数
 # 種の上限。JSON の数を Go（float64）で正確に受け取れる範囲に収める
 MAX_SEED = 2**53 - 1
-ARCHES = ("transformer", "lstm", "gru", "llama", "hybrid", "moe")  # hybrid は線形状態と注意の交互（U463）
+ARCHES = ("transformer", "lstm", "gru", "llama", "hybrid", "moe", "s4", "hyena")  # hybrid は線形状態と注意の交互（U463）
 # 新しい成果物の前処理（BPE の区切り）。llama.cpp の既定の BPE（GPT-2 形式の区切り）と同じ
 PRE_TOKENIZER = "gpt2"
 # 学習手法（最適化の方法）。adamw は既定、sgd は運動量つきの確率的勾配降下
@@ -1088,6 +1089,8 @@ def make_model(cfg):
         return LSTMLM(cfg["d_model"], cfg["n_layer"], vocab)
     if cfg["arch"] == "gru":
         return GRULM(cfg["d_model"], cfg["n_layer"], vocab)
+    if cfg["arch"] == "s4":  # 対角近似の状態空間の層を重ねる（AR01）。埋め込みと語彙の線形層は他の arch と同じ形
+        return s4_arch.S4LM(cfg["d_model"], cfg["n_layer"], vocab)
     if cfg["arch"] == "llama":
         return LlamaLM(cfg["d_model"], cfg["n_layer"], cfg["n_head"], vocab, cfg.get("n_kv_head"))
     if cfg["arch"] == "moe":  # 目標の総数と有効数から expert の数と幅を決めて作る（U545）
@@ -1102,6 +1105,9 @@ def make_model(cfg):
         return distill.SmallEncoder(vocab, cfg["d_model"], cfg["n_head"], cfg["context"])
     if cfg["arch"] == "hybrid":
         return HybridLM(cfg["d_model"], cfg["n_layer"], cfg["n_head"], vocab, cfg.get("n_kv_head"))
+    if cfg["arch"] == "hyena":  # 長距離畳み込みの言語モデル（AR02）。hyena_arch は torch を要するため、使う時に読む
+        import hyena_arch
+        return hyena_arch.HyenaLM(cfg["d_model"], cfg["n_layer"], vocab)
     model = TransformerLM(cfg["d_model"], cfg["n_layer"], cfg["n_head"], cfg["context"], vocab)
     if cfg.get("tie_weights"):
         model.tie_weights()  # 埋め込みと出力層で同じ重みを使う（パラメータ数が減る）

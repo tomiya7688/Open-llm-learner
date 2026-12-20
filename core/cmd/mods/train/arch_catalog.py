@@ -10,8 +10,8 @@ from __future__ import annotations
 #  "補足":["実装の有無は、学習の arch の値と一致する名前だけを true にする"]}
 ARCHS = (
     {"name": "Transformer", "year": 2017, "feature": "Attention による文脈処理", "implemented": True, "arch_key": "transformer"},
-    {"name": "S4", "year": 2021, "feature": "状態空間モデルによる長文処理", "implemented": False, "arch_key": ""},
-    {"name": "Hyena", "year": 2023, "feature": "長距離畳み込み演算", "implemented": False, "arch_key": ""},
+    {"name": "S4", "year": 2021, "feature": "状態空間モデルによる長文処理", "implemented": True, "arch_key": "s4"},
+    {"name": "Hyena", "year": 2023, "feature": "長距離畳み込み演算", "implemented": True, "arch_key": "hyena"},
     {"name": "RWKV", "year": 2023, "feature": "RNN と線形 Attention の融合", "implemented": False, "arch_key": ""},
     {"name": "RetNet", "year": 2023, "feature": "並列処理と再帰処理の両立", "implemented": False, "arch_key": ""},
     {"name": "Mamba", "year": 2023, "feature": "選択的状態空間モデル", "implemented": False, "arch_key": ""},
