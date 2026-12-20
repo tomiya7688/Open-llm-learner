@@ -2580,3 +2580,11 @@ W04	213	400	配線: GPU 占有の要求が来た時に plan_eviction（D02）で
 W05	214	400	配線: 補助機能の op に check_glossary（E02）と proofread_diff（E03）を登録する（serve_main の LEARN_OPS）	docs/design/issue-follow-up-2026-12.md
 W06	215	400	配線: エージェントのツール呼出しの直前に check_tool_args（D07）を通し、不正な呼出しを拒否する	docs/design/issue-follow-up-2026-12.md
 W07	216	400	配線: 再開の前に check_resume_state（E06）を通し、不正な状態ファイルを拒否する（学習の再開経路）	docs/design/issue-follow-up-2026-12.md
+D08	201	400	利用者: 翻訳の対訳データの対応検査（原文と訳文の組・空行・長さ比の上限）の純粋な関数	docs/design/issue-follow-up-2026-12.md
+W09	218	400	配線: チャットの表示前に check_markdown（E01）で検査し、問題があれば警告を添える	docs/design/issue-follow-up-2026-12.md
+W10	219	400	配線: 注記の位置（E04）と Markdown 表示（E01）をチャットの応答に適用する	docs/design/issue-follow-up-2026-12.md
+W11	220	400	配線: 翻訳の対訳データの検査（D08）を、翻訳の取り込み時に通して不正な組を除外する	docs/design/issue-follow-up-2026-12.md
+W12	221	400	配線: 学習の状態（進捗と設定）を、一時停止のたびに状態ファイルへ書き、再開時に check_resume_state（E06）で検査する	docs/design/issue-follow-up-2026-12.md
+G12	224	400	画面: 補助機能（用語集の検査・校正の差分）の入力欄と結果表示を、補助機能の画面に追加する（gui）	docs/design/issue-follow-up-2026-12.md
+V04	227	400	配線: 画像の手法の選択（vision_presets の既定 5 件）を、学習の設定（arch・head・freeze）に渡して検証する	docs/design/vision-task-heads.md
+X02	228	400	利用者: 文書ルールの規則表（E05）から、学習用のテキスト（例文を並べた行）を作る純粋な関数	docs/design/issue-follow-up-2026-12.md

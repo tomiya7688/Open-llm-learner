@@ -7,6 +7,7 @@ import math
 import os
 import pickle
 import random
+import re
 
 import torch
 import torch.nn as nn
@@ -91,6 +92,44 @@ def read_pairs(path):
     return pairs
 
 
+# {"責務":{"_pair_check_flag":"学習要求の pair_check を真偽値として受け取る（既定は偽）"},
+#  "処理":["pair_check が無ければ偽を返す","bool でなければ ValueError にする","bool ならその値を返す"],
+#  "引数":{"req":"学習要求の dict"},
+#  "戻り値":{"flag":"pair_check の真偽値（bool）"},
+#  "副作用":{"ファイル":"なし"},"エラー":{"ValueError":"pair_check が bool でない時"}}
+def _pair_check_flag(req):
+    # 既定は偽で、指定された時だけ対訳の検査を通す（既存の動きは変えない）
+    flag = req.get("pair_check", False)
+    if not isinstance(flag, bool):
+        raise ValueError("pair_check は true か false で指定してください")
+    return flag
+
+
+# 対の読込みに対訳の検査（parallel_pair_check.check_pairs）を通し、問題のある組を除いて返す。read_pairs の検査はそのまま行う。
+# {"責務":{"read_pairs_checked":"read_pairs で読んだ対を check_pairs で検査し、問題のある組を除いて返す"},
+#  "処理":["read_pairs で対を読む（形の検査は従来どおり）","対の列を check_pairs に渡す（遅延 import。未配線の既定の経路では読まない）","問題の文字列の先頭の「N 件目」から番号 N を取り出す","番号に当たる組を除き、残った組を返す"],
+#  "引数":{"path":"JSONL のパス（read_pairs と同じ）"},
+#  "戻り値":"検査を通った (入力文, 出力文) のリスト",
+#  "副作用":{"ファイル":"読むのみ"},
+#  "エラー":{"ValueError":"read_pairs と同じ。除いた結果が空になった時も ValueError"},
+#  "補足":"check_pairs の問題は「N 件目: ...」の文字列（N は 1 始まり）。番号が読めない問題は無視せず ValueError にする"}
+def read_pairs_checked(path):
+    import parallel_pair_check  # 遅延 import: 既定の経路では読まない
+
+    pairs = read_pairs(path)
+    problems = parallel_pair_check.check_pairs(pairs)
+    bad = set()
+    for text in problems:
+        m = re.match(r"(\d+) 件目", text)
+        if m is None:
+            raise ValueError("対訳の検査の結果を読めません: " + text)
+        bad.add(int(m.group(1)))
+    kept = [p for i, p in enumerate(pairs, start=1) if i not in bad]
+    if not kept:
+        raise ValueError("対訳の検査を通る組がありません")
+    return kept
+
+
 # {"責務":{"_pad_batch":"番号の列のリストを PAD で揃えた LongTensor にする"},"引数":{"seqs":"番号のリスト"},"戻り値":"LongTensor（batch×最大長）"}
 def _pad_batch(seqs):
     n = max(len(s) for s in seqs)
@@ -99,7 +138,7 @@ def _pad_batch(seqs):
 
 # {"責務":{"seq2seq_train":"入力文→出力文の対で Encoder-Decoder を学習し model.pt と config.json を保存する（op: seq2seq_train）"},
 #  "処理":["設定を検査する","対を読み語彙を作る","教師強制の交差エントロピー（PAD は除く）を AdamW で下げる","保存して、最初と最後のエポックの損失を返す"],
-#  "引数":{"req":"dataset・out_dir・preset（任意。translate・proofread・annotate。d_model・n_head・n_layer・batch_size の既定を差し替え、明示した値を優先）・d_model（8〜256 で n_head の倍数、既定 32）・n_head（1〜8、既定 2）・n_layer（1〜4、既定 1）・epochs（1〜500、既定 30）・batch_size（1〜256、既定 8）・lr（正、既定 0.003）・seed（既定 0）"},
+#  "引数":{"req":"dataset・out_dir・preset（任意。translate・proofread・annotate。d_model・n_head・n_layer・batch_size の既定を差し替え、明示した値を優先）・d_model（8〜256 で n_head の倍数、既定 32）・n_head（1〜8、既定 2）・n_layer（1〜4、既定 1）・epochs（1〜500、既定 30）・batch_size（1〜256、既定 8）・lr（正、既定 0.003）・seed（既定 0）・pair_check（任意。true で対訳の検査を通し問題のある組を除く、既定 false）"},
 #  "戻り値":{"out_dir":"保存先","vocab":"語彙の大きさ","pairs":"対の数","first_loss":"最初のエポックの損失","final_loss":"最後のエポックの損失","preset_ignored":"preset 指定時のみ。seq2seq が使わず無視した設定名の一覧"},
 #  "副作用":"out_dir に model.pt と config.json を書く","エラー":"不正な入力・未知の preset は ValueError"}
 def seq2seq_train(req):
@@ -122,7 +161,8 @@ def seq2seq_train(req):
     out_dir = req.get("out_dir")
     if not isinstance(out_dir, str) or not out_dir:
         raise ValueError("out_dir を指定してください")
-    pairs = read_pairs(req.get("dataset"))
+    # pair_check が真の時だけ対訳の検査を通す。既定（偽）は従来の read_pairs のまま
+    pairs = read_pairs_checked(req.get("dataset")) if _pair_check_flag(req) else read_pairs(req.get("dataset"))
     chars = sorted({ch for s, t in pairs for ch in s + t})
     index = {ch: i + len(SPECIALS) for i, ch in enumerate(chars)}
     vocab = len(chars) + len(SPECIALS)

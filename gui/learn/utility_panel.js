@@ -35,7 +35,8 @@
     "utility_reading_list", "utility_frame_size", "utility_observation_log", "utility_proof_log",
     "utility_process_log", "utility_reorder_list", "utility_sales_period", "utility_order_slip",
     "utility_text_chunks", "utility_code_records", "utility_rule_pairs", "utility_translation_check",
-    "utility_template_render", "utility_template_names", "utility_records_table"
+    "utility_template_render", "utility_template_names", "utility_records_table",
+    "utility_glossary_check", "utility_proofread_diff"
   ];
 
   // ひな形の名前の選択肢（templates.list_names() と同じ並び。試験で一致を確かめる）
@@ -78,7 +79,8 @@
     utility_text_chunks: "文書の区間分け（学習データ）", utility_code_records: "コードの学習データ化",
     utility_rule_pairs: "ルールの組の作成", utility_translation_check: "翻訳データの検査",
     utility_template_render: "書式のひな形の差し込み", utility_template_names: "書式のひな形の一覧",
-    utility_records_table: "記録の表（Markdown・CSV）"
+    utility_records_table: "記録の表（Markdown・CSV）",
+    utility_glossary_check: "用語集の検査（訳語の欠落）", utility_proofread_diff: "校正の差分（原文と修正文）"
   };
 
   // 入力欄の定義。画面はこの一覧から入力欄を作り、検査（validateUtility）は同じ key と label を使う
@@ -344,6 +346,16 @@
       field("records", "記録（JSON の配列。各件は {列の名前: 値} のオブジェクト）", "json", { placeholder: "例: [{\"name\": \"a\", \"n\": 1}]" }),
       field("columns", "列の名前（JSON の配列。例: [\"name\", \"n\"]）", "json", { placeholder: "例: [\"name\", \"n\"]" }),
       field("format", "形式", "select", { options: [["markdown", "Markdown の表"], ["csv", "CSV"]] })
+    ],
+    // 用語集の検査（G12）。対訳の列と用語集の二つの JSON を入れる
+    utility_glossary_check: [
+      field("pairs", "対訳の列（JSON。各件は {\"source\": 原文, \"target\": 訳文} の形）", "json", { placeholder: "例: [{\"source\": \"猫\", \"target\": \"cat\"}]" }),
+      field("glossary", "用語集（JSON のオブジェクト。原語: 訳語）", "json", { placeholder: "例: {\"猫\": \"cat\"}" })
+    ],
+    // 校正の差分（G12）。修正前と修正後の文章を入れる
+    utility_proofread_diff: [
+      field("original", "原文（修正前）", "textarea", { placeholder: "修正前の文章" }),
+      field("revised", "修正文（修正後）", "textarea", { placeholder: "修正後の文章" })
     ]
   };
 
@@ -1048,6 +1060,31 @@
       var format = strOf(v, "format");
       if (format !== "markdown" && format !== "csv") { e.format = "形式は Markdown か CSV で選んでください"; }
       return { records: records, columns: columns, format: format };
+    },
+    // {"責務":"用語集の検査の要求を作る（対訳の列は {source, target} の文字列の組、用語集は空でない文字列の辞書）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書（pairs・glossary）","副作用":"なし","エラー":"なし（誤りは e に入る）"}
+    utility_glossary_check: function (v, e) {
+      var pairs = needJsonList("utility_glossary_check", v, "pairs", e);
+      if (pairs) {
+        var badPair = pairs.some(function (p) {
+          return !p || typeof p !== "object" || Array.isArray(p) || Object.keys(p).sort().join(",") !== "source,target"
+            || typeof p.source !== "string" || typeof p.target !== "string";
+        });
+        if (badPair) { e.pairs = "対訳は source と target の二つの文字列だけを持つ {} で入力してください"; }
+      }
+      var glossary = needJsonObject("utility_glossary_check", v, "glossary", e);
+      if (glossary) {
+        var badTerm = Object.keys(glossary).some(function (k) {
+          return k === "" || !isNonEmptyString(glossary[k]);
+        });
+        if (badTerm) { e.glossary = "用語集は、原語と訳語を空でない文字列で入力してください"; }
+      }
+      return { pairs: pairs, glossary: glossary };
+    },
+    // {"責務":"校正の差分の要求を作る（原文と修正文の本文を、前後の空白を消さずに送る）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書（original・revised）","副作用":"なし","エラー":"なし（誤りは e に入る）"}
+    utility_proofread_diff: function (v, e) {
+      var original = needText("utility_proofread_diff", v, "original", e);
+      var revised = needText("utility_proofread_diff", v, "revised", e);
+      return { original: original, revised: revised };
     }
   };
 

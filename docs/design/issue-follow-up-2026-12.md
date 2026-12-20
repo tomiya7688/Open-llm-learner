@@ -116,3 +116,50 @@
 
 - W08（世代名の連番）は未完です。既存の世代名（checkpoint-step<8桁>.pt）は変えられないため、名前の検査だけを追加し（checkpoint_retention.check_generation_order）、読込みへの配線は後続の単位です。作業表に残しています。
 - 上の配線のうち、画面（gui）からの操作は未接続です。
+
+### 5.9 補助機能の画面への配線（G12）
+
+- 用語集の検査（utility_glossary_check）と校正の差分（utility_proofread_diff）を、学習画面の補助機能の選択欄に加えた。
+- 入力欄は二つずつ。用語集の検査は「対訳の列（JSON）」と「用語集（JSON のオブジェクト）」、校正の差分は「原文」と「修正文」。実行は既存の callOp（POST /ops/<名前>）を使い、結果は既存の JSON 表示に出す。
+- 入力の検査は gui/learn/utility_panel.js の BUILDERS（validateUtility）で行い、誤りは画面の文言と欄の印で示して送らない。新しい依存・新しい CSS は追加していない。
+- 試験は tools/gui/test_utility_g12.js（6 件 OK）。既存の補助機能の試験（86 件）は、二つの op を除外する一行の変更だけで通る。
+
+### 5.8 注記の位置の op（W10）
+
+- W10 の第一段として、annotation_position.py の pick_annotation_positions を assist_ops9.py の op（utility_annotation_position）にし、serve_main.py の LEARN_OPS と登録に加えた。要求は {text, terms}、結果は {items: [{term, position}]}。不正な型・空文字列の語は trainer.InputError（400）。
+- 試験は test_assist_annotation_wiring（4 件）。既存の test_serve_main と test_annotation_position は同じ単位で通す。
+- チャットの応答への適用（Markdown 表示の E01 と注記の配置を応答に当てる）は画面（gui）側の作業のため未接続です。W10 は作業表に残し、次の単位で扱います。
+
+### 5.9 学習の状態の保存（W12）
+
+- 一時停止のたびに、再開用の状態（version・step・arch・checkpoint）を状態ファイルへ書く関数 write_resume_state を、core/cmd/mods/train/resume_state_write.py に置きます。
+- 書く前に E06 の check_resume_state で検査し、不正な state は ValueError にして何も書きません。
+- 保存は既存の atomic_io.atomic_write_json（一時ファイルへ書いてから置き換え）を使うため、途中で失敗しても元の状態ファイルは壊れません。
+- trainer.py の再開経路には配線しません（オプトイン）。既定の学習の動きは変えません。
+- 試験は test_resume_state_write.py（往復・途中失敗・不正 state の拒否）と、既存の test_resume_state_check.py を合わせて実行します。
+
+### 5.8 学習用テキストの作成（第九の波）
+
+- X02（rule_table_corpus.py の build_rule_corpus）: 検査済みの文書ルールの規則表（E05）から、各規則の例文を規則の順に 1 行 1 文で並べた学習用テキストを作る純粋な関数。件数の上限（既定 3）ごとに先頭から取り出し、空白を除く。反例は使わない。出力は同じ入力なら同じ内容になる。規則表の検査は check_rule_table に任せ、問題があれば ValueError にする。test_rule_table_corpus 9 件、test_rule_table_check 8 件 OK。学習本体・画面への配線は後続の単位。
+
+### 5.8 対訳データの検査（D08）
+
+- D08（parallel_pair_check.py の check_pairs）: 翻訳の対訳データ（原文と訳文の組）について、空の文・長さ比の超過・重複を検出し、問題の文字列のリストを返す純粋な関数です。既定の長さ比の上限は 4.0 です。除外は行わず、呼び出し側が決めます。引数の型や値が不正な時は ValueError にします。
+- 試験は test_parallel_pair_check の 14 件です。配線（翻訳の取り込み時に不正な組を除く処理）は W11 として作業表に残しています。
+
+### 5.10 チャット応答の Markdown 警告（W09）
+
+- W09 は、E01 の check_markdown（未閉のコードブロック・表の列数）を OpenAI 互換の応答経路（serve_openai.py）へ配線します。
+- 新しい関数 add_markdown_warning(text, enabled=False) は、enabled が偽なら文を変えずに返します。真で問題があれば、末尾に空行と「[表示の注意] 」の行を足します。
+- with_openai に引数 markdown_check（既定は偽）を足し、真の時だけ生成の直後に警告を添えます。非ストリームと SSE の両方に効きます。
+- 既定は無効のため、従来の応答は変わりません。check_markdown 自体は変えていません。
+- 試験は test_chat_markdown_wiring.py の 7 件です（無効・問題なし・問題あり、および HTTP 経路の非ストリームと SSE）。test_serve_openai と test_markdown_check を合わせて 20 件 OK です。
+- gui のチャットへの配線と、警告を応答の本文に混ぜない表示方式は後続の単位です。
+
+### 5.11 翻訳の取り込みへの対訳の検査（W11）
+
+- W11 は、D08 の check_pairs を、系列→系列の学習データの読込み（seq2seq.py の read_pairs）に配線します。
+- 新しい関数 read_pairs_checked(path) は、read_pairs で読んだ対を check_pairs に渡し、「N 件目」の問題の組を除いて返します。全部が除かれた時は ValueError にします。read_pairs の関数の中身は変えていません。
+- 学習の要求に pair_check（既定は偽）を足し、真の時だけ read_pairs_checked を使います。偽（既定）の時は従来の read_pairs のままで、parallel_pair_check は読み込みません（遅延 import）。pair_check が真偽値でない時は ValueError にします。
+- 試験は test_pair_import_wiring.py の 6 件です（既定の経路・opt-in・除外・全除外、実物の check_pairs での除外）。test_seq2seq_limits と合わせて 11 件 OK です。
+- 既定は無効のため、従来の学習は変わりません。画面（gui）からの指定は未接続で、後続の単位です。

@@ -55,3 +55,11 @@
 
 - 語彙を開いた指示の手法（自然言語での指定）は未調査。後続で一次資料を確認してから採否を決める。
 - 実際の学習と精度は、GPU の環境で測ってから判断する。本設計は手法の選択と検査を定める。
+
+## 8. V04: プリセットの学習設定への配線
+
+- 対象: `core/cmd/mods/train/vision_preset_config.py` の `preset_to_config(name)`。表の 5 件を `arch`・`head`・`freeze` の 3 欄の辞書へ変換する。未知の名前は `ValueError`。
+- `arch` は表の構成欄から対応させる（DINOv2・SAM 2・Mask2Former）。`head` と `freeze` は表の値をそのまま使う。
+- 凍結の検査: `linear_probe` は vision_freeze の `linear`、`lora` は `lora` に対応し、`build_freeze_plan` で凍結範囲を確かめる。
+- 残る課題: 表の `all`（SAM 2 を凍結し指定だけ使う）は vision_freeze の 3 通りに当たらないため、対応を付けていない。学習方法を追加するか、凍結の扱いを決めてから配線する。
+- 試験: `core/cmd/mods/train/test_vision_preset_config.py`。

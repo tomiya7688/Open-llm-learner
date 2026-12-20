@@ -10,6 +10,7 @@ import time
 import chat_context_budget
 import chat_tokens
 import hf_tokenizer
+import markdown_check
 import serve_common
 from trainer import InputError
 
@@ -188,11 +189,28 @@ def sse_lines(model, gen, pieces=None):
     yield b"data: [DONE]\n\n"
 
 
+# {"責務":{"add_markdown_warning":"応答の文を markdown_check で検査し、問題があれば末尾に警告の文を添える（W09・既定では使わない）"},
+#  "処理":["enabled が偽なら文を変えずに返す（既定の挙動）","enabled が真なら markdown_check.check_markdown で検査する","ok なら文を変えずに返す。問題があれば改行二つと警告の行を末尾へ足す"],
+#  "引数":{"text":"生成された応答の文字列","enabled":"検査を行うか（既定は偽）"},
+#  "戻り値":"文字列（問題が無い・無効の時は text そのもの）",
+#  "副作用":"なし",
+#  "エラー":"text が str でない時は ValueError（check_markdown と同じ）",
+#  "補足":"警告は応答の本文に続けて入る。表示側が Markdown を崩さないよう、区切りは空行にする"}
+def add_markdown_warning(text, enabled=False):
+    # 既定（無効）の時は検査せず、応答の文をそのまま返す。
+    if not enabled:
+        return text
+    result = markdown_check.check_markdown(text)
+    if result["ok"]:
+        return text
+    return text + "\n\n[表示の注意] " + "；".join(result["errors"])
+
+
 # {"責務":{"with_openai":"既存の要求処理に、GET /v1/models と POST /v1/chat/completions を足した派生クラスを返す"},
-#  "処理":["/v1/models の GET と /v1/chat/completions の POST だけを扱い、他は元の処理へ渡す","生成は serve_common.slot の枠を取れた時だけ行う（取れなければ 429）"],
-#  "引数":{"base":"既存の要求処理クラス","kind":"ngram・neural・package","model_dirs":"成果物のフォルダ（一覧も可）"},"戻り値":"派生クラス",
+#  "処理":["/v1/models の GET と /v1/chat/completions の POST だけを扱い、他は元の処理へ渡す","生成は serve_common.slot の枠を取れた時だけ行う（取れなければ 429）","markdown_check が真なら、生成の応答に add_markdown_warning で警告を添える（既定は偽で従来どおり）"],
+#  "引数":{"base":"既存の要求処理クラス","kind":"ngram・neural・package","model_dirs":"成果物のフォルダ（一覧も可）","markdown_check":"応答に Markdown の警告を添えるか（既定は偽）"},"戻り値":"派生クラス",
 #  "エラー":"本文の誤りは 400、未知の model は 404、生成の失敗は 500、枠なしは 429（OpenAI 形の error）"}
-def with_openai(base, kind, model_dirs):
+def with_openai(base, kind, model_dirs, markdown_check=False):
     names = model_names(model_dirs)
 
     class OpenAIHandler(base):
@@ -259,6 +277,9 @@ def with_openai(base, kind, model_dirs):
                 except Exception as exc:  # noqa: BLE001 生成の予期しない失敗は 500 で返す
                     return self._oai_error(500, "生成に失敗しました: " + str(exc)[:200])
             # 生成が終わってから枠を返し、ストリームは枠の外で流す（生成の失敗は流す前に 500 で返す）
+            # 警告は非ストリームとストリームの両方に効くよう、流す前の本文へ添える（既定は偽なので変化なし）
+            if markdown_check:
+                gen = dict(gen, text=add_markdown_warning(gen["text"], True))
             if body.get("stream", False) is True:
                 return self._oai_stream(model, gen)
             self._oai_json(200, chat_doc(model, prompt, gen))

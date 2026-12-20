@@ -62,6 +62,7 @@ LEARN_OPS = LEARN_OPS + ("txt2img_train",)  # 学習画面の課題欄の画像�
 LEARN_OPS = LEARN_OPS + ("checkpoint_status",)  # 学習画面のチェックポイントの件数・容量・上限の欄（Z116）。読むだけの op
 LEARN_OPS = LEARN_OPS + ("neo_call",)  # 学習画面から呼ぶ Neo の学習操作 neo_call（Z141）。許可リストの neo_*_text 関数だけを名前と引数で呼ぶ
 LEARN_OPS = LEARN_OPS + ("utility_glossary_check", "utility_proofread_diff")  # 用語集の検査（glossary_check）と校正の差分（proofread_diff）の二つ（W05。assist_ops8 が trainer.OPS に登録する）
+LEARN_OPS = LEARN_OPS + ("utility_annotation_position",)  # 補足説明の挿入位置（annotation_position）の op（W10。assist_ops9 が trainer.OPS に登録する）
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 
 
@@ -600,6 +601,9 @@ def with_ops(base):
             import assist_ops8
             for assist8_name, assist8_func in assist_ops8.OPS.items():  # 用語集の検査と校正の差分の二つの op（W05）。学習の状態には触れない
                 trainer.OPS.setdefault(assist8_name, assist8_func)
+            import assist_ops9
+            for assist9_name, assist9_func in assist_ops9.OPS.items():  # 補足説明の挿入位置の op（W10）。学習の状態には触れない
+                trainer.OPS.setdefault(assist9_name, assist9_func)
             import alternatives
             trainer.OPS.setdefault("alternatives_text", alternatives.alternatives_op)  # 回答の複数案の op（U2010）。trainer を変えずに登録する
             import neo_call_op

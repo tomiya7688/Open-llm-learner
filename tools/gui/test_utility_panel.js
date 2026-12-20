@@ -9,7 +9,9 @@ const panel = require('../../gui/learn/utility_panel.js');
 const ops = panel.UTILITY_OPS;
 // 第十四陣の三つの op（ひな形と記録の表）は test_utility_r14.js で確かめる。この試験は既存の op だけを見る
 const R14_OPS = ['utility_template_render', 'utility_template_names', 'utility_records_table'];
-const baseOps = ops.filter((n) => R14_OPS.indexOf(n) < 0);
+// 用語集の検査と校正の差分（G12）は test_utility_g12.js で確かめる
+const G12_OPS = ['utility_glossary_check', 'utility_proofread_diff'];
+const baseOps = ops.filter((n) => R14_OPS.indexOf(n) < 0 && G12_OPS.indexOf(n) < 0);
 
 // 12 個の op の正常系の入力（欄の値は画面と同じく文字列）と、期待する要求の形
 const CASES = {
