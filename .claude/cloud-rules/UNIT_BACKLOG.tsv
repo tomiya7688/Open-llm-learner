@@ -1,2 +1,1 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-R31	31	300	配布前の機能: メールアドレスの形の検査（email_format_check.py）	docs/design/user-utilities-18.md
