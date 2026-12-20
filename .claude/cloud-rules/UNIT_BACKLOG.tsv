@@ -2,11 +2,51 @@
 W36	9	100	試験の拡充: W28〜W35 の全 op を一括で呼ぶ統合試験（test_assist_ops11_all.py。誤り入力の一覧と OPS の登録数を確かめる）	docs/design/user-utilities-22.md
 W103	21	150	試験の拡充: assist_ops17〜22 の全 op を一括で呼び、誤った入力が全て InputError になることと、登録数の一覧を確かめる（test_assist_ops17_22_all.py）	docs/design/user-utilities-28.md
 W104	22	100	試験の拡充: W95〜W102 の wire の誤り入力（型違い・キー欠落・空文字）を一括で確かめる（test_wire_w95_w102_errors.py）	docs/design/user-utilities-28.md
-W161	405	90	配線: 空きメモリに対するバッチの検査（neo_batch_mem_check）を wire_batch_mem_check で配信 op にする（assist_ops34 に登録）	docs/design/user-utilities-36.md
-W162	405	90	配線: 空き GB に合うバッチ幅の検査（neo_batch_size_fit_check）を wire_batch_size_fit_check で配信 op にする	docs/design/user-utilities-36.md
-W163	405	90	配線: バッチ幅の検査（neo_batch_size_check）を wire_batch_size_check で配信 op にする	docs/design/user-utilities-36.md
-W164	405	90	配線: 文書の ASCII 比の検査（neo_ascii_ratio_check）を wire_ascii_ratio_check で配信 op にする	docs/design/user-utilities-36.md
-W165	405	90	配線: BPE の結合数と語彙上限の検査（neo_bpe_merge_count_check）を wire_bpe_merge_count_check で配信 op にする	docs/design/user-utilities-36.md
-W166	405	90	配線: 評価の課題名の一覧の検査（neo_bench_tasks_check）を wire_bench_tasks_check で配信 op にする	docs/design/user-utilities-36.md
-W167	405	90	配線: 代替文の長さの検査（neo_alt_text_len_check）を wire_alt_text_len_check で配信 op にする	docs/design/user-utilities-36.md
-W168	405	90	配線: エージェントの記録の一行の検査（neo_agent_trace_line_check）を wire_agent_trace_line_check で配信 op にする	docs/design/user-utilities-36.md
+W169	406	90	配線: 検査（neo_agent_backoff_ms_check）を wire_agent_backoff_ms_check で配信 op にする	docs/design/user-utilities-37.md
+W170	406	90	配線: 検査（neo_api_key_present_check）を wire_api_key_present_check で配信 op にする	docs/design/user-utilities-37.md
+W171	406	90	配線: 検査（neo_ascii_check）を wire_ascii_check で配信 op にする	docs/design/user-utilities-37.md
+W172	406	90	配線: 検査（neo_bench_name_check）を wire_bench_name_check で配信 op にする	docs/design/user-utilities-37.md
+W173	406	90	配線: 検査（neo_best_metric_mode_check）を wire_best_metric_mode_check で配信 op にする	docs/design/user-utilities-37.md
+W174	406	90	配線: 検査（neo_beta_pair_check）を wire_beta_pair_check で配信 op にする	docs/design/user-utilities-37.md
+W175	406	90	配線: 検査（neo_blank_line_check）を wire_blank_line_check で配信 op にする	docs/design/user-utilities-37.md
+W176	406	90	配線: 検査（neo_bubble_width_check）を wire_bubble_width_check で配信 op にする	docs/design/user-utilities-37.md
+W177	406	90	配線: 検査（neo_budget_check）を wire_budget_check で配信 op にする	docs/design/user-utilities-37.md
+W178	406	90	配線: 検査（neo_busy_pause_check）を wire_busy_pause_check で配信 op にする	docs/design/user-utilities-37.md
+W179	406	90	配線: 検査（neo_caption_length_check）を wire_caption_length_check で配信 op にする	docs/design/user-utilities-37.md
+W180	406	90	配線: 検査（neo_char_ratio_check）を wire_char_ratio_check で配信 op にする	docs/design/user-utilities-37.md
+W181	406	90	配線: 検査（neo_chat_attachment_kind_check）を wire_chat_attachment_kind_check で配信 op にする	docs/design/user-utilities-37.md
+W182	406	90	配線: 検査（neo_chat_attachment_name_check）を wire_chat_attachment_name_check で配信 op にする	docs/design/user-utilities-37.md
+W183	406	90	配線: 検査（neo_chat_audio_length_check）を wire_chat_audio_length_check で配信 op にする	docs/design/user-utilities-37.md
+W184	406	90	配線: 検査（neo_chat_bubble_width_check）を wire_chat_bubble_width_check で配信 op にする	docs/design/user-utilities-37.md
+W185	406	90	配線: 検査（neo_chat_code_block_lang_check）を wire_chat_code_block_lang_check で配信 op にする	docs/design/user-utilities-37.md
+W186	406	90	配線: 検査（neo_chat_code_fence_check）を wire_chat_code_fence_check で配信 op にする	docs/design/user-utilities-37.md
+W187	406	90	配線: 検査（neo_chat_context_fill_check）を wire_chat_context_fill_check で配信 op にする	docs/design/user-utilities-37.md
+W188	406	90	配線: 検査（neo_chat_context_used_check）を wire_chat_context_used_check で配信 op にする	docs/design/user-utilities-37.md
+W189	406	90	配線: 検査（neo_chat_copy_format_check）を wire_chat_copy_format_check で配信 op にする	docs/design/user-utilities-37.md
+W190	406	90	配線: 検査（neo_chat_edit_check）を wire_chat_edit_check で配信 op にする	docs/design/user-utilities-37.md
+W191	406	90	配線: 検査（neo_chat_edit_state_check）を wire_chat_edit_state_check で配信 op にする	docs/design/user-utilities-37.md
+W192	406	90	配線: 検査（neo_chat_empty_input_check）を wire_chat_empty_input_check で配信 op にする	docs/design/user-utilities-37.md
+W193	406	90	配線: 検査（neo_chat_export_name_check）を wire_chat_export_name_check で配信 op にする	docs/design/user-utilities-37.md
+W194	406	90	配線: 検査（neo_chat_folder_name_check）を wire_chat_folder_name_check で配信 op にする	docs/design/user-utilities-37.md
+W195	406	90	配線: 検査（neo_chat_font_size_check）を wire_chat_font_size_check で配信 op にする	docs/design/user-utilities-37.md
+W196	406	90	配線: 検査（neo_chat_history_trim_check）を wire_chat_history_trim_check で配信 op にする	docs/design/user-utilities-37.md
+W197	406	90	配線: 検査（neo_chat_image_aspect_check）を wire_chat_image_aspect_check で配信 op にする	docs/design/user-utilities-37.md
+W198	406	90	配線: 検査（neo_chat_image_batch_check）を wire_chat_image_batch_check で配信 op にする	docs/design/user-utilities-37.md
+W199	406	90	配線: 検査（neo_chat_image_type_check）を wire_chat_image_type_check で配信 op にする	docs/design/user-utilities-37.md
+W200	406	90	配線: 検査（neo_chat_import_format_check）を wire_chat_import_format_check で配信 op にする	docs/design/user-utilities-37.md
+W201	406	90	配線: 検査（neo_chat_keep_alive_check）を wire_chat_keep_alive_check で配信 op にする	docs/design/user-utilities-37.md
+W202	406	90	配線: 検査（neo_chat_keyboard_shortcut_check）を wire_chat_keyboard_shortcut_check で配信 op にする	docs/design/user-utilities-37.md
+W203	406	90	配線: 検査（neo_chat_language_code_check）を wire_chat_language_code_check で配信 op にする	docs/design/user-utilities-37.md
+W204	406	90	配線: 検査（neo_chat_markdown_heading_check）を wire_chat_markdown_heading_check で配信 op にする	docs/design/user-utilities-37.md
+W205	406	90	配線: 検査（neo_chat_max_tokens_check）を wire_chat_max_tokens_check で配信 op にする	docs/design/user-utilities-37.md
+W206	406	90	配線: 検査（neo_chat_message_id_check）を wire_chat_message_id_check で配信 op にする	docs/design/user-utilities-37.md
+W207	406	90	配線: 検査（neo_chat_message_len_check）を wire_chat_message_len_check で配信 op にする	docs/design/user-utilities-37.md
+W208	406	90	配線: 検査（neo_chat_mic_state_check）を wire_chat_mic_state_check で配信 op にする	docs/design/user-utilities-37.md
+W209	406	90	配線: 検査（neo_chat_mode_cores_check）を wire_chat_mode_cores_check で配信 op にする	docs/design/user-utilities-37.md
+W210	406	90	配線: 検査（neo_chat_mode_yield_check）を wire_chat_mode_yield_check で配信 op にする	docs/design/user-utilities-37.md
+W211	406	90	配線: 検査（neo_chat_name_check）を wire_chat_name_check で配信 op にする	docs/design/user-utilities-37.md
+W212	406	90	配線: 検査（neo_chat_newline_check）を wire_chat_newline_check で配信 op にする	docs/design/user-utilities-37.md
+W213	406	90	配線: 検査（neo_chat_notify_check）を wire_chat_notify_check で配信 op にする	docs/design/user-utilities-37.md
+W214	406	90	配線: 検査（neo_chat_pin_count_check）を wire_chat_pin_count_check で配信 op にする	docs/design/user-utilities-37.md
+W215	406	90	配線: 検査（neo_chat_quiet_hours_check）を wire_chat_quiet_hours_check で配信 op にする	docs/design/user-utilities-37.md
+W216	406	90	配線: 検査（neo_chat_reaction_check）を wire_chat_reaction_check で配信 op にする	docs/design/user-utilities-37.md

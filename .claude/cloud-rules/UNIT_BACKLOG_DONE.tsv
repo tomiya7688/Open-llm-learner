@@ -2798,3 +2798,11 @@ W157	404	90	配線: 記憶の範囲の検査（neo_agent_memory_scope_check）�
 W158	404	90	配線: 範囲の一覧の検査（neo_agent_scope_list_check）を wire_agent_scope_list_check で配信 op にする	docs/design/user-utilities-35.md
 W159	404	90	配線: 操作の確認の検査（neo_action_confirm_check）を wire_action_confirm_check で配信 op にする	docs/design/user-utilities-35.md
 W160	404	90	配線: 評価の選択数の検査（neo_bench_pick_check）を wire_bench_pick_check で配信 op にする	docs/design/user-utilities-35.md
+W161	405	90	配線: 空きメモリに対するバッチの検査（neo_batch_mem_check）を wire_batch_mem_check で配信 op にする（assist_ops34 に登録）	docs/design/user-utilities-36.md
+W162	405	90	配線: 空き GB に合うバッチ幅の検査（neo_batch_size_fit_check）を wire_batch_size_fit_check で配信 op にする	docs/design/user-utilities-36.md
+W163	405	90	配線: バッチ幅の検査（neo_batch_size_check）を wire_batch_size_check で配信 op にする	docs/design/user-utilities-36.md
+W164	405	90	配線: 文書の ASCII 比の検査（neo_ascii_ratio_check）を wire_ascii_ratio_check で配信 op にする	docs/design/user-utilities-36.md
+W165	405	90	配線: BPE の結合数と語彙上限の検査（neo_bpe_merge_count_check）を wire_bpe_merge_count_check で配信 op にする	docs/design/user-utilities-36.md
+W166	405	90	配線: 評価の課題名の一覧の検査（neo_bench_tasks_check）を wire_bench_tasks_check で配信 op にする	docs/design/user-utilities-36.md
+W167	405	90	配線: 代替文の長さの検査（neo_alt_text_len_check）を wire_alt_text_len_check で配信 op にする	docs/design/user-utilities-36.md
+W168	405	90	配線: エージェントの記録の一行の検査（neo_agent_trace_line_check）を wire_agent_trace_line_check で配信 op にする	docs/design/user-utilities-36.md
