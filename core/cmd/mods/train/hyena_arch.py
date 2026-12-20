@@ -9,11 +9,12 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 VOCAB = 256  # trainer.VOCAB と同じ既定の語彙の大きさ（単独で読めるように重複して持つ）
+POS_SCALE = 1024.0  # 位置を割る固定の基準（絶対位置 / POS_SCALE）。系列長に依らないので、同じ位置の値は常に同じになる
 
 
 # {"責務":{"HyenaFilter":"長い畳み込みの暗黙のフィルタ。位置の符号化を小さな MLP（sin 活性）に通し、チャンネルごとの減衰の窓を掛けて、長さ L のカーネルを作る"},
 #  "フィールド":{"mlp":"位置の符号化から（L, d）のカーネルを作る層","rate_raw":"チャンネルごとの減衰率の元の値（softplus で正にする）"},
-#  "補足":["位置は [0, 1) に正規化するため、学習時と生成時で長さが違っても同じ式で作れる"]}
+#  "補足":["位置は固定の基準 POS_SCALE で割った絶対位置を使う。系列長 L に依らないため、同じ位置のフィルタは長さに関係なく同じ値になり、先頭が一致する（prefix 不変）"]}
 class HyenaFilter(nn.Module):
     # {"責務":{"__init__":"フィルタの層と減衰の初期値を作る"},"引数":{"d":"チャンネル数","freqs":"位置の符号化に使う周波数の数","hidden":"MLP の隠れ層の幅","omega":"sin 活性の角周波数"}}
     def __init__(self, d, freqs=8, hidden=32, omega=10.0):
@@ -28,10 +29,11 @@ class HyenaFilter(nn.Module):
         self.rate_raw = nn.Parameter(torch.log(torch.expm1(rates)))
 
     # {"責務":{"forward":"長さ L の、チャンネルごとのフィルタ（L, d）を作る"},
-    #  "処理":["位置 t を [0, 1) に正規化し、sin と cos の符号化を作る","MLP を二回の sin 活性で通してカーネルの値にする","t に比例する指数の減衰の窓を掛ける"],
+    #  "処理":["絶対位置 t を POS_SCALE で割り、sin と cos の符号化を作る","MLP を二回の sin 活性で通してカーネルの値にする","t に比例する指数の減衰の窓を掛ける"],
     #  "引数":{"L":"フィルタの長さ（系列の長さ）","device":"計算装置"},"戻り値":{"h":"（L, d）のフィルタ"}}
     def forward(self, L, device):
-        t = torch.arange(L, device=device, dtype=torch.float32).unsqueeze(1) / L  # (L, 1)、値は [0, 1)
+        # 位置は絶対位置を固定の基準で割る。L で割ると系列長が変わるたびに過去の位置の値が変わり、prefix 不変が崩れる
+        t = torch.arange(L, device=device, dtype=torch.float32).unsqueeze(1) / POS_SCALE  # (L, 1)
         k = torch.arange(1, self.freqs + 1, device=device, dtype=torch.float32)
         emb = torch.cat([t, torch.sin(2 * math.pi * k * t), torch.cos(2 * math.pi * k * t)], dim=1)  # (L, 1 + 2*freqs)
         h = torch.sin(self.omega * self.l1(emb))
