@@ -2862,3 +2862,11 @@ W221	8	90	配線: 保存ステップ数の検査（checkpoint_every_check）を 
 W222	8	90	配線: 1件の大きさの検査（checkpoint_size_check）を wire_checkpoint_size_check で配信 op にする	docs/design/user-utilities-38.md
 W223	8	90	配線: CLI フラグ名の検査（cli_flag_name_check）を wire_cli_flag_name_check で配信 op にする	docs/design/user-utilities-38.md
 W224	8	90	配線: 実行コマンドの安全検査（cmd_safety_check）を wire_cmd_safety_check で配信 op にする	docs/design/user-utilities-38.md
+W225	225	90	配線: 検査（neo_chat_draft_save_check）を wire_chat_draft_save_check で配信 op にする	docs/design/user-utilities-39.md
+W226	226	90	配線: 検査（neo_chat_history_count_check）を wire_chat_history_count_check で配信 op にする	docs/design/user-utilities-39.md
+W227	227	90	配線: 検査（neo_chat_image_attach_check）を wire_chat_image_attach_check で配信 op にする	docs/design/user-utilities-39.md
+W228	228	90	配線: 検査（neo_chat_image_count_check）を wire_chat_image_count_check で配信 op にする	docs/design/user-utilities-39.md
+W229	229	90	配線: 検査（neo_chat_image_guidance_check）を wire_chat_image_guidance_check で配信 op にする	docs/design/user-utilities-39.md
+W230	230	90	配線: 検査（neo_chat_regen_count_check）を wire_chat_regen_count_check で配信 op にする	docs/design/user-utilities-39.md
+W231	231	90	配線: 検査（neo_chat_reply_length_check）を wire_chat_reply_length_check で配信 op にする	docs/design/user-utilities-39.md
+W232	232	90	配線: 検査（neo_chat_role_check）を wire_chat_role_check で配信 op にする	docs/design/user-utilities-39.md
