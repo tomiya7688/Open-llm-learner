@@ -5,8 +5,6 @@ trainer.InputError に変えて返します。学習の状態には触れませ�
 """
 
 import trainer
-import wire_bench_record
-import wire_adaptive_halt
 import wire_hf_token_source
 import wire_hf_token_display
 import wire_hf_cli_args
@@ -16,8 +14,6 @@ OPS = {}
 
 # 配線の一覧です。各 wire モジュールの OP_NAME と run を並べます。
 _WIRES = (
-    wire_bench_record,
-    wire_adaptive_halt,
     wire_hf_token_source,
     wire_hf_token_display,
     wire_hf_cli_args,
