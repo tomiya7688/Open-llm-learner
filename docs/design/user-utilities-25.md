@@ -316,3 +316,12 @@
   - 「回数 = 切り捨て（登りの高さ ÷ 300）+ 切り捨て（距離 ÷ 5）。距離は 0.1〜100 キロメートル、登りの高さは 0〜5000 メートル」を、代表的な値で確かめる
   - 「負の値や範囲外の入力は ValueError」
   - 「結果の単位（回）と表示の形を確かめる」
+
+## 追補: 配信 op への配線（第二十五陣: W53〜W56）
+
+| ID | OP 名 | 元の関数 |
+| --- | --- | --- |
+| W53 | utility_parallel_pair_op | parallel_pair_check の公開関数 |
+| W54 | utility_search_terms_op | search_terms_dedupe の公開関数 |
+| W55 | utility_image_filename_op | image_filename_dedupe の公開関数 |
+| W56 | utility_keep_plan_op | keep_plan_explain の公開関数 |

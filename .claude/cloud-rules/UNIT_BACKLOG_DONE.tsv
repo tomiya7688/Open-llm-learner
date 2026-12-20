@@ -2692,3 +2692,7 @@ W49	5	500	配線: rule_table_sort の公開関数を utility_rule_table_sort_op 
 W50	6	500	配線: storage_space_warning の公開関数を utility_storage_warning_op として配信に登録（wire_storage_warning.py・試験）	docs/design/user-utilities-24.md
 W51	7	500	配線: checkpoint_list_by_size の公開関数を utility_checkpoint_list_op として配信に登録（wire_checkpoint_list.py・試験）	docs/design/user-utilities-24.md
 W52	8	500	配線: checkpoint_budget_estimate の公開関数を utility_checkpoint_budget_op として配信に登録（wire_checkpoint_budget.py・試験）	docs/design/user-utilities-24.md
+W53	1	500	配線: parallel_pair_check の公開関数を utility_parallel_pair_op として配信に登録（wire_parallel_pair.py・試験）	docs/design/user-utilities-25.md
+W54	2	500	配線: search_terms_dedupe の公開関数を utility_search_terms_op として配信に登録（wire_search_terms.py・試験）	docs/design/user-utilities-25.md
+W55	3	500	配線: image_filename_dedupe の公開関数を utility_image_filename_op として配信に登録（wire_image_filename.py・試験）	docs/design/user-utilities-25.md
+W56	4	500	配線: keep_plan_explain の公開関数を utility_keep_plan_op として配信に登録（wire_keep_plan.py・試験）	docs/design/user-utilities-25.md
