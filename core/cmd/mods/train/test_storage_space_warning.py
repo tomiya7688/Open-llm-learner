@@ -94,3 +94,9 @@ class StorageSpaceWarningTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StorageSpaceBoundaryTest(unittest.TestCase):
+    # {"責務": "余裕を加えた境界ちょうどの空き容量が足りていると判定されることを確かめる", "処理": "空き 110、必要 100、余裕 0.1 で警告が出ないことを検査する", "引数": "なし", "戻り値": "なし", "フィールド": "なし", "副作用": "なし", "エラー": "なし", "補足": "浮動小数の誤差の回帰試験"}
+    def test_exact_boundary_is_enough(self):
+        self.assertIsNone(storage_space_warning(110, 100, 0.1))

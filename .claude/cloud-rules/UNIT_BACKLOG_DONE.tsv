@@ -2684,3 +2684,11 @@ W41	5	500	配線: eval_overlap の公開関数 を utility_eval_overlap_op と�
 W42	6	500	配線: data_mix_plan.plan_data_mix を utility_data_mix_plan_op として配信に登録（wire_data_mix_plan.py・試験）	docs/design/user-utilities-23.md
 W43	7	500	配線: lang_code_check の公開関数 を utility_lang_code_op として配信に登録（wire_lang_code.py・試験）	docs/design/user-utilities-23.md
 W44	8	500	配線: width_normalize_ja.normalize_width_ja を utility_width_normalize_op として配信に登録（wire_width_normalize.py・試験）	docs/design/user-utilities-23.md
+W45	1	500	配線: corpus_dedupe の公開関数を utility_corpus_dedupe_op として配信に登録（wire_corpus_dedupe.py・試験）	docs/design/user-utilities-24.md
+W46	2	500	配線: markdown_check の公開関数を utility_markdown_check_op として配信に登録（wire_markdown_check.py・試験）	docs/design/user-utilities-24.md
+W47	3	500	配線: bad_text_repair の公開関数を utility_bad_text_repair_op として配信に登録（wire_bad_text_repair.py・試験）	docs/design/user-utilities-24.md
+W48	4	500	配線: check_report の公開関数を utility_check_report_op として配信に登録（wire_check_report.py・試験）	docs/design/user-utilities-24.md
+W49	5	500	配線: rule_table_sort の公開関数を utility_rule_table_sort_op として配信に登録（wire_rule_table_sort.py・試験）	docs/design/user-utilities-24.md
+W50	6	500	配線: storage_space_warning の公開関数を utility_storage_warning_op として配信に登録（wire_storage_warning.py・試験）	docs/design/user-utilities-24.md
+W51	7	500	配線: checkpoint_list_by_size の公開関数を utility_checkpoint_list_op として配信に登録（wire_checkpoint_list.py・試験）	docs/design/user-utilities-24.md
+W52	8	500	配線: checkpoint_budget_estimate の公開関数を utility_checkpoint_budget_op として配信に登録（wire_checkpoint_budget.py・試験）	docs/design/user-utilities-24.md

@@ -46,7 +46,8 @@ def storage_space_warning(free_bytes: int, needed_bytes: int, margin: float = 0.
     _validate_margin(margin)
 
     # 余裕を加えた必要量と比べ、下回ったときだけ警告する
-    if free_bytes < needed_bytes * (1 + margin):
+    # 浮動小数の誤差（110.00000000000001 など）で境界の判定が狂わないよう、6 桁で丸めてから比べる
+    if free_bytes < round(needed_bytes * (1 + margin), 6):
         percent = f"{margin * 100:g}"
         return (
             "保存先の空きが足りません。"

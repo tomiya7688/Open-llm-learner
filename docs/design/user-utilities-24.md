@@ -316,3 +316,18 @@
   - 「回数 = 一日に飲む量 ÷ 水筒の容量を切り上げる。水筒の容量は 0.1 リットル以上、一日に飲む量は 0 より大きく 20 リットル以下」を、代表的な値で確かめる
   - 「負の値や範囲外の入力は ValueError」
   - 「結果の単位（回）と表示の形を確かめる」
+
+## 追補: 配信 op への配線（第二十四陣: W45〜W52）
+
+> 目的: 配信 op から呼べない純粋関数を利用者が使える op として登録する。純粋関数だけでは完了にしない（作業表の §21）。
+
+| ID | OP 名 | 元の関数 |
+| --- | --- | --- |
+| W45 | utility_corpus_dedupe_op | corpus_dedupe の公開関数 |
+| W46 | utility_markdown_check_op | markdown_check の公開関数 |
+| W47 | utility_bad_text_repair_op | bad_text_repair の公開関数 |
+| W48 | utility_check_report_op | check_report の公開関数 |
+| W49 | utility_rule_table_sort_op | rule_table_sort の公開関数 |
+| W50 | utility_storage_warning_op | storage_space_warning の公開関数 |
+| W51 | utility_checkpoint_list_op | checkpoint_list_by_size の公開関数 |
+| W52 | utility_checkpoint_budget_op | checkpoint_budget_estimate の公開関数 |
