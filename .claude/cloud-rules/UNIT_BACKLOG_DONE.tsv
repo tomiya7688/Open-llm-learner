@@ -2563,3 +2563,4 @@ C06	193	400	#140: 空白と句読点による区切り位置の列	docs/design/i
 D02	195	400	利用者: 他のタスクが GPU を使う時の VRAM・RAM からの退避計画（退避先・順序・復帰）を決める純粋な関数	docs/design/issue-follow-up-2026-12.md
 D03	196	400	利用者: CPU のコア数の占有率（割合からスレッド数を決める。最低 1）の純粋な関数	docs/design/issue-follow-up-2026-12.md
 D04	197	400	利用者: 学習の優先度（低・標準・高）を OS の nice 値へ対応づける純粋な関数（範囲外は拒否）	docs/design/issue-follow-up-2026-12.md
+D05	198	400	利用者: モデルの層ごとの連番ファイル名（layer_0001 形式）と読み込み順の検査の純粋な関数	docs/design/issue-follow-up-2026-12.md
