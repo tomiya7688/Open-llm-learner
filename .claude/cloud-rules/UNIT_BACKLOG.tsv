@@ -2,14 +2,6 @@
 W36	9	100	試験の拡充: W28〜W35 の全 op を一括で呼ぶ統合試験（test_assist_ops11_all.py。誤り入力の一覧と OPS の登録数を確かめる）	docs/design/user-utilities-22.md
 W103	21	150	試験の拡充: assist_ops17〜22 の全 op を一括で呼び、誤った入力が全て InputError になることと、登録数の一覧を確かめる（test_assist_ops17_22_all.py）	docs/design/user-utilities-28.md
 W104	22	100	試験の拡充: W95〜W102 の wire の誤り入力（型違い・キー欠落・空文字）を一括で確かめる（test_wire_w95_w102_errors.py）	docs/design/user-utilities-28.md
-W177	406	90	配線: 検査（neo_budget_check）を wire_budget_check で配信 op にする	docs/design/user-utilities-37.md
-W178	406	90	配線: 検査（neo_busy_pause_check）を wire_busy_pause_check で配信 op にする	docs/design/user-utilities-37.md
-W179	406	90	配線: 検査（neo_caption_length_check）を wire_caption_length_check で配信 op にする	docs/design/user-utilities-37.md
-W180	406	90	配線: 検査（neo_char_ratio_check）を wire_char_ratio_check で配信 op にする	docs/design/user-utilities-37.md
-W181	406	90	配線: 検査（neo_chat_attachment_kind_check）を wire_chat_attachment_kind_check で配信 op にする	docs/design/user-utilities-37.md
-W182	406	90	配線: 検査（neo_chat_attachment_name_check）を wire_chat_attachment_name_check で配信 op にする	docs/design/user-utilities-37.md
-W183	406	90	配線: 検査（neo_chat_audio_length_check）を wire_chat_audio_length_check で配信 op にする	docs/design/user-utilities-37.md
-W184	406	90	配線: 検査（neo_chat_bubble_width_check）を wire_chat_bubble_width_check で配信 op にする	docs/design/user-utilities-37.md
 W185	406	90	配線: 検査（neo_chat_code_block_lang_check）を wire_chat_code_block_lang_check で配信 op にする	docs/design/user-utilities-37.md
 W186	406	90	配線: 検査（neo_chat_code_fence_check）を wire_chat_code_fence_check で配信 op にする	docs/design/user-utilities-37.md
 W187	406	90	配線: 検査（neo_chat_context_fill_check）を wire_chat_context_fill_check で配信 op にする	docs/design/user-utilities-37.md
