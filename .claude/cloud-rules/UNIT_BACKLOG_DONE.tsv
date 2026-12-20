@@ -2742,3 +2742,11 @@ W91	31	200	配線: detect_language_family の classify_char(ch) を配信 op に
 W92	28	200	配線: xml_tag_balance の xml_tag_balance(text) を配信 op にする	docs/design/user-utilities-28.md
 W93	29	200	配線: latex_math_delimiter_check の latex_math_delimiter_check(text) を配信 op にする	docs/design/user-utilities-28.md
 W94	30	200	配線: neo_chat_history_count_check の neo_chat_history_count_check(count) を配信 op にする	docs/design/user-utilities-28.md
+W105	41	150	配線: neo_model_fit_check の neo_model_fit_check(model_gb, avail_gb) を配信 op にする	docs/design/user-utilities-29.md
+W106	42	150	配線: neo_eval_gate の judge(diff, pooled_stdev) を配信 op にする	docs/design/user-utilities-29.md
+W107	43	150	配線: neo_checkpoint_plan の resume_point(checkpoints, wanted_step) を配信 op にする	docs/design/user-utilities-29.md
+W108	44	150	配線: neo_chat_image_prompt_check の neo_chat_image_prompt_check(prompt) を配信 op にする	docs/design/user-utilities-29.md
+W109	45	150	配線: neo_chat_image_seed_check の neo_chat_image_seed_check(seed) を配信 op にする	docs/design/user-utilities-29.md
+W110	46	150	配線: neo_dataset_split_ratio_check の neo_dataset_split_ratio_check(train, valid, test) を配信 op にする	docs/design/user-utilities-29.md
+W111	47	150	配線: neo_model_license_check の neo_model_license_check(license_name) を配信 op にする	docs/design/user-utilities-29.md
+W112	48	150	配線: neo_export_name の export_filename(model, version) を配信 op にする	docs/design/user-utilities-29.md
