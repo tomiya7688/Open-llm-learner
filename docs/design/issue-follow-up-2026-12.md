@@ -84,3 +84,12 @@
 | E06 | 学習の再開の状態 | resume_state_check.py の check_resume_state（必須キー・版・bool の拒否） | test_resume_state_check 9 件 OK |
 
 - 上の関数は、チャット・翻訳・学習画面にはまだ配線していません（後続の単位）。
+
+### 5.4 補足説明の位置と文脈の予算（第五の波）
+
+| ID | 利用者の要望 | 実装 | 試験 |
+| --- | --- | --- | --- |
+| E04 | 補足説明の挿入位置 | annotation_position.py の pick_annotation_positions（語の直後・昇順・同位置はまとめる） | test_annotation_position 12 件 OK |
+| D06 | チャットの文脈の上限 | chat_context_budget.py の trim_context（古い順に落とす・最新 1 件は保護） | test_chat_context_budget 8 件 OK |
+
+- 上の関数は、チャット・補足の画面にはまだ配線していません（後続の単位）。
