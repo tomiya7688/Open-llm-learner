@@ -315,3 +315,26 @@
   - 「箱の周りの寸法に結び一回の長さを結び数だけ足す」を、代表的な値で確かめる
   - 「負の値や範囲外の入力は ValueError」
   - 「結果の単位（センチメートル）と表示の形を確かめる」
+
+## 追補: 第十七陣の純粋関数を配信 op に配線する（W28〜W35）
+
+> 目的: 第十七陣の純粋関数のうち、配信 op から呼べないものを利用者が使える op として登録する。純粋関数だけでは完了にしない（作業表の §21）。
+
+### 方針
+
+- 各関数を `wire_<名前>.py` の `run(params: dict) -> dict` で包む。型と必須キーを検査し、誤りは ValueError・TypeError で返す。
+- `assist_ops11.py` の OPS に登録し、serve_main の LEARN_OPS と trainer.OPS に加える。誤りは trainer.InputError に変える。
+- 試験は `test_wire_<名前>.py` と `test_assist_ops11.py` で、正常系・誤り系を確かめる。
+
+### 対象
+
+| ID | OP 名 | 元の関数 | 入力 | 出力 |
+| --- | --- | --- | --- | --- |
+| W28 | utility_eta_op | eta_estimate.estimate_eta | done_steps, total_steps, elapsed_s | eta_seconds（None は null） |
+| W29 | utility_loss_summary_op | loss_summary.summarize_loss | values（数値の配列） | 要約の dict |
+| W30 | utility_output_name_op | output_name_check.check_output_name | name | 問題の文字列または null |
+| W31 | utility_line_filter_op | line_length_filter.filter_lines_by_length | lines, min_chars, max_chars | 残った行の配列 |
+| W32 | utility_eval_split_op | eval_split.split_eval_fixed_seed | lines, ratio, seed | train と eval の配列 |
+| W33 | utility_inference_stop_op | inference_stop.should_stop_inference | tokens_used, budget, confidence, threshold | 停止かどうか（bool） |
+| W34 | utility_storage_plan_op | storage_strategy の公開関数 | 既存の関数の入力 | 結果の dict |
+| W35 | utility_run_compare_op | run_compare の公開関数 | 既存の関数の入力 | 比較の dict |

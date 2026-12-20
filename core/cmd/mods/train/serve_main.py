@@ -68,6 +68,7 @@ LEARN_OPS = LEARN_OPS + ("utility_pair_stats",)  # 対訳データの統計（pa
 LEARN_OPS = LEARN_OPS + ("utility_time_window_check",)  # 推論時学習の上限の検査（time_train_limits.check_limits）の op（H05。assist_ops9 が trainer.OPS に登録する）
 LEARN_OPS = LEARN_OPS + ("utility_paragraph_split",)  # 長文の段落の境界での分割（paragraph_split）の op（P01。assist_ops9 が trainer.OPS に登録する）
 LEARN_OPS = LEARN_OPS + ("utility_batch_fit_op", "utility_grad_accum_op", "utility_lr_scale_op", "utility_ckpt_name_op", "utility_prompt_render_op", "utility_license_check_op", "utility_display_format_op", "utility_model_slug_op")  # 第十九陣の配信 op（W20〜W27。assist_ops10 が trainer.OPS に登録する）
+LEARN_OPS = LEARN_OPS + ("utility_eta_op", "utility_loss_summary_op", "utility_output_name_op", "utility_line_filter_op", "utility_eval_split_op", "utility_inference_stop_op", "utility_storage_plan_op", "utility_run_compare_op")  # 第二十二陣の配信 op（W28〜W35。assist_ops11 が trainer.OPS に登録する）
 LEARN_OPS = LEARN_OPS + ("utility_eviction_read",)  # GPU 退避の計画の記録の読取り（W13。eviction_read_op が trainer.OPS に登録する。読むだけ）
 LEARN_OPS = LEARN_OPS + ("utility_evacuation_plan", "utility_rule_table_check", "utility_bad_text", "utility_length_histogram", "utility_checkpoint_keep", "utility_proofread_priority", "utility_image_size")  # 第十六陣（W16〜W19）の七つの op。assist_ops9 が trainer.OPS に登録する（読むだけ・計画だけで、ファイルは消さない）
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
@@ -616,6 +617,9 @@ def with_ops(base):
             import assist_ops10
             for assist10_name, assist10_func in assist_ops10.OPS.items():  # 第十九陣の配信 op（W20〜W27）。学習の状態には触れない
                 trainer.OPS.setdefault(assist10_name, assist10_func)
+            import assist_ops11
+            for assist11_name, assist11_func in assist_ops11.OPS.items():  # 第二十二陣の配信 op（W28〜W35）。学習の状態には触れない
+                trainer.OPS.setdefault(assist11_name, assist11_func)
             import eviction_read_op
             for eviction_name, eviction_func in eviction_read_op.OPS.items():  # GPU 退避の計画の記録の読取り（W13）。読むだけで書き込まない
                 trainer.OPS.setdefault(eviction_name, eviction_func)

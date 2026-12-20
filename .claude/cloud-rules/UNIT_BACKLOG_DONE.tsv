@@ -2668,3 +2668,11 @@ W24	24	600	配線: 雛形の埋め込み op（utility_prompt_render_op）を登�
 W25	25	600	配線: 配布の確認 op（utility_license_check_op）を登録	docs/design/user-utilities-19.md
 W26	26	600	配線: 表示の整形 op（utility_display_format_op）を登録	docs/design/user-utilities-19.md
 W27	27	600	配線: モデル名の安全化 op（utility_model_slug_op）を登録	docs/design/user-utilities-19.md
+W28	1	500	配線: estimate_eta を utility_eta_op として配信に登録（wire_eta.py・試験）	docs/design/user-utilities-22.md
+W29	2	500	配線: summarize_loss を utility_loss_summary_op として配信に登録（wire_loss_summary.py・試験）	docs/design/user-utilities-22.md
+W30	3	500	配線: check_output_name を utility_output_name_op として配信に登録（wire_output_name.py・試験）	docs/design/user-utilities-22.md
+W31	4	500	配線: filter_lines_by_length を utility_line_filter_op として配信に登録（wire_line_filter.py・試験）	docs/design/user-utilities-22.md
+W32	5	500	配線: split_eval_fixed_seed を utility_eval_split_op として配信に登録（wire_eval_split.py・試験）	docs/design/user-utilities-22.md
+W33	6	500	配線: should_stop_inference を utility_inference_stop_op として配信に登録（wire_inference_stop.py・試験）	docs/design/user-utilities-22.md
+W34	7	500	配線: storage_strategy の公開関数を utility_storage_plan_op として配信に登録（wire_storage_plan.py・試験）	docs/design/user-utilities-22.md
+W35	8	500	配線: run_compare の公開関数を utility_run_compare_op として配信に登録（wire_run_compare.py・試験）。assist_ops11 で W28〜W35 を束ねる	docs/design/user-utilities-22.md

@@ -1,1 +1,2 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
+W36	9	100	試験の拡充: W28〜W35 の全 op を一括で呼ぶ統合試験（test_assist_ops11_all.py。誤り入力の一覧と OPS の登録数を確かめる）	docs/design/user-utilities-22.md
