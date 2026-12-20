@@ -75,6 +75,7 @@ LEARN_OPS = LEARN_OPS + ("utility_eviction_read",)  # GPU 退避の計画の記�
 LEARN_OPS = LEARN_OPS + ("utility_evacuation_plan", "utility_rule_table_check", "utility_bad_text", "utility_length_histogram", "utility_checkpoint_keep", "utility_proofread_priority", "utility_image_size")  # 第十六陣（W16〜W19）の七つの op。assist_ops9 が trainer.OPS に登録する（読むだけ・計画だけで、ファイルは消さない）
 LEARN_OPS = LEARN_OPS + ("utility_parallel_pair_op", "utility_search_terms_op", "utility_image_filename_op", "utility_keep_plan_op")  # 第二十五陣の配信 op（W53〜W56。assist_ops14 が trainer.OPS に登録する）
 LEARN_OPS = LEARN_OPS + ("utility_chat_export_op", "utility_doc_search_op", "utility_dataset_split_op", "utility_csv_profile_op", "utility_bilingual_pair_op", "utility_dedupe_check_op", "utility_date_format_ja_op", "utility_dataset_normalize_op")  # 第二十六陣の配信 op（W57〜W64。assist_ops15 が trainer.OPS に登録する）
+LEARN_OPS = LEARN_OPS + ("utility_code_comment_strip_op", "utility_csv_quote_balance_op", "utility_detect_structured_format_op", "utility_decision_extract_op", "utility_doc_diff_op", "utility_bracket_balance_op", "utility_data_contamination_op", "utility_char_split_op")  # 第二十七陣の配信 op（W65〜W72。assist_ops16 が trainer.OPS に登録する）
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 
 
@@ -636,6 +637,9 @@ def with_ops(base):
             import assist_ops15
             for assist15_name, assist15_func in assist_ops15.OPS.items():  # 第二十六陣の配信 op（W57〜W64）。学習の状態には触れない
                 trainer.OPS.setdefault(assist15_name, assist15_func)
+            import assist_ops16
+            for assist16_name, assist16_func in assist_ops16.OPS.items():  # 第二十七陣の配信 op（W65〜W72）。学習の状態には触れない
+                trainer.OPS.setdefault(assist16_name, assist16_func)
             import eviction_read_op
             for eviction_name, eviction_func in eviction_read_op.OPS.items():  # GPU 退避の計画の記録の読取り（W13）。読むだけで書き込まない
                 trainer.OPS.setdefault(eviction_name, eviction_func)

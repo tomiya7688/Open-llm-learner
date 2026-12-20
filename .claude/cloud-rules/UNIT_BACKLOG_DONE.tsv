@@ -2704,3 +2704,11 @@ W61	9	150	配線: bilingual_pair_check を utility_bilingual_pair_op で配信�
 W62	10	150	配線: dedupe_check の重複検査を utility_dedupe_check_op で配信する	docs/design/user-utilities-27.md
 W63	11	150	配線: date_format_ja.format_date_ja を utility_date_format_ja_op で配信する	docs/design/user-utilities-27.md
 W64	12	150	配線: dataset_normalize.normalize_lines を utility_dataset_normalize_op で配信する	docs/design/user-utilities-27.md
+W65	5	200	配線: code_comment_strip の code_comment_strip(text, language) を配信 op にする	docs/design/user-utilities-28.md
+W66	6	200	配線: csv_quote_balance の csv_quote_balance(text) を配信 op にする	docs/design/user-utilities-28.md
+W67	7	200	配線: detect_structured_format の detect_structured_format(text) を配信 op にする	docs/design/user-utilities-28.md
+W68	8	200	配線: decision_extract の extract_decisions(lines, markers) を配信 op にする	docs/design/user-utilities-28.md
+W69	9	200	配線: doc_diff の diff_lines(old, new) を配信 op にする	docs/design/user-utilities-28.md
+W70	10	200	配線: bracket_balance_check の bracket_balance_check(text) を配信 op にする	docs/design/user-utilities-28.md
+W71	11	200	配線: data_contamination の find_duplicates(texts) を配信 op にする	docs/design/user-utilities-28.md
+W72	12	200	配線: char_split の split_chars(text) を配信 op にする	docs/design/user-utilities-28.md

@@ -1,2 +1,21 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 W36	9	100	試験の拡充: W28〜W35 の全 op を一括で呼ぶ統合試験（test_assist_ops11_all.py。誤り入力の一覧と OPS の登録数を確かめる）	docs/design/user-utilities-22.md
+W73	13	200	配線: close_brackets_suffix の close_brackets_suffix(text) を配信 op にする	docs/design/user-utilities-28.md
+W74	14	200	配線: code_fence_extract の code_fence_extract(markdown) を配信 op にする	docs/design/user-utilities-28.md
+W75	15	200	配線: code_token_split の code_token_split(text) を配信 op にする	docs/design/user-utilities-28.md
+W76	16	200	配線: csv_column_consistency の csv_column_consistency(text, delimiter) を配信 op にする	docs/design/user-utilities-28.md
+W77	17	200	配線: document_structure_summary の document_structure_summary(text) を配信 op にする	docs/design/user-utilities-28.md
+W78	18	200	配線: curriculum_order の curriculum_order(texts) を配信 op にする	docs/design/user-utilities-28.md
+W79	19	200	配線: daily_totals の daily_totals(rows) を配信 op にする	docs/design/user-utilities-28.md
+W80	20	200	配線: child_terms の find_child_terms(text, terms) を配信 op にする	docs/design/user-utilities-28.md
+W81	21	200	配線: unchecked_items の unchecked_items(items, checked) を配信 op にする	docs/design/user-utilities-28.md
+W82	22	200	配線: unread_members の unread_members(roster, read) を配信 op にする	docs/design/user-utilities-28.md
+W83	23	200	配線: token_window_split の split_token_windows(token_ids, window, stride) を配信 op にする	docs/design/user-utilities-28.md
+W84	24	200	配線: trim_context の trim_context(messages, budget_tokens) を配信 op にする	docs/design/user-utilities-28.md
+W85	25	200	配線: split_bill の split_bill(total, people, mode, unit) を配信 op にする	docs/design/user-utilities-28.md
+W86	26	200	配線: dms_to_decimal の dms_to_decimal(degrees, minutes, seconds, hemisphere) を配信 op にする	docs/design/user-utilities-28.md
+W87	27	200	配線: to_standard の to_standard(text, region) を配信 op にする	docs/design/user-utilities-28.md
+W88	28	200	配線: list_format_names の list_format_names() を配信 op にする	docs/design/user-utilities-28.md
+W89	29	200	配線: iter_lines の iter_lines(path, encoding) を配信 op にする	docs/design/user-utilities-28.md
+W90	30	200	配線: external_send_warning の external_send_warning(active_settings) を配信 op にする	docs/design/user-utilities-28.md
+W91	31	200	配線: classify_char の classify_char(ch) を配信 op にする	docs/design/user-utilities-28.md
