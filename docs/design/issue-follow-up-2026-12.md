@@ -72,3 +72,15 @@
 - 上の関数は、学習画面・学習本体にはまだ配線していません（後続の単位）。
 - 高の優先度（負の nice 値）は権限が要るため、関数は値だけを返し、権限の確認は呼び出し側で行います。
 - D05（layer_shard_names）: 層ファイルの連番名（layer_0001 形式）と、名前の列の連番・重複・欠番の検査。test_layer_shard_names 14 件 OK。学習本体への配線は後続の単位。
+
+### 5.3 チャットと文書の検査（第四の波）
+
+| ID | 利用者の要望 | 実装 | 試験 |
+| --- | --- | --- | --- |
+| E01 | チャットの Markdown 表示 | markdown_check.py の check_markdown（コードブロックの未閉・表の列数） | test_markdown_check 6 件 OK |
+| E02 | 翻訳の用語の統一 | glossary_check.py の check_glossary（用語集の訳語の欠落） | test_glossary_check 7 件 OK |
+| E03 | 文章校正の差分 | proofread_diff.py の proofread_diff（文字単位の挿入・削除・置換） | test_proofread_diff 12 件 OK |
+| E05 | 文書ルールの規則表 | rule_table_check.py の check_rule_table（id・例文・反例・矛盾） | test_rule_table_check 8 件 OK |
+| E06 | 学習の再開の状態 | resume_state_check.py の check_resume_state（必須キー・版・bool の拒否） | test_resume_state_check 9 件 OK |
+
+- 上の関数は、チャット・翻訳・学習画面にはまだ配線していません（後続の単位）。
