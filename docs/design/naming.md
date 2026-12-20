@@ -1,10 +1,10 @@
 # Naming / Repository Name
 
 > 目的: 製品・リポジトリ名の候補と、その選定理由を整理する。
-> 状態: ドラフト
+> 状態: 製品名は決定（Text Eater）。リポジトリ名は別途判断
 > 最終確認日: 2026-12-04
 
-Status: **draft**
+Status: **product name decided: Text Eater**. Repository rename is a separate decision and has not been applied.
 
 ## Proposed name: Text Eater
 
