@@ -93,3 +93,7 @@
 | D06 | チャットの文脈の上限 | chat_context_budget.py の trim_context（古い順に落とす・最新 1 件は保護） | test_chat_context_budget 8 件 OK |
 
 - 上の関数は、チャット・補足の画面にはまだ配線していません（後続の単位）。
+
+### 5.5 エージェントのツール呼出しの検査（第六の波）
+
+- D07（tool_args_check.py の check_tool_args）: ツールの定義（必須・任意のキーと型）に照らし、必須の欠落・余計なキー・型違い・bool の拒否を検査する。test_tool_args_check 8 件 OK。エージェントの実行部分への配線は後続の単位。
