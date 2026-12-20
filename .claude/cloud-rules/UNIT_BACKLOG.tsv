@@ -1,4 +1,1 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-H02	303	400	利用者: 規則表から作った学習用テキストの重複行を除く純粋な関数（X02 の build_rule_corpus の結果に適用）	docs/design/issue-follow-up-2026-12.md
-H04	304	400	利用者: 画像のクラス名（ラベル）の検査（空・重複・長すぎる名前を拒否）の純粋な関数と、補助機能の op への登録	docs/design/issue-follow-up-2026-12.md
-H05	305	400	利用者: 学習の時間帯の許可を判定する op の登録（既存の time_train_limits の判定を補助機能から呼ぶ）	docs/design/issue-follow-up-2026-12.md

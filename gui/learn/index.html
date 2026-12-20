@@ -345,6 +345,15 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     <h3 id="eviction-h">GPU 退避計画の記録（読み取りのみ）</h3>
     <p id="eviction-summary" class="hint" role="status" aria-live="polite">記録なし</p>
     <ol id="eviction-list" class="status" aria-labelledby="eviction-h"></ol>
+    <h3 id="budget-h">保存世代の容量の見積もり</h3>
+    <p class="hint">保存する世代の数と 1 件の大きさ（バイト）から、必要な容量を見積もります（学習はしません）。</p>
+    <form id="budget-form" class="grid" novalidate>
+      <label for="bgt-count">保存する世代の数</label>
+      <input id="bgt-count" type="text" inputmode="numeric" value="3" autocomplete="off">
+      <label for="bgt-size">1 件の大きさ（バイト）</label>
+      <input id="bgt-size" type="text" inputmode="numeric" value="1000000000" autocomplete="off">
+    </form>
+    <p id="bgt-result" class="status" role="status" aria-live="polite"></p>
   </section>
 
   <section aria-labelledby="cmp-h">
@@ -510,6 +519,7 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     <div id="util-table" class="result-text"></div>
     <div id="util-lr-table" class="result-text" aria-label="学習率の比較の表"></div>
     <div id="util-check-table" class="result-text" aria-label="翻訳データの誤りの一覧"></div>
+    <div id="util-pair-table" class="result-text" aria-label="対訳データの統計の表"></div>
     <div id="util-export" class="toolbar" role="group" aria-label="結果の書き出し" hidden>
       <button id="util-csv" type="button">CSV で保存</button>
       <button id="util-md" type="button" hidden>Markdown でコピー</button>
@@ -585,6 +595,7 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
 <script src="/learn/static/utility_export.js"></script>
 <script src="/learn/static/loss_trend_label.js"></script>
 <script src="/learn/static/eta_estimate.js"></script>
+<script src="/learn/static/budget_estimate.js"></script>
 <script src="/learn/static/learn_limits_form.js"></script>
 <script src="/learn/static/eval_history.js"></script>
 <script src="/learn/static/eviction_panel.js"></script>

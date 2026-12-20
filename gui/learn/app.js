@@ -959,6 +959,20 @@
   }
   renderEviction();
 
+  // ---- 保存世代の容量の見積もり（H07）: 世代数と 1 件の大きさから容量を出す。計算は budget_estimate.js に任せ、サーバーの op は呼ばない ----
+
+  // {"責務":"容量の見積もりの欄（bgt-count・bgt-size）の値から、結果の欄（bgt-result）の文を描く。読み取りだけで状態は書き換えない","処理":["二つの欄の値を OllBudgetEstimate.budgetText に渡す","誤りなら理由の文、正しければ合計バイトと GB の文が結果の欄に出る"],"引数":{},"戻り値":"なし","エラー":"例外は投げない","副作用":"bgt-result の表示を書き換える"}
+  function renderBudgetEstimate() {
+    var countEl = document.getElementById("bgt-count");
+    var sizeEl = document.getElementById("bgt-size");
+    var resultEl = document.getElementById("bgt-result");
+    if (!countEl || !sizeEl || !resultEl || typeof OllBudgetEstimate === "undefined") { return; }
+    resultEl.textContent = OllBudgetEstimate.budgetText(countEl.value, sizeEl.value);
+  }
+  document.getElementById("bgt-count").addEventListener("input", renderBudgetEstimate);
+  document.getElementById("bgt-size").addEventListener("input", renderBudgetEstimate);
+  renderBudgetEstimate();
+
   // ---- 比較（U1201）: 二つの成果物を同じ評価データで evaluate し、並べて出す。評価の仕組みは変えない ----
   var CMP_MAP = { a: "c-a", b: "c-b", dataset: "c-dataset", device: "c-device" }; // 比較の入力欄の対応
 
@@ -1872,6 +1886,7 @@
     document.getElementById("util-table").textContent = "";
     document.getElementById("util-lr-table").textContent = "";
     document.getElementById("util-check-table").textContent = "";
+    document.getElementById("util-pair-table").textContent = "";
     document.getElementById("util-out").hidden = false;
   }
 
@@ -1954,6 +1969,11 @@
       }
       if (op === "utility_lr_pick") { // 学習率の比較は JSON の下に小さな表も出す（U3905）
         UP.renderResultTable(document, document.getElementById("util-lr-table"), UP.lrResultRows(payload));
+      }
+      if (op === "utility_pair_stats") { // 対訳データの統計は件数・平均の長さ・空の件数を項目と値の表にする（H06）。JSON は従来どおり util-out に残る
+        UP.renderResultTable(document, document.getElementById("util-pair-table"), UP.pairStatsRows(payload));
+        statusEl.textContent = "対訳データの統計を表示しました";
+        return;
       }
       if (op === "utility_translation_check") { // 翻訳データの検査は正しい行の数と、誤りの行番号・理由の表を出す（U4003）
         UP.renderResultTable(document, document.getElementById("util-check-table"), UP.translationCheckRows(payload));

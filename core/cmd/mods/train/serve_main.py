@@ -64,6 +64,8 @@ LEARN_OPS = LEARN_OPS + ("neo_call",)  # 学習画面から呼ぶ Neo の学習�
 LEARN_OPS = LEARN_OPS + ("resume_state_check",)  # 学習画面の再開ボタン（G14）が呼ぶ再開状態の検査。resume_state_op が trainer.OPS に登録する
 LEARN_OPS = LEARN_OPS + ("utility_glossary_check", "utility_proofread_diff")  # 用語集の検査（glossary_check）と校正の差分（proofread_diff）の二つ（W05。assist_ops8 が trainer.OPS に登録する）
 LEARN_OPS = LEARN_OPS + ("utility_annotation_position",)  # 補足説明の挿入位置（annotation_position）の op（W10。assist_ops9 が trainer.OPS に登録する）
+LEARN_OPS = LEARN_OPS + ("utility_pair_stats",)  # 対訳データの統計（pair_stats）の op（H06。画面の補助機能から呼ぶ。assist_ops9 が trainer.OPS に登録する）
+LEARN_OPS = LEARN_OPS + ("utility_time_window_check",)  # 推論時学習の上限の検査（time_train_limits.check_limits）の op（H05。assist_ops9 が trainer.OPS に登録する）
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 
 

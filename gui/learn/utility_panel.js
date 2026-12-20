@@ -36,7 +36,8 @@
     "utility_process_log", "utility_reorder_list", "utility_sales_period", "utility_order_slip",
     "utility_text_chunks", "utility_code_records", "utility_rule_pairs", "utility_translation_check",
     "utility_template_render", "utility_template_names", "utility_records_table",
-    "utility_glossary_check", "utility_proofread_diff"
+    "utility_glossary_check", "utility_proofread_diff",
+    "utility_pair_stats"
   ];
 
   // ひな形の名前の選択肢（templates.list_names() と同じ並び。試験で一致を確かめる）
@@ -80,7 +81,8 @@
     utility_rule_pairs: "ルールの組の作成", utility_translation_check: "翻訳データの検査",
     utility_template_render: "書式のひな形の差し込み", utility_template_names: "書式のひな形の一覧",
     utility_records_table: "記録の表（Markdown・CSV）",
-    utility_glossary_check: "用語集の検査（訳語の欠落）", utility_proofread_diff: "校正の差分（原文と修正文）"
+    utility_glossary_check: "用語集の検査（訳語の欠落）", utility_proofread_diff: "校正の差分（原文と修正文）",
+    utility_pair_stats: "対訳データの統計（件数・平均の長さ・空の件数）"
   };
 
   // 入力欄の定義。画面はこの一覧から入力欄を作り、検査（validateUtility）は同じ key と label を使う
@@ -356,6 +358,10 @@
     utility_proofread_diff: [
       field("original", "原文（修正前）", "textarea", { placeholder: "修正前の文章" }),
       field("revised", "修正文（修正後）", "textarea", { placeholder: "修正後の文章" })
+    ],
+    // 対訳データの統計（H06）。対訳の組（[原文, 訳文] の列）を JSON で入れる
+    utility_pair_stats: [
+      field("pairs", "対訳の組（JSON の列。各件は [原文, 訳文] の二つの文字列）", "json", { placeholder: "例: [[\"猫\", \"cat\"], [\"犬\", \"\"]]" })
     ]
   };
 
@@ -1085,6 +1091,19 @@
       var original = needText("utility_proofread_diff", v, "original", e);
       var revised = needText("utility_proofread_diff", v, "revised", e);
       return { original: original, revised: revised };
+    },
+    // {"責務":"対訳データの統計の要求を作る（対訳の組の列を JSON で受け、各組が二つの文字列であるかを確かめる）","処理":["欄が空なら誤り（空の列は通さない）","JSON として読めて配列か確かめる。読めなければ画面の文言","各組が長さ 2 の配列で、要素が両方とも文字列かを確かめる"],"引数":{"v":"入力の値（pairs の文字列）","e":"エラーの辞書"},"戻り値":"要求の辞書（pairs: 組の配列）","副作用":"なし","エラー":"なし（誤りは e に入る。JSON として読めない時は止める）"}
+    utility_pair_stats: function (v, e) {
+      var s = strOf(v, "pairs");
+      if (s === "") { e.pairs = "対訳の組を入力してください"; return { pairs: null }; }
+      var parsed;
+      try { parsed = JSON.parse(s); } catch (err) { e.pairs = "対訳の組は JSON の形で入力してください"; return { pairs: null }; }
+      if (!Array.isArray(parsed)) { e.pairs = "対訳の組は一覧（[ ]で囲む）で入力してください"; return { pairs: null }; }
+      var bad = parsed.some(function (p) {
+        return !Array.isArray(p) || p.length !== 2 || typeof p[0] !== "string" || typeof p[1] !== "string";
+      });
+      if (bad) { e.pairs = "各組は [原文, 訳文] の二つの文字列で入力してください"; }
+      return { pairs: parsed };
     }
   };
 
@@ -1327,7 +1346,22 @@
     return "正しい行 " + ok + " 件、誤り " + translationCheckRows(result).length + " 件";
   }
 
+  // {"責務":"対訳データの統計の結果（count・avg_src_len・avg_tgt_len・empty_count）を、項目と値の表の行にする","処理":["結果が辞書でなければ空の配列を返す","四つの項目を決まった順に並べ、値を文字列にする（平均は小数第 2 位まで）","有限でない値は空文字にする"],"引数":{"result":"utility_pair_stats の戻り値（pair_stats の辞書）"},"戻り値":"{項目, 値} の辞書の配列（4 行）。形が違う時は空の配列","副作用":"なし","エラー":"なし"}
+  function pairStatsRows(result) {
+    var r = result && typeof result === "object" ? result : null;
+    if (!r) { return []; }
+    // 件数と空の件数は整数の表示、平均は常に小数第 2 位まで（2 と 1.50 を並べても桁がそろうように）
+    var items = [["件数", "count", false], ["原文の平均の長さ（文字）", "avg_src_len", true], ["訳文の平均の長さ（文字）", "avg_tgt_len", true], ["空の組の件数", "empty_count", false]];
+    return items.map(function (it) {
+      var x = r[it[1]];
+      var text = "";
+      if (isFiniteNumber(x)) { text = it[2] ? x.toFixed(2) : String(x); }
+      return { "項目": it[0], "値": text };
+    });
+  }
+
   var api = {
+    pairStatsRows: pairStatsRows,
     translationCheckRows: translationCheckRows,
     translationCheckSummary: translationCheckSummary,
     lrResultRows: lrResultRows,

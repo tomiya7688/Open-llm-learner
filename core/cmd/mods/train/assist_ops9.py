@@ -8,8 +8,10 @@
 #  "エラー":"入力の誤りは trainer.InputError（ValueError の派生）"}
 import annotation_position
 import pair_stats
+import time_train_limits
 import trainer
-from assist_ops2 import _call_checked, _need_list, _need_str
+import vision_label_check
+from assist_ops2 import _call_checked, _need_int, _need_list, _need_number, _need_str
 
 
 # {"責務":{"utility_annotation_position_op":"本文と注記の対象の語の一覧から、補足説明の挿入位置を求める（op: utility_annotation_position）"},
@@ -37,9 +39,45 @@ def utility_pair_stats_op(req):
     return _call_checked(pair_stats.pair_stats, pairs)
 
 
+# {"責務":{"utility_label_check_op":"画像のクラス名の一覧から、空・重複・長すぎる名前の問題を求める（op: utility_label_check）"},
+#  "処理":["labels が列かを検査する","max_len が省略されていれば 64 とし、vision_label_check.check_labels に渡す","問題の文の列を problems として返す"],
+#  "引数":{"req":"labels（クラス名の文字列の列）、max_len（任意。名前の文字数の上限。既定 64）"},
+#  "戻り値":{"dict":"problems（問題の文の列。問題が無ければ空の列）"},
+#  "副作用":"なし",
+#  "エラー":"labels が列でない・要素が文字列でない・max_len が 1 以上の int でない場合は trainer.InputError"}
+def utility_label_check_op(req):
+    # 列の型を先に確かめ、省略された上限は既定の 64 にする
+    labels = _need_list(req, "labels")
+    max_len = req.get("max_len", 64)
+    return {"problems": _call_checked(vision_label_check.check_labels, labels, max_len)}
+
+
+# 推論時学習の上限の検査の op（utility_time_window_check・H05）。time_train_limits.check_limits を補助機能の op として呼べるようにする。
+# steps と lr は必須。max_steps（既定 64）と max_lr（既定 1e-2）は省けば既定値を使い、書けば整数・数として検査する。
+# {"責務":{"utility_time_window_check_op":"推論時学習の更新回数と学習率が上限の範囲内かを検査し、結果を返す（op: utility_time_window_check）"},
+#  "処理":["steps を整数、lr を数として確かめる","max_steps・max_lr があれば型を確かめ、無ければ既定値を使う","time_train_limits.check_limits に渡し、結果を辞書にする"],
+#  "引数":{"req":"steps（整数）、lr（数）、任意で max_steps（整数）と max_lr（数）"},
+#  "戻り値":{"dict":"ok（真）・steps・lr の辞書"},
+#  "副作用":"なし（学習の状態や資源には触れない）",
+#  "エラー":"型が誤っている場合は trainer.InputError。範囲外も check_limits の ValueError を trainer.InputError にして返す"}
+def utility_time_window_check_op(req):
+    # 必須の項目の型を先に確かめる
+    steps = _need_int(req, "steps")
+    lr = _need_number(req, "lr")
+    # 上限は省けば既定値、書けば型を確かめてから使う
+    max_steps = _need_int(req, "max_steps") if "max_steps" in req else 64
+    max_lr = _need_number(req, "max_lr") if "max_lr" in req else 1e-2
+    # 範囲の検査は部品の関数に任せ、ValueError・TypeError を入力の誤りにする
+    got_steps, got_lr = _call_checked(time_train_limits.check_limits, steps, lr, max_steps, max_lr)
+    return {"ok": True, "steps": got_steps, "lr": got_lr}
+
+
 # 第十四陣（W10）の op の名前と関数の対応。serve_main は OPS の名前を許可リスト（LEARN_OPS）と照らして登録する
-# 対訳の統計の op（utility_pair_stats）も同じ OPS に並べる。許可リストへの追加は配線の単位で行う
+# 対訳の統計の op（utility_pair_stats）と画像のクラス名の検査の op（utility_label_check・H04）も同じ OPS に並べる。許可リストへの追加は配線の単位で行う
+# 推論時学習の上限の op（utility_time_window_check・H05）も同じ OPS に並べる
 OPS = {
     "utility_annotation_position": utility_annotation_position_op,
     "utility_pair_stats": utility_pair_stats_op,
+    "utility_label_check": utility_label_check_op,
+    "utility_time_window_check": utility_time_window_check_op,
 }

@@ -142,6 +142,13 @@
 
 - X02（rule_table_corpus.py の build_rule_corpus）: 検査済みの文書ルールの規則表（E05）から、各規則の例文を規則の順に 1 行 1 文で並べた学習用テキストを作る純粋な関数。件数の上限（既定 3）ごとに先頭から取り出し、空白を除く。反例は使わない。出力は同じ入力なら同じ内容になる。規則表の検査は check_rule_table に任せ、問題があれば ValueError にする。test_rule_table_corpus 9 件、test_rule_table_check 8 件 OK。学習本体・画面への配線は後続の単位。
 
+### 5.15 学習用テキストの重複除去（H02）
+
+- corpus_dedupe.py の dedupe_lines は、X02 の build_rule_corpus が作った行の list から、重複する行と空白だけの行を除く純粋な関数です。出現順を保ち、先に出た行を残します。行の内容は変えず、比較は文字列の完全一致で行います。
+- 入力が list か tuple でない場合、または要素が str でない場合は ValueError にします。引数は変更しません。
+- 試験は test_corpus_dedupe.py（空・重複なし・重複あり・空白行・完全一致の比較・決定性・不正入力の 8 件）です。test_rule_table_corpus と合わせて実行します。
+- 未接続: 学習本体・画面への配線は後続の単位です。
+
 ### 5.8 対訳データの検査（D08）
 
 - D08（parallel_pair_check.py の check_pairs）: 翻訳の対訳データ（原文と訳文の組）について、空の文・長さ比の超過・重複を検出し、問題の文字列のリストを返す純粋な関数です。既定の長さ比の上限は 4.0 です。除外は行わず、呼び出し側が決めます。引数の型や値が不正な時は ValueError にします。
@@ -191,6 +198,13 @@
 - op: `assist_ops9.py` の `utility_pair_stats`（要求は `pairs`）。`OPS` に登録する。許可リスト `LEARN_OPS` への追加は配線の単位で行う（未実施）。
 - 試験: `test_pair_stats.py`（空・通常・空文字の件数・不正入力・op の呼び出しと登録）。`test_assist_annotation_wiring.py` の OPS の完全一致の検査は、二つの op の名前を並べる形に直した。
 
+### 5.2a H06: 対訳データの統計の画面
+
+- 目的: H01 の対訳データの統計（utility_pair_stats）を、学習画面の補助機能から呼べるようにし、件数・平均の長さ・空の件数を表で見せる。
+- 実装: `gui/learn/utility_panel.js` に op を追加した（入力欄は `pairs` の JSON 一つ。各組は `[原文, 訳文]` の二つの文字列）。検査は `BUILDERS` で行い、空の欄・JSON として読めない・形が違う場合は画面で止めて送らない。空の列 `[]` は 0 件として通す。結果の表は `pairStatsRows`（件数・原文と訳文の平均の長さは小数第 2 位・空の件数）で作り、`gui/learn/index.html` の `util-pair-table` に出す。JSON の表示はそのまま残す。
+- 配線: `serve_main.py` の許可リスト `LEARN_OPS` に `utility_pair_stats` を加えた（H01 で未実施だった配線）。新しい依存と新しい CSS は追加していない。
+- 試験: `tools/gui/test_pair_stats_panel.js`（7 件 OK。`cd tools/gui && node --test test_pair_stats_panel.js`）。既存の `test_utility_panel.js` は、G12 と同じく H06 の op を除外する一行の変更だけで通る。
+
 ### 5.12 世代名の連番の読込時検査（W08）
 
 - 目的: 既存の世代名（checkpoint-step<8桁>.pt）は変えず、保存先の世代名の形式と昇順を読込み時に検査する。既存の成果物を読めなくしない。
@@ -227,3 +241,34 @@
 - 状態ファイルが無い・読めない時は、再開せず理由を出す。新しい依存と新しい CSS は追加していない。
 - 試験は tools/gui/test_resume_button.js（12 件）と core/cmd/mods/train/test_resume_state_op.py（8 件）。許可リストの試験（test_screen_ops_allowlist）も通る。
 - 未接続: 学習の実行（trainer.py）が再開の状態ファイルを書く経路は W12 の方針どおり既定では呼ばない（オプトイン）。そのため、現状の学習が出すのは状態ファイルが無い場合で、再開ボタンは検査の結果を示す入口として働く。
+
+## 7. H07: 学習画面の容量の見積もり
+
+- 目的: 学習画面に、保存する世代の数と 1 件の大きさ（バイト）から必要な容量を見積もる欄を出す。見積もりは H03 の estimate_budget（core/cmd/mods/train/checkpoint_budget_estimate.py）と同じ式で、画面側の純粋な関数で計算する。
+- 実装: gui/learn/budget_estimate.js の `estimateBudget(maxCount, sizeBytes)`（合計バイト = 世代数 × 1 件のバイト、GB = 合計バイト ÷ 10 の 9 乗）と、画面の一行にする `budgetText`。欄（`#bgt-count`・`#bgt-size`）と結果の欄（`#bgt-result`）は学習画面の GPU 退避計画の記録の下に置き、app.js が入力のたびに描く。
+- 検査: 世代数と 1 件のバイトは 0 以上の整数だけ受け付ける。空・負・小数・符号・文字は理由の文を出して止まる。合計が安全な整数の範囲（2 の 53 乗未満）を超える時は、正確に出せないと止まる。
+- 境界: サーバーの op は増やさない。通信はせず、画面だけで計算する。新しい依存と新しい CSS は追加していない。
+- 試験: tools/gui/test_budget_estimate.js（9 件）。実行: `node --test tools/gui/test_budget_estimate.js`。式が estimate_budget と同じことを、同じ入力の結果で確かめる。
+- 残り: 保存の上限との比較や、保存計画（checkpoint_retention）の世代数を画面の欄へ渡す経路は後続の単位で行う。
+
+## 7. H04: 画像のクラス名の検査
+
+- 目的: 画像のクラス名（ラベル）の一覧を、学習の前に検査する。空・重複・長すぎる名前を問題として返す。学習の状態や資源には触れない。
+- 実装: `core/cmd/mods/train/vision_label_check.py` の `check_labels(labels, max_len=64)`。戻り値は問題の文の list（問題が無ければ空の list）。
+- 判断: 空とみなすのは、空文字列と空白だけの名前。長さは文字数で、max_len を超えたものを問題にする（ちょうど max_len は可）。重複は二度目以降の出現を問題にし、空の名前は重複の対象にしない。前後の空白は除かず、そのまま比べる。
+- 不正入力: labels が list でない・要素が str でない、max_len が 1 以上の int でない（bool を含む）場合は ValueError。
+- op: `assist_ops9.py` の `utility_label_check`（要求は `labels` と任意の `max_len`、既定 64）。結果は `{"problems": [...]}`。`OPS` に登録する。許可リスト `LEARN_OPS` への追加は配線の単位で行う（未実施）。
+- 試験: `test_vision_label_check.py`（問題なし・空・空白・重複・長さ（既定と指定）・不正な型と上限・op の結果と登録）。`test_assist_annotation_wiring.py` の OPS の完全一致の検査は、新しい名前を含めて更新した。
+- 実行: `cd core/cmd/mods/train && python3 -m unittest test_vision_label_check test_assist_annotation_wiring -q`（15 件 OK）。
+- 範囲: 純粋な関数と op の登録だけを追加した。画面や学習への配線は後続の単位で行う。
+
+### 5.16 推論時学習の上限の op（H05）
+
+- 目的: `time_train_limits.check_limits`（推論時学習の更新回数 steps と学習率 lr の上限の検査）を、補助機能の op として呼べるようにする。
+- op 名: `utility_time_window_check`。`core/cmd/mods/train/assist_ops9.py` の `utility_time_window_check_op` が担当し、`OPS` に登録する。既存の op は変えない。
+- 要求: `steps`（整数）と `lr`（数）は必須。`max_steps`（整数・既定 64）と `max_lr`（数・既定 1e-2）は省けば既定値を使う。
+- 結果: 許可された時は `{ok: true, steps, lr}`。
+- 不正入力: 型の誤り（steps が整数でない・bool、lr が数でない、上限の型が誤り、項目が無い）と範囲外（判定関数の ValueError）は、既存の op と同じく `trainer.InputError`（400）にする。
+- 許可一覧: `serve_main.py` の `LEARN_OPS` に名前を足す。学習画面からの呼出しは、この単位では画面に配線しない（後続の単位で扱う）。
+- 試験: `core/cmd/mods/train/test_time_window_op.py`（許可・既定値と境界・指定の上限・拒否・型の誤り・登録）。`test_assist_annotation_wiring.py` の OPS 完全一致の検査は新しい名前を含めて更新した。
+- 実行: `cd core/cmd/mods/train && python3 -m unittest test_time_window_op test_assist_annotation_wiring test_time_train_limits -q`。

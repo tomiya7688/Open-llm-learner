@@ -2595,3 +2595,8 @@ G13	225	400	画面: GPU 退避計画の記録（vram_eviction_record）の状態
 G14	226	400	画面: 中断した学習の再開ボタンを表示し、状態ファイルの検査結果（check_resume_state）を添える（gui/learn）	docs/design/issue-follow-up-2026-12.md
 H01	301	400	利用者: 対訳データの統計（件数・平均の長さ・空の件数）を返す純粋な関数と、補助機能の op への登録	docs/design/issue-follow-up-2026-12.md
 H03	302	400	利用者: 保存する世代の数と容量から、必要な容量の見積もりを返す純粋な関数（保存計画 plan_retention と併用）	docs/design/issue-follow-up-2026-12.md
+H02	303	400	利用者: 規則表から作った学習用テキストの重複行を除く純粋な関数（X02 の build_rule_corpus の結果に適用）	docs/design/issue-follow-up-2026-12.md
+H04	304	400	利用者: 画像のクラス名（ラベル）の検査（空・重複・長すぎる名前を拒否）の純粋な関数と、補助機能の op への登録	docs/design/issue-follow-up-2026-12.md
+H05	305	400	利用者: 学習の時間帯の許可を判定する op の登録（既存の time_train_limits の判定を補助機能から呼ぶ）	docs/design/issue-follow-up-2026-12.md
+H06	306	400	画面: 対訳データの統計（H01 の pair_stats）を補助機能の画面に表示する（gui/learn）	docs/design/issue-follow-up-2026-12.md
+H07	307	400	画面: 保存世代の容量見積もり（H03 の estimate_budget）を学習画面に表示する（gui/learn）	docs/design/issue-follow-up-2026-12.md
