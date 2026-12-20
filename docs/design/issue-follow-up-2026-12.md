@@ -114,7 +114,7 @@
 | W06 | エージェントのツール呼出し（agent.py） | 定義がある道具だけ check_tool_args で検査 | 定義が無ければ従来どおり通す |
 | W07 | 再開の経路（trainer.py） | 再開の直後に check_resume_state で検査し、不正なら拒否 | 現行の状態ファイルに version が無いため、版は 1 を固定で渡す（実際の状態ファイルは後続で導入） |
 
-- W08（世代名の連番）は未完です。既存の世代名（checkpoint-step<8桁>.pt）は変えられないため、名前の検査だけを追加し（checkpoint_retention.check_generation_order）、読込みへの配線は後続の単位です。作業表に残しています。
+- W08（世代名の連番）は 5.12 節で配線しました（既定は無効）。世代名は変えず、読込み時の検査だけを足します。
 - 上の配線のうち、画面（gui）からの操作は未接続です。
 
 ### 5.9 補助機能の画面への配線（G12）
@@ -163,3 +163,67 @@
 - 学習の要求に pair_check（既定は偽）を足し、真の時だけ read_pairs_checked を使います。偽（既定）の時は従来の read_pairs のままで、parallel_pair_check は読み込みません（遅延 import）。pair_check が真偽値でない時は ValueError にします。
 - 試験は test_pair_import_wiring.py の 6 件です（既定の経路・opt-in・除外・全除外、実物の check_pairs での除外）。test_seq2seq_limits と合わせて 11 件 OK です。
 - 既定は無効のため、従来の学習は変わりません。画面（gui）からの指定は未接続で、後続の単位です。
+
+### 5.14 学習画面の資源の欄（G10）
+
+- 学習画面（gui/learn）に、CPU 占有（cpu_percent・1〜100 の整数）と優先度（priority・低・標準・高）の欄を足し、学習の要求に入れます。値の検査は新しい純粋な関数 gui/learn/learn_limits_form.js の validateLimitsForm で行い、誤りは画面の欄の印と文言で示して送りません。
+- 規則は backend の定義に合わせます。占有は cpu_thread_budget.thread_count（1〜100）、優先度は priority_nice.nice_for（低・標準・高）、要求の受け口は resources.budget_cfg（W03）です。空は指定なしとして要求に入れないため、従来の要求と同じになります。
+- 保持上限（keep_checkpoints・checkpoint_max_bytes）と再開（resume）は、既存の欄と validateTrain の検査をそのまま使います（追加はしません）。
+- 自動調整（validateAuto）には、この二つの項目を送りません（既存の ADV_KEYS と同じ扱い）。
+- 優先度「高」は権限が無い時、backend が警告を出して標準で続けます。画面では説明文だけを添えます。
+- 試験は tools/gui/test_learn_limits_form.js の 10 件です（検査・空の扱い・誤りの除外・規則の一致・画面の配線）。実行は `cd tools/gui && node --test test_learn_limits_form.js` です。
+- 個人情報や外部への送信は含みません。新しい依存・新しい CSS は追加していません。
+
+## 6. H03: 容量の見積もり
+
+- 目的: 保存する世代の数と 1 件の大きさから、必要な容量を返す。保存計画 checkpoint_retention.plan_retention（max_count）と併用する。
+- 実装: core/cmd/mods/train/checkpoint_budget_estimate.py の `estimate_budget(max_count, size_bytes)`。戻り値は `total_bytes`（max_count × size_bytes）と `total_gb`（10 の 9 乗バイトで割った値）の 2 キー。
+- 検査: max_count と size_bytes は 0 以上の int。bool・float・文字列・負の値は ValueError。0 件・0 バイトは合計 0 を返す。
+- 試験: core/cmd/mods/train/test_checkpoint_budget_estimate.py（0 件・通常・境界・不正入力の 10 件）。`test_retention_wiring` と合わせて 19 件 OK。
+- 範囲: 純粋な関数だけを追加した。既存の関数は変えず、容量の上限との比較や画面・学習への配線は後続の単位で行う。
+
+### 5.2 H01: 対訳データの統計
+
+- 目的: 対訳データの件数・平均の長さ・空の組の件数を、純粋な関数で求める。学習の状態には触れない。
+- 実装: `core/cmd/mods/train/pair_stats.py` の `pair_stats(pairs)`。戻り値は `count`・`avg_src_len`・`avg_tgt_len`・`empty_count` の辞書。
+- 判断: 長さは文字数（前後の空白は除かない）。空とみなすのは strip 後に空の値。空の組は原文か訳文の少なくとも一方が空の組として一件に数える。組が 0 件のときの平均は 0.0。
+- 不正入力: 列でない、組が 2 要素でない、要素が文字列でない場合は ValueError。
+- op: `assist_ops9.py` の `utility_pair_stats`（要求は `pairs`）。`OPS` に登録する。許可リスト `LEARN_OPS` への追加は配線の単位で行う（未実施）。
+- 試験: `test_pair_stats.py`（空・通常・空文字の件数・不正入力・op の呼び出しと登録）。`test_assist_annotation_wiring.py` の OPS の完全一致の検査は、二つの op の名前を並べる形に直した。
+
+### 5.12 世代名の連番の読込時検査（W08）
+
+- 目的: 既存の世代名（checkpoint-step<8桁>.pt）は変えず、保存先の世代名の形式と昇順を読込み時に検査する。既存の成果物を読めなくしない。
+- 実装: `checkpoint_retention.check_generation_order`（既存）を使う。`checkpoint_status.py` に `generation_order_check`（名前を集めて昇順に検査）と `checkpoint_status_read`（`check_order` が真の時だけ結果に `order` を足す）を追加した。
+- 配線: 読込み系の op `checkpoint_status`（`checkpoint_status_op`）が `checkpoint_status_read` を通る。`check_order` は既定で偽。省略時の結果は従来と同じで、キーを増やさない。
+- 判断: 連番は保存間隔による欠番を許す。検査するのは形式と昇順・重複だけ。名前の変更はしない。
+- 不正入力: `check_order` が bool でなければ ValueError（op では 400）。形式違いの名前は `order.errors` に警告を入れ、ファイルは消さない。
+- 試験: `test_generation_read_check.py`（既定オフ・有効時の正常・形式違い・リンクとフォルダ・保存先なし・不正入力・op の 400）。
+- 実行: `cd core/cmd/mods/train && python3 -m unittest test_generation_read_check test_generation_order test_retention_wiring -q`（17 件 OK）。
+
+### 5.13 GPU 退避計画の記録の画面（G13）
+
+- 目的: `vram_eviction_record.record_eviction_plan` が状態 JSON に書いた退避計画の記録（時刻・要求者・必要量・退避候補・解放量・足りたか）を、学習画面に読み取り専用で出す。
+- 部品: `gui/learn/eviction_panel.js`（`EvictionPanel`）。`parse` で形の合わない記録を捨て、新しい順に最大 20 件へ絞る。`render` は `textContent` で描き、状態は書き換えない。
+- 画面: 評価の履歴の下に「GPU 退避計画の記録（読み取りのみ）」の欄を置く。記録が無ければ「記録なし」と出す。
+- 判断: 記録の取得元（読み取りの op や API）は、この単位では足さない。画面の欄は `renderEviction()` で空の記録から始まり、現状は常に「記録なし」になる。記録を読む経路は後続の単位で足す。
+- 試験: `tools/gui/test_eviction_panel.js`（10 件 OK）。実行: `node --test tools/gui/test_eviction_panel.js`。
+
+### 5.12 チャット画面の画像の添付と文脈の予算（G11）
+
+- 画像の添付: 「画像を送る」で選んだ画像は、既存の検査（gui/chat/image_attach.js の checkImageAttach）を通したあと、一辺を縮小して画素の配列にし、既存の送信（`image_describe`）で送る。新しい依存と新しい送信の形式は足していない。
+- 文脈の予算の表示: gui/chat/context_budget.js の contextUsage が、chat_context_budget.py の trim_context と同じ規則（新しい発言から予算内に収まる分を残し、収まらない発言より古いものは落とす。最新の 1 件は必ず残す）で残る範囲を求める。欄（`#context-budget`）には「使用 / 予算、残り」を一行で出す。
+- 目安である理由: トークン数は文字数から求める目安である。正確な数は配信側の tokenizer にあり、画面は持たない。表示の文にも「目安・文字数で数えています」と書く。
+- 既定の予算: 画面の既定は 4096 トークン（DEFAULT_BUDGET_TOKENS）。配信の CONTEXT_BUDGET_TOKENS（既定は None＝刈り込まない）とは別の表示用の値である。画面の要求は一文ずつ（kind が text）なので、表示は「会話を文脈に入れたら残る範囲」の目安になる。
+- 試験: `tools/gui/test_chat_image_budget.js`（9 件 OK）。実行: `node --test tools/gui/test_chat_image_budget.js`。既存のチャット画面の試験（26 ファイル）も通る。
+- 残り: 配信の予算の値を画面へ渡す経路（capabilities への追加など）は後続の単位で行う。
+
+### 5.12 中断した学習の再開ボタン（G14）
+
+- 学習画面の成果物の欄の下に、「中断した学習のフォルダ」の欄と「再開の状態を調べる」「中断した学習を再開」の二つのボタンを足した。
+- 「再開の状態を調べる」は新しい op `resume_state_check`（POST /ops/resume_state_check）を呼ぶ。op はフォルダ直下の resume_state.json を読み、E06 の check_resume_state で検査した結果 {ok, errors} を返す（core/cmd/mods/train/resume_state_op.py）。検査の基準は check_resume_state の一つだけで、画面では再実装しない。
+- 画面の判定は gui/learn/resume_button.js の resumeButtonView が行う。検査が通り errors が空の時だけ押せ、不正・矛盾（ok が真で errors がある）・結果が無い時は押せず、理由を文に出す。
+- 「中断した学習を再開」は検査が通った時だけ、既存の resumeFromList（学習の欄へ入れて「チェックポイントから再開」を選び、学習の入口を呼ぶ）に流す。欄を書き換えると押せなくなる。
+- 状態ファイルが無い・読めない時は、再開せず理由を出す。新しい依存と新しい CSS は追加していない。
+- 試験は tools/gui/test_resume_button.js（12 件）と core/cmd/mods/train/test_resume_state_op.py（8 件）。許可リストの試験（test_screen_ops_allowlist）も通る。
+- 未接続: 学習の実行（trainer.py）が再開の状態ファイルを書く経路は W12 の方針どおり既定では呼ばない（オプトイン）。そのため、現状の学習が出すのは状態ファイルが無い場合で、再開ボタンは検査の結果を示す入口として働く。

@@ -61,6 +61,7 @@ LEARN_OPS = LEARN_OPS + ("train_all",)  # 学習画面の「train-all を実行�
 LEARN_OPS = LEARN_OPS + ("txt2img_train",)  # 学習画面の課題欄の画像生成（txt2img）の学習（W21）
 LEARN_OPS = LEARN_OPS + ("checkpoint_status",)  # 学習画面のチェックポイントの件数・容量・上限の欄（Z116）。読むだけの op
 LEARN_OPS = LEARN_OPS + ("neo_call",)  # 学習画面から呼ぶ Neo の学習操作 neo_call（Z141）。許可リストの neo_*_text 関数だけを名前と引数で呼ぶ
+LEARN_OPS = LEARN_OPS + ("resume_state_check",)  # 学習画面の再開ボタン（G14）が呼ぶ再開状態の検査。resume_state_op が trainer.OPS に登録する
 LEARN_OPS = LEARN_OPS + ("utility_glossary_check", "utility_proofread_diff")  # 用語集の検査（glossary_check）と校正の差分（proofread_diff）の二つ（W05。assist_ops8 が trainer.OPS に登録する）
 LEARN_OPS = LEARN_OPS + ("utility_annotation_position",)  # 補足説明の挿入位置（annotation_position）の op（W10。assist_ops9 が trainer.OPS に登録する）
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
@@ -566,6 +567,8 @@ def with_ops(base):
             import learn_files
             trainer.OPS.setdefault("artifact_list", learn_files.artifact_list_op)  # 成果物フォルダの一覧・削除の op（U553）。trainer を変えずに登録する
             trainer.OPS.setdefault("artifact_delete", learn_files.artifact_delete_op)
+            import resume_state_op
+            trainer.OPS.setdefault("resume_state_check", resume_state_op.resume_state_check_op)  # 再開状態の検査の op（G14）。trainer を変えずに登録する
             import profile_store, artifact_delete, artifact_bundle
             trainer.OPS.setdefault("profile_save", profile_store.profile_save_op)  # 設定の保存・読込の op（U1203）。profile.json のみ
             trainer.OPS.setdefault("profile_load", profile_store.profile_load_op)

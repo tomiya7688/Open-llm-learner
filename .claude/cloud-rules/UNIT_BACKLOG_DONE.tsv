@@ -2588,3 +2588,10 @@ W12	221	400	配線: 学習の状態（進捗と設定）を、一時停止のた
 G12	224	400	画面: 補助機能（用語集の検査・校正の差分）の入力欄と結果表示を、補助機能の画面に追加する（gui）	docs/design/issue-follow-up-2026-12.md
 V04	227	400	配線: 画像の手法の選択（vision_presets の既定 5 件）を、学習の設定（arch・head・freeze）に渡して検証する	docs/design/vision-task-heads.md
 X02	228	400	利用者: 文書ルールの規則表（E05）から、学習用のテキスト（例文を並べた行）を作る純粋な関数	docs/design/issue-follow-up-2026-12.md
+W08	217	400	配線: 保存する世代の名前に layer_shard_name（D05）を使い、読込時に check_shard_order で連番を検査する	docs/design/issue-follow-up-2026-12.md
+G10	222	400	画面: 学習画面に保持上限・CPU 占有・優先度・再開の設定欄を追加し、serve_main の起動へ渡す（gui/learn）	docs/design/issue-follow-up-2026-12.md
+G11	223	400	画面: チャット画面に画像の添付（送信）と、文脈の予算（残りのトークン数）の表示を追加する（gui/chat）	docs/design/issue-follow-up-2026-12.md
+G13	225	400	画面: GPU 退避計画の記録（vram_eviction_record）の状態を、学習画面に表示する（gui/learn）	docs/design/issue-follow-up-2026-12.md
+G14	226	400	画面: 中断した学習の再開ボタンを表示し、状態ファイルの検査結果（check_resume_state）を添える（gui/learn）	docs/design/issue-follow-up-2026-12.md
+H01	301	400	利用者: 対訳データの統計（件数・平均の長さ・空の件数）を返す純粋な関数と、補助機能の op への登録	docs/design/issue-follow-up-2026-12.md
+H03	302	400	利用者: 保存する世代の数と容量から、必要な容量の見積もりを返す純粋な関数（保存計画 plan_retention と併用）	docs/design/issue-follow-up-2026-12.md

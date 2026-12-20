@@ -112,6 +112,20 @@
         return item;
       })));
     } catch (e) { /* 容量超過・無効化は無視する */ }
+    updateBudget();
+  }
+
+  // {"責務":"会話の文脈の予算の目安を、欄の下の一行に出す（G11）。送るのは一回の文なので、配信の文脈の刈り込みと同じ規則の目安である","処理":["予算の純粋な関数（OLLContextBudget）が無ければ何もしない","発言を文字の列にして contextUsage で残る範囲を求める","describeBudget の文を textContent で出す"],"副作用":"文脈の予算の欄の文を変える","エラー":"引数の検査で誤りが出た時は、欄に理由を出して何もしない"}
+  function updateBudget() {
+    var el = document.getElementById("context-budget");
+    var api = window.OLLContextBudget;
+    if (!el || !api) { return; }
+    try {
+      var usage = api.contextUsage(history, api.DEFAULT_BUDGET_TOKENS);
+      el.textContent = api.describeBudget(usage);
+    } catch (e) {
+      el.textContent = "文脈の予算を計算できませんでした: " + e.message;
+    }
   }
 
   // {"責務":"発言の配列から、指定の位置の発言を除いた新しい配列を返す（U1406）","処理":["元の配列を複製する","位置が 0 以上の整数で範囲内の時だけ、その一件を外す","範囲外・整数でない位置は複製をそのまま返す"],"引数":{"list":"発言の配列（変えない）","index":"消す位置（0 から数える）"},"戻り値":"新しい配列","副作用":"なし（元の配列は変えない）"}
@@ -229,6 +243,7 @@
     log.textContent = "";
     history.forEach(function (m, i) { renderMsg(m.role, m.text, i); });
     regen.disabled = !canRegen();
+    updateBudget();
   }
 
   // {"責務":"一つの発言を履歴から消し、保存し直して画面を作り直す（U1406）。確認は挟まない","処理":["送信中は何もしない","withoutAt でその一件を外す","保存し直して画面を作り直す"],"引数":{"index":"消す発言の位置"},"副作用":"履歴の保存・画面の更新・状態欄の文を変える"}

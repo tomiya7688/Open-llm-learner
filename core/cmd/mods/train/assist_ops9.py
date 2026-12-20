@@ -7,6 +7,7 @@
 #  "副作用":{"ファイル":"なし","通信":"なし。利用者の文章は引数と戻り値の中だけで扱う"},
 #  "エラー":"入力の誤りは trainer.InputError（ValueError の派生）"}
 import annotation_position
+import pair_stats
 import trainer
 from assist_ops2 import _call_checked, _need_list, _need_str
 
@@ -24,7 +25,21 @@ def utility_annotation_position_op(req):
     return {"items": _call_checked(annotation_position.pick_annotation_positions, text, terms)}
 
 
+# {"責務":{"utility_pair_stats_op":"対訳の組の列から、件数・平均の長さ・空の組の件数を求める（op: utility_pair_stats）"},
+#  "処理":["pairs が列かを検査する","pair_stats.pair_stats に渡し、結果の辞書をそのまま返す"],
+#  "引数":{"req":"pairs（(原文, 訳文) の 2 要素の列。空の列も可）"},
+#  "戻り値":{"dict":"count・avg_src_len・avg_tgt_len・empty_count の辞書（pair_stats の戻り値と同じ）"},
+#  "副作用":"なし",
+#  "エラー":"pairs が列でない、組の形や要素の型が誤っている場合は trainer.InputError"}
+def utility_pair_stats_op(req):
+    # 列の型を先に確かめ、部品の検査へ渡す
+    pairs = _need_list(req, "pairs")
+    return _call_checked(pair_stats.pair_stats, pairs)
+
+
 # 第十四陣（W10）の op の名前と関数の対応。serve_main は OPS の名前を許可リスト（LEARN_OPS）と照らして登録する
+# 対訳の統計の op（utility_pair_stats）も同じ OPS に並べる。許可リストへの追加は配線の単位で行う
 OPS = {
     "utility_annotation_position": utility_annotation_position_op,
+    "utility_pair_stats": utility_pair_stats_op,
 }

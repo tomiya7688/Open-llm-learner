@@ -4,6 +4,7 @@ import os
 import re
 
 import checkpoint_cap
+import checkpoint_retention  # 世代名の連番の検査（W08）
 
 # チェックポイントのファイル名（checkpoint.pt と checkpoint-stepNNN.pt）
 CKPT_NAME = re.compile(r"^checkpoint(-step[0-9]+)?\.pt$")
@@ -52,10 +53,37 @@ def checkpoint_status(req):
                        "delete": delete, "over": len(delete) > 0}}
 
 
+# {"責務":{"generation_order_check":"保存先の直下にある checkpoint-step で始まる通常ファイルの名前を、名前の順に並べて連番の形式を検査する（W08・読むだけ）"},"処理":["保存先が実フォルダでなければ空の列として検査する","checkpoint-step で始まる通常ファイル（リンクを除く）の名前を集めて昇順に並べる","checkpoint_retention.check_generation_order に渡して結果を返す"],"引数":{"out_dir":"学習の保存先"},"戻り値":{"order":"check_generation_order の結果 {ok, errors}"},"副作用":{"対象":"保存先の直下を読むだけ"}}
+def generation_order_check(out_dir):
+    # 保存先が無い時は、名前の列が空として扱う（ok になる）
+    names = []
+    if os.path.isdir(out_dir):
+        for name in os.listdir(out_dir):
+            path = os.path.join(out_dir, name)
+            # 世代の名前の接頭辞だけを見る。リンクとフォルダは除く
+            if name.startswith("checkpoint-step") and not os.path.islink(path) and os.path.isfile(path):
+                names.append(name)
+    return checkpoint_retention.check_generation_order(sorted(names))
+
+
+# {"責務":{"checkpoint_status_read":"checkpoint_status に、check_order が真の時だけ世代名の連番検査の結果を足す（W08・既定は無効・読むだけ）"},"処理":["要求が辞書か確かめる","check_order を取り出し、bool でなければ ValueError にする","checkpoint_status の結果を得る","check_order が真の時だけ result に order を足す"],"引数":{"req":"checkpoint_status と同じ要求に、任意で check_order（bool、省略は False）"},"戻り値":{"result":"checkpoint_status の戻り値。check_order が真の時だけ order を含む"},"副作用":{"対象":"読むだけ"},"エラー":{"ValueError":"要求が辞書でない・check_order が bool でない・checkpoint_status のエラー"},"補足":["省略時の結果は checkpoint_status と同じ（キーを増やさない）"]}
+def checkpoint_status_read(req):
+    # 要求の形は checkpoint_status と同じ検査に任せ、その後で check_order を見る
+    if not isinstance(req, dict):
+        raise ValueError("要求は辞書である必要があります")
+    check = req.get("check_order", False)
+    if not isinstance(check, bool):
+        raise ValueError("check_order は bool で指定してください")
+    out = checkpoint_status(req)
+    if check:
+        out["result"]["order"] = generation_order_check(out["result"]["out_dir"])
+    return out
+
+
 # {"責務":{"checkpoint_status_op":"checkpoint_status を POST /ops/checkpoint_status の入口として包む（不正な入力は 400）"},"処理":["checkpoint_status を呼ぶ","ValueError は trainer.InputError（400）にする"],"引数":{"req":"要求の辞書"},"戻り値":{"result":"checkpoint_status の戻り値"},"エラー":{"InputError":"入力の誤り（400）"}}
 def checkpoint_status_op(req):
     try:
-        return checkpoint_status(req)
+        return checkpoint_status_read(req)
     except ValueError as exc:
         import trainer  # 重い読込みは誤りの時まで遅らせる
         raise trainer.InputError(str(exc)) from exc

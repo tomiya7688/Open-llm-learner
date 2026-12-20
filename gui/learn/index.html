@@ -120,6 +120,10 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
           <select id="t-device"><option>auto</option><option>cpu</option><option>cuda</option></select>
           <label for="t-precision">precision</label>
           <select id="t-precision"><option>fp32</option><option>bf16</option></select>
+          <label for="t-cpu-percent">CPU 占有（%。1〜100 の整数。空は指定なし）</label>
+          <input id="t-cpu-percent" type="text" inputmode="numeric" placeholder="例: 50" value="">
+          <label for="t-priority">優先度（高は権限が無い時は標準で続けます）</label>
+          <select id="t-priority"><option value="">指定しない（既定）</option><option>低</option><option>標準</option><option>高</option></select>
           <label for="t-resume">チェックポイントから再開</label>
           <input id="t-resume" type="checkbox" style="width:auto;justify-self:start">
           <label for="t-win-start">学習する時間帯の開始（時）</label>
@@ -338,6 +342,9 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     <h3 id="eval-history-h">評価の履歴（直近）</h3>
     <p id="eval-history-empty" class="hint">まだ評価の履歴はありません。</p>
     <ol id="eval-history" class="status" aria-labelledby="eval-history-h"></ol>
+    <h3 id="eviction-h">GPU 退避計画の記録（読み取りのみ）</h3>
+    <p id="eviction-summary" class="hint" role="status" aria-live="polite">記録なし</p>
+    <ol id="eviction-list" class="status" aria-labelledby="eviction-h"></ol>
   </section>
 
   <section aria-labelledby="cmp-h">
@@ -410,6 +417,13 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     </div>
     <p id="files-status" class="status" role="status" aria-live="polite"></p>
     <p id="resume-count" class="status" role="status" aria-live="polite"></p>
+    <div class="toolbar" id="resume-state-box">
+      <label for="resume-folder">中断した学習のフォルダ</label>
+      <input id="resume-folder" type="text" placeholder="例: ./models/run1" autocomplete="off">
+      <button id="resume-state-check" type="button" class="secondary">再開の状態を調べる</button>
+      <button id="resume-state-go" type="button" disabled>中断した学習を再開</button>
+    </div>
+    <p id="resume-state-msg" class="status" role="status" aria-live="polite"></p>
     <ul id="files-entries" class="artifacts"></ul>
     <p class="status">各フォルダの「評価」は、保存された評価の履歴（bench_history.jsonl）の要約です。比べる二つを選び、下のボタンで比較の欄に入れて比べます（評価データは比較の欄で指定します）。</p>
     <div class="toolbar">
@@ -571,8 +585,11 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
 <script src="/learn/static/utility_export.js"></script>
 <script src="/learn/static/loss_trend_label.js"></script>
 <script src="/learn/static/eta_estimate.js"></script>
+<script src="/learn/static/learn_limits_form.js"></script>
 <script src="/learn/static/eval_history.js"></script>
+<script src="/learn/static/eviction_panel.js"></script>
 <script src="/learn/static/utility_panel.js"></script>
+<script src="/learn/static/resume_button.js"></script>
 <script src="/learn/static/fetch_stage.js"></script>
 <script src="/learn/static/app.js"></script>
 <script src="/learn/static/tasks.js"></script>

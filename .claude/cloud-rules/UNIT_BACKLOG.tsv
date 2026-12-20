@@ -1,6 +1,4 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-W08	217	400	配線: 保存する世代の名前に layer_shard_name（D05）を使い、読込時に check_shard_order で連番を検査する	docs/design/issue-follow-up-2026-12.md
-G10	222	400	画面: 学習画面に保持上限・CPU 占有・優先度・再開の設定欄を追加し、serve_main の起動へ渡す（gui/learn）	docs/design/issue-follow-up-2026-12.md
-G11	223	400	画面: チャット画面に画像の添付（送信）と、文脈の予算（残りのトークン数）の表示を追加する（gui/chat）	docs/design/issue-follow-up-2026-12.md
-G13	225	400	画面: GPU 退避計画の記録（vram_eviction_record）の状態を、学習画面に表示する（gui/learn）	docs/design/issue-follow-up-2026-12.md
-G14	226	400	画面: 中断した学習の再開ボタンを表示し、状態ファイルの検査結果（check_resume_state）を添える（gui/learn）	docs/design/issue-follow-up-2026-12.md
+H02	303	400	利用者: 規則表から作った学習用テキストの重複行を除く純粋な関数（X02 の build_rule_corpus の結果に適用）	docs/design/issue-follow-up-2026-12.md
+H04	304	400	利用者: 画像のクラス名（ラベル）の検査（空・重複・長すぎる名前を拒否）の純粋な関数と、補助機能の op への登録	docs/design/issue-follow-up-2026-12.md
+H05	305	400	利用者: 学習の時間帯の許可を判定する op の登録（既存の time_train_limits の判定を補助機能から呼ぶ）	docs/design/issue-follow-up-2026-12.md

@@ -139,6 +139,10 @@
       if (mb === null || mb < 1) { errors.checkpoint_max_bytes = "容量の上限は 1 以上の整数（バイト）にしてください（空は上限なし）"; }
       else { req.checkpoint_max_bytes = mb; }
     }
+    // CPU 占有（cpu_percent）と優先度（priority）。空は指定なしなので要求に入れない（G10。検査は learn_limits_form.js に任せる）
+    var limits = window.OllLearnLimitsForm.validateLimitsForm(v);
+    Object.keys(limits.errors).forEach(function (k) { errors[k] = limits.errors[k]; });
+    Object.keys(limits.req).forEach(function (k) { req[k] = limits.req[k]; });
   }
 
   // {"責務":"評価の入力を確かめ、送る要求を作る","引数":{"v":"{model_dir,dataset,device} の文字列"},"戻り値":"{ok, req, errors}"}
@@ -513,7 +517,7 @@
     }).catch(function (e) { st.textContent = String(e.message || e); });
   }
 
-  var TRAIN_MAP = { dataset: "t-dataset", out_dir: "t-out", arch: "t-arch", kind: "t-kind", steps: "t-steps", batch_size: "t-batch", lr: "t-lr", seed: "t-seed", valid_fraction: "t-valid", d_model: "t-dmodel", n_layer: "t-layer", n_head: "t-head", context: "t-context", device: "t-device", precision: "t-precision", resume: "t-resume", lora_rank: "t-lora-rank", lora_target: "t-lora-target", checkpoint_every: "t-ckpt-every", checkpoint_keep_last: "t-ckpt-keep", keep_checkpoints: "t-ckpt-count", checkpoint_max_bytes: "t-ckpt-bytes", review_preset: "t-night-preset", run_window_start: "t-win-start", run_window_end: "t-win-end" };
+  var TRAIN_MAP = { dataset: "t-dataset", out_dir: "t-out", arch: "t-arch", kind: "t-kind", steps: "t-steps", batch_size: "t-batch", lr: "t-lr", seed: "t-seed", valid_fraction: "t-valid", d_model: "t-dmodel", n_layer: "t-layer", n_head: "t-head", context: "t-context", device: "t-device", precision: "t-precision", resume: "t-resume", lora_rank: "t-lora-rank", lora_target: "t-lora-target", checkpoint_every: "t-ckpt-every", checkpoint_keep_last: "t-ckpt-keep", keep_checkpoints: "t-ckpt-count", checkpoint_max_bytes: "t-ckpt-bytes", cpu_percent: "t-cpu-percent", priority: "t-priority", review_preset: "t-night-preset", run_window_start: "t-win-start", run_window_end: "t-win-end" };
 
   // {"責務":"学習の時間帯（開始と終了の時）を確かめ、両方が整数で正しい時だけ要求の run_window に入れる。両方空の時は何も入れない（従来どおり）","処理":["両方空なら何もしない（キーを入れない）","片方だけ空なら、空の欄に誤りを出す","0〜23 の整数（時）だけを受け、開始と終了が同じ時は拒否する","誤りは errors に入れ、req には入れない","正しい時だけ {start, end} を req.run_window に入れる"],"引数":{"v":"フォームの値（run_window_start・run_window_end。無い時は未指定）","req":"送る要求（更新する）","errors":"誤りの辞書（更新する）"},"戻り値":"なし"}
   function validateRunWindow(v, req, errors) {
@@ -843,7 +847,7 @@
 
   // {"責務":"自動調整の入力を検査し、auto_tune に送る要求を作る（U570）。lr・resume は送らず、時間枠は分から秒にする","引数":{"v":"validateTrain の入力に auto_minutes（分）を足したもの"},"戻り値":"{ok, req, errors}。時間枠は 1/6 分（10 秒）から 1440 分"}
   function validateAuto(v) {
-    var chk = validateTrain(Object.assign({}, v, { lr: "0.003", resume: false, lora_rank: undefined, lora_target: undefined, checkpoint_every: undefined, checkpoint_keep_last: undefined, keep_checkpoints: undefined, checkpoint_max_bytes: undefined }));
+    var chk = validateTrain(Object.assign({}, v, { lr: "0.003", resume: false, lora_rank: undefined, lora_target: undefined, checkpoint_every: undefined, checkpoint_keep_last: undefined, keep_checkpoints: undefined, checkpoint_max_bytes: undefined, cpu_percent: undefined, priority: undefined }));
     var errors = Object.assign({}, chk.errors);
     var min = toNum(v.auto_minutes);
     if (min === null || min < 10 / 60 || min > 1440) { errors.auto_minutes = "時間枠は 10 秒（約 0.17 分）から 1440 分の数で指定してください"; }
@@ -945,6 +949,15 @@
     if (empty) { empty.hidden = items.length > 0; }
   }
   renderEvalHistory();
+
+  // ---- GPU 退避計画の記録（G13）: 状態 JSON の記録を読み取りだけで出す。記録が無ければ「記録なし」 ----
+
+  // {"責務":"退避計画の記録の欄（eviction-summary・eviction-list）を描く。読み取りだけで状態は書き換えない","処理":["EvictionPanel.parse で記録を表示用の配列にする（引数が無い・壊れていれば空）","EvictionPanel.render で案内の文と一覧を描く"],"引数":{"raw":"状態 JSON の文字列または配列（省略可。省略時は記録なし）"},"戻り値":"なし","エラー":"例外は投げない","副作用":"eviction-summary と eviction-list の表示を書き換える"}
+  function renderEviction(raw) {
+    var list = EvictionPanel.parse(raw === undefined ? null : raw);
+    EvictionPanel.render(document, list, { summary: "eviction-summary", list: "eviction-list" });
+  }
+  renderEviction();
 
   // ---- 比較（U1201）: 二つの成果物を同じ評価データで evaluate し、並べて出す。評価の仕組みは変えない ----
   var CMP_MAP = { a: "c-a", b: "c-b", dataset: "c-dataset", device: "c-device" }; // 比較の入力欄の対応
@@ -1391,6 +1404,31 @@
     document.getElementById("train-form").dispatchEvent(new Event("submit", { cancelable: true }));
   }
 
+  // 再開ボタンで押せる再開のフォルダ（検査が通った時だけ入る。欄を書き換えたら空に戻す）（G14）
+  var resumeStateFolder = "";
+
+  // {"責務":"中断した学習の再開状態を検査し、再開ボタンの可否と理由を画面に出す（G14）","処理":["フォルダの欄が空なら検査せず案内する","resume_state_check を呼び、結果を OllResumeButton.resumeButtonView で判定する","押せる時だけ再開ボタンを有効にする"],"副作用":"resume-state-msg と resume-state-go を書き換え、resumeStateFolder を入れ替える","エラー":"通信の失敗時は再開ボタンを押せなくし、理由を文に出す"}
+  function checkResumeState() {
+    var folder = document.getElementById("resume-folder").value.trim();
+    var msg = document.getElementById("resume-state-msg");
+    var go = document.getElementById("resume-state-go");
+    resumeStateFolder = "";
+    go.disabled = true;
+    if (!folder) { msg.textContent = "再開するフォルダを入れてください"; msg.className = "status error"; return Promise.resolve(); }
+    msg.textContent = "調べています…"; msg.className = "status";
+    return callOp("resume_state_check", { out_dir: folder }).then(function (res) {
+      var view = window.OllResumeButton.resumeButtonView((res && res.result) || null);
+      resumeStateFolder = view.enabled ? folder : "";
+      go.disabled = !view.enabled;
+      msg.textContent = view.text;
+      msg.className = view.enabled ? "status" : "status error";
+    }).catch(function (e) {
+      go.disabled = true;
+      msg.textContent = "再開の状態を調べられません: " + String(e.message || e);
+      msg.className = "status error";
+    });
+  }
+
   // {"責務":"比べる候補の選択を一つ足すか外す（選んだ順を保つ）","引数":{"p":"成果物のフォルダのパス","on":"選んだなら真"},"副作用":"pickedPaths と比べるボタンの可否を書き換える"}
   function togglePick(p, on) {
     pickedPaths = pickedPaths.filter(function (x) { return x !== p; });
@@ -1562,6 +1600,9 @@
 
   document.getElementById("files-form").addEventListener("submit", function (ev) { ev.preventDefault(); });
   document.getElementById("files-list").addEventListener("click", function (ev) { ev.preventDefault(); listFiles(false); });
+  document.getElementById("resume-state-check").addEventListener("click", function (ev) { ev.preventDefault(); checkResumeState(); });
+  document.getElementById("resume-state-go").addEventListener("click", function (ev) { ev.preventDefault(); if (resumeStateFolder) { resumeFromList(resumeStateFolder); } });
+  document.getElementById("resume-folder").addEventListener("input", function () { resumeStateFolder = ""; document.getElementById("resume-state-go").disabled = true; });
 
   // ---- 成果物の持ち運び（O6: 書き出しと取り込み） ----
   // {"責務":"持ち運びの状態の文を出す（textContent で入れる。エラーの時は error の色にする）","引数":{"msg":"表示する文","isError":"エラーなら真"},"副作用":"bundle-status の文とクラスを書き換える"}
