@@ -162,6 +162,78 @@ class FreeSpaceTest(RetentionBase):
         self.assertEqual(self.steps(), [10])
 
 
+
+# {"責務":{"PlanRetentionTest":"plan_retention の件数上限・バイト上限・最新保護・空・エラー系を確かめる"},
+#  "処理":["純粋関数なので一時フォルダを使わず、入力と戻り値だけを比べる"],
+#  "引数":{},"戻り値":{},"副作用":{}}
+class PlanRetentionTest(unittest.TestCase):
+    def cp(self, name, step, size=100):
+        # {"責務":{"cp":"試験用のチェックポイント1件を作る"},"引数":{"name":"名前","step":"反復数","size":"バイト数"},"戻り値":{"item":"dict"}}
+        return {"name": name, "step": step, "bytes": size}
+
+    def test_max_count_keeps_newest(self):
+        # {"責務":{"test_max_count_keeps_newest":"件数の上限で新しい順に残り、古いものが削除対象になる"}}
+        items = [self.cp("c10", 10), self.cp("c30", 30), self.cp("c20", 20), self.cp("c40", 40)]
+        plan = cr.plan_retention(items, 2, 10 ** 9)
+        self.assertEqual(plan["keep"], ["c40", "c30"])
+        self.assertEqual(plan["delete"], ["c20", "c10"])
+
+    def test_max_bytes_limits_total(self):
+        # {"責務":{"test_max_bytes_limits_total":"合計バイトの上限まで新しい順に残し、超える分を削除する"}}
+        items = [self.cp("a", 1, 100), self.cp("b", 2, 100), self.cp("c", 3, 100), self.cp("d", 4, 100)]
+        plan = cr.plan_retention(items, 10, 250)
+        self.assertEqual(plan["keep"], ["d", "c"])
+        self.assertEqual(plan["delete"], ["b", "a"])
+
+    def test_latest_kept_even_when_over_max_bytes(self):
+        # {"責務":{"test_latest_kept_even_when_over_max_bytes":"最新 1 件は max_bytes を超えても必ず残る"}}
+        items = [self.cp("old", 1, 10), self.cp("new", 2, 500)]
+        plan = cr.plan_retention(items, 5, 100)
+        self.assertEqual(plan["keep"], ["new"])
+        self.assertEqual(plan["delete"], ["old"])
+
+    def test_sorted_by_step_not_input_order(self):
+        # {"責務":{"test_sorted_by_step_not_input_order":"入力の順ではなく step の新しい順で判定する"}}
+        items = [self.cp("s5", 5), self.cp("s9", 9), self.cp("s1", 1)]
+        plan = cr.plan_retention(items, 2, 10 ** 9)
+        self.assertEqual(plan["keep"], ["s9", "s5"])
+        self.assertEqual(plan["delete"], ["s1"])
+
+    def test_everything_fits_deletes_nothing(self):
+        # {"責務":{"test_everything_fits_deletes_nothing":"上限内なら全て残り、削除は空"}}
+        items = [self.cp("a", 1, 10), self.cp("b", 2, 10)]
+        plan = cr.plan_retention(items, 2, 20)
+        self.assertEqual(plan, {"keep": ["b", "a"], "delete": []})
+
+    def test_empty_input(self):
+        # {"責務":{"test_empty_input":"空の一覧は keep・delete とも空になる"}}
+        self.assertEqual(cr.plan_retention([], 1, 1), {"keep": [], "delete": []})
+
+    def test_invalid_limits_raise(self):
+        # {"責務":{"test_invalid_limits_raise":"上限が int でない・bool・1 未満なら ValueError"}}
+        ok = [self.cp("a", 1)]
+        for count, size in ((0, 10), (1, 0), (True, 10), (1, False), (1.0, 10), (1, "10"), (None, 10)):
+            with self.assertRaises(ValueError, msg=f"{count},{size}"):
+                cr.plan_retention(ok, count, size)
+
+    def test_invalid_checkpoints_raise(self):
+        # {"責務":{"test_invalid_checkpoints_raise":"checkpoints の型・要素の型や値・名前の重複が不正なら ValueError"}}
+        bad_lists = [
+            "not-a-list",
+            [("a", 1, 1)],
+            [{"name": "", "step": 1, "bytes": 1}],
+            [{"name": 3, "step": 1, "bytes": 1}],
+            [{"name": "a", "step": True, "bytes": 1}],
+            [{"name": "a", "step": "1", "bytes": 1}],
+            [{"name": "a", "step": 1, "bytes": -1}],
+            [{"name": "a", "step": 1, "bytes": False}],
+            [{"name": "a", "step": 1}],
+            [{"name": "a", "step": 1, "bytes": 1}, {"name": "a", "step": 2, "bytes": 1}],
+        ]
+        for bad in bad_lists:
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                cr.plan_retention(bad, 1, 10)
+
 try:
     import torch  # noqa: F401
     import trainer

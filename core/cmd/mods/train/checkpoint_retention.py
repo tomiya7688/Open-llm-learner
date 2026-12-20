@@ -171,3 +171,63 @@ def link_or_copy(src, dst):
         if os.path.exists(tmp):
             os.remove(tmp)
         raise
+
+
+# {"責務":{"plan_retention":"チェックポイントの一覧から、残すものと消すものを純粋に決める（ファイルには触れない）"},
+#  "処理":["入力を検査し、不正なら ValueError にする","step の新しい順に並べ、最新 1 件は必ず残す","残す件数が max_count 以下・残す合計が max_bytes 以下の間、新しいものから残す","それを超えた時点より古いものを全て削除対象にする"],
+#  "引数":{"checkpoints":"{name: str, step: int, bytes: int} の列","max_count":"残す最大件数（int、1 以上、bool 不可）","max_bytes":"残す合計バイトの上限（int、1 以上、bool 不可）"},
+#  "戻り値":{"plan":"{keep: [name], delete: [name]}（どちらも step の新しい順）"},
+#  "エラー":{"ValueError":"max_count・max_bytes が int でない・bool・1 未満、checkpoints が list でない、要素の型や値が不正、name が重複"},
+#  "補足":{"最新保護":"max_bytes を超えても最新 1 件は残す","空":"checkpoints が空なら keep・delete とも空"}}
+def plan_retention(checkpoints, max_count, max_bytes):
+    # 上限値の検査。bool は int の部類だが、件数・容量としては受け付けない
+    for label, value in (("max_count", max_count), ("max_bytes", max_bytes)):
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ValueError(f"{label} は int である必要があります")
+        if value < 1:
+            raise ValueError(f"{label} は 1 以上である必要があります")
+    if not isinstance(checkpoints, list):
+        raise ValueError("checkpoints は list である必要があります")
+
+    # 要素の検査。name は空でない文字列、step は int、bytes は 0 以上の int（bool 不可）
+    seen_names = set()
+    for index, item in enumerate(checkpoints):
+        if not isinstance(item, dict):
+            raise ValueError(f"checkpoints[{index}] は dict である必要があります")
+        name, step, size = item.get("name"), item.get("step"), item.get("bytes")
+        if not isinstance(name, str) or not name:
+            raise ValueError(f"checkpoints[{index}].name は空でない str である必要があります")
+        if isinstance(step, bool) or not isinstance(step, int):
+            raise ValueError(f"checkpoints[{index}].step は int である必要があります")
+        if isinstance(size, bool) or not isinstance(size, int) or size < 0:
+            raise ValueError(f"checkpoints[{index}].bytes は 0 以上の int である必要があります")
+        if name in seen_names:
+            raise ValueError(f"name が重複しています: {name}")
+        seen_names.add(name)
+
+    # step の新しい順に並べる。同じ step は後から来た要素を先にする（安定した順序）
+    ordered = sorted(enumerate(checkpoints), key=lambda pair: (pair[1]["step"], pair[0]), reverse=True)
+    ordered = [item for _, item in ordered]
+
+    keep, delete = [], []
+    kept_bytes = 0
+    stopped = False  # 一度上限に当たったら、それより古いものは全て削除対象にする
+    for position, item in enumerate(ordered):
+        if position == 0:
+            # 最新 1 件は max_bytes を超えても必ず残す
+            keep.append(item["name"])
+            kept_bytes += item["bytes"]
+            continue
+        if stopped:
+            delete.append(item["name"])
+            continue
+        fits_count = len(keep) + 1 <= max_count
+        fits_bytes = kept_bytes + item["bytes"] <= max_bytes
+        if fits_count and fits_bytes:
+            keep.append(item["name"])
+            kept_bytes += item["bytes"]
+        else:
+            stopped = True
+            delete.append(item["name"])
+
+    return {"keep": keep, "delete": delete}

@@ -97,3 +97,7 @@
 ### 5.5 エージェントのツール呼出しの検査（第六の波）
 
 - D07（tool_args_check.py の check_tool_args）: ツールの定義（必須・任意のキーと型）に照らし、必須の欠落・余計なキー・型違い・bool の拒否を検査する。test_tool_args_check 8 件 OK。エージェントの実行部分への配線は後続の単位。
+
+### 5.6 チェックポイントの保持上限（第七の波）
+
+- D01（checkpoint_retention.py の plan_retention）: 保持件数と合計バイトの上限を、最新 1 件を必ず残す規則で計画する純粋な関数。既存の enforce_retention（U441）とは別の関数で、既存の動作は変えていない。test_checkpoint_retention 27 件（既存 19 + 新規 8）OK。学習本体への配線は後続の単位。
