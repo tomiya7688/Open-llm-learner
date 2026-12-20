@@ -1,6 +1,5 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 N02	406	400	利用者: 生成画像の寸法（幅・高さ）の検査（0 以下・上限超え・倍数の要求）の純粋な関数と、補助機能の op への登録	docs/design/issue-follow-up-2026-12.md
-K01	410	400	配線: 退避計画（E07）の結果を op で返し、学習画面の退避欄に表示する（gui/learn）	docs/design/issue-follow-up-2026-12.md
-X03	411	400	配線: 文書ルールの規則表の検査（check_rule_table）を補助機能の op として登録し、画面から実行できるようにする	docs/design/issue-follow-up-2026-12.md
-N03	412	400	利用者: 生成画像の保存名の重複を避ける（連番を付ける）純粋な関数と、補助機能の op への登録	docs/design/issue-follow-up-2026-12.md
-S02	413	400	利用者: 検索用の語句の一覧を、正規化した上で重複を除く純粋な関数（S01 の結果に適用）	docs/design/issue-follow-up-2026-12.md
+W16	501	400	配線: 退避計画の操作（K01 の utility_evacuation_plan_op）を LEARN_OPS と学習画面の退避欄へ接続する	docs/design/user-utilities-16.md
+W17	502	400	配線: 規則表の検査（X03 の check_rule_rows）を補助機能の op と画面へ接続する	docs/design/user-utilities-16.md
+W18	503	400	配線: 文字化け検査（Q101）・長さの分布（Q102）・保持方針（Q103）・校正の優先順位（Q104）を補助機能の op と画面へ接続する	docs/design/user-utilities-16.md

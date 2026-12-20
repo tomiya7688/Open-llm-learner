@@ -165,3 +165,56 @@
 - 入出力: 到着と出発の時刻（HH:MM）を入れると、待ち時間の分を返す。日をまたぐ時刻は翌日として計算する。
 - 実装: `core/cmd/mods/train/transfer_wait.py` に `transfer_wait` を置く。
 - 試験: `test_transfer_wait.py` の「日をまたぐ時刻は翌日として計算する」。
+
+## 追補 第二陣: 画像名・検索語・退避・規則表・文字化け・生成文の長さ・保持方針・校正の優先順位
+
+> 目的: 利用者の要望のうち、まだ候補に無いものを純粋な関数と操作として実装し、学習画面・補助機能画面から使えるようにする。
+> 状態: 設計中（各節の実装は作業表の ID で管理する）
+
+### 共通の約束
+
+- 各関数は標準ライブラリだけで書き、外部へ接続しない。入力が不正なら `ValueError` を出す。
+- 操作（op）は `assist_ops9.py` の形式に合わせ、学習画面の許可リスト（LEARN_OPS）に登録する。
+- 試験は `test_<名前>.py` で、正常系・境界値・不正入力を含める。
+
+### 画像生成の出力ファイル名の重複回避（N03）
+
+- 関数: `dedupe_image_filename(existing: list[str], base: str, ext: str) -> str`
+- 規則: `base.ext` が空いていればそれを返す。塞がっていれば `base-2.ext`, `base-3.ext` の順に最初の空き名を返す。
+- 不正: `base` が空、または `/` `\` を含む場合は `ValueError`。`ext` は `.` で始まる英数字だけ許す。
+
+### 検索語の重複除去（S02）
+
+- 関数: `dedupe_search_terms(terms: list[str]) -> list[str]`
+- 規則: 各語を S01 の `normalize_term` で正規化し、初出の順序を保って重複を除く。空になる語は除く。
+- 不正: 入力が文字列の列でない場合は `TypeError`。
+
+### 退避計画の読取り操作と画面表示（K01）
+
+- 操作: `utility_evacuation_plan_op(params)`。引数は E07 の `plan_evacuation` と同じ項目。退避対象の一覧と合計バイト数を返す。
+- 画面: 学習画面の退避欄に、件数と合計バイト数を表示する。表示用の文字列は純粋な関数で作る。
+
+### 規則表の検査操作と画面（X03）
+
+- 関数: `check_rule_rows(rows: list[dict]) -> list[str]`。問題のある行の説明文の一覧を返す（問題が無ければ空）。
+- 操作: `utility_rule_table_check_op(params)`。画面に検査結果を一覧で出す。
+
+### 学習データの文字化け検査（Q101）
+
+- 関数: `find_bad_text(lines: list[str]) -> list[dict]`。各要素は `{"line": 行番号, "reason": 理由}`。
+- 規則: 制御文字（タブ・改行・復帰を除く U+0000〜U+001F と U+007F）、置換文字 U+FFFD を検出する。
+
+### 生成文の長さの分布（Q102）
+
+- 関数: `length_histogram(texts: list[str], bin_size: int) -> dict`。キーは区間の下限、値は件数。
+- 不正: `bin_size` が 1 未満なら `ValueError`。
+
+### チェックポイントの保持方針（Q103）
+
+- 関数: `plan_checkpoint_keep(sizes: dict[str, int], max_count: int, max_bytes: int) -> dict`。新しいものから残し、`keep` と `delete` の一覧を返す。
+- 不正: 上限が 0 未満なら `ValueError`。
+
+### 校正ルールの優先順位（Q104）
+
+- 関数: `resolve_proofread_rules(matches: list[dict]) -> list[dict]`。各要素は `{"start", "end", "priority", "rule"}`。重なるものは優先度の高い方を残し、同じ優先度なら先に書かれた方を残す。
+- 不正: `start` が `end` より大きい要素は `ValueError`。

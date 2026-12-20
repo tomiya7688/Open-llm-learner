@@ -117,3 +117,44 @@ def _check_sentence_list(value, field_name: str, label: str, errors: list[str]) 
             continue
         sentences.append(item.strip())
     return sentences
+
+
+# check_rule_rows
+# {
+#   "責務": "規則表の各行に「規則の種類」「対象」「内容」が揃っているかを検査し、欠けている項目を日本語の説明文の一覧として返す。",
+#   "処理": [
+#     "rows が list でなければ ValueError にする。",
+#     "各行が dict でなければ ValueError にする。",
+#     "行ごとに 規則の種類（rule_kind）・対象（target）・内容（content）の順に項目を確かめる。",
+#     "項目が無い、None、または前後の空白を除いて空になる文字列なら、「N行目: 〇〇が空です」を追加する。"
+#   ],
+#   "引数": {
+#     "rows": "規則表の行の list。各要素は {\"rule_kind\": str, \"target\": str, \"content\": str} の dict。"
+#   },
+#   "戻り値": {
+#     "problems": "問題のある項目の説明文の list。問題が無ければ空の list。"
+#   },
+#   "副作用": "なし。引数の rows とその要素は変更しない。",
+#   "エラー": {
+#     "ValueError": "rows が list でない、または要素が dict でない場合。"
+#   },
+#   "補足": "N は 1 始まりの行番号。項目の名前は日本語（規則の種類・対象・内容）で示す。文字列以外の値は空として扱う。"
+# }
+def check_rule_rows(rows: list[dict]) -> list[str]:
+    # 行の一覧そのものの型を先に確かめ、形が違えば例外にする。
+    if not isinstance(rows, list):
+        raise ValueError("rows は list で指定してください")
+    for index, row in enumerate(rows, start=1):
+        if not isinstance(row, dict):
+            raise ValueError(f"行 {index} は dict で指定してください")
+
+    # 項目のキー名と、説明文に使う日本語の名前の対応（確かめる順にする）。
+    fields = [("rule_kind", "規則の種類"), ("target", "対象"), ("content", "内容")]
+    problems: list[str] = []
+    for row_number, row in enumerate(rows, start=1):
+        for key, label in fields:
+            # 文字列で、前後の空白を除いても中身が残るものだけを有効な値とする。
+            value = row.get(key)
+            if not isinstance(value, str) or value.strip() == "":
+                problems.append(f"{row_number}行目: {label}が空です")
+    return problems
