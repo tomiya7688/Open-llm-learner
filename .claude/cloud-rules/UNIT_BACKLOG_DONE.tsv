@@ -2656,3 +2656,6 @@ R26	26	400	配布前の機能: 表の 1 セルの CSV 書き出し（csv_cell_es
 R27	27	400	配布前の機能: 再試行の待ち時間（retry_backoff_delays.py）	docs/design/user-utilities-18.md
 R28	28	400	配布前の機能: 桁区切りの数の表記（number_group_ja.py）	docs/design/user-utilities-18.md
 R29	29	400	配布前の機能: モデル名の安全化（model_name_slug.py）	docs/design/user-utilities-18.md
+R30	30	300	配布前の機能: 日付の日本語表記（date_format_ja.py）	docs/design/user-utilities-18.md
+R32	32	300	配布前の機能: 全角と半角の統一（width_normalize_ja.py）	docs/design/user-utilities-18.md
+R33	33	300	配布前の機能: 重複しない名前の付与（unique_name_suffix.py）	docs/design/user-utilities-18.md
