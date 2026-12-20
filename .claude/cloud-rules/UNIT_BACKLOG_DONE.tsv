@@ -2734,3 +2734,4 @@ W83	23	200	配線: token_window_split の split_token_windows(token_ids, window,
 W84	24	200	配線: trim_context の trim_context(messages, budget_tokens) を配信 op にする	docs/design/user-utilities-28.md
 W85	25	200	配線: split_bill の split_bill(total, people, mode, unit) を配信 op にする	docs/design/user-utilities-28.md
 W86	26	200	配線: dms_to_decimal の dms_to_decimal(degrees, minutes, seconds, hemisphere) を配信 op にする	docs/design/user-utilities-28.md
+W87	27	200	配線: to_standard の to_standard(text, region) を配信 op にする	docs/design/user-utilities-28.md
