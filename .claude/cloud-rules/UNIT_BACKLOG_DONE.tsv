@@ -2766,3 +2766,11 @@ W125	61	90	配線: neo_model_param_check の neo_model_param_check(params, limit
 W126	62	90	配線: neo_dataset_split_sum_check の neo_dataset_split_sum_check(ratios) を配信 op にする	docs/design/user-utilities-31.md
 W127	63	90	配線: neo_eval_pass_check の eval_pass_check(score, threshold) を配信 op にする	docs/design/user-utilities-31.md
 W128	64	90	配線: neo_agent_timeout_check の neo_agent_timeout_check(seconds, limit) を配信 op にする	docs/design/user-utilities-31.md
+W129	401	90	配線: エージェントの一時停止の理由の検査（neo_agent_pause_check）を wire_agent_pause_check で配信 op にする	docs/design/user-utilities-32.md
+W130	401	90	配線: エージェントの再試行回数の検査（neo_agent_retry_check）を wire_agent_retry_check で配信 op にする	docs/design/user-utilities-32.md
+W131	401	90	配線: エージェントの記憶件数の上限の検査（neo_agent_memory_limit_check）を wire_agent_memory_limit_check で配信 op にする	docs/design/user-utilities-32.md
+W132	401	90	配線: エージェントの入力の大きさの検査（neo_agent_input_size_check）を wire_agent_input_size_check で配信 op にする	docs/design/user-utilities-32.md
+W133	401	90	配線: エージェントのログ行数の上限の検査（neo_agent_log_size_check）を wire_agent_log_size_check で配信 op にする	docs/design/user-utilities-32.md
+W134	401	90	配線: エージェントの引き継ぎの長さの上限の検査（neo_agent_handoff_limit_check）を wire_agent_handoff_limit_check で配信 op にする	docs/design/user-utilities-32.md
+W135	401	90	配線: エージェントの時間制限の方式の検査（neo_agent_timeout_mode_check）を wire_agent_timeout_mode_check で配信 op にする	docs/design/user-utilities-32.md
+W136	401	90	配線: エージェントの道具の数の上限の検査（neo_agent_tool_count_check）を wire_agent_tool_count_check で配信 op にする	docs/design/user-utilities-32.md
