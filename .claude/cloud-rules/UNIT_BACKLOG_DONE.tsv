@@ -2782,3 +2782,11 @@ W141	402	90	配線: エージェントの結果の形式の検査（neo_agent_re
 W142	402	90	配線: エージェントの完了の割合の検査（neo_agent_done_ratio_check）を wire_agent_done_ratio_check で配信 op にする	docs/design/user-utilities-33.md
 W143	402	90	配線: エージェントの誤りの種類の検査（neo_agent_error_check）を wire_agent_error_check で配信 op にする	docs/design/user-utilities-33.md
 W144	402	90	配線: エージェントの計画の題名の検査（neo_agent_plan_title_check）を wire_agent_plan_title_check で配信 op にする	docs/design/user-utilities-33.md
+W145	403	90	配線: エージェントの手順の名前の検査（neo_agent_step_name_check）を wire_agent_step_name_check で配信 op にする	docs/design/user-utilities-34.md
+W146	403	90	配線: エージェントの手順の順序の検査（neo_agent_step_order_check）を wire_agent_step_order_check で配信 op にする	docs/design/user-utilities-34.md
+W147	403	90	配線: エージェントの再開の位置の検査（neo_agent_resume_check）を wire_agent_resume_check で配信 op にする	docs/design/user-utilities-34.md
+W148	403	90	配線: エージェントの再試行の回数の検査（neo_agent_retry_count_check）を wire_agent_retry_count_check で配信 op にする	docs/design/user-utilities-34.md
+W149	403	90	配線: エージェントの予算の金額の検査（neo_agent_budget_money_check）を wire_agent_budget_money_check で配信 op にする	docs/design/user-utilities-34.md
+W150	403	90	配線: エージェントの費用の上限の検査（neo_agent_cost_guard_check）を wire_agent_cost_guard_check で配信 op にする	docs/design/user-utilities-34.md
+W151	403	90	配線: エージェントの確認の要否の検査（neo_agent_confirm_needed_check）を wire_agent_confirm_needed_check で配信 op にする	docs/design/user-utilities-34.md
+W152	403	90	配線: エージェントの出力の大きさの検査（neo_agent_output_size_check）を wire_agent_output_size_check で配信 op にする	docs/design/user-utilities-34.md
