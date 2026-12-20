@@ -2,15 +2,32 @@
 W36	9	100	試験の拡充: W28〜W35 の全 op を一括で呼ぶ統合試験（test_assist_ops11_all.py。誤り入力の一覧と OPS の登録数を確かめる）	docs/design/user-utilities-22.md
 W103	21	150	試験の拡充: assist_ops17〜22 の全 op を一括で呼び、誤った入力が全て InputError になることと、登録数の一覧を確かめる（test_assist_ops17_22_all.py）	docs/design/user-utilities-28.md
 W104	22	100	試験の拡充: W95〜W102 の wire の誤り入力（型違い・キー欠落・空文字）を一括で確かめる（test_wire_w95_w102_errors.py）	docs/design/user-utilities-28.md
-W233	233	90	配線: 検査（neo_chat_search_query_check）を wire_chat_search_query_check で配信 op にする	docs/design/user-utilities-39.md
-W234	234	90	配線: 検査（neo_chat_search_scope_check）を wire_chat_search_scope_check で配信 op にする	docs/design/user-utilities-39.md
-W235	235	90	配線: 検査（neo_chat_session_limit_check）を wire_chat_session_limit_check で配信 op にする	docs/design/user-utilities-39.md
-W236	236	90	配線: 検査（neo_chat_session_name_check）を wire_chat_session_name_check で配信 op にする	docs/design/user-utilities-39.md
-W237	237	90	配線: 検査（neo_chat_share_expiry_check）を wire_chat_share_expiry_check で配信 op にする	docs/design/user-utilities-39.md
-W238	238	90	配線: 検査（neo_chat_share_guard_check）を wire_chat_share_guard_check で配信 op にする	docs/design/user-utilities-39.md
-W239	239	90	配線: 検査（neo_chat_speed_tps_check）を wire_chat_speed_tps_check で配信 op にする	docs/design/user-utilities-39.md
-W240	240	90	配線: 検査（neo_chat_stop_state_check）を wire_chat_stop_state_check で配信 op にする	docs/design/user-utilities-39.md
 W241	241	90	配線: 検査（neo_chat_stream_delay_ms_check）を wire_chat_stream_delay_ms_check で配信 op にする	docs/design/user-utilities-39.md
 W242	242	90	配線: 検査（neo_chat_system_prompt_check）を wire_chat_system_prompt_check で配信 op にする	docs/design/user-utilities-39.md
 W243	243	90	配線: 検査（neo_chat_temperature_check）を wire_chat_temperature_check で配信 op にする	docs/design/user-utilities-39.md
 W244	244	90	配線: 検査（neo_chat_top_p_check）を wire_chat_top_p_check で配信 op にする	docs/design/user-utilities-39.md
+
+W245	245	90	配線: 検査（neo_agent_trace_count_check）を wire_agent_trace_count_check で配信 op にする	docs/design/user-utilities-39.md
+W246	246	90	配線: 検査（neo_char_class_check）を wire_char_class_check で配信 op にする	docs/design/user-utilities-39.md
+W247	247	90	配線: 検査（neo_chat_theme_check）を wire_chat_theme_check で配信 op にする	docs/design/user-utilities-39.md
+W248	248	90	配線: 検査（neo_chat_tokens_per_sec_check）を wire_chat_tokens_per_sec_check で配信 op にする	docs/design/user-utilities-39.md
+W249	249	90	配線: 検査（neo_chat_ttft_ms_check）を wire_chat_ttft_ms_check で配信 op にする	docs/design/user-utilities-39.md
+W250	250	90	配線: 検査（neo_chat_unread_count_check）を wire_chat_unread_count_check で配信 op にする	docs/design/user-utilities-39.md
+W251	251	90	配線: 検査（neo_chat_voice_speed_check）を wire_chat_voice_speed_check で配信 op にする	docs/design/user-utilities-39.md
+W252	252	90	配線: 検査（neo_click_target_check）を wire_click_target_check で配信 op にする	docs/design/user-utilities-39.md
+W253	253	90	配線: 検査（neo_clip_norm_check）を wire_clip_norm_check で配信 op にする	docs/design/user-utilities-39.md
+W254	254	90	配線: 検査（neo_clock_slot_check）を wire_clock_slot_check で配信 op にする	docs/design/user-utilities-39.md
+W255	255	90	配線: 検査（neo_color_hex_check）を wire_color_hex_check で配信 op にする	docs/design/user-utilities-39.md
+W256	256	90	配線: 検査（neo_composition_check）を wire_composition_check で配信 op にする	docs/design/user-utilities-39.md
+W257	257	90	配線: 検査（neo_concurrency_check）を wire_concurrency_check で配信 op にする	docs/design/user-utilities-39.md
+W258	258	90	配線: 検査（neo_context_budget_check）を wire_context_budget_check で配信 op にする	docs/design/user-utilities-39.md
+W259	259	90	配線: 検査（neo_context_len_check）を wire_context_len_check で配信 op にする	docs/design/user-utilities-39.md
+W260	260	90	配線: 検査（neo_contrast_ratio_check）を wire_contrast_ratio_check で配信 op にする	docs/design/user-utilities-39.md
+X301	501	90	既存改良: assist_ops の全 op に非 dict 入力の一括試験を足す（test_assist_ops_all_inputs）	docs/design/user-utilities-39.md
+X302	502	90	既存改良: wire 登録の整合検査（OP_NAME の重複・未登録・_ARG_TYPES の抜け）を tools/cloud/check_wire_registry.py で自動化	docs/design/user-utilities-39.md
+X303	503	90	既存改良: wire 試験の共通ヘルパーを作り、各 test_wire_*.py の重複を減らす（挙動は変えない）	docs/design/user-utilities-39.md
+X304	504	90	既存改良: serve_main の LEARN_OPS 追加を一覧検査し、引用符の欠落を検出する tools/cloud/check_learn_ops.py を作る	docs/design/user-utilities-39.md
+X305	505	90	試験拡充: wire の境界値（最小・最大・ちょうど上限）を各 wire 試験に 1 件ずつ足す検査スクリプト	docs/design/user-utilities-39.md
+X306	506	90	既存改良: 登録済み op の一覧を docs に自動出力する tools/cloud/list_ops.py を作る	docs/design/user-utilities-39.md
+X307	507	90	試験拡充: assist_ops41・42 の全 op が trainer.OPS に載ることを確かめる試験を足す	docs/design/user-utilities-39.md
+X308	508	90	既存改良: 候補表の ID 重複と見積もり列の不正値を検出する check_backlog の試験を足す	docs/design/user-utilities-39.md
