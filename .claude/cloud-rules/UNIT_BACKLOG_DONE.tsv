@@ -2627,3 +2627,18 @@ W16	501	400	配線: 退避計画の操作（K01 の utility_evacuation_plan_op�
 W17	502	400	配線: 規則表の検査（X03 の check_rule_rows）を補助機能の op と画面へ接続する	docs/design/user-utilities-16.md
 W18	503	400	配線: 文字化け検査（Q101）・長さの分布（Q102）・保持方針（Q103）・校正の優先順位（Q104）を補助機能の op と画面へ接続する	docs/design/user-utilities-16.md
 W19	504	400	配線: 生成画像の寸法検査（N02 の check_image_size）を補助機能の op と画像生成の入力欄へ接続する	docs/design/issue-follow-up-2026-12.md
+R01	701	400	資源: 資源交換契約の検査（check_resource_contract）	docs/design/user-utilities-17.md
+R02	702	400	資源: ハードウェア区分の判定（classify_hardware）	docs/design/user-utilities-17.md
+R03	703	400	資源: 区分と目的からのプリセット推薦（recommend_preset）	docs/design/user-utilities-17.md
+R04	704	400	資源: 再計算か保存かの選択（choose_storage_strategy）	docs/design/user-utilities-17.md
+R05	705	400	データ: 評価データと学習データの重なり検査（find_eval_overlap）	docs/design/user-utilities-17.md
+R06	706	400	データ: 重みに従う件数配分（plan_data_mix）	docs/design/user-utilities-17.md
+R07	707	400	推論: 予算と確信度による打ち切り判定（should_stop_inference）	docs/design/user-utilities-17.md
+R08	708	400	資源: 資源計画の日本語要約（summarize_resource_plan）	docs/design/user-utilities-17.md
+R09	709	400	データ: 文字数による行の絞り込み（filter_lines_by_length）	docs/design/user-utilities-17.md
+R10	710	400	評価: 固定シードの評価分割（split_eval_fixed_seed）	docs/design/user-utilities-17.md
+R11	711	400	学習: 残り時間の見積もり（estimate_eta）	docs/design/user-utilities-17.md
+R12	712	400	学習: 損失の経過の要約（summarize_loss）	docs/design/user-utilities-17.md
+R13	713	400	保存: 保存名の安全検査（check_output_name）	docs/design/user-utilities-17.md
+R14	714	400	学習: 二つの実行結果の比較文（compare_runs）	docs/design/user-utilities-17.md
+R15	715	400	翻訳: 言語コードの検査（check_lang_code）	docs/design/user-utilities-17.md

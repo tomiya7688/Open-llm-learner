@@ -190,3 +190,88 @@
 - 実装ファイル: `core/cmd/mods/train/cake_slices.py`
 - 関数名: `slice_angles`
 - 試験名: `test_cake_slices.py` の「角度は整数で、合計が 360 度になる」
+
+## 追補: 資源制約・データ配分・評価の分割（R01〜R11）
+
+> 目的: Issue #166・#158・#164・#145・#154 の要望のうち、既存に無い純粋な関数を追加する。
+> 状態: 設計中（各節の実装は作業表の ID で管理する）
+
+### 共通の約束
+
+- 各関数は標準ライブラリだけで書き、外部へ接続しない。型が違えば `TypeError`、値が範囲外なら `ValueError` を出す。
+- 操作（op）の登録と画面への配線は、この陣の次の単位で行う。
+
+### 17.1 資源交換契約の検査（R01・#166）
+
+- 関数: `check_resource_contract(max_time_s: float, max_ram_gb: float, max_vram_gb: float, target_accuracy: float) -> list[str]`。
+- 規則: 時間・メモリは 0 より大きいこと。`target_accuracy` は 0〜1。問題の説明文の一覧を返す（問題が無ければ空）。
+
+### 17.2 ハードウェア区分（R02・#158）
+
+- 関数: `classify_hardware(vram_gb: float, ram_gb: float, has_gpu: bool) -> str`。
+- 区分: `storage_only`（GPU も RAM も 4 GB 未満）、`low_ram`（RAM 8 GB 未満）、`gaming`（VRAM 8〜24 GB）、`workstation`（VRAM 24 GB 超）、`cpu_only`（GPU 無し）。判定の優先順位は `storage_only`→`cpu_only`→`low_ram`→`workstation`→`gaming`。
+
+### 17.3 プリセット推薦（R03・#164）
+
+- 関数: `recommend_preset(tier: str, goal: str) -> str`。`tier` は 17.2 の区分、`goal` は `chat`・`translate`・`proofread`・`classify` のいずれか。
+- 規則: 区分ごとに小さいモデルのプリセット名を返す（例: `cpu_only` と `storage_only` は `ngram`、`gaming` は `small_transformer`）。未知の区分・目的は `ValueError`。
+
+### 17.4 再計算か保存かの選択（R04・#169）
+
+- 関数: `choose_storage_strategy(size_bytes: int, recompute_s: float, load_s_per_gb: float) -> str`。
+- 規則: 読込時間（`size_bytes / 1e9 * load_s_per_gb`）が再計算時間より短ければ `store`、そうでなければ `recompute`。同じ時間なら `store`。
+
+### 17.5 学習データの汚染検査（R05・#145）
+
+- 関数: `find_eval_overlap(train_lines: list[str], eval_lines: list[str]) -> list[int]`。評価データの行番号（0 始まり）のうち、学習データに同じ行（前後の空白を除いて比べる）があるものを返す。
+
+### 17.6 データ配分（R06・#145）
+
+- 関数: `plan_data_mix(weights: dict[str, float], total: int) -> dict[str, int]`。重みに比例して件数を配り、合計が `total` になるよう最大剰余法で調整する。重みの合計が 0 なら `ValueError`。
+
+### 17.7 推論時の打ち切り（R07・#154）
+
+- 関数: `should_stop_inference(tokens_used: int, budget: int, confidence: float, threshold: float) -> bool`。予算に達したら `True`。予算内でも `confidence >= threshold` なら `True`。
+- 不正: `budget` が 1 未満、`confidence` と `threshold` が 0〜1 の外なら `ValueError`。
+
+### 17.8 資源計画の要約（R08・#158）
+
+- 関数: `summarize_resource_plan(tier: str, preset: str, contract_problems: list[str]) -> str`。区分・プリセット・契約の問題数を日本語 1 段落にする。問題が無ければ「契約に問題はありません。」。
+
+### 17.9 行の長さによる絞り込み（R09・#145）
+
+- 関数: `filter_lines_by_length(lines: list[str], min_chars: int, max_chars: int) -> list[str]`。文字数が範囲内の行だけを残す。`min_chars > max_chars` や負の値は `ValueError`。
+
+### 17.10 固定シードの評価分割（R10）
+
+- 関数: `split_eval_fixed_seed(lines: list[str], ratio: float, seed: int) -> tuple[list[str], list[str]]`。`ratio` は 0〜1 の評価側の割合。同じ入力と seed なら常に同じ分割。`random.Random(seed)` を使う。
+
+### 17.11 学習の残り時間（R11）
+
+- 関数: `estimate_eta(done_steps: int, total_steps: int, elapsed_s: float) -> float | None`。残り秒数。`done_steps` が 0 なら `None`。`done_steps > total_steps` や負の値は `ValueError`。
+
+### 学習経過の要約（R12）
+
+- 関数: `summarize_loss(values: list[float]) -> dict`。`{"count", "min", "max", "last"}` を返す。空なら `count` が 0 で他は `None`。
+- 不正: 数値でない（bool 含む）要素は `TypeError`、`nan` は `ValueError`。
+
+### 保存名の安全検査（R13）
+
+- 関数: `check_output_name(name: str) -> str | None`。問題があれば日本語の説明文、無ければ `None`。
+- 規則: 空、120 文字超、`/` `\` `:` `*` `?` `"` `<` `>` `|` を含む、先頭または末尾が `.` または空白、は問題。
+- 不正: `str` 以外は `TypeError`。
+
+### 学習結果の比較（R14）
+
+- 関数: `compare_runs(a: dict, b: dict, metric: str, lower_is_better: bool) -> str`。両方に `metric` があれば、良い方を日本語で一文にする。片方でも無ければ `ValueError`。
+- 規則: 同じ値なら「差はありません。」。
+
+### 言語コードの検査（R15）
+
+- 関数: `check_lang_code(code: str) -> bool`。`^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$` に一致すれば `True`。
+- 不正: `str` 以外は `TypeError`。
+
+### 17.6 補足: 件数配分の実装先
+
+- 既存の `data_mix.py`（`allocate(total, weights)`）は別の仕様で追跡済みのため、変更しません。
+- R06 の `plan_data_mix` は別ファイル `data_mix_plan.py` に実装します（最大剰余法、`Fraction` による厳密計算、同じ剰余は重みの大きい順、名前の昇順）。
