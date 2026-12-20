@@ -41,3 +41,7 @@
 | W89 | iter_lines.iter_lines(path, encoding) | 大きなテキストを一行ずつ読む |
 | W90 | external_send_warning.external_send_warning(active_settings) | 外部への送信の警告を出す |
 | W91 | classify_char.classify_char(ch) | 文字の種類（かな・漢字など）を判定する |
+
+| W92 | xml_tag_balance.xml_tag_balance(text) | XML のタグの対応を検査する |
+| W93 | latex_math_delimiter_check.latex_math_delimiter_check(text) | 数式の区切りの対応を検査する |
+| W94 | neo_chat_history_count_check.neo_chat_history_count_check(count) | チャット履歴の件数の上限を検査する |

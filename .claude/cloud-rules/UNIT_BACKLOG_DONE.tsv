@@ -2712,3 +2712,11 @@ W69	9	200	配線: doc_diff の diff_lines(old, new) を配信 op にする	docs/
 W70	10	200	配線: bracket_balance_check の bracket_balance_check(text) を配信 op にする	docs/design/user-utilities-28.md
 W71	11	200	配線: data_contamination の find_duplicates(texts) を配信 op にする	docs/design/user-utilities-28.md
 W72	12	200	配線: char_split の split_chars(text) を配信 op にする	docs/design/user-utilities-28.md
+W73	13	200	配線: close_brackets_suffix の close_brackets_suffix(text) を配信 op にする	docs/design/user-utilities-28.md
+W74	14	200	配線: code_fence_extract の code_fence_extract(markdown) を配信 op にする	docs/design/user-utilities-28.md
+W75	15	200	配線: code_token_split の code_token_split(text) を配信 op にする	docs/design/user-utilities-28.md
+W76	16	200	配線: csv_column_consistency の csv_column_consistency(text, delimiter) を配信 op にする	docs/design/user-utilities-28.md
+W77	17	200	配線: document_structure_summary の document_structure_summary(text) を配信 op にする	docs/design/user-utilities-28.md
+W78	18	200	配線: curriculum_order の curriculum_order(texts) を配信 op にする	docs/design/user-utilities-28.md
+W79	19	200	配線: daily_totals の daily_totals(rows) を配信 op にする	docs/design/user-utilities-28.md
+W80	20	200	配線: child_terms の find_child_terms(text, terms) を配信 op にする	docs/design/user-utilities-28.md
