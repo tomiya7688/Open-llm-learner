@@ -100,7 +100,7 @@ VOCAB = 256
 BPE_SAMPLE_BYTES = 200000  # 統合の規則を学習に使う、学習データ先頭のバイト数
 # 種の上限。JSON の数を Go（float64）で正確に受け取れる範囲に収める
 MAX_SEED = 2**53 - 1
-ARCHES = ("transformer", "lstm", "gru", "llama", "hybrid", "moe", "s4", "hyena")  # hybrid は線形状態と注意の交互（U463）
+ARCHES = ("transformer", "lstm", "gru", "llama", "hybrid", "moe", "s4", "hyena", "rwkv", "retnet")  # hybrid は線形状態と注意の交互（U463）
 # 新しい成果物の前処理（BPE の区切り）。llama.cpp の既定の BPE（GPT-2 形式の区切り）と同じ
 PRE_TOKENIZER = "gpt2"
 # 学習手法（最適化の方法）。adamw は既定、sgd は運動量つきの確率的勾配降下
@@ -1108,6 +1108,12 @@ def make_model(cfg):
     if cfg["arch"] == "hyena":  # 長距離畳み込みの言語モデル（AR02）。hyena_arch は torch を要するため、使う時に読む
         import hyena_arch
         return hyena_arch.HyenaLM(cfg["d_model"], cfg["n_layer"], vocab)
+    if cfg["arch"] == "retnet":  # 減衰つきの保持の言語モデル（AR04）。retnet_arch は torch を要するため、使う時に読む
+        import retnet_arch
+        return retnet_arch.RetNetLM(cfg["d_model"], cfg["n_layer"], vocab, cfg["n_head"])
+    if cfg["arch"] == "rwkv":  # RWKV 風の線形の再帰状態の言語モデル（AR03）。rwkv_arch は torch を要するため、使う時に読む
+        import rwkv_arch
+        return rwkv_arch.RWKVLM(cfg["d_model"], cfg["n_layer"], cfg["n_head"], vocab)
     model = TransformerLM(cfg["d_model"], cfg["n_layer"], cfg["n_head"], cfg["context"], vocab)
     if cfg.get("tie_weights"):
         model.tie_weights()  # 埋め込みと出力層で同じ重みを使う（パラメータ数が減る）

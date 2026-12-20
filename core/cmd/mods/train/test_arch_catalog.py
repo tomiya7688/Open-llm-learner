@@ -11,16 +11,16 @@ from arch_catalog import ARCHS, find_arch
 #  "引数":{},"戻り値":"なし（試験）","副作用":"なし","エラー":"なし",
 #  "補足":["一覧を増やす時は件数の期待値も直す"]}
 class ArchCatalogTest(unittest.TestCase):
-    # 件数が 13、発表年が 2017〜2025 の範囲に入ることを確かめる
+    # 件数が 28（構造 22・知識 6 ではなく、構造 13 + 新規 9 + 知識 6）と、構造の発表年が 2017〜2026 に入ることを確かめる
     def test_count_and_years(self):
-        self.assertEqual(len(ARCHS), 13)
-        years = [r["year"] for r in ARCHS]
-        self.assertTrue(all(2017 <= y <= 2025 for y in years))
+        self.assertEqual(len(ARCHS), 28)
+        years = [r["year"] for r in ARCHS if r.get("category", "architecture") == "architecture"]
+        self.assertTrue(all(2017 <= y <= 2026 for y in years))
 
-    # 実装済みは Transformer・S4・Hyena であることを確かめる
+    # 実装済みは Transformer・S4・Hyena・RWKV であることを確かめる
     def test_implemented_set(self):
         impl = [r["name"] for r in ARCHS if r["implemented"]]
-        self.assertEqual(impl, ["Transformer", "S4", "Hyena"])
+        self.assertEqual(impl, ["Transformer", "S4", "Hyena", "RWKV", "RetNet"])
 
     # 探索は大文字と小文字を区別しないことを確かめる
     def test_find_case_insensitive(self):

@@ -2,8 +2,6 @@
 Z147	147	400	neo_call の許可リストを CLI から一覧で出す（Z141 の後）	docs/design/wiring-round-14.md
 Z148	148	400	neo_call の結果を学習画面の一覧に出す（Z141 の後）	docs/design/wiring-round-14.md
 Z149	149	300	既存の neo_hf_token_mask_text を Hugging Face の入力欄の表示に配線	docs/design/wiring-round-14.md
-AR03	162	400	構造 RWKV を学習の arch として実装（学習・保存・生成の試験つき）	docs/design/architecture-catalog.md
-AR04	163	400	構造 RetNet を学習の arch として実装（学習・保存・生成の試験つき）	docs/design/architecture-catalog.md
 AR05	164	400	構造 Mamba を学習の arch として実装（学習・保存・生成の試験つき）	docs/design/architecture-catalog.md
 AR06	165	400	構造 xLSTM を学習の arch として実装（学習・保存・生成の試験つき）	docs/design/architecture-catalog.md
 AR07	166	400	構造 Mamba-2 を学習の arch として実装（学習・保存・生成の試験つき）	docs/design/architecture-catalog.md

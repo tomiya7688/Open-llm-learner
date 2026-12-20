@@ -2523,3 +2523,5 @@ Z145	145	900	段階応答の上限（文字数と時間）を設定から配線�
 Z146	146	900	学習の保存先（永続フォルダ）の設定を学習の要求へ配線	docs/design/wiring-round-14.md
 AR01	160	400	構造 S4 を学習の arch として実装（学習・保存・生成の試験つき）	docs/design/architecture-catalog.md
 AR02	161	400	構造 Hyena を学習の arch として実装（学習・保存・生成の試験つき）	docs/design/architecture-catalog.md
+AR03	162	400	構造 RWKV を学習の arch として実装（学習・保存・生成の試験つき）	docs/design/architecture-catalog.md
+AR04	163	400	構造 RetNet を学習の arch として実装（学習・保存・生成の試験つき）	docs/design/architecture-catalog.md
