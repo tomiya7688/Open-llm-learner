@@ -9,6 +9,8 @@ import json
 import re
 import sys
 
+from run_dir import resolve_run_dir  # 学習の保存先の解決（Z146）。torch を使わない純粋な関数
+
 PIPE_CMD = "train-all"  # 最初の引数がこれの時だけ、このコマンドとして扱う
 TRAIN_OP = "ngram_train"  # 学習の op。CPU で軽く終わる n-gram を既定にする（重い学習は別に実行する）
 NEURAL_TRAIN_OP = "train"  # 神経モデル（gru など）の学習の op。--arch gru の時だけ使う（W11）
@@ -337,7 +339,10 @@ def train_all_op(req):
     for key in names:
         if not isinstance(req.get(key), str) or not req.get(key).strip():
             raise ValueError(f"{key} を入力してください（空にはできません）")
-    argv = [PIPE_CMD, "--dataset", req["dataset"].strip(), "--out-dir", req["out_dir"].strip(), "--package-dir", req["package_dir"].strip()]
+    out_dir = req["out_dir"].strip()
+    if req.get("run_dir") is not None:  # 保存先（永続フォルダ）が指定された時だけ解決する（Z146）。無ければ従来どおり out_dir を使う
+        out_dir = resolve_run_dir(req.get("run_dir"), out_dir)  # 空の指定は既定（out_dir）、無ければ作る。ファイルなら ValueError
+    argv = [PIPE_CMD, "--dataset", req["dataset"].strip(), "--out-dir", out_dir, "--package-dir", req["package_dir"].strip()]
     arch = req.get("arch") or "ngram"
     argv += ["--arch", str(arch)]
     export_target = req.get("export_target") or None

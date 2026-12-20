@@ -22,12 +22,20 @@
 
 ## 3. 実装の結果
 
-- Z101: チャットの段階表示（断片を届くたびに描画）。試験 10 件が通る。実ブラウザとサーバーの結合は未確認。
-- Z102: 段階表示の途中で停止しても本文が残る。試験 2 件が通る。サーバー側の生成が止まるかは未確認。
-- Z103: 会話の指示を system_prompt.txt に保存し、有無だけを返す。試験 17 件が通る。実行時の読み込みと保存の HTTP 口は未実装。
-- Z104: 一括実行の gru を画面から要求まで通す煙試験。試験 4 件が通る。学習本体は見ていない。
-- Z105: 別名モジュール checkpoint_cap.py で上限を実装（既存の checkpoint_limits.py は変更しない）。試験 6 件が通る。保存処理への組み込みは未実施。
-- Z106: 時間帯の入力欄の画面試験。試験 6 件が通る。
-- Z107: 中断文言の反例試験。試験 3 件が通る。
-- Z108: gru と ngram の評価要約が同じ形で並ぶ。試験 3 件が通る。実際の学習・評価は未実施。
-- Z109: 本節で状態を更新した。
+実装の有無は、対応するファイルと関数を読んで確かめた。試験は名前と件数を数えただけで、実行していない（実行の結果は含まない）。
+
+| 項目 | 結果 | 実装（ファイルと関数） | 試験（ファイルと件数） |
+| --- | --- | --- | --- |
+| Z101 | 実装済み | gui/chat/app.js の段階応答の読み取りと逐次描画（readPieces・onPiece） | tools/gui/test_chat_stream_render.js（10 件） |
+| Z102 | 実装済み | gui/chat/app.js の中断時に届いた本文を残す処理（onPiece・中止の分岐） | tools/gui/test_chat_stop_partial.js（2 件） |
+| Z103 | 一部（関数・読込は実装済み。HTTP 口は未実装） | core/cmd/mods/train/package.py の package_system_prompt_save・_read_system_prompt・package_describe・package_stream。HTTP の口からは呼ばれていない（呼び出しはテストのみ） | core/cmd/mods/train/test_package_prompt_file.py（6 件）、test_package_run_prompt_file.py（6 件）、test_package_stream_prompt_file.py（7 件）、test_package_prompt_roundtrip.py（1 件）。計 20 件を数えた（旧記載は 17 件） |
+| Z104 | 実装済み | gui/learn/app.js の学習の種類と arch の選択肢（gru を含む） | tools/gui/test_train_all_gru_smoke.js（4 件） |
+| Z105 | 実装済み | core/cmd/mods/train/checkpoint_cap.py。trainer.py の apply_checkpoint_cap が保存のたびに呼ぶ（1512 行付近）。checkpoint_limits.py は変更していない | core/cmd/mods/train/test_checkpoint_cap.py（6 件）、test_train_all_checkpoint_cap.py（2 件） |
+| Z106 | 実装済み | gui/learn/app.js の時間帯の検査（run_window_start・run_window_end） | tools/gui/test_learn_window_input.js（6 件） |
+| Z107 | 実装済み | gui/agent/ の中断の文言（「中断（N ステップ）」） | tools/gui/test_agent_interrupt_negative.js（3 件） |
+| Z108 | 実装済み | core/cmd/mods/train/cli_pipeline.py の eval_summary（gru と ngram で同じキー） | core/cmd/mods/train/test_eval_summary_compare.py（3 件） |
+| Z109 | 実装済み（本表で更新） | docs/design/wiring-round-10.md の本節 | 文書検査 `python3 tools/check_docs.py`（未実行） |
+
+- 実装済み 8 件、一部 1 件（Z103）、未確認 0 件。
+- 旧記載の訂正: Z103 の「読み込みと保存は未実装」は、保存・読込の関数が存在するため「HTTP 口が未実装」に改めた。Z105 の「保存処理への組み込みは未実施」は、trainer.py で組み込み済みを確認したため改めた。
+- 実ブラウザとサーバーの結合（Z101・Z102）、サーバー側の生成停止（Z102）、実際の学習・評価（Z104・Z108）は、これまでどおり未確認。

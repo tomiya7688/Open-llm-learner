@@ -2515,3 +2515,9 @@ U13133	133	400	試験: パッケージ画面で会話の指示の保存と削除
 U13134	134	400	試験: gru のパッケージをチャットの段階応答で端から端まで通す	docs/design/wiring-round-13.md
 U13135	135	300	実装: 上限の結果を学習の結果欄に一行で出す	docs/design/wiring-round-13.md
 U13136	136	200	文書: 第十三陣の設計書の状態更新	docs/design/wiring-round-13.md
+Z141	141	800	学習操作 neo_call: 既存の neo_*_text を許可リストで呼ぶ（配線）	docs/design/wiring-round-14.md
+Z142	142	600	チャットの添付画像の大きさと種類の検査を送信前に配線	docs/design/wiring-round-14.md
+Z143	143	250	雛形と表の画面の試験（U4132）	docs/design/wiring-round-14.md
+Z144	144	500	第十陣の設計書の状態更新（U10109）	docs/design/wiring-round-14.md
+Z145	145	900	段階応答の上限（文字数と時間）を設定から配線（既存は使い、無いものだけ足す）	docs/design/wiring-round-14.md
+Z146	146	900	学習の保存先（永続フォルダ）の設定を学習の要求へ配線	docs/design/wiring-round-14.md

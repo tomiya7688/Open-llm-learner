@@ -60,6 +60,7 @@ LEARN_OPS = LEARN_OPS + ("img2txt_train",)  # 学習画面の課題欄の画像�
 LEARN_OPS = LEARN_OPS + ("train_all",)  # 学習画面の「train-all を実行」から呼ぶ op（W25）。cli_pipeline.train_all_op を trainer.OPS に登録する
 LEARN_OPS = LEARN_OPS + ("txt2img_train",)  # 学習画面の課題欄の画像生成（txt2img）の学習（W21）
 LEARN_OPS = LEARN_OPS + ("checkpoint_status",)  # 学習画面のチェックポイントの件数・容量・上限の欄（Z116）。読むだけの op
+LEARN_OPS = LEARN_OPS + ("neo_call",)  # 学習画面から呼ぶ Neo の学習操作 neo_call（Z141）。許可リストの neo_*_text 関数だけを名前と引数で呼ぶ
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 
 
@@ -597,6 +598,8 @@ def with_ops(base):
                 trainer.OPS.setdefault(assist7_name, assist7_func)
             import alternatives
             trainer.OPS.setdefault("alternatives_text", alternatives.alternatives_op)  # 回答の複数案の op（U2010）。trainer を変えずに登録する
+            import neo_call_op
+            trainer.OPS.setdefault("neo_call", neo_call_op.neo_call)  # Neo の学習操作 neo_call（Z141）。許可リストにない名前は拒否する
             if stream:
                 return self._ops_stream(name, req, trainer)
             buf = io.StringIO()
