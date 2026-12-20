@@ -36,6 +36,16 @@ def models_doc(names):
             "data": [{"id": n, "object": "model", "created": now, "owned_by": "open-llm-learner"} for n in names]}
 
 
+# {"責務":{"budget_fields":"GET /v1/models に足す文脈の予算の項目を作る（画面が予算の上限に使う）"},
+#  "処理":["context_budget_tokens に予算をそのまま入れる（None なら null）"],
+#  "引数":{"budget_tokens":"文脈の予算（トークン）か None（刈り込まない）"},
+#  "戻り値":"{context_budget_tokens: 予算か None}（models_doc の項目と並べて足す。既存の項目は変えない）","エラー":"なし",
+#  "補足":"OpenAI の形に項目を一つ足すだけなので、標準の受け手は無視できる"}
+def budget_fields(budget_tokens):
+    # 既存の項目（object・data）は残し、この項目だけを足す
+    return {"context_budget_tokens": budget_tokens}
+
+
 # {"責務":{"messages_to_prompt":"messages（role と content の並び）を、生成に渡す一つの文にする"},
 #  "処理":["各要素が role・content（文字列）を持つか検査する","content を改行で連ねる"],
 #  "引数":{"messages":"JSON を読んだ messages"},"戻り値":"文（空でない文字列）","エラー":"形の誤り・空は ValueError"}
@@ -230,7 +240,8 @@ def with_openai(base, kind, model_dirs, markdown_check=False):
         # {"責務":{"do_GET":"GET /v1/models を返し、他は元の do_GET へ渡す"},"引数":{},"戻り値":"なし"}
         def do_GET(self):
             if self.path.split("?", 1)[0] == "/v1/models":
-                return self._oai_json(200, models_doc(names))
+                # 既存の一覧に、文脈の予算の項目を足して返す（画面が上限に使う。既存の項目は変えない）
+                return self._oai_json(200, dict(models_doc(names), **budget_fields(CONTEXT_BUDGET_TOKENS)))
             return super().do_GET()
 
         # {"責務":{"_oai_stream":"SSE（text/event-stream）で応答を流す（U947）"},"引数":{"model":"モデル名","gen":"generate_text の結果"},"戻り値":"なし",

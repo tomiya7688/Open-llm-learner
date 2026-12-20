@@ -1,5 +1,5 @@
 // チャット画面。送信のたびに POST /package へ {"kind":"text","text":...} を送り、返答を表示する。
-// 通信は同じ origin の /package（と /resources。補助の二つは /ops/<名前>）だけ。会話履歴は localStorage に保存する（件数の上限あり）。
+// 通信は同じ origin の /package（と /resources・/v1/models（予算の値の取得）。補助の二つは /ops/<名前>）だけ。会話履歴は localStorage に保存する（件数の上限あり）。
 (function () {
   "use strict";
   var log = document.getElementById("log");
@@ -115,13 +115,15 @@
     updateBudget();
   }
 
-  // {"責務":"会話の文脈の予算の目安を、欄の下の一行に出す（G11）。送るのは一回の文なので、配信の文脈の刈り込みと同じ規則の目安である","処理":["予算の純粋な関数（OLLContextBudget）が無ければ何もしない","発言を文字の列にして contextUsage で残る範囲を求める","describeBudget の文を textContent で出す"],"副作用":"文脈の予算の欄の文を変える","エラー":"引数の検査で誤りが出た時は、欄に理由を出して何もしない"}
+  var contextBudgetTokens = null; // 配信の文脈の予算（GET /v1/models の context_budget_tokens）。取れない・無い時は null（画面の既定を使う）
+
+  // {"責務":"会話の文脈の予算の目安を、欄の下の一行に出す（G11）。送るのは一回の文なので、配信の文脈の刈り込みと同じ規則の目安である","処理":["予算の純粋な関数（OLLContextBudget）が無ければ何もしない","配信の予算を resolveBudget で上限にする（無ければ画面の既定）","発言を文字の列にして contextUsage で残る範囲を求める","describeBudget の文を textContent で出す"],"副作用":"文脈の予算の欄の文を変える","エラー":"引数の検査で誤りが出た時は、欄に理由を出して何もしない"}
   function updateBudget() {
     var el = document.getElementById("context-budget");
     var api = window.OLLContextBudget;
     if (!el || !api) { return; }
     try {
-      var usage = api.contextUsage(history, api.DEFAULT_BUDGET_TOKENS);
+      var usage = api.contextUsage(history, api.resolveBudget(contextBudgetTokens));
       el.textContent = api.describeBudget(usage);
     } catch (e) {
       el.textContent = "文脈の予算を計算できませんでした: " + e.message;
@@ -193,7 +195,8 @@
   }
 
   // {"責務":"一つの発言を表示する。発言ごとに「コピー」（W45）と「消す」（U1406）のボタンを付ける","処理":["発言を包む行の要素を作り、その中に発言の要素を置く","利用者の発言は textContent で入れる","返答は Markdown を安全な HTML にして入れる","「コピー」ボタンで本文をクリップボードに入れる（HTML は入れない）","「消す」ボタンを発言の下に付ける（送信中は押せない）"],"引数":{"role":"user か bot","text":"発言","index":"履歴の中の位置（ボタンが消す位置）"},"戻り値":"発言の要素（.msg。行の要素ではない）"}
-  function renderMsg(role, text, index) {
+  // {"責務":"履歴の一件を画面の一行として描く（返答は Markdown で、利用者の文は文字として出す）","処理":["行と本文の枠を作る","返答は Markdown 警告を分けて本文だけを描き、注記（警告・注記の位置）を本文の下に小さく足す（W15）","操作の部品（読み上げ・コピー・消す）を付ける"],"引数":{"role":"user または bot","text":"発言の文","index":"履歴の位置","positions":"注記の位置の列 [{term, position}]（無ければ省く）"},"戻り値":"作った行の要素","副作用":"画面の行を一つ足す","エラー":"なし"}
+  function renderMsg(role, text, index, positions) {
     var row = document.createElement("div");
     row.className = "msg-row " + role;
     var side = role === "user" ? "flex-end" : "flex-start"; // 利用者は右、返答は左に寄せる（style.css を変えずに揃える）
@@ -201,8 +204,21 @@
     var div = document.createElement("div");
     div.className = "msg " + role;
     div.style.maxWidth = "100%"; // 幅の上限は行の 85% に任せる
-    if (role === "bot") { div.innerHTML = window.OllMarkdown.render(text); } else { div.textContent = text; }
+    // 返答は Markdown 警告を本文から分け、本文は変えずに警告と注記の位置を本文の下に小さく出す（W15）
+    var notes = role === "bot" ? window.OllResponseNotes.buildResponseNotes(text, positions) : null;
+    if (role === "bot") { div.innerHTML = window.OllMarkdown.render(notes.body); } else { div.textContent = text; }
     row.appendChild(div);
+    if (notes && notes.lines.length) {
+      var noteBox = document.createElement("div");
+      noteBox.className = "msg-notes";
+      noteBox.style.cssText = "font-size:0.8em;opacity:0.75;max-width:100%;margin-top:4px;";
+      notes.lines.forEach(function (line) {
+        var p = document.createElement("div");
+        p.textContent = line; // 注記は文字として入れる（HTML として解釈しない）
+        noteBox.appendChild(p);
+      });
+      row.appendChild(noteBox);
+    }
     if (role === "bot") { appendSpeech(row, text); } // 返答には読み上げと停止を付ける（U1917）。対応しない環境では何も足さない
     var copy = document.createElement("button");
     copy.type = "button";
@@ -241,7 +257,7 @@
   // {"責務":"履歴から会話の画面を作り直す","副作用":"会話の表示を入れ替える"}
   function renderAll() {
     log.textContent = "";
-    history.forEach(function (m, i) { renderMsg(m.role, m.text, i); });
+    history.forEach(function (m, i) { renderMsg(m.role, m.text, i, m.positions); }); // 注記の位置は履歴の項目があれば使う（W15）
     regen.disabled = !canRegen();
     updateBudget();
   }
@@ -474,7 +490,13 @@
     return post(body, controller.signal, onPiece).then(function (doc) {
       if (live && live.el) { status.textContent = "段階応答が完了しました。"; } else { onDoc(doc); }
       refreshResources();
-    }).catch(function (err) {
+
+  // GET /v1/models から文脈の予算の値を取り、予算の表示を更新する。取れなければ画面の既定のまま（失敗は無視）
+  fetch("/v1/models").then(function (res) { return res.json(); }).then(function (doc) {
+    contextBudgetTokens = doc && doc.context_budget_tokens !== undefined ? doc.context_budget_tokens : null;
+    updateBudget();
+  }).catch(function () { updateBudget(); });
+  }).catch(function (err) {
       status.textContent = err && err.name === "AbortError" ? "停止しました。" : "失敗しました: " + err.message;
       showFailureHint(err && err.hint); // 失敗の対処文（U950）
     }).then(function () {

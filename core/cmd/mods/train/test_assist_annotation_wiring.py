@@ -58,10 +58,18 @@ class AssistAnnotationWiringTest(unittest.TestCase):
     def test_name_is_allowed_and_registered(self):
         self.assertIn(NAME, serve_main.LEARN_OPS)
         self.assertIn(NAME, assist_ops9.OPS)
-        # 同じ OPS には対訳の統計・画像のクラス名の検査・推論時学習の上限の op も並ぶため、全部の名前が揃うことを確かめる
+        # 同じ OPS には対訳の統計・画像のクラス名の検査・推論時学習の上限・検索用の語句の正規化・段落の分割・画像生成の指示文の op も並ぶため、全部の名前が揃うことを確かめる
         self.assertEqual(
             set(assist_ops9.OPS),
-            {NAME, "utility_pair_stats", "utility_label_check", "utility_time_window_check"},
+            {
+                NAME,
+                "utility_pair_stats",
+                "utility_label_check",
+                "utility_time_window_check",
+                "utility_search_normalize",
+                "utility_paragraph_split",
+                "utility_image_prompt",
+            },
         )
         # serve_main と同じ登録の形（setdefault）で trainer.OPS に入れ、そこから呼べることを確かめる
         trainer.OPS.setdefault(NAME, assist_ops9.OPS[NAME])

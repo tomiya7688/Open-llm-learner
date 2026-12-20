@@ -86,5 +86,5 @@ test('配線: index.html に表示の欄と純粋な関数の読込みがあり�
   assert.ok(html.includes('id="context-budget"'));
   assert.ok(html.includes('/static/context_budget.js'));
   assert.ok(app.includes('function updateBudget()'));
-  assert.ok(app.includes('contextUsage(history, api.DEFAULT_BUDGET_TOKENS)'));
+  assert.ok(app.includes('contextUsage(history, api.resolveBudget(contextBudgetTokens))'));
 });

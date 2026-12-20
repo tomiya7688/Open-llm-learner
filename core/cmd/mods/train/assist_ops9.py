@@ -7,7 +7,10 @@
 #  "副作用":{"ファイル":"なし","通信":"なし。利用者の文章は引数と戻り値の中だけで扱う"},
 #  "エラー":"入力の誤りは trainer.InputError（ValueError の派生）"}
 import annotation_position
+import image_prompt_build
 import pair_stats
+import paragraph_split
+import search_normalize
 import time_train_limits
 import trainer
 import vision_label_check
@@ -72,12 +75,66 @@ def utility_time_window_check_op(req):
     return {"ok": True, "steps": got_steps, "lr": got_lr}
 
 
+# 検索用の語句の正規化の op（utility_search_normalize・S01）。search_normalize.normalize_term を補助機能の op として呼べるようにする。
+# 要求の text を正規化し、{"text": 正規化後の文字列} を返す。学習の状態や資源には触れない。
+# {"責務":{"utility_search_normalize_op":"検索用の語句を NFKC・小文字・空白の統一で正規化し、結果を返す（op: utility_search_normalize）"},
+#  "処理":["text が str かを検査する","search_normalize.normalize_term に渡し、結果を text の辞書にする"],
+#  "引数":{"req":"text（正規化する語句の文字列）"},
+#  "戻り値":{"dict":"text（正規化した文字列。空白だけの入力は空文字）"},
+#  "副作用":"なし（学習の状態や資源には触れない）",
+#  "エラー":"text が文字列でない場合は trainer.InputError（400）"}
+def utility_search_normalize_op(req):
+    # 型を先に確かめ、部品の検査へ渡す
+    text = _need_str(req, "text")
+    return {"text": _call_checked(search_normalize.normalize_term, text)}
+
+
+# 段落の境界で文字数以内の塊に分ける純粋な関数（paragraph_split.split_by_paragraph）を、補助機能の op として呼べるようにする。
+# {"責務":{"utility_paragraph_split_op":"長文を段落の境界で、指定の文字数以内の塊の列に分ける（op: utility_paragraph_split）"},
+#  "処理":["text が文字列、max_chars が整数かを検査する","paragraph_split.split_by_paragraph に渡し、塊の列を chunks として返す"],
+#  "引数":{"req":"text（分ける本文の文字列）、max_chars（1 以上の整数。一つの塊の文字数の上限）"},
+#  "戻り値":{"dict":"chunks（塊の文字列の list。空の本文なら空の list）"},
+#  "副作用":"なし（学習の状態や資源には触れない）",
+#  "エラー":"型が誤っている・max_chars が 1 未満の場合は trainer.InputError"}
+def utility_paragraph_split_op(req):
+    # 必須の項目の型を先に確かめる
+    text = _need_str(req, "text")
+    max_chars = _need_int(req, "max_chars")
+    # 上限の値の検査は部品の関数に任せ、ValueError を入力の誤りにする
+    return {"chunks": _call_checked(paragraph_split.split_by_paragraph, text, max_chars)}
+
+
+# 画像生成の指示文の整形の op（utility_image_prompt・N01）。image_prompt_build.build_image_prompt を補助機能の op として呼べるようにする。
+# subject は必須、style と size は省略可。size は [幅, 高さ] の整数の列で受ける。
+# {"責務":{"utility_image_prompt_op":"主題・画風・寸法から画像生成の指示文を作り、結果を返す（op: utility_image_prompt）"},
+#  "処理":["subject が文字列かを検査する","style と size は省略（None）も許し、書けば型を確かめる","image_prompt_build.build_image_prompt に渡し、prompt として返す"],
+#  "引数":{"req":"subject（必須・空不可の文字列）、style（任意の文字列）、size（任意の [幅, 高さ] の整数の列。各 1 以上）"},
+#  "戻り値":{"dict":"prompt（指示文の文字列）"},
+#  "副作用":"なし（学習の状態や資源には触れない）",
+#  "エラー":"型や値が誤っている場合は trainer.InputError（build_image_prompt の ValueError を入力の誤りにする）"}
+def utility_image_prompt_op(req):
+    # 主題は必須なので文字列かを先に確かめる
+    subject = _need_str(req, "subject")
+    # 画風と寸法は省けば None とし、書けば型を確かめてから部品へ渡す
+    style = _need_str(req, "style") if req.get("style") is not None else None
+    size = None
+    if req.get("size") is not None:
+        size = tuple(_need_list(req, "size"))
+    return {"prompt": _call_checked(image_prompt_build.build_image_prompt, subject, style, size)}
+
+
 # 第十四陣（W10）の op の名前と関数の対応。serve_main は OPS の名前を許可リスト（LEARN_OPS）と照らして登録する
 # 対訳の統計の op（utility_pair_stats）と画像のクラス名の検査の op（utility_label_check・H04）も同じ OPS に並べる。許可リストへの追加は配線の単位で行う
 # 推論時学習の上限の op（utility_time_window_check・H05）も同じ OPS に並べる
+# 段落の境界で分ける op（utility_paragraph_split・P01）も同じ OPS に並べる
+# 検索用の語句の正規化の op（utility_search_normalize・S01）も同じ OPS に並べる
 OPS = {
     "utility_annotation_position": utility_annotation_position_op,
     "utility_pair_stats": utility_pair_stats_op,
     "utility_label_check": utility_label_check_op,
     "utility_time_window_check": utility_time_window_check_op,
+    "utility_search_normalize": utility_search_normalize_op,
+    "utility_paragraph_split": utility_paragraph_split_op,
+    # 画像生成の指示文の op（N01）も同じ OPS に並べる
+    "utility_image_prompt": utility_image_prompt_op,
 }

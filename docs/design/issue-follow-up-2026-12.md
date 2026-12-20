@@ -163,6 +163,14 @@
 - 試験は test_chat_markdown_wiring.py の 7 件です（無効・問題なし・問題あり、および HTTP 経路の非ストリームと SSE）。test_serve_openai と test_markdown_check を合わせて 20 件 OK です。
 - gui のチャットへの配線と、警告を応答の本文に混ぜない表示方式は後続の単位です。
 
+### 5.10a チャット応答への注記と警告の表示（W15）
+
+- 応答の文（W09 の add_markdown_warning が付けた「[表示の注意] 」の行を含みうる）から、末尾の警告を分けて本文の下に小さく出します。本文は一字も変えません。注記の位置（W10 の utility_annotation_position の items）があれば、同じく本文の下に「注記の位置: 「語」の後ろ（先頭から N 字）」として出します。
+- 純粋な関数は gui/chat/response_notes.js（splitMarkdownWarning・noteLines・buildResponseNotes）に置きます。通信や DOM には触れません。注記の位置は字数（コードポイント）で上限を検査し、不正な一件は除きます。
+- 画面（app.js の renderMsg）は、返答の本文を Markdown で描いた後、注記の行を textContent で足します（HTML として解釈しません）。注記の位置は履歴の項目 positions があれば使います。既存の CSS には規則を足さず、行の文字を小さく薄く出す style だけを付けます。
+- 試験は tools/gui/test_response_notes.js（10 件、node --test）です。
+- 未接続: 位置を求める語の一覧の出どころと、履歴の positions へ入れる経路は未実装です。現在の画面は positions を受けるだけで、呼び出しはまだありません。
+
 ### 5.11 翻訳の取り込みへの対訳の検査（W11）
 
 - W11 は、D08 の check_pairs を、系列→系列の学習データの読込み（seq2seq.py の read_pairs）に配線します。
@@ -232,6 +240,14 @@
 - 試験: `tools/gui/test_chat_image_budget.js`（9 件 OK）。実行: `node --test tools/gui/test_chat_image_budget.js`。既存のチャット画面の試験（26 ファイル）も通る。
 - 残り: 配信の予算の値を画面へ渡す経路（capabilities への追加など）は後続の単位で行う。
 
+### 5.12a 配信の文脈の予算の値を画面へ渡す（W14）
+
+- 目的: 配信の `serve_openai.CONTEXT_BUDGET_TOKENS`（既定は None＝刈り込まない）の値を、チャット画面の予算表示（G11）の上限に使えるようにする。
+- 経路: 既存の `GET /v1/models` の応答に項目 `context_budget_tokens` を一つ足す（`budget_fields`）。既存の `object` と `data` は変えない。画面は同じ origin の `/v1/models` を読み、値が正の整数ならそれを、無ければ（null・取得の失敗を含む）既定の 4096 を上限にする。
+- 画面: `context_budget.js` に純粋な `resolveBudget` を足す。`app.js` は `contextBudgetTokens` に値を入れて `updateBudget` で使う。
+- 試験: `core/cmd/mods/train/test_context_budget_value.py`（設定なし＝null、設定あり＝2048、既存の項目の維持）と `tools/gui/test_context_budget_value.js`（既定 4096、上書き、app.js の配線）。
+- 実行: `cd core/cmd/mods/train && python3 -m unittest test_context_budget_value test_serve_openai_context_budget -q`、`cd tools/gui && node --test test_context_budget_value.js test_chat_image_budget.js`。
+
 ### 5.12 中断した学習の再開ボタン（G14）
 
 - 学習画面の成果物の欄の下に、「中断した学習のフォルダ」の欄と「再開の状態を調べる」「中断した学習を再開」の二つのボタンを足した。
@@ -272,3 +288,56 @@
 - 許可一覧: `serve_main.py` の `LEARN_OPS` に名前を足す。学習画面からの呼出しは、この単位では画面に配線しない（後続の単位で扱う）。
 - 試験: `core/cmd/mods/train/test_time_window_op.py`（許可・既定値と境界・指定の上限・拒否・型の誤り・登録）。`test_assist_annotation_wiring.py` の OPS 完全一致の検査は新しい名前を含めて更新した。
 - 実行: `cd core/cmd/mods/train && python3 -m unittest test_time_window_op test_assist_annotation_wiring test_time_train_limits -q`。
+
+### 5.17 検索用の語句の正規化（S01）
+
+- 目的: 検索に使う語句を、表記のゆれを減らして比べられる形にする。全角と半角、大文字と小文字、余分な空白の差を無くす。
+- 実装: `core/cmd/mods/train/search_normalize.py` の `normalize_term(text)`。処理は NFKC（全角半角の統一）、小文字化、前後と連続の空白を半角空白 1 つにする順。空白だけの入力は空文字を返す。
+- 不正入力: str 以外（bool・None・bytes・列を含む）は ValueError。
+- op: `assist_ops9.py` の `utility_search_normalize`（要求は `text`）。結果は `{"text": ...}`。不正な型は trainer.InputError（400）。`OPS` に登録する。許可リスト `LEARN_OPS` への追加は配線の単位で行う（未実施）。
+- 試験: `test_search_normalize.py`（全角半角・大小・空白・空・不正な型・op の結果と登録）。`test_assist_annotation_wiring.py` の OPS の完全一致の検査は、新しい名前を含めて更新した。
+- 実行: `cd core/cmd/mods/train && python3 -m unittest test_search_normalize test_assist_annotation_wiring -q`。
+- 範囲: 純粋な関数と op の登録だけを追加した。検索の画面や学習への配線、S02（重複の除去）は後続の単位で行う。
+
+### 5.17 容量不足時の退避計画（E07）
+
+- 目的: 容量が足りない時に、古い世代を退避先へ移す計画を返す。保存計画 `plan_retention` と併用できる形にする。
+- 部品: `core/cmd/mods/train/evacuation_plan.py` の `plan_evacuation(generations, free_bytes, need_bytes)`。純粋な関数で、ファイルには触れない。
+- 入力: `generations` は `{name, step, bytes}` の列（`plan_retention` の `checkpoints` と同じ形）。`free_bytes` と `need_bytes` は 0 以上の整数。
+- 出力: `{"move": [名前（古い順）], "enough": 真偽}`。step の新しい 1 件は必ず `move` に入れない。空きと選んだ分の合計が `need_bytes` 以上になるまで古い順に選ぶ。足りなければ `enough` を偽にし、移せるものを全て選ぶ。
+- 不正入力: 型・値の誤り、`name` の重複は `ValueError`。
+- 判断: 既存の `plan_retention` と `checkpoint_retention.py` は変えない。op や画面への配線は、後続の K01 で扱う。
+- 試験: `core/cmd/mods/train/test_evacuation_plan.py`（足りる・足りない・最新を残す・空・不正入力・入力順）。
+- 実行: `cd core/cmd/mods/train && python3 -m unittest test_evacuation_plan test_retention_wiring -q`（18 件 OK）。
+
+### 5.17 退避計画の記録の読取り op（W13）
+
+- W13 は、W04 の vram_eviction_record.record_eviction_plan が状態ファイルに書いた退避計画の記録を読み取る op（utility_eviction_read）を追加します。読むだけで、状態ファイルは書き換えません。
+- 要求は {state_path}（記録を置いた状態ファイルのパス。空でない文字列）、結果は {state_path, count, latest, note} です。記録が無い（ファイルが無い・記録が空）時は latest を null、note を「記録なし」にして返します（例外にしません）。記録がある時は件数と最後の記録を返し、note は「記録あり」です。
+- 不正な入力（state_path の型や空、JSON の誤り、list でない形、辞書でない記録）は trainer.InputError（400）にします。
+- 実装は core/cmd/mods/train/eviction_read_op.py、登録は serve_main.py の LEARN_OPS と trainer.OPS です。既存の関数は変えません。
+- 学習画面の退避欄（G13）への接続は、この単位では行いません（後続の単位で扱います）。
+- 試験: core/cmd/mods/train/test_eviction_read_op.py（記録あり・なし・空の列・壊れた JSON・形の誤り・読取りで中身が変わらないこと・登録）。
+- 実行: `cd core/cmd/mods/train && python3 -m unittest test_eviction_read_op test_serve_main test_screen_ops_allowlist -q`
+
+### 5.17 画像生成の指示文の整形（N01）
+
+- 目的: 画像生成の指示文（プロンプト）を、主題・画風・寸法から整えて作る。用途（写真風・イラスト・図など）は画風の欄に書く。
+- 実装: `core/cmd/mods/train/image_prompt_build.py` の `build_image_prompt(subject, style=None, size=None) -> str`。標準ライブラリだけを使う純粋な関数です。
+- 出力: 主題の文を「。」で終え、画風があれば「画風: …。」、寸法があれば「寸法: 幅Wpx × 高さHpx。」の行を続けます。主題の改行や連続する空白は一つの空白にまとめます。同じ入力なら同じ文字列になります。
+- 不正入力: subject が文字列でない・空白だけ、style が文字列でない・空白だけ、size が幅と高さの 1 以上の int（bool を除く）の組でない場合は ValueError です。省略（None）は行を出しません。
+- op: `assist_ops9.py` の `utility_image_prompt`（要求は `subject` 必須、`style` と `size`（[幅, 高さ] の列）は任意）。結果は `{"prompt": ...}`。`OPS` に登録し、不正入力は trainer.InputError（400）にします。既存の op は変えません。
+- 配線: `test_assist_annotation_wiring.py` の OPS の完全一致の検査に新しい名前を加えました。許可リスト `LEARN_OPS` への追加と学習画面からの呼出しは、この単位では行いません（後続の単位で扱います）。
+- 試験: `core/cmd/mods/train/test_image_prompt_build.py`（正常・省略・主題の空白の整え・空の主題・画風の不正・寸法の不正・決定性）。
+- 実行: `cd core/cmd/mods/train && python3 -m unittest test_image_prompt_build test_assist_annotation_wiring -q`
+
+### 5.17 長文の段落での分割（P01）
+
+- 目的: 長文を段落の境界（空行）で、指定の文字数以内の塊に分ける。要約・翻訳の入力用。
+- 実装: `core/cmd/mods/train/paragraph_split.py` の `split_by_paragraph(text, max_chars)`。戻り値は塊の文字列の list。
+- 判断: 空行で段落に分け、上限以内の段落は隣と空行で詰めて一つの塊にする。段落が上限を超える時だけ、文の区切り（。！？と改行）で分けて詰める。一つの文も上限を超えれば上限の文字数で切る。各塊は前後の空白を取り、空白だけの塊は出さない。
+- 不正入力: text が str でない、max_chars が 1 以上の int でない（bool を含む）場合は ValueError。
+- op: `assist_ops9.py` の `utility_paragraph_split`（要求は `text` と `max_chars`、いずれも必須）。結果は `{"chunks": [...]}`。`OPS` に登録し、許可一覧 `serve_main.py` の `LEARN_OPS` に名前を足す。不正な型と上限は `trainer.InputError`。
+- 試験: `test_paragraph_split.py`（短い文・段落の境界・長い段落・文の区切り・文字数での切り・空と空白だけ・文字の欠落なし・不正な引数）。`test_assist_annotation_wiring.py` の OPS 完全一致の検査は新しい名前を含めて更新した。
+- 実行: `cd core/cmd/mods/train && python3 -m unittest test_paragraph_split test_assist_annotation_wiring -q`。
+- 範囲: 純粋な関数と op の登録だけを追加した。画面への配線は後続の単位で行う。

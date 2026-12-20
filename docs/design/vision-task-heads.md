@@ -63,3 +63,11 @@
 - 凍結の検査: `linear_probe` は vision_freeze の `linear`、`lora` は `lora` に対応し、`build_freeze_plan` で凍結範囲を確かめる。
 - 残る課題: 表の `all`（SAM 2 を凍結し指定だけ使う）は vision_freeze の 3 通りに当たらないため、対応を付けていない。学習方法を追加するか、凍結の扱いを決めてから配線する。
 - 試験: `core/cmd/mods/train/test_vision_preset_config.py`。
+
+## 9. V05: 凍結「all」の対応表
+
+- 対象: `core/cmd/mods/train/vision_freeze_map.py` の `map_freeze(name)`。既定プリセット名から vision_freeze の学習方法（`linear`・`lora`・`full`）を返す。未知の名前は `ValueError`。
+- 決定: 表の `all`（SAM 2、指で指定して切り出す）は `linear` に対応させる。エンコーダを凍結しヘッドだけを学習するため、既定の線形と同じ軽さで扱える。`full` は計算資源が要るため採らない。`lora` はエンコーダに層を足す方式で、凍結の意味を変えるため採らない。
+- 対応: 線形の試験（`linear_probe`）と `all` は `linear`、`lora` は `lora`。既存の `vision_preset_config._FREEZE_TO_MODE` は変えず、新ファイル側の対応表に `all` を加えた。既存の試験が `all` を含まないことを固定しているため。
+- 試験: `core/cmd/mods/train/test_vision_freeze_map.py`（5 件の対応、未知の名前と不正な型の拒否）。
+- 残る課題: `all` の SAM 2 は本来ヘッドを学習しない想定のため、`linear` ではヘッドを学習対象に含む差がある。実際の学習で差を測ってから、必要なら凍結の方式を増やす。

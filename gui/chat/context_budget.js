@@ -65,10 +65,18 @@
     return text;
   }
 
+  // {"責務":"配信から受け取った文脈の予算の値を、画面の上限に使う値にする（配信の値が正の整数ならそれ、無ければ画面の既定）","処理":["値が 1 以上の整数ならそのまま返す","null・未定義・整数でない・1 未満は既定の 4096 を返す"],
+  //  "引数":{"value":"GET /v1/models の context_budget_tokens（無い時は undefined か null）"},"戻り値":"予算（トークン・1 以上の整数）","副作用":"なし"}
+  function resolveBudget(value) {
+    if (typeof value === "number" && Number.isInteger(value) && value >= 1) { return value; }
+    return DEFAULT_BUDGET_TOKENS;
+  }
+
   var api = {
     estimateTokens: estimateTokens,
     contextUsage: contextUsage,
     describeBudget: describeBudget,
+    resolveBudget: resolveBudget,
     DEFAULT_BUDGET_TOKENS: DEFAULT_BUDGET_TOKENS
   };
 

@@ -66,6 +66,8 @@ LEARN_OPS = LEARN_OPS + ("utility_glossary_check", "utility_proofread_diff")  # 
 LEARN_OPS = LEARN_OPS + ("utility_annotation_position",)  # 補足説明の挿入位置（annotation_position）の op（W10。assist_ops9 が trainer.OPS に登録する）
 LEARN_OPS = LEARN_OPS + ("utility_pair_stats",)  # 対訳データの統計（pair_stats）の op（H06。画面の補助機能から呼ぶ。assist_ops9 が trainer.OPS に登録する）
 LEARN_OPS = LEARN_OPS + ("utility_time_window_check",)  # 推論時学習の上限の検査（time_train_limits.check_limits）の op（H05。assist_ops9 が trainer.OPS に登録する）
+LEARN_OPS = LEARN_OPS + ("utility_paragraph_split",)  # 長文の段落の境界での分割（paragraph_split）の op（P01。assist_ops9 が trainer.OPS に登録する）
+LEARN_OPS = LEARN_OPS + ("utility_eviction_read",)  # GPU 退避の計画の記録の読取り（W13。eviction_read_op が trainer.OPS に登録する。読むだけ）
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 
 
@@ -609,6 +611,9 @@ def with_ops(base):
             import assist_ops9
             for assist9_name, assist9_func in assist_ops9.OPS.items():  # 補足説明の挿入位置の op（W10）。学習の状態には触れない
                 trainer.OPS.setdefault(assist9_name, assist9_func)
+            import eviction_read_op
+            for eviction_name, eviction_func in eviction_read_op.OPS.items():  # GPU 退避の計画の記録の読取り（W13）。読むだけで書き込まない
+                trainer.OPS.setdefault(eviction_name, eviction_func)
             import alternatives
             trainer.OPS.setdefault("alternatives_text", alternatives.alternatives_op)  # 回答の複数案の op（U2010）。trainer を変えずに登録する
             import neo_call_op

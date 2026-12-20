@@ -2600,3 +2600,11 @@ H04	304	400	利用者: 画像のクラス名（ラベル）の検査（空・重
 H05	305	400	利用者: 学習の時間帯の許可を判定する op の登録（既存の time_train_limits の判定を補助機能から呼ぶ）	docs/design/issue-follow-up-2026-12.md
 H06	306	400	画面: 対訳データの統計（H01 の pair_stats）を補助機能の画面に表示する（gui/learn）	docs/design/issue-follow-up-2026-12.md
 H07	307	400	画面: 保存世代の容量見積もり（H03 の estimate_budget）を学習画面に表示する（gui/learn）	docs/design/issue-follow-up-2026-12.md
+W13	401	400	配線: GPU 退避の記録（vram_eviction_record）を読み取る op を登録し、学習画面の退避欄（G13）に接続する	docs/design/issue-follow-up-2026-12.md
+W14	402	400	配線: チャット応答の文脈予算（serve_openai の CONTEXT_BUDGET_TOKENS）の値を GUI の予算表示（G11）へ渡す	docs/design/issue-follow-up-2026-12.md
+W15	403	400	配線: 注記の位置（W10）と Markdown 検査（W09）の結果を、チャット画面の応答に表示する（gui/chat）	docs/design/issue-follow-up-2026-12.md
+V05	404	400	配線: 画像の凍結方式「all」（SAM 2）を vision_freeze の方式へ対応付け、対応表を試験する	docs/design/vision-task-heads.md
+N01	405	400	利用者: 画像生成の指示文（プロンプト）を、用途・画風・寸法から整形する純粋な関数と、補助機能の op への登録	docs/design/issue-follow-up-2026-12.md
+P01	407	400	利用者: 長文を段落の境界で、指定の文字数以内の塊に分ける純粋な関数（要約・翻訳の入力用）と、補助機能の op への登録	docs/design/issue-follow-up-2026-12.md
+S01	408	400	利用者: 検索用に語句を正規化する純粋な関数（全角半角・大文字小文字・余分な空白）と、補助機能の op への登録	docs/design/issue-follow-up-2026-12.md
+E07	409	400	利用者: 容量が不足する時に、古い世代を退避先へ移す計画を返す純粋な関数（保存計画 plan_retention と併用）	docs/design/issue-follow-up-2026-12.md
