@@ -2660,3 +2660,11 @@ R30	30	300	配布前の機能: 日付の日本語表記（date_format_ja.py）	d
 R32	32	300	配布前の機能: 全角と半角の統一（width_normalize_ja.py）	docs/design/user-utilities-18.md
 R33	33	300	配布前の機能: 重複しない名前の付与（unique_name_suffix.py）	docs/design/user-utilities-18.md
 R31	31	300	配布前の機能: メールアドレスの形の検査（email_format_check.py）	docs/design/user-utilities-18.md
+W20	20	600	配線: バッチ上限の op（utility_batch_fit_op）を assist_ops10 に登録	docs/design/user-utilities-19.md
+W21	21	600	配線: 勾配の積み上げ op（utility_grad_accum_op）を登録	docs/design/user-utilities-19.md
+W22	22	600	配線: 学習率の調整 op（utility_lr_scale_op）を登録	docs/design/user-utilities-19.md
+W23	23	600	配線: チェックポイント名 op（utility_ckpt_name_op）を登録	docs/design/user-utilities-19.md
+W24	24	600	配線: 雛形の埋め込み op（utility_prompt_render_op）を登録	docs/design/user-utilities-19.md
+W25	25	600	配線: 配布の確認 op（utility_license_check_op）を登録	docs/design/user-utilities-19.md
+W26	26	600	配線: 表示の整形 op（utility_display_format_op）を登録	docs/design/user-utilities-19.md
+W27	27	600	配線: モデル名の安全化 op（utility_model_slug_op）を登録	docs/design/user-utilities-19.md

@@ -190,3 +190,45 @@
 - 実装ファイル: `core/cmd/mods/train/paint_coverage.py`
 - 関数名: `paint_cans_needed`
 - 試験名: `test_paint_coverage.py` の「面積と回数の積を一缶の面積で割り、切り上げる」
+
+## 追補: 純粋関数を配信 op に配線する（W20〜W27）
+
+> 目的: 第十六〜十八陣の純粋関数を、既存の配信 op（`assist_ops*.py` の `OPS`）から呼べるようにする。WORKFLOW §21 に従い、画面・CLI・配信のどれかに接続して初めて機能として数える。
+
+### 方針
+
+- 配線は `core/cmd/mods/train/assist_ops10.py` に 8 個の op を足す。各 op は入力を検査し、純粋関数の結果を JSON で返す。
+- op の名前は `utility_<機能>_op` とし、`OPS` に登録する。
+- 試験は `test_assist_ops10.py` で、op を直接呼んで入出力を確かめる。
+
+### W20 バッチ上限の op（`utility_batch_fit_op`）
+
+- 入力: `free_bytes`、`bytes_per_sample`、`reserve_bytes`。`fit_batch_size` の結果を `{"batch_size": N}` で返す。
+
+### W21 勾配の積み上げ op（`utility_grad_accum_op`）
+
+- 入力: `micro_batch`、`target_batch`。`plan_grad_accum` の結果を `{"accum": a, "effective": e}` で返す。
+
+### W22 学習率の調整 op（`utility_lr_scale_op`）
+
+- 入力: `base_lr`、`base_batch`、`new_batch`。`scale_lr_by_batch` の結果を `{"lr": x}` で返す。
+
+### W23 チェックポイント名の op（`utility_ckpt_name_op`）
+
+- 入力: `existing_names`（list of str）。`next_checkpoint_name` の結果を `{"name": s}` で返す。
+
+### W24 雛形の埋め込み op（`utility_prompt_render_op`）
+
+- 入力: `template`、`values`。`render_prompt_template` の結果を `{"prompt": s}` で返す。
+
+### W25 配布の確認 op（`utility_license_check_op`）
+
+- 入力: `license_name`、`allowed`（任意）。`check_model_license` の結果を `{"ok": b, "message": s}` で返す。
+
+### W26 表示の整形 op（`utility_display_format_op`）
+
+- 入力: `kind`（`"bytes"`・`"seconds"`・`"number"`）と `value`。対応する整形関数を呼び、`{"text": s}` で返す。未知の `kind` は ValueError。
+
+### W27 モデル名の安全化 op（`utility_model_slug_op`）
+
+- 入力: `name`、`max_length`（任意）。`make_model_name_slug` の結果を `{"slug": s}` で返す。
