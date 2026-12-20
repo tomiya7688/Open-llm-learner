@@ -2723,3 +2723,6 @@ W80	20	200	配線: child_terms の find_child_terms(text, terms) を配信 op �
 W95	13	200	配線: bench_record の make_record を配信 op（utility_bench_record_op）にする。学習の評価結果を記録に残す	docs/design/user-utilities-28.md
 W96	14	200	配線: adaptive_halt の should_halt を配信 op（utility_adaptive_halt_op）にする。学習の改善が止まったかを判定する	docs/design/user-utilities-28.md
 W97	15	200	配線: bitnet_quant の quantize_ternary を配信 op（utility_bitnet_quant_op）にする。3 値の重みへの変換を確かめる	docs/design/user-utilities-28.md
+W98	16	200	配線: hf_token_source の token_from_env と redact を配信 op（utility_hf_token_source_op）にする。利用者は自分のトークンを環境変数に入れるだけでよく、表示では伏せる	docs/design/first-language-model-training.md
+W99	17	200	配線: hf_token_display の neo_hf_token_display を配信 op（utility_hf_token_display_op）にする。画面にトークンの一部だけを出す	docs/design/first-language-model-training.md
+W100	18	200	配線: hf_cli_args の parse_args を配信 op（utility_hf_cli_args_op）にする。取得スクリプトの引数を検査する	docs/design/first-language-model-training.md

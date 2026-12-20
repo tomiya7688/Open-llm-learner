@@ -14,6 +14,3 @@ W91	31	200	配線: classify_char の classify_char(ch) を配信 op にする	do
 W92	28	200	配線: xml_tag_balance の xml_tag_balance(text) を配信 op にする	docs/design/user-utilities-28.md
 W93	29	200	配線: latex_math_delimiter_check の latex_math_delimiter_check(text) を配信 op にする	docs/design/user-utilities-28.md
 W94	30	200	配線: neo_chat_history_count_check の neo_chat_history_count_check(count) を配信 op にする	docs/design/user-utilities-28.md
-W98	16	200	配線: hf_token_source の token_from_env と redact を配信 op（utility_hf_token_source_op）にする。利用者は自分のトークンを環境変数に入れるだけでよく、表示では伏せる	docs/design/first-language-model-training.md
-W99	17	200	配線: hf_token_display の neo_hf_token_display を配信 op（utility_hf_token_display_op）にする。画面にトークンの一部だけを出す	docs/design/first-language-model-training.md
-W100	18	200	配線: hf_cli_args の parse_args を配信 op（utility_hf_cli_args_op）にする。取得スクリプトの引数を検査する	docs/design/first-language-model-training.md
