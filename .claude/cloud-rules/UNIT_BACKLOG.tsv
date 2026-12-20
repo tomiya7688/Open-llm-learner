@@ -14,3 +14,6 @@ W91	31	200	配線: classify_char の classify_char(ch) を配信 op にする	do
 W92	28	200	配線: xml_tag_balance の xml_tag_balance(text) を配信 op にする	docs/design/user-utilities-28.md
 W93	29	200	配線: latex_math_delimiter_check の latex_math_delimiter_check(text) を配信 op にする	docs/design/user-utilities-28.md
 W94	30	200	配線: neo_chat_history_count_check の neo_chat_history_count_check(count) を配信 op にする	docs/design/user-utilities-28.md
+W95	13	200	配線: bench_record の make_record を配信 op（utility_bench_record_op）にする。学習の評価結果を記録に残す	docs/design/user-utilities-28.md
+W96	14	200	配線: adaptive_halt の should_halt を配信 op（utility_adaptive_halt_op）にする。学習の改善が止まったかを判定する	docs/design/user-utilities-28.md
+W97	15	200	配線: bitnet_quant の quantize_ternary を配信 op（utility_bitnet_quant_op）にする。3 値の重みへの変換を確かめる	docs/design/user-utilities-28.md
