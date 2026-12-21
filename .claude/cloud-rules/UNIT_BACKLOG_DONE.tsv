@@ -2910,3 +2910,11 @@ W269	269	90	配線: 検査（neo_crlf_check）を wire_crlf_check で配信 op �
 W270	270	90	配線: 検査（neo_cron_field_check）を wire_cron_field_check で配信 op にする	docs/design/user-utilities-39.md
 W271	271	90	配線: 検査（neo_csv_header_check）を wire_csv_header_check で配信 op にする	docs/design/user-utilities-39.md
 W272	272	90	配線: 検査（neo_data_contract_version_check）を wire_data_contract_version_check で配信 op にする	docs/design/user-utilities-39.md
+W273	273	90	配線: 検査（neo_data_dup_check）を wire_data_dup_check で配信 op にする	docs/design/user-utilities-39.md
+W274	274	90	配線: 検査（neo_data_dup_ratio_check）を wire_data_dup_ratio_check で配信 op にする	docs/design/user-utilities-39.md
+W275	275	90	配線: 検査（neo_data_empty_check）を wire_data_empty_check で配信 op にする	docs/design/user-utilities-39.md
+W276	276	90	配線: 検査（neo_data_empty_ratio_check）を wire_data_empty_ratio_check で配信 op にする	docs/design/user-utilities-39.md
+W277	277	90	配線: 検査（neo_data_encoding_check）を wire_data_encoding_check で配信 op にする	docs/design/user-utilities-39.md
+W278	278	90	配線: 検査（neo_data_file_kind_check）を wire_data_file_kind_check で配信 op にする	docs/design/user-utilities-39.md
+W279	279	90	配線: 検査（neo_data_label_count_check）を wire_data_label_count_check で配信 op にする	docs/design/user-utilities-39.md
+W280	280	90	配線: 検査（neo_data_license_check）を wire_data_license_check で配信 op にする	docs/design/user-utilities-39.md

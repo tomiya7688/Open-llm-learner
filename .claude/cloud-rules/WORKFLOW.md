@@ -227,3 +227,9 @@ Claude-Session: https://claude.ai/code/session_01XBdQULposv2Hr6r71FdjC8
 Backlog-Update: 規則の追加（未完了は同じターンで続ける）
 Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01XBdQULposv2Hr6r71FdjC8
+
+## 23. オープン PR の扱い（主担当が自分で決める）
+
+- オープン PR が残っている時は、主担当（このセッション）が内容を読んで「統合」か「クローズ」かを自分で決め、実行する。利用者に判断を求めない。
+- 判断の基準: main と重複する変更はクローズ（理由を PR に 1 行書く）。main に無い有効な変更だけを含み、必須 CI と試験が通る時は統合。破壊的な履歴の書き換え、他者の未コミット変更の破棄、必須 CI・レビューの迂回はしない。
+- 判断の記録は作業表の完了欄に残す。
