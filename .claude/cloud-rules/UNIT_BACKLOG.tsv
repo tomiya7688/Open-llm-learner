@@ -3,10 +3,6 @@ W36	9	100	試験の拡充: W28〜W35 の全 op を一括で呼ぶ統合試験（
 W103	21	150	試験の拡充: assist_ops17〜22 の全 op を一括で呼び、誤った入力が全て InputError になることと、登録数の一覧を確かめる（test_assist_ops17_22_all.py）	docs/design/user-utilities-28.md
 W104	22	100	試験の拡充: W95〜W102 の wire の誤り入力（型違い・キー欠落・空文字）を一括で確かめる（test_wire_w95_w102_errors.py）	docs/design/user-utilities-28.md
 
-W257	257	90	配線: 検査（neo_concurrency_check）を wire_concurrency_check で配信 op にする	docs/design/user-utilities-39.md
-W258	258	90	配線: 検査（neo_context_budget_check）を wire_context_budget_check で配信 op にする	docs/design/user-utilities-39.md
-W259	259	90	配線: 検査（neo_context_len_check）を wire_context_len_check で配信 op にする	docs/design/user-utilities-39.md
-W260	260	90	配線: 検査（neo_contrast_ratio_check）を wire_contrast_ratio_check で配信 op にする	docs/design/user-utilities-39.md
 X301	501	90	既存改良: assist_ops の全 op に非 dict 入力の一括試験を足す（test_assist_ops_all_inputs）	docs/design/user-utilities-39.md
 X302	502	90	既存改良: wire 登録の整合検査（OP_NAME の重複・未登録・_ARG_TYPES の抜け）を tools/cloud/check_wire_registry.py で自動化	docs/design/user-utilities-39.md
 X303	503	90	既存改良: wire 試験の共通ヘルパーを作り、各 test_wire_*.py の重複を減らす（挙動は変えない）	docs/design/user-utilities-39.md
@@ -15,10 +11,6 @@ X305	505	90	試験拡充: wire の境界値（最小・最大・ちょうど上�
 X306	506	90	既存改良: 登録済み op の一覧を docs に自動出力する tools/cloud/list_ops.py を作る	docs/design/user-utilities-39.md
 X307	507	90	試験拡充: assist_ops41・42 の全 op が trainer.OPS に載ることを確かめる試験を足す	docs/design/user-utilities-39.md
 X308	508	90	既存改良: 候補表の ID 重複と見積もり列の不正値を検出する check_backlog の試験を足す	docs/design/user-utilities-39.md
-W261	261	90	配線: 検査（neo_cli_flag_check）を wire_cli_flag_check で配信 op にする	docs/design/user-utilities-39.md
-W262	262	90	配線: 検査（neo_cmd_check）を wire_cmd_check で配信 op にする	docs/design/user-utilities-39.md
-W263	263	90	配線: 検査（neo_cooldown_check）を wire_cooldown_check で配信 op にする	docs/design/user-utilities-39.md
-W264	264	90	配線: 検査（neo_copy_ok_check）を wire_copy_ok_check で配信 op にする	docs/design/user-utilities-39.md
 W265	265	90	配線: 検査（neo_cpu_name_check）を wire_cpu_name_check で配信 op にする	docs/design/user-utilities-39.md
 W266	266	90	配線: 検査（neo_cpu_percent_check）を wire_cpu_percent_check で配信 op にする	docs/design/user-utilities-39.md
 W267	267	90	配線: 検査（neo_cpu_share_check）を wire_cpu_share_check で配信 op にする	docs/design/user-utilities-39.md

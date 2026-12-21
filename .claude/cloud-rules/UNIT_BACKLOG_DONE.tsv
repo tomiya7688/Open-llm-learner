@@ -2894,3 +2894,11 @@ W253	253	90	配線: 検査（neo_clip_norm_check）を wire_clip_norm_check で�
 W254	254	90	配線: 検査（neo_clock_slot_check）を wire_clock_slot_check で配信 op にする	docs/design/user-utilities-39.md
 W255	255	90	配線: 検査（neo_color_hex_check）を wire_color_hex_check で配信 op にする	docs/design/user-utilities-39.md
 W256	256	90	配線: 検査（neo_composition_check）を wire_composition_check で配信 op にする	docs/design/user-utilities-39.md
+W257	257	90	配線: 検査（neo_concurrency_check）を wire_concurrency_check で配信 op にする	docs/design/user-utilities-39.md
+W258	258	90	配線: 検査（neo_context_budget_check）を wire_context_budget_check で配信 op にする	docs/design/user-utilities-39.md
+W259	259	90	配線: 検査（neo_context_len_check）を wire_context_len_check で配信 op にする	docs/design/user-utilities-39.md
+W260	260	90	配線: 検査（neo_contrast_ratio_check）を wire_contrast_ratio_check で配信 op にする	docs/design/user-utilities-39.md
+W261	261	90	配線: 検査（neo_cli_flag_check）を wire_cli_flag_check で配信 op にする	docs/design/user-utilities-39.md
+W262	262	90	配線: 検査（neo_cmd_check）を wire_cmd_check で配信 op にする	docs/design/user-utilities-39.md
+W263	263	90	配線: 検査（neo_cooldown_check）を wire_cooldown_check で配信 op にする	docs/design/user-utilities-39.md
+W264	264	90	配線: 検査（neo_copy_ok_check）を wire_copy_ok_check で配信 op にする	docs/design/user-utilities-39.md

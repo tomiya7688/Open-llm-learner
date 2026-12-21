@@ -105,6 +105,7 @@ LEARN_OPS = LEARN_OPS + ("utility_chat_draft_save_check_op", "utility_chat_histo
 LEARN_OPS = LEARN_OPS + ("utility_chat_search_query_check_op", "utility_chat_search_scope_check_op", "utility_chat_session_limit_check_op", "utility_chat_session_name_check_op", "utility_chat_share_expiry_check_op", "utility_chat_share_guard_check_op", "utility_chat_speed_tps_check_op", "utility_chat_stop_state_check_op")  # 第五十四陣の配信 op（W233〜W240。assist_ops43 が trainer.OPS に登録する）
 LEARN_OPS = LEARN_OPS + ("utility_chat_stream_delay_ms_check_op", "utility_chat_system_prompt_check_op", "utility_chat_temperature_check_op", "utility_chat_top_p_check_op", "utility_agent_trace_count_check_op", "utility_char_class_check_op", "utility_chat_theme_check_op", "utility_chat_tokens_per_sec_check_op")  # 第五十五陣の配信 op（W241〜W248。assist_ops44 が trainer.OPS に登録する）
 LEARN_OPS = LEARN_OPS + ("utility_chat_ttft_ms_check_op", "utility_chat_unread_count_check_op", "utility_chat_voice_speed_check_op", "utility_click_target_check_op", "utility_clip_norm_check_op", "utility_clock_slot_check_op", "utility_color_hex_check_op", "utility_composition_check_op")  # 第五十六陣の配信 op（W249〜W256。assist_ops45 が trainer.OPS に登録する）
+LEARN_OPS = LEARN_OPS + ("utility_cli_flag_check_op", "utility_cmd_check_op", "utility_concurrency_check_op", "utility_context_budget_check_op", "utility_context_len_check_op", "utility_contrast_ratio_check_op", "utility_cooldown_check_op", "utility_copy_ok_check_op",)  # 第五十七陣の配信 op（W257〜W264。assist_ops46 が trainer.OPS に登録する）
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 
 
@@ -756,6 +757,9 @@ def with_ops(base):
             import assist_ops45
             for assist45_name, assist45_func in assist_ops45.OPS.items():  # 第五十六陣の配信 op（W249〜W256）
                 trainer.OPS.setdefault(assist45_name, assist45_func)
+            import assist_ops46
+            for assist46_name, assist46_func in assist_ops46.OPS.items():  # 第五十七陣の配信 op（W257〜W264）
+                trainer.OPS.setdefault(assist46_name, assist46_func)
             import eviction_read_op
             for eviction_name, eviction_func in eviction_read_op.OPS.items():  # GPU 退避の計画の記録の読取り（W13）。読むだけで書き込まない
                 trainer.OPS.setdefault(eviction_name, eviction_func)
