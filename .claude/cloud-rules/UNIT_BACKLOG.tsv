@@ -11,14 +11,6 @@ X305	505	90	試験拡充: wire の境界値（最小・最大・ちょうど上�
 X306	506	90	既存改良: 登録済み op の一覧を docs に自動出力する tools/cloud/list_ops.py を作る	docs/design/user-utilities-39.md
 X307	507	90	試験拡充: assist_ops41・42 の全 op が trainer.OPS に載ることを確かめる試験を足す	docs/design/user-utilities-39.md
 X308	508	90	既存改良: 候補表の ID 重複と見積もり列の不正値を検出する check_backlog の試験を足す	docs/design/user-utilities-39.md
-W265	265	90	配線: 検査（neo_cpu_name_check）を wire_cpu_name_check で配信 op にする	docs/design/user-utilities-39.md
-W266	266	90	配線: 検査（neo_cpu_percent_check）を wire_cpu_percent_check で配信 op にする	docs/design/user-utilities-39.md
-W267	267	90	配線: 検査（neo_cpu_share_check）を wire_cpu_share_check で配信 op にする	docs/design/user-utilities-39.md
-W268	268	90	配線: 検査（neo_cpu_threads_check）を wire_cpu_threads_check で配信 op にする	docs/design/user-utilities-39.md
-W269	269	90	配線: 検査（neo_crlf_check）を wire_crlf_check で配信 op にする	docs/design/user-utilities-39.md
-W270	270	90	配線: 検査（neo_cron_field_check）を wire_cron_field_check で配信 op にする	docs/design/user-utilities-39.md
-W271	271	90	配線: 検査（neo_csv_header_check）を wire_csv_header_check で配信 op にする	docs/design/user-utilities-39.md
-W272	272	90	配線: 検査（neo_data_contract_version_check）を wire_data_contract_version_check で配信 op にする	docs/design/user-utilities-39.md
 W273	273	90	配線: 検査（neo_data_dup_check）を wire_data_dup_check で配信 op にする	docs/design/user-utilities-39.md
 W274	274	90	配線: 検査（neo_data_dup_ratio_check）を wire_data_dup_ratio_check で配信 op にする	docs/design/user-utilities-39.md
 W275	275	90	配線: 検査（neo_data_empty_check）を wire_data_empty_check で配信 op にする	docs/design/user-utilities-39.md

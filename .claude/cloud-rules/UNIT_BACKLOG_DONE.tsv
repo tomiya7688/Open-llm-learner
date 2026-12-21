@@ -2902,3 +2902,11 @@ W261	261	90	配線: 検査（neo_cli_flag_check）を wire_cli_flag_check で配
 W262	262	90	配線: 検査（neo_cmd_check）を wire_cmd_check で配信 op にする	docs/design/user-utilities-39.md
 W263	263	90	配線: 検査（neo_cooldown_check）を wire_cooldown_check で配信 op にする	docs/design/user-utilities-39.md
 W264	264	90	配線: 検査（neo_copy_ok_check）を wire_copy_ok_check で配信 op にする	docs/design/user-utilities-39.md
+W265	265	90	配線: 検査（neo_cpu_name_check）を wire_cpu_name_check で配信 op にする	docs/design/user-utilities-39.md
+W266	266	90	配線: 検査（neo_cpu_percent_check）を wire_cpu_percent_check で配信 op にする	docs/design/user-utilities-39.md
+W267	267	90	配線: 検査（neo_cpu_share_check）を wire_cpu_share_check で配信 op にする	docs/design/user-utilities-39.md
+W268	268	90	配線: 検査（neo_cpu_threads_check）を wire_cpu_threads_check で配信 op にする	docs/design/user-utilities-39.md
+W269	269	90	配線: 検査（neo_crlf_check）を wire_crlf_check で配信 op にする	docs/design/user-utilities-39.md
+W270	270	90	配線: 検査（neo_cron_field_check）を wire_cron_field_check で配信 op にする	docs/design/user-utilities-39.md
+W271	271	90	配線: 検査（neo_csv_header_check）を wire_csv_header_check で配信 op にする	docs/design/user-utilities-39.md
+W272	272	90	配線: 検査（neo_data_contract_version_check）を wire_data_contract_version_check で配信 op にする	docs/design/user-utilities-39.md
