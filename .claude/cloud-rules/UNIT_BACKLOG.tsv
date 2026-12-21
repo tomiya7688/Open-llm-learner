@@ -3,14 +3,6 @@ W36	9	100	試験の拡充: W28〜W35 の全 op を一括で呼ぶ統合試験（
 W103	21	150	試験の拡充: assist_ops17〜22 の全 op を一括で呼び、誤った入力が全て InputError になることと、登録数の一覧を確かめる（test_assist_ops17_22_all.py）	docs/design/user-utilities-28.md
 W104	22	100	試験の拡充: W95〜W102 の wire の誤り入力（型違い・キー欠落・空文字）を一括で確かめる（test_wire_w95_w102_errors.py）	docs/design/user-utilities-28.md
 
-W249	249	90	配線: 検査（neo_chat_ttft_ms_check）を wire_chat_ttft_ms_check で配信 op にする	docs/design/user-utilities-39.md
-W250	250	90	配線: 検査（neo_chat_unread_count_check）を wire_chat_unread_count_check で配信 op にする	docs/design/user-utilities-39.md
-W251	251	90	配線: 検査（neo_chat_voice_speed_check）を wire_chat_voice_speed_check で配信 op にする	docs/design/user-utilities-39.md
-W252	252	90	配線: 検査（neo_click_target_check）を wire_click_target_check で配信 op にする	docs/design/user-utilities-39.md
-W253	253	90	配線: 検査（neo_clip_norm_check）を wire_clip_norm_check で配信 op にする	docs/design/user-utilities-39.md
-W254	254	90	配線: 検査（neo_clock_slot_check）を wire_clock_slot_check で配信 op にする	docs/design/user-utilities-39.md
-W255	255	90	配線: 検査（neo_color_hex_check）を wire_color_hex_check で配信 op にする	docs/design/user-utilities-39.md
-W256	256	90	配線: 検査（neo_composition_check）を wire_composition_check で配信 op にする	docs/design/user-utilities-39.md
 W257	257	90	配線: 検査（neo_concurrency_check）を wire_concurrency_check で配信 op にする	docs/design/user-utilities-39.md
 W258	258	90	配線: 検査（neo_context_budget_check）を wire_context_budget_check で配信 op にする	docs/design/user-utilities-39.md
 W259	259	90	配線: 検査（neo_context_len_check）を wire_context_len_check で配信 op にする	docs/design/user-utilities-39.md
@@ -23,3 +15,43 @@ X305	505	90	試験拡充: wire の境界値（最小・最大・ちょうど上�
 X306	506	90	既存改良: 登録済み op の一覧を docs に自動出力する tools/cloud/list_ops.py を作る	docs/design/user-utilities-39.md
 X307	507	90	試験拡充: assist_ops41・42 の全 op が trainer.OPS に載ることを確かめる試験を足す	docs/design/user-utilities-39.md
 X308	508	90	既存改良: 候補表の ID 重複と見積もり列の不正値を検出する check_backlog の試験を足す	docs/design/user-utilities-39.md
+W261	261	90	配線: 検査（neo_cli_flag_check）を wire_cli_flag_check で配信 op にする	docs/design/user-utilities-39.md
+W262	262	90	配線: 検査（neo_cmd_check）を wire_cmd_check で配信 op にする	docs/design/user-utilities-39.md
+W263	263	90	配線: 検査（neo_cooldown_check）を wire_cooldown_check で配信 op にする	docs/design/user-utilities-39.md
+W264	264	90	配線: 検査（neo_copy_ok_check）を wire_copy_ok_check で配信 op にする	docs/design/user-utilities-39.md
+W265	265	90	配線: 検査（neo_cpu_name_check）を wire_cpu_name_check で配信 op にする	docs/design/user-utilities-39.md
+W266	266	90	配線: 検査（neo_cpu_percent_check）を wire_cpu_percent_check で配信 op にする	docs/design/user-utilities-39.md
+W267	267	90	配線: 検査（neo_cpu_share_check）を wire_cpu_share_check で配信 op にする	docs/design/user-utilities-39.md
+W268	268	90	配線: 検査（neo_cpu_threads_check）を wire_cpu_threads_check で配信 op にする	docs/design/user-utilities-39.md
+W269	269	90	配線: 検査（neo_crlf_check）を wire_crlf_check で配信 op にする	docs/design/user-utilities-39.md
+W270	270	90	配線: 検査（neo_cron_field_check）を wire_cron_field_check で配信 op にする	docs/design/user-utilities-39.md
+W271	271	90	配線: 検査（neo_csv_header_check）を wire_csv_header_check で配信 op にする	docs/design/user-utilities-39.md
+W272	272	90	配線: 検査（neo_data_contract_version_check）を wire_data_contract_version_check で配信 op にする	docs/design/user-utilities-39.md
+W273	273	90	配線: 検査（neo_data_dup_check）を wire_data_dup_check で配信 op にする	docs/design/user-utilities-39.md
+W274	274	90	配線: 検査（neo_data_dup_ratio_check）を wire_data_dup_ratio_check で配信 op にする	docs/design/user-utilities-39.md
+W275	275	90	配線: 検査（neo_data_empty_check）を wire_data_empty_check で配信 op にする	docs/design/user-utilities-39.md
+W276	276	90	配線: 検査（neo_data_empty_ratio_check）を wire_data_empty_ratio_check で配信 op にする	docs/design/user-utilities-39.md
+W277	277	90	配線: 検査（neo_data_encoding_check）を wire_data_encoding_check で配信 op にする	docs/design/user-utilities-39.md
+W278	278	90	配線: 検査（neo_data_file_kind_check）を wire_data_file_kind_check で配信 op にする	docs/design/user-utilities-39.md
+W279	279	90	配線: 検査（neo_data_label_count_check）を wire_data_label_count_check で配信 op にする	docs/design/user-utilities-39.md
+W280	280	90	配線: 検査（neo_data_license_check）を wire_data_license_check で配信 op にする	docs/design/user-utilities-39.md
+W281	281	90	配線: 検査（neo_data_line_count_check）を wire_data_line_count_check で配信 op にする	docs/design/user-utilities-39.md
+W282	282	90	配線: 検査（neo_data_line_length_check）を wire_data_line_length_check で配信 op にする	docs/design/user-utilities-39.md
+W283	283	90	配線: 検査（neo_data_long_row_check）を wire_data_long_row_check で配信 op にする	docs/design/user-utilities-39.md
+W284	284	90	配線: 検査（neo_data_min_len_check）を wire_data_min_len_check で配信 op にする	docs/design/user-utilities-39.md
+W285	285	90	配線: 検査（neo_data_name_check）を wire_data_name_check で配信 op にする	docs/design/user-utilities-39.md
+W286	286	90	配線: 検査（neo_data_pii_count_check）を wire_data_pii_count_check で配信 op にする	docs/design/user-utilities-39.md
+W287	287	90	配線: 検査（neo_data_sample_check）を wire_data_sample_check で配信 op にする	docs/design/user-utilities-39.md
+W288	288	90	配線: 検査（neo_data_schema_check）を wire_data_schema_check で配信 op にする	docs/design/user-utilities-39.md
+W289	289	90	配線: 検査（neo_data_seed_check）を wire_data_seed_check で配信 op にする	docs/design/user-utilities-39.md
+W290	290	90	配線: 検査（neo_data_source_kind_check）を wire_data_source_kind_check で配信 op にする	docs/design/user-utilities-39.md
+W291	291	90	配線: 検査（neo_data_split_check）を wire_data_split_check で配信 op にする	docs/design/user-utilities-39.md
+W292	292	90	配線: 検査（neo_data_split_ratio_check）を wire_data_split_ratio_check で配信 op にする	docs/design/user-utilities-39.md
+W293	293	90	配線: 検査（neo_data_token_count_check）を wire_data_token_count_check で配信 op にする	docs/design/user-utilities-39.md
+W294	294	90	配線: 検査（neo_data_version_check）を wire_data_version_check で配信 op にする	docs/design/user-utilities-39.md
+W295	295	90	配線: 検査（neo_dataset_dup_rate_check）を wire_dataset_dup_rate_check で配信 op にする	docs/design/user-utilities-39.md
+W296	296	90	配線: 検査（neo_dataset_empty_check）を wire_dataset_empty_check で配信 op にする	docs/design/user-utilities-39.md
+W297	297	90	配線: 検査（neo_dataset_long_row_check）を wire_dataset_long_row_check で配信 op にする	docs/design/user-utilities-39.md
+W298	298	90	配線: 検査（neo_dataset_name_check）を wire_dataset_name_check で配信 op にする	docs/design/user-utilities-39.md
+W299	299	90	配線: 検査（neo_dataset_split_names_check）を wire_dataset_split_names_check で配信 op にする	docs/design/user-utilities-39.md
+W300	300	90	配線: 検査（neo_default_check）を wire_default_check で配信 op にする	docs/design/user-utilities-39.md
