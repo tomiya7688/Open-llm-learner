@@ -11,14 +11,6 @@ X305	505	90	試験拡充: wire の境界値（最小・最大・ちょうど上�
 X306	506	90	既存改良: 登録済み op の一覧を docs に自動出力する tools/cloud/list_ops.py を作る	docs/design/user-utilities-39.md
 X307	507	90	試験拡充: assist_ops41・42 の全 op が trainer.OPS に載ることを確かめる試験を足す	docs/design/user-utilities-39.md
 X308	508	90	既存改良: 候補表の ID 重複と見積もり列の不正値を検出する check_backlog の試験を足す	docs/design/user-utilities-39.md
-W281	281	90	配線: 検査（neo_data_line_count_check）を wire_data_line_count_check で配信 op にする	docs/design/user-utilities-39.md
-W282	282	90	配線: 検査（neo_data_line_length_check）を wire_data_line_length_check で配信 op にする	docs/design/user-utilities-39.md
-W283	283	90	配線: 検査（neo_data_long_row_check）を wire_data_long_row_check で配信 op にする	docs/design/user-utilities-39.md
-W284	284	90	配線: 検査（neo_data_min_len_check）を wire_data_min_len_check で配信 op にする	docs/design/user-utilities-39.md
-W285	285	90	配線: 検査（neo_data_name_check）を wire_data_name_check で配信 op にする	docs/design/user-utilities-39.md
-W286	286	90	配線: 検査（neo_data_pii_count_check）を wire_data_pii_count_check で配信 op にする	docs/design/user-utilities-39.md
-W287	287	90	配線: 検査（neo_data_sample_check）を wire_data_sample_check で配信 op にする	docs/design/user-utilities-39.md
-W288	288	90	配線: 検査（neo_data_schema_check）を wire_data_schema_check で配信 op にする	docs/design/user-utilities-39.md
 W289	289	90	配線: 検査（neo_data_seed_check）を wire_data_seed_check で配信 op にする	docs/design/user-utilities-39.md
 W290	290	90	配線: 検査（neo_data_source_kind_check）を wire_data_source_kind_check で配信 op にする	docs/design/user-utilities-39.md
 W291	291	90	配線: 検査（neo_data_split_check）を wire_data_split_check で配信 op にする	docs/design/user-utilities-39.md
