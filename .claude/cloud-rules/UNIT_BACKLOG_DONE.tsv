@@ -2950,3 +2950,11 @@ W424	424	90	配線: 検査（neo_eval_score_check）を wire_eval_score_check �
 W425	425	90	配線: 検査（neo_eval_seconds_check）を wire_eval_seconds_check で配信 op にする（assist_ops52）	docs/design/user-utilities-39.md
 W426	426	90	配線: 検査（neo_eval_set_name_check）を wire_eval_set_name_check で配信 op にする（assist_ops52）	docs/design/user-utilities-39.md
 W427	427	90	配線: 検査（neo_eval_split_check）を wire_eval_split_check で配信 op にする（assist_ops52）	docs/design/user-utilities-39.md
+W440	440	90	配線: 検査（neo_error_retry_check）を wire_error_retry_check で配信 op にする	docs/design/user-utilities-39.md
+W441	441	90	配線: 検査（neo_eval_repeat_check）を wire_eval_repeat_check で配信 op にする	docs/design/user-utilities-39.md
+W442	442	90	配線: 検査（neo_eval_report_name_check）を wire_eval_report_name_check で配信 op にする	docs/design/user-utilities-39.md
+W443	443	90	配線: 検査（neo_evict_order_check）を wire_evict_order_check で配信 op にする	docs/design/user-utilities-39.md
+W444	444	90	配線: 検査（neo_export_format_check）を wire_export_format_check で配信 op にする	docs/design/user-utilities-39.md
+W445	445	90	配線: 検査（neo_export_name_check）を wire_export_name_check で配信 op にする	docs/design/user-utilities-39.md
+W446	446	90	配線: 検査（neo_export_ready_check）を wire_export_ready_check で配信 op にする	docs/design/user-utilities-39.md
+W447	447	90	配線: 検査（neo_export_target_check）を wire_export_target_check で配信 op にする	docs/design/user-utilities-39.md
