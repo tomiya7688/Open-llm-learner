@@ -7,6 +7,7 @@ const assert = require('assert');
 
 const V = require(path.join(__dirname, '..', '..', 'gui', 'learn', 'retention_view.js'));
 const text = V.retentionText;
+const line = V.retentionLine;
 
 // {"責務":{"cases":"試験の名前と検査の関数の組を並べる"},"処理":["各ケースを順に実行し、失敗したら例外を投げる"],"引数":{},"戻り値":"なし","エラー":"失敗したケースの例外をそのまま上げる"}
 const cases = [
@@ -43,6 +44,31 @@ const cases = [
   ['delete だけ欠けていても keep は表示する', function () {
     assert.strictEqual(text({ keep: ['a.pt'] }),
       '残す: a.pt\n削除候補: なし');
+  }],
+  ['retentionLine: 該当イベントが無ければ空文字', function () {
+    assert.strictEqual(line([]), '');
+    assert.strictEqual(line([{ name: 'progress', data: { step: 1 } }]), '');
+    assert.strictEqual(line(null), '');
+    assert.strictEqual(line([{ name: 'checkpoint_retention', data: { keep: 'x', delete: 1, applied: true } }]), '');
+  }],
+  ['retentionLine: keep 2 delete 1 applied false の一行', function () {
+    assert.strictEqual(
+      line([{ name: 'checkpoint_retention', data: { keep: 2, delete: 1, applied: false } }]),
+      '保持: 残す 2 件・削除候補 1 件（削除はしない）');
+  }],
+  ['retentionLine: applied true は削除を適用と出す', function () {
+    assert.strictEqual(
+      line([{ name: 'checkpoint_retention', data: { keep: 3, delete: 0, applied: true } }]),
+      '保持: 残す 3 件・削除候補 0 件（削除を適用）');
+  }],
+  ['retentionLine: 複数あれば最後の出力が勝つ', function () {
+    assert.strictEqual(
+      line([
+        { name: 'checkpoint_retention', data: { keep: 5, delete: 4, applied: true } },
+        { name: 'progress', data: { step: 9 } },
+        { name: 'checkpoint_retention', data: { keep: 2, delete: 1, applied: false } },
+      ]),
+      '保持: 残す 2 件・削除候補 1 件（削除はしない）');
   }],
 ];
 

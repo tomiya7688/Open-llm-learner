@@ -51,7 +51,26 @@
     return lines.join("\n");
   }
 
-  var api = { retentionText: retentionText };
+  // {"責務":{"retentionLine":"学習の EVENT 行の列から checkpoint_retention の最後の出力を探し、保持の一行にする"},
+  //  "処理":["events が配列でなければ空として扱う","name が checkpoint_retention で data.keep が有限の数の要素のうち最後のものを選ぶ","該当が無ければ空文字を返す","残す件数 keep と削除候補 delete（数でなければ 0）を「保持: 残す N 件・削除候補 M 件」の形にする","applied が true なら「（削除を適用）」、それ以外は「（削除はしない）」を付ける"],
+  //  "引数":{"events":"{name, data} の配列（trainEvents）"},
+  //  "戻り値":"一行の日本語の文字列、該当が無ければ空文字",
+  //  "エラー":"例外は投げない（壊れた要素は無視する）",
+  //  "副作用":"なし（画面にもファイルにも触れない）",
+  //  "補足":"同じ実行で複数回出ても最後の値を使う。削除は行わず、表示だけを決める"}
+  function retentionLine(events) {
+    if (!Array.isArray(events)) { return ""; }
+    var last = null;
+    events.forEach(function (ev) {
+      if (ev && ev.name === "checkpoint_retention" && ev.data && typeof ev.data.keep === "number" && isFinite(ev.data.keep)) { last = ev.data; }
+    });
+    if (last === null) { return ""; }
+    var del = (typeof last.delete === "number" && isFinite(last.delete)) ? last.delete : 0;
+    var mode = last.applied === true ? "削除を適用" : "削除はしない";
+    return "保持: 残す " + last.keep + " 件・削除候補 " + del + " 件（" + mode + "）";
+  }
+
+  var api = { retentionText: retentionText, retentionLine: retentionLine };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; }
   root.retentionView = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

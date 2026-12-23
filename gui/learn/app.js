@@ -761,7 +761,8 @@
       saveList(list);
       renderArtifacts();
       var capNote = capRemovedLine(trainEvents); // 上限で消した件数の一行（Z135）。0 件の時は空で、従来の文と同じ
-      return "学習が終わりました" + resumeNote + "。保存先: " + req.out_dir + (r.perplexity !== undefined ? "（perplexity " + fmt(r.perplexity) + "）" : "") + (capNote ? " " + capNote : "");
+      var retNote = (typeof retentionView !== "undefined" && typeof retentionView.retentionLine === "function") ? retentionView.retentionLine(trainEvents) : ""; // チェックポイント保持の一行。該当が無い時は空で、従来の文と同じ
+      return "学習が終わりました" + resumeNote + "。保存先: " + req.out_dir + (r.perplexity !== undefined ? "（perplexity " + fmt(r.perplexity) + "）" : "") + (capNote ? " " + capNote : "") + (retNote ? " " + retNote : "");
     }, function (ev) { addProgress(eventLine(ev)); trainEvents.push(ev); renderMetrics(); });
   });
   // ---- 拡散（テキスト）の入口（U952）: 上級者向けの欄から diffusion_train・diffusion_generate を呼ぶ。送る値は既存の op の引数だけ ----
