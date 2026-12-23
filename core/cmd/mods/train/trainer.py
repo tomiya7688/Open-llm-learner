@@ -125,6 +125,9 @@ DEFAULTS = {
     "device": "auto",
     "checkpoint_every": 0,
     "checkpoint_keep_last": 3,  # 定期保存の世代を残す最新の個数（1 以上。U441）
+    "checkpoint_max_count": 0,  # 定期保存後に plan_retention で残す世代の件数の上限（0 は上限なし。0 以上の整数）
+    "checkpoint_max_total_bytes": 0,  # 定期保存後に plan_retention で残す世代の合計バイトの上限（0 は上限なし。0 以上の整数）
+    "checkpoint_retention_apply": False,  # 真の時だけ plan_retention の削除対象を実際に消す（偽は計画を報告するだけ）
     "checkpoint_max_bytes": 0,  # 保存先の checkpoint の合計容量の上限バイト（0 は上限なし。U441）
     "keep_checkpoints": None,  # 定期保存で残す保存の個数（1 以上の整数。省略は個数の上限なし。U3303）
     "checkpoint_keep_best": True,  # 損失が最良の世代を消さない（U441）
@@ -392,6 +395,12 @@ def settings(req):
         fail("checkpoint_every は 0 以上の整数で指定してください（0 は保存しない）")
     if not is_int(cfg["checkpoint_keep_last"]) or cfg["checkpoint_keep_last"] < 1:
         fail("checkpoint_keep_last は 1 以上の整数で指定してください（0 は無制限ではなく拒否します）")
+    # 保存計画の上限（0 は上限なし）。真偽値は整数として受け付けない
+    for key, label in (("checkpoint_max_count", "件数"), ("checkpoint_max_total_bytes", "合計バイト")):
+        if isinstance(cfg[key], bool) or not is_int(cfg[key]) or cfg[key] < 0:
+            fail(f"{key} は 0 以上の整数で指定してください（0 は{label}の上限なし）")
+    if not isinstance(cfg["checkpoint_retention_apply"], bool):
+        fail("checkpoint_retention_apply は真偽で指定してください（偽は削除せず計画だけを報告します）")
     for key in ("checkpoint_max_bytes", "checkpoint_min_free_bytes"):
         if not is_int(cfg[key]) or cfg[key] < 0:
             fail(f"{key} は 0 以上の整数で指定してください（0 は検査しない）")
@@ -1579,6 +1588,9 @@ def save_periodic_checkpoint(out_dir, ckpt_path, cfg, losses, warnings, model, o
         gen_path = os.path.join(target, checkpoint_retention.generation_name(step))
         save_checkpoint(gen_path, model, opt, step, curve, gen, sig, early=early)
         checkpoint_retention.link_or_copy(gen_path, ckpt_path)
+        if cfg.get("checkpoint_max_count") or cfg.get("checkpoint_max_total_bytes"):
+            # 定期保存の直後の保持計画。上限が両方 0（既定）の時は計画の対象が無いので呼ばない（従来どおり何も出さない）
+            apply_checkpoint_retention(out_dir, cfg, emit)
         if isinstance(valid_loss, (int, float)) and not isinstance(valid_loss, bool) and math.isfinite(valid_loss):
             losses[step] = valid_loss  # 最良は検証の損失で決める（U548）
         elif curve and isinstance(curve[-1].get("loss"), (int, float)):
@@ -1833,6 +1845,44 @@ def apply_rule(req):
             settings_part[key] = req[key]
     recipe = {"id": "rule:" + rule["id"], "settings": settings_part}
     return {**req, "recipe": recipe}
+
+
+# {"責務":{"apply_checkpoint_retention":"定期保存の直後に checkpoint_retention.plan_retention で保存計画を立て、件数と削除の結果を報告する。checkpoint_retention_apply が真の時だけ削除対象を消す（Z221）"},
+#  "処理":["保存先の世代ファイルを一覧にし、{name, step, bytes} の列を作る","checkpoint_max_count・checkpoint_max_total_bytes が 0 なら、全部が収まる値（件数は個数+1、容量は合計+1）に置き換える（plan_retention は 1 以上の int を要求するため）","plan_retention で残す・消す を決め、emit で件数を報告する（applied は削除の設定）","設定が偽なら削除せずに計画を返す","設定が真なら、最新の世代を除いて削除対象を消す。保存先の直下の世代ファイルだけを消す","消せない時は例外にせず、checkpoint_warning を出して続ける"],
+#  "引数":{"out_dir":"保存先（直下の世代ファイルだけを対象にする）","cfg":"学習の設定（checkpoint_max_count・checkpoint_max_total_bytes・checkpoint_retention_apply を読む）","emit":"進捗を出す関数 emit(name, data)"},
+#  "戻り値":{"plan":"plan_retention の結果 {keep: [名前], delete: [名前]}。世代が一つも無い時は None"},
+#  "副作用":{"ファイル":"checkpoint_retention_apply が真の時だけ、削除対象の世代ファイルを消す","出力":"checkpoint_retention（keep・delete の件数と applied）を emit する"},
+#  "エラー":"plan_retention の ValueError は設定の検査で先に弾いているため、ここでは握りつぶさない。削除の OSError は警告にして学習を止めない",
+#  "補足":["最新の世代（今保存した世代を含む）は、設定によらず消さない","保存先の外を指すリンクや、世代の名前に合わない実体は消さない"]}
+def apply_checkpoint_retention(out_dir, cfg, emit):
+    gens = checkpoint_retention.list_generations(out_dir)
+    if not gens:
+        return None
+    items = [{"name": os.path.basename(path), "step": step, "bytes": size} for step, path, size, _ in gens]
+    total = sum(i["bytes"] for i in items)
+    # 0 は上限なし。plan_retention は 1 以上の int を要求するため、全部が収まる値にして無効化する
+    max_count = cfg.get("checkpoint_max_count") or len(items) + 1
+    max_bytes = cfg.get("checkpoint_max_total_bytes") or total + 1
+    plan = checkpoint_retention.plan_retention(items, max_count, max_bytes)
+    apply = cfg.get("checkpoint_retention_apply") is True  # 省略は偽（削除しない）
+    emit("checkpoint_retention", {"keep": len(plan["keep"]), "delete": len(plan["delete"]), "applied": apply})
+    if not apply:
+        return plan
+
+    newest = max(items, key=lambda i: i["step"])["name"]  # 今保存した世代は必ず最新。消さない
+    known = {i["name"] for i in items}
+    root = os.path.realpath(out_dir)
+    for name in plan["delete"]:
+        if name == newest or name not in known:
+            continue
+        path = os.path.join(out_dir, name)
+        if os.path.dirname(os.path.realpath(path)) != root:  # 保存先の外を指すものは消さない
+            continue
+        try:
+            os.remove(path)
+        except OSError as e:
+            emit("checkpoint_warning", {"message": f"世代 {name} を消せませんでした（{e}）"})  # 学習は止めない
+    return plan
 
 
 # {"責務":{"train":"テキストから言語モデルを学習し、成果物のフォルダ（設定・重み・学習の記録）を作る。停止要求（U482）を受けられるよう、実行中の登録を前後に行う"},
