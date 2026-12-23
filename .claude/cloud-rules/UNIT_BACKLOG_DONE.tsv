@@ -3097,3 +3097,8 @@ C103	607	400	学習: plan_retention を学習ループの保存後に接続す�
 C101	604	500	学習: チェックポイントの保存数・合計容量の上限を設定できるようにする（超えた古い順に消す。上限は 0 以上の整数）	docs/design/user-learning-steps.md
 W547	547	90	配線: 検査（neo_improve_check）を wire_improve_check で配信 op にする	docs/design/user-utilities-40.md
 G103	603	400	試験: gui/learn の補助 op 入力欄の試験（入力→送信→表示を、ブラウザ不要の関数試験で確かめる）	docs/design/user-utilities-12.md
+B102	610	150	不具合: wire_token_window_split の token_ids に文字列を渡すと TypeError になる。契約どおり ValueError に直し、test の expectedFailure を外す	docs/design/user-utilities-39.md
+B103	612	120	試験: wire_token_window_split のタプル入力の扱いを試験で固定する（list 以外は ValueError の契約を明示）	docs/design/user-utilities-39.md
+G101	601	600	画面: 学習画面（gui/learn）から、登録済みの補助 op を呼ぶ入力欄を足す。空欄は送らない。結果は既存の表示欄に出す	docs/design/user-utilities-12.md
+G102	602	450	画面: 補助 op の結果を、見出しと一行の要約で整える表示関数を足す（gui/learn/op_result_view.js を新規。試験付き）	docs/design/user-utilities-12.md
+C104	608	200	学習: 保存先の使用量（件数・合計バイト）を表示用の文字列にする純粋な関数を足す（GUI 表示は G101 で接続）	docs/design/user-learning-steps.md
