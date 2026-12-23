@@ -8,6 +8,7 @@
 import code_dataset
 import rule_dataset
 import text_dataset
+import trainer
 import translation_jsonl
 from assist_ops2 import _call_checked, _need_list
 
@@ -19,6 +20,8 @@ from assist_ops2 import _call_checked, _need_list
 #  "副作用":"なし",
 #  "エラー":"files の形、字数の範囲や overlap >= max_chars の誤りは trainer.InputError"}
 def utility_text_chunks_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     files = _need_list(req, "files")
     max_chars = req.get("max_chars", 2000)
     overlap = req.get("overlap", 200)
@@ -32,6 +35,8 @@ def utility_text_chunks_op(req):
 #  "副作用":"なし",
 #  "エラー":"files の形、path が空、text の誤りは trainer.InputError"}
 def utility_code_records_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     files = _need_list(req, "files")
     return _call_checked(code_dataset.code_records, files)
 
@@ -43,6 +48,8 @@ def utility_code_records_op(req):
 #  "副作用":"なし",
 #  "エラー":"rules の形、例文が無い、空の文字列を含む時は trainer.InputError"}
 def utility_rule_pairs_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     rules = _need_list(req, "rules")
     return _call_checked(rule_dataset.rule_pairs, rules)
 
@@ -54,6 +61,8 @@ def utility_rule_pairs_op(req):
 #  "副作用":"なし",
 #  "エラー":"lines が列でない、要素が文字列でない時は trainer.InputError"}
 def utility_translation_check_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     lines = _need_list(req, "lines")
     return _call_checked(translation_jsonl.check_pairs, lines)
 

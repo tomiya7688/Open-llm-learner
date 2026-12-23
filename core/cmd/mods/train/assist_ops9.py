@@ -31,6 +31,8 @@ from assist_ops2 import _call_checked, _need_dict, _need_int, _need_list, _need_
 #  "副作用":"なし",
 #  "エラー":"text が文字列でない、terms が列でない、語が文字列でない・空文字列の場合は trainer.InputError"}
 def utility_annotation_position_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     # 型を先に確かめ、部品の検査へ渡す
     text = _need_str(req, "text")
     terms = _need_list(req, "terms")
@@ -44,6 +46,8 @@ def utility_annotation_position_op(req):
 #  "副作用":"なし",
 #  "エラー":"pairs が列でない、組の形や要素の型が誤っている場合は trainer.InputError"}
 def utility_pair_stats_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     # 列の型を先に確かめ、部品の検査へ渡す
     pairs = _need_list(req, "pairs")
     return _call_checked(pair_stats.pair_stats, pairs)
@@ -56,6 +60,8 @@ def utility_pair_stats_op(req):
 #  "副作用":"なし",
 #  "エラー":"labels が列でない・要素が文字列でない・max_len が 1 以上の int でない場合は trainer.InputError"}
 def utility_label_check_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     # 列の型を先に確かめ、省略された上限は既定の 64 にする
     labels = _need_list(req, "labels")
     max_len = req.get("max_len", 64)
@@ -71,6 +77,8 @@ def utility_label_check_op(req):
 #  "副作用":"なし（学習の状態や資源には触れない）",
 #  "エラー":"型が誤っている場合は trainer.InputError。範囲外も check_limits の ValueError を trainer.InputError にして返す"}
 def utility_time_window_check_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     # 必須の項目の型を先に確かめる
     steps = _need_int(req, "steps")
     lr = _need_number(req, "lr")
@@ -91,6 +99,8 @@ def utility_time_window_check_op(req):
 #  "副作用":"なし（学習の状態や資源には触れない）",
 #  "エラー":"text が文字列でない場合は trainer.InputError（400）"}
 def utility_search_normalize_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     # 型を先に確かめ、部品の検査へ渡す
     text = _need_str(req, "text")
     return {"text": _call_checked(search_normalize.normalize_term, text)}
@@ -104,6 +114,8 @@ def utility_search_normalize_op(req):
 #  "副作用":"なし（学習の状態や資源には触れない）",
 #  "エラー":"型が誤っている・max_chars が 1 未満の場合は trainer.InputError"}
 def utility_paragraph_split_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     # 必須の項目の型を先に確かめる
     text = _need_str(req, "text")
     max_chars = _need_int(req, "max_chars")
@@ -120,6 +132,8 @@ def utility_paragraph_split_op(req):
 #  "副作用":"なし（学習の状態や資源には触れない）",
 #  "エラー":"型や値が誤っている場合は trainer.InputError（build_image_prompt の ValueError を入力の誤りにする）"}
 def utility_image_prompt_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     # 主題は必須なので文字列かを先に確かめる
     subject = _need_str(req, "subject")
     # 画風と寸法は省けば None とし、書けば型を確かめてから部品へ渡す
@@ -155,6 +169,8 @@ def utility_evacuation_plan_wrap_op(req):
 #  "副作用":"なし",
 #  "エラー":"rows が列でない・要素が辞書でない場合は trainer.InputError"}
 def utility_rule_table_check_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     # 行の列の型を先に確かめ、部品の検査へ渡す
     rows = _need_list(req, "rows")
     problems = _call_checked(rule_table_check.check_rule_rows, rows)
@@ -168,6 +184,8 @@ def utility_rule_table_check_op(req):
 #  "副作用":"なし",
 #  "エラー":"lines が列でない・要素が文字列でない場合は trainer.InputError"}
 def utility_bad_text_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     # 行の列の型を先に確かめ、部品の検査へ渡す
     lines = _need_list(req, "lines")
     problems = _call_checked(text_bad_chars.find_bad_text, lines)
@@ -181,6 +199,8 @@ def utility_bad_text_op(req):
 #  "副作用":"なし",
 #  "エラー":"型や値が誤っている場合は trainer.InputError"}
 def utility_length_histogram_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     # 必須の項目の型を先に確かめる
     texts = _need_list(req, "texts")
     bin_size = _need_int(req, "bin_size")
@@ -196,6 +216,8 @@ def utility_length_histogram_op(req):
 #  "副作用":"なし（ファイルは消さない。消すかどうかの計画だけを返す）",
 #  "エラー":"型や値が誤っている場合は trainer.InputError"}
 def utility_checkpoint_keep_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     # 必須の項目の型を先に確かめる
     sizes = _need_dict(req, "sizes")
     max_count = _need_int(req, "max_count")
@@ -210,6 +232,8 @@ def utility_checkpoint_keep_op(req):
 #  "副作用":"なし",
 #  "エラー":"候補の key や型・範囲が誤っている場合は trainer.InputError"}
 def utility_proofread_priority_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     # 候補の列の型を先に確かめ、部品の解決へ渡す
     matches = _need_list(req, "matches")
     return {"matches": _call_checked(proofread_rule_priority.resolve_proofread_rules, matches)}
@@ -222,6 +246,8 @@ def utility_proofread_priority_op(req):
 #  "副作用":"なし",
 #  "エラー":"型が誤っている・値が 1 未満の場合は trainer.InputError"}
 def utility_image_size_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     # 幅と高さは必須なので、整数かを先に確かめる
     width = _need_int(req, "width")
     height = _need_int(req, "height")

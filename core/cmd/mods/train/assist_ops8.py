@@ -19,6 +19,8 @@ from assist_ops2 import _call_checked, _need_list, _need_str
 #  "副作用":"なし",
 #  "エラー":"型や中身の誤りは trainer.InputError"}
 def utility_glossary_check_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     # 型を先に確かめ、部品の判定へ渡す
     pairs = _need_list(req, "pairs")
     glossary = req.get("glossary")
@@ -34,6 +36,8 @@ def utility_glossary_check_op(req):
 #  "副作用":"なし",
 #  "エラー":"文字列でない時は trainer.InputError"}
 def utility_proofread_diff_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     # 両方が文字列であることを先に確かめる
     original = _need_str(req, "original")
     revised = _need_str(req, "revised")

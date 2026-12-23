@@ -13,6 +13,7 @@ import process_log
 import reading_list
 import reorder_list
 import sales_period
+import trainer
 from assist_ops2 import _call_checked, _need_list, _need_number, _need_str
 
 
@@ -23,6 +24,8 @@ from assist_ops2 import _call_checked, _need_list, _need_number, _need_str
 #  "副作用":"なし",
 #  "エラー":"文字列でない、見出しや行の誤りは trainer.InputError"}
 def utility_reading_list_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     text = _need_str(req, "text")
     return _call_checked(reading_list.summarize_reading, text)
 
@@ -34,6 +37,8 @@ def utility_reading_list_op(req):
 #  "副作用":"なし",
 #  "エラー":"寸法が数でない、範囲外、材料より長い辺がある時は trainer.InputError"}
 def utility_frame_size_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     work_w = _need_number(req, "work_w_mm")
     work_h = _need_number(req, "work_h_mm")
     mat = _need_number(req, "mat_mm")
@@ -50,6 +55,8 @@ def utility_frame_size_op(req):
 #  "副作用":"なし",
 #  "エラー":"行の形・日付・対象名・天候の誤りは trainer.InputError"}
 def utility_observation_log_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     rows = _need_list(req, "rows")
     targets = _need_list(req, "targets")
     return _call_checked(observation_log.observation_summary, rows, targets)
@@ -62,6 +69,8 @@ def utility_observation_log_op(req):
 #  "副作用":"なし",
 #  "エラー":"行の形・行番号・状態の誤りは trainer.InputError"}
 def utility_proof_log_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     rows = _need_list(req, "rows")
     return _call_checked(proof_log.proof_table, rows)
 
@@ -73,6 +82,8 @@ def utility_proof_log_op(req):
 #  "副作用":"なし",
 #  "エラー":"空の列、工程名や所要時間の誤りは trainer.InputError"}
 def utility_process_log_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     rows = _need_list(req, "rows")
     return _call_checked(process_log.process_table, rows)
 
@@ -84,6 +95,8 @@ def utility_process_log_op(req):
 #  "副作用":"なし",
 #  "エラー":"行の形や数の誤りは trainer.InputError"}
 def utility_reorder_list_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     rows = _need_list(req, "rows")
     return {"items": _call_checked(reorder_list.reorder_list, rows)}
 
@@ -95,6 +108,8 @@ def utility_reorder_list_op(req):
 #  "副作用":"なし",
 #  "エラー":"行の形・日付・期間の順序の誤りは trainer.InputError"}
 def utility_sales_period_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     rows = _need_list(req, "rows")
     current = _need_list(req, "current")
     previous = _need_list(req, "previous")
@@ -108,6 +123,8 @@ def utility_sales_period_op(req):
 #  "副作用":"なし",
 #  "エラー":"行の形・番号・日付・数量の誤りは trainer.InputError"}
 def utility_order_slip_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     rows = _need_list(req, "rows")
     return _call_checked(order_slip.order_slip, rows)
 

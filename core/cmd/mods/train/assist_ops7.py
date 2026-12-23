@@ -19,6 +19,8 @@ from assist_ops2 import _call_checked, _need_dict, _need_list, _need_str, _need_
 #  "副作用":"なし",
 #  "エラー":"name や values の形、未知の名前、差し込みの語の欠けは trainer.InputError"}
 def utility_template_render_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     name = _need_str(req, "name")
     values = _need_dict(req, "values")
     return _call_checked(templates.render, name, values)
@@ -42,6 +44,8 @@ def utility_template_names_op(req):
 #  "副作用":"なし",
 #  "エラー":"形の誤り・format の誤り・列の名前の重複は trainer.InputError"}
 def utility_records_table_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     records = _need_list(req, "records")
     # 各件は辞書でなければ欄を取り出せないので、先に拒否する
     if not all(isinstance(record, dict) for record in records):

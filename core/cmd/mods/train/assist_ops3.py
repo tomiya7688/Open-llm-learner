@@ -14,6 +14,7 @@ import repair_log
 import serial_numbers
 import setlist_tools
 import sport_pace
+import trainer
 import training_checks
 import wind_tools
 import win_record
@@ -31,6 +32,8 @@ _STABILITY_DEFAULT_RATIO = 3.0
 #  "副作用":"なし",
 #  "エラー":"型の誤りや知らない語は trainer.InputError"}
 def utility_win_record_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     results = _need_list(req, "results")
     return _call_checked(win_record.tally, results)
 
@@ -42,6 +45,8 @@ def utility_win_record_op(req):
 #  "副作用":"なし",
 #  "エラー":"型の誤りや範囲外は trainer.InputError"}
 def utility_wind_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     deg = _need_number(req, "deg")
     ms = _need_number(req, "ms")
     return {
@@ -57,6 +62,8 @@ def utility_wind_op(req):
 #  "副作用":"なし",
 #  "エラー":"型の誤りや列の長さの違いは trainer.InputError"}
 def utility_attendance_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     records = _need_dict(req, "records")
     return _call_checked(attendance_tally.tally, records)
 
@@ -68,6 +75,8 @@ def utility_attendance_op(req):
 #  "副作用":"なし",
 #  "エラー":"日付の形や順序の誤り、和暦にできない日付は trainer.InputError"}
 def utility_period_span_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     start = _need_str(req, "start")
     end = _need_str(req, "end")
     return _call_checked(period_span.describe_period, start, end)
@@ -80,6 +89,8 @@ def utility_period_span_op(req):
 #  "副作用":"なし",
 #  "エラー":"曲の形や季節・分数の誤りは trainer.InputError"}
 def utility_setlist_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     songs = _need_list(req, "songs")
     return _call_checked(setlist_tools.arrange_setlist, songs)
 
@@ -91,6 +102,8 @@ def utility_setlist_op(req):
 #  "副作用":"なし",
 #  "エラー":"番号の形の誤りや空の列は trainer.InputError"}
 def utility_serial_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     items = _need_list(req, "items")
     width = _need_int(req, "width")
     result = dict(_call_checked(serial_numbers.check_serials, items))
@@ -105,6 +118,8 @@ def utility_serial_op(req):
 #  "副作用":"なし",
 #  "エラー":"行の形や数の誤りは trainer.InputError"}
 def utility_yield_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     items = _need_list(req, "items")
     return _call_checked(yield_rate.yield_summary, items)
 
@@ -116,6 +131,8 @@ def utility_yield_op(req):
 #  "副作用":"なし",
 #  "エラー":"行の形や日付・数の誤りは trainer.InputError"}
 def utility_sport_pace_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     rows = _need_list(req, "rows")
     return _call_checked(sport_pace.summarize_practice, rows)
 
@@ -127,6 +144,8 @@ def utility_sport_pace_op(req):
 #  "副作用":"なし",
 #  "エラー":"行の形・基準日の誤りは trainer.InputError"}
 def utility_repair_log_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     rows = _need_list(req, "rows")
     as_of = _need_str(req, "as_of")
     return _call_checked(repair_log.summarize_repairs, rows, as_of)
@@ -139,6 +158,8 @@ def utility_repair_log_op(req):
 #  "副作用":"なし（Ollama の起動やファイルの書込みはしない）",
 #  "エラー":"パスの誤り・パラメータの名前や値の誤りは trainer.InputError"}
 def utility_modelfile_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     gguf_path = _need_str(req, "gguf_path")
     system_prompt = req.get("system_prompt")
     parameters = req.get("parameters")
@@ -153,6 +174,8 @@ def utility_modelfile_op(req):
 #  "副作用":"なし",
 #  "エラー":"info が dict でない、項目が無い・空の時は trainer.InputError"}
 def utility_model_card_md_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     info = _need_dict(req, "info")
     return {"markdown": _call_checked(model_card_md.model_card_md, info)}
 
@@ -184,6 +207,8 @@ def _score_table(scores):
 #  "副作用":"なし（評価は要求の表を引くだけで、学習はしない）",
 #  "エラー":"候補の誤り・表に無い候補・点数の誤りは trainer.InputError"}
 def utility_lr_pick_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     candidates = _need_list(req, "candidates")
     table = _score_table(_need_dict(req, "scores"))
 
@@ -203,6 +228,8 @@ def utility_lr_pick_op(req):
 #  "副作用":"なし",
 #  "エラー":"出力が列でない・空・文字列でない、比率が正の数でない時は trainer.InputError"}
 def utility_stability_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     outputs = _need_list(req, "outputs")
     ratio = _need_number(req, "max_len_ratio") if "max_len_ratio" in req else _STABILITY_DEFAULT_RATIO
     return _call_checked(training_checks.stability_report, outputs, ratio)

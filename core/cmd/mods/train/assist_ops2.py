@@ -179,6 +179,8 @@ def _resource_level(ram_gb, vram_gb):
 #  "副作用":"なし",
 #  "エラー":"列でない・材料の形や分量の誤りは trainer.InputError"}
 def utility_shopping_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     recipes = _need_list(req, "recipes")
     return {"items": _call(shopping_list.aggregate_shopping, recipes)}
 
@@ -190,6 +192,8 @@ def utility_shopping_op(req):
 #  "副作用":"なし",
 #  "エラー":"文字列でない・見出しが無い時は trainer.InputError"}
 def utility_flashcards_parse_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     text = _need_str(req, "text")
     return _call(flashcards.parse_flashcards_csv, text)
 
@@ -201,6 +205,8 @@ def utility_flashcards_parse_op(req):
 #  "副作用":"なし",
 #  "エラー":"列でない・カードの形が違う時は trainer.InputError"}
 def utility_flashcards_write_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     cards = _need_list(req, "cards")
     return {"csv_text": _call(flashcards.write_flashcards_csv, cards)}
 
@@ -212,6 +218,8 @@ def utility_flashcards_write_op(req):
 #  "副作用":"なし",
 #  "エラー":"日付の形の誤り・存在しない日付・列でない時は trainer.InputError"}
 def utility_deadline_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     today = _need_str(req, "today")
     deadline = _need_str(req, "deadline")
     holidays = _need_list(req, "holidays")
@@ -225,6 +233,8 @@ def utility_deadline_op(req):
 #  "副作用":"なし",
 #  "エラー":"文字列でない時は trainer.InputError"}
 def utility_toc_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     markdown = _need_str(req, "markdown")
     entries, toc = _call(markdown_toc.build_toc, markdown)
     return {"entries": entries, "toc": toc}
@@ -237,6 +247,8 @@ def utility_toc_op(req):
 #  "副作用":"なし",
 #  "エラー":"文字列でない時は trainer.InputError"}
 def utility_readability_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     text = _need_str(req, "text")
     return _call(readability.readability_stats, text)
 
@@ -248,6 +260,8 @@ def utility_readability_op(req):
 #  "副作用":"なし",
 #  "エラー":"文字列でない時は trainer.InputError"}
 def utility_table_check_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     markdown = _need_str(req, "markdown")
     return {"problems": _call(markdown_table_check.check_markdown_tables, markdown)}
 
@@ -259,6 +273,8 @@ def utility_table_check_op(req):
 #  "副作用":"なし",
 #  "エラー":"型や範囲の誤りは trainer.InputError"}
 def utility_chunks_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     text = _need_str(req, "text")
     max_chars = _need_int(req, "max_chars")
     overlap = _need_int(req, "overlap")
@@ -272,6 +288,8 @@ def utility_chunks_op(req):
 #  "副作用":"なし",
 #  "エラー":"型や範囲の誤りは trainer.InputError"}
 def utility_jsonl_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     text = _need_str(req, "text")
     required_keys = _need_str_list(req, "required_keys")
     max_chars = _need_int(req, "max_chars")
@@ -285,6 +303,8 @@ def utility_jsonl_op(req):
 #  "副作用":"なし",
 #  "エラー":"辞書でない・name が無い・値が数でない時は trainer.InputError"}
 def utility_model_card_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     config = _need_dict(req, "config")
     metrics = _need_dict(req, "metrics")
     return {"markdown": _call(model_card.build_model_card, config, metrics)}
@@ -297,6 +317,8 @@ def utility_model_card_op(req):
 #  "副作用":"なし",
 #  "エラー":"型や範囲の誤りは trainer.InputError"}
 def utility_loss_trend_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     losses = _need_list(req, "losses")
     window = _need_int(req, "window")
     flat_ratio = _need_number(req, "flat_ratio")
@@ -310,6 +332,8 @@ def utility_loss_trend_op(req):
 #  "副作用":"なし",
 #  "エラー":"型や範囲の誤りは trainer.InputError"}
 def utility_spaced_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     prev_interval = _need_int(req, "prev_interval")
     correct = _need_bool(req, "correct")
     streak = _need_int(req, "streak")
@@ -323,6 +347,8 @@ def utility_spaced_op(req):
 #  "副作用":"なし",
 #  "エラー":"型や範囲の誤り、用途が空の時は trainer.InputError"}
 def utility_preset_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     use = _need_str(req, "use")
     ram_gb = _need_number(req, "ram_gb")
     vram_gb = _need_number(req, "vram_gb")
@@ -339,6 +365,8 @@ def utility_preset_op(req):
 #  "副作用":"なし",
 #  "エラー":"文字列でない・検索語が空・欄の名前の誤りは trainer.InputError"}
 def utility_biblio_search_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     text = _need_str(req, "text")
     query = _need_str(req, "query")
     field = _need_str(req, "field")
@@ -352,6 +380,8 @@ def utility_biblio_search_op(req):
 #  "副作用":"なし",
 #  "エラー":"辞書でない・題名や年の誤りは trainer.InputError"}
 def utility_biblio_format_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     item = _need_dict(req, "item")
     return {"reference": _call(biblio_format.format_reference, item)}
 
@@ -363,6 +393,8 @@ def utility_biblio_format_op(req):
 #  "副作用":"なし",
 #  "エラー":"文字列でない・数字でない・13 桁でない時は trainer.InputError"}
 def utility_code_check_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     text = _need_str(req, "text")
     return _call(code_check.check_code, text)
 
@@ -374,6 +406,8 @@ def utility_code_check_op(req):
 #  "副作用":"なし",
 #  "エラー":"列でない・0/1 でない要素・長さ不足は trainer.InputError。検査数字の不一致は ok を false にして返す"}
 def utility_barcode_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     bits = _need_list(req, "bits")
     return _call(barcode_read.read_ean13, bits)
 
@@ -385,6 +419,8 @@ def utility_barcode_op(req):
 #  "副作用":"なし",
 #  "エラー":"型の誤りや範囲外・未対応の音名は trainer.InputError"}
 def utility_transpose_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     text = _need_str(req, "text")
     semitones = _need_int(req, "semitones")
     return _call(score_transpose.transpose_abc, text, semitones)
@@ -397,6 +433,8 @@ def utility_transpose_op(req):
 #  "副作用":"なし",
 #  "エラー":"型や範囲の誤りは trainer.InputError"}
 def utility_captions_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     sentences = _need_str_list(req, "sentences")
     total_seconds = _need_number(req, "total_seconds")
     max_chars = _need_int(req, "max_chars")
@@ -435,6 +473,8 @@ def _pass_through(x):
 #  "副作用":"なし",
 #  "エラー":"型の誤りや不正な MusicXML は trainer.InputError"}
 def utility_musicxml_read_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     xml_text = _need_str(req, "xml_text")
     return {"notes": _call_checked(musicxml_read.read_notes, xml_text)}
 
@@ -446,6 +486,8 @@ def utility_musicxml_read_op(req):
 #  "副作用":"なし（通信はしない）",
 #  "エラー":"型や範囲の誤りは trainer.InputError"}
 def utility_crossref_query_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     title = _need_str(req, "title")
     author = req.get("author", "")
     if not isinstance(author, str):
@@ -465,6 +507,8 @@ def utility_crossref_query_op(req):
 #  "副作用":"なし",
 #  "エラー":"形や値が不正な時は trainer.InputError。読めないことは ok を false にして返す"}
 def utility_barcode_scan_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     gray = _need_list(req, "gray")
     return _call_checked(barcode_scan.scan_rows, gray)
 
@@ -476,6 +520,8 @@ def utility_barcode_scan_op(req):
 #  "副作用":"なし（書き出しはしない）",
 #  "エラー":"型や範囲の誤りは trainer.InputError"}
 def utility_moe_gguf_plan_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     plan = _need_dict(req, "plan")
     return {"problems": _call_checked(moe_gguf_plan.check_plan, plan)}
 
@@ -487,6 +533,8 @@ def utility_moe_gguf_plan_op(req):
 #  "副作用":"なし（外部の認識・翻訳・音声の実装は持たず、段は入力を返すだけ）",
 #  "エラー":"型や形の誤りは trainer.InputError"}
 def utility_interp_pipeline_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     names = _need_str_list(req, "stages")
     segments = _need_str_list(req, "segments")
     stages = [(name, _pass_through) for name in names]
@@ -500,6 +548,8 @@ def utility_interp_pipeline_op(req):
 #  "副作用":"なし",
 #  "エラー":"型の誤りや未知の語は trainer.InputError"}
 def utility_choreo_steps_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     text = _need_str(req, "text")
     return _call_checked(choreo_steps.parse_steps, text)
 
@@ -511,6 +561,8 @@ def utility_choreo_steps_op(req):
 #  "副作用":"なし",
 #  "エラー":"型の誤りや不正な音符は trainer.InputError"}
 def utility_musicxml_to_abc_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     notes = _need_list(req, "notes")
     return {"abc": _call_checked(musicxml_to_abc.to_abc, notes)}
 
@@ -522,6 +574,8 @@ def utility_musicxml_to_abc_op(req):
 #  "副作用":"なし",
 #  "エラー":"型や値の誤りは trainer.InputError"}
 def utility_crossref_to_bibtex_op(req):
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     item = _need_dict(req, "item")
     return {"bibtex": _call_checked(crossref_to_bibtex.to_bibtex, item)}
 

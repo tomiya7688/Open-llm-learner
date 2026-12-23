@@ -34,6 +34,8 @@ _WIRES = (
 def _wrap(module):
     # 包んだ op の本体。検査の誤りだけを利用者向けの InputError にする
     def op(req):
+        if not isinstance(req, dict):
+            raise trainer.InputError("入力は辞書である必要があります")
         try:
             return module.run(req)
         except (TypeError, ValueError) as error:
