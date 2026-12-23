@@ -110,6 +110,7 @@ LEARN_OPS = LEARN_OPS + ("utility_cpu_name_check_op", "utility_cpu_percent_check
 LEARN_OPS = LEARN_OPS + ("utility_cli_flag_check_op", "utility_cmd_check_op", "utility_concurrency_check_op", "utility_context_budget_check_op", "utility_context_len_check_op", "utility_contrast_ratio_check_op", "utility_cooldown_check_op", "utility_copy_ok_check_op",)  # 第五十七陣の配信 op（W257〜W264。assist_ops46 が trainer.OPS に登録する）
 LEARN_OPS = LEARN_OPS + ("utility_url_scheme_check_op", "utility_vocab_check_op", "utility_vram_fit_check_op", "utility_vram_reserve_check_op", "utility_warmup_ratio_check_op", "utility_warmup_steps_check_op", "utility_weight_decay_check_op", "utility_window_hour_check_op", "utility_window_open_check_op")  # 第九十六陣の配信 op（検査の配線 9 件。assist_ops85 が trainer.OPS に登録する）
 LEARN_OPS = LEARN_OPS + ("utility_window_range_check_op", "utility_window_wrap_check_op", "utility_yaml_key_check_op", "utility_zip_entry_check_op", "utility_zip_name_check_op", "utility_zoom_range_check_op")  # 第九十七陣の配信 op（検査の配線 6 件。assist_ops86 が trainer.OPS に登録する）
+LEARN_OPS = LEARN_OPS + ("utility_subtitle_timecode_order_check_op", "utility_translation_length_ratio_check_op", "utility_image_pixel_budget_check_op", "utility_audio_duration_limit_check_op", "utility_date_range_order_check_op", "utility_sentence_count_range_check_op", "utility_csv_header_unique_check_op", "utility_md_table_column_match_check_op")  # 第九十八陣の配信 op（検査の新規 8 件。assist_ops87 が trainer.OPS に登録する）
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 
 
@@ -884,6 +885,9 @@ def with_ops(base):
             import assist_ops86
             for assist86_name, assist86_func in assist_ops86.OPS.items():  # 第九十七陣の配信 op（検査の配線 6 件）
                 trainer.OPS.setdefault(assist86_name, assist86_func)
+            import assist_ops87
+            for assist87_name, assist87_func in assist_ops87.OPS.items():  # 第九十八陣の配信 op（検査の新規 8 件）
+                trainer.OPS.setdefault(assist87_name, assist87_func)
             import eviction_read_op
             for eviction_name, eviction_func in eviction_read_op.OPS.items():  # GPU 退避の計画の記録の読取り（W13）。読むだけで書き込まない
                 trainer.OPS.setdefault(eviction_name, eviction_func)
