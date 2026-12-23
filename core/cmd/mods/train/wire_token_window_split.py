@@ -26,6 +26,10 @@ def run(params: dict) -> dict:
     if missing:
         raise ValueError("必要なキーがありません: " + ", ".join(missing))
 
+    # token_ids の型を確かめる（str などは契約どおり ValueError にする）
+    if not isinstance(params["token_ids"], list):
+        raise ValueError("token_ids は整数のリストで指定してください")
+
     # 値をそのまま渡す（split_token_windows は入力を変更しない）
     windows = split_token_windows(params["token_ids"], params["window"], params["stride"])
     return {"windows": windows}

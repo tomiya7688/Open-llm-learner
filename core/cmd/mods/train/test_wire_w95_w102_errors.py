@@ -605,8 +605,7 @@ class TokenWindowSplitWireErrorTest(unittest.TestCase):
     #  "戻り値":"なし",
     #  "副作用":"なし",
     #  "エラー":"実際には split_token_windows が TypeError を出すため、この試験は失敗する（expectedFailure として記録）",
-    #  "補足":"依頼文の期待（型違いは ValueError）に対する未達。配線は修正せず記録のみ行う"}
-    @unittest.expectedFailure
+    #  "補足":"B102 で配線を直し、文字列の token_ids は ValueError になる。expectedFailure は外した"}
     def test_wrong_type_str_for_token_ids_raises_value_error(self):
         with self.assertRaises(ValueError):
             wire_token_window_split.run({"token_ids": "abc", "window": 2, "stride": 1})
