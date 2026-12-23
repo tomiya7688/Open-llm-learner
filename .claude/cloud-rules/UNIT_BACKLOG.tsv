@@ -4,3 +4,12 @@ W36	9	100	試験の拡充: W28〜W35 の全 op を一括で呼ぶ統合試験（
 X303	503	90	既存改良: wire 試験の共通ヘルパーを作り、各 test_wire_*.py の重複を減らす（挙動は変えない）	docs/design/user-utilities-39.md
 X307	507	90	試験拡充: assist_ops41・42 の全 op が trainer.OPS に載ることを確かめる試験を足す	docs/design/user-utilities-39.md
 E101	801	600	配線: 既存の img2txt_generate（学習済み model_dir と画素が必要）を、学習済みモデルの選択と画像の入力つきの補助 op として配線する。placeholder は作らない	docs/design/user-utilities-12.md
+U2101	1001	120	配線: 予定の時刻の知らせ（リマインダー）を op と学習画面につなぐ	docs/design/user-utilities-2.md
+U2102	1002	120	配線: 利用者ごとの保存先の切り替えを op と画面につなぐ	docs/design/user-utilities-2.md
+U2103	1003	100	配線: 点字の出力を op と画面につなぐ	docs/design/user-utilities-2.md
+U2104	1004	100	配線: リマインダーの ICS 書き出しを op と画面につなぐ	docs/design/user-utilities-2.md
+U2105	1005	120	配線: 方言の変換を op と画面につなぐ	docs/design/user-utilities-2.md
+U2106	1006	100	配線: 手話の語順と語彙の文字表示を op と画面につなぐ	docs/design/user-utilities-2.md
+U2107	1007	150	配線: 保存データの暗号化を op と画面につなぐ	docs/design/user-utilities-2.md
+U2001	1008	200	配線: ふりがな・字幕 SRT・BibTeX・保護者の同意を op と画面につなぐ（U2001・U2003・U2004・U2008）	docs/design/user-utilities-2.md
+A101	1009	120	配線: エージェント設定からの実行（agent_config_run）を op と画面につなぐ	docs/design/agent-runner.md
