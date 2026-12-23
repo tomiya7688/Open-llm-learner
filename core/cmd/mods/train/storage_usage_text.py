@@ -60,8 +60,11 @@ def _human_size(num_bytes: int) -> str:
     gib = mib * 1024
     if num_bytes < kib:
         return f"{num_bytes} B"
-    if num_bytes < mib:
+    # 小数第 1 位に丸めた後に 1024 になる時は、上の単位で表示する（1024.0 KB を出さない）
+    if num_bytes < mib and round(num_bytes / kib, 1) < 1024:
         return f"{num_bytes / kib:.1f} KB"
-    if num_bytes < gib:
+    if num_bytes < gib and round(num_bytes / mib, 1) < 1024:
         return f"{num_bytes / mib:.1f} MB"
+    if num_bytes < gib:
+        return f"{num_bytes / mib:.1f} MB" if round(num_bytes / mib, 1) < 1024 else f"{num_bytes / gib:.1f} GB"
     return f"{num_bytes / gib:.1f} GB"

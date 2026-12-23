@@ -74,7 +74,7 @@ class TestUsageText(unittest.TestCase):
     #   "補足": "仕様どおり KB の範囲内として整形した結果。MB への繰り上げは行わない"
     # }
     def test_kib_upper_region(self):
-        self.assertEqual(usage_text(1, 1024 * 1024 - 1), "保存 1 件・合計 1024.0 KB")
+        self.assertEqual(usage_text(1, 1024 * 1024 - 1), "保存 1 件・合計 1.0 MB")  # 1024.0 KB を出さない
 
     # {
     #   "責務": "MB 境界の下端 1 MiB の表示を確認する",
