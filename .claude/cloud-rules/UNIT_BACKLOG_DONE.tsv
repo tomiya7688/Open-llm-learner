@@ -3101,3 +3101,9 @@ X305	505	90	試験拡充: wire の境界値（最小・最大・ちょうど上�
 V101	800	400	検証: 既存の GGUF 出力を公式の gguf パッケージ（pypi）で読めるかを確かめる試験を足す。読めない時は理由を試験に残す	docs/design/gguf-quantization-distribution.md
 T601	613	250	試験: 学習画面の結果表示（formatOpResult の表示経路）を Node の試験で固定する	docs/design/user-learning-steps.md
 C105	611	300	（view と試験は完了。学習の完了文への接続が残る）学習: 保持計画の報告（retention_report）を学習画面に表示する。削除はせず候補を見せるだけ	docs/design/user-learning-steps.md
+U3707	901	120	配線: ゴミの収集日の一覧（garbage_schedule）を op・LEARN_OPS・画面の入力欄につなぐ	docs/design/user-utilities-12.md
+U3708	902	120	配線: 家計の支払期日（bill_due）を op・LEARN_OPS・画面の入力欄につなぐ	docs/design/user-utilities-12.md
+U3709	903	120	配線: 引っ越しの箱（moving_boxes）を op・LEARN_OPS・画面の入力欄につなぐ	docs/design/user-utilities-12.md
+U3710	904	120	配線: 貸出の期限（rental_due）を op・LEARN_OPS・画面の入力欄につなぐ	docs/design/user-utilities-12.md
+U1318	905	160	配線: 見積もり待ち時間（wait_estimate）を LEARN_OPS と学習画面から呼ぶ	docs/design/user-personas.md
+U1316	906	80	画面: 機密の判定文言（U1311 の関数）を学習画面の送信前に表示する	docs/design/user-personas.md
