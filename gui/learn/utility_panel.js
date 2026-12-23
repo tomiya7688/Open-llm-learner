@@ -38,7 +38,11 @@
     "utility_template_render", "utility_template_names", "utility_records_table",
     "utility_glossary_check", "utility_proofread_diff",
     "utility_pair_stats",
-    "utility_rule_table_check"
+    "utility_rule_table_check",
+    "utility_batch_fit_op", "utility_bracket_balance_op", "utility_char_split_op", "utility_classify_char_op",
+    "utility_close_brackets_suffix_op", "utility_code_comment_strip_op", "utility_code_token_split_op",
+    "utility_csv_column_consistency_op", "utility_date_format_ja_op", "utility_dms_to_decimal_op",
+    "utility_eta_op", "utility_export_filename_op"
   ];
 
   // ひな形の名前の選択肢（templates.list_names() と同じ並び。試験で一致を確かめる）

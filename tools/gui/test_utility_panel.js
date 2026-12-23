@@ -195,6 +195,45 @@ const CASES = {
   utility_translation_check: {
     values: { lines: '{"src": "猫", "dst": "cat"}\n' }, req: { lines: ['{"src": "猫", "dst": "cat"}'] },
   },
+  utility_batch_fit_op: {
+    values: { free_bytes: '8589934592', bytes_per_sample: '4194304', reserve_bytes: '' },
+    req: { free_bytes: 8589934592, bytes_per_sample: 4194304 },
+  },
+  utility_bracket_balance_op: {
+    values: { text: '(a[b]{c})' }, req: { text: '(a[b]{c})' },
+  },
+  utility_char_split_op: {
+    values: { text: '猫ab', mode: 'split' }, req: { text: '猫ab', mode: 'split' },
+  },
+  utility_classify_char_op: {
+    values: { ch: '猫' }, req: { ch: '猫' },
+  },
+  utility_close_brackets_suffix_op: {
+    values: { text: 'f(a, [1, 2' }, req: { text: 'f(a, [1, 2' },
+  },
+  utility_code_comment_strip_op: {
+    values: { language: 'python', text: 'x = 1  # 注釈' }, req: { text: 'x = 1  # 注釈', language: 'python' },
+  },
+  utility_code_token_split_op: {
+    values: { text: 'total = count + 1' }, req: { text: 'total = count + 1' },
+  },
+  utility_csv_column_consistency_op: {
+    values: { text: '名前,年齢\n太郎,20', delimiter: '' }, req: { text: '名前,年齢\n太郎,20' },
+  },
+  utility_date_format_ja_op: {
+    values: { year: '2026', month: '12', day: '14' }, req: { year: 2026, month: 12, day: 14 },
+  },
+  utility_dms_to_decimal_op: {
+    values: { degrees: '35', minutes: '40', seconds: '12.5', hemisphere: 'N' },
+    req: { degrees: 35, minutes: 40, seconds: 12.5, hemisphere: 'N' },
+  },
+  utility_eta_op: {
+    values: { done_steps: '30', total_steps: '100', elapsed_s: '120' },
+    req: { done_steps: 30, total_steps: 100, elapsed_s: 120 },
+  },
+  utility_export_filename_op: {
+    values: { model: 'my-model', version: 'v1' }, req: { model: 'my-model', version: 'v1' },
+  },
 };
 
 // 空の入力の検査で使う値（欄がすべて空の時の画面の値）
