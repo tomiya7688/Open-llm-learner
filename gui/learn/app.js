@@ -38,6 +38,18 @@
     return text;
   }
 
+  // {"責務":"学習の画面の機密の表示（U1316）。外部送信の判定を utility_external_send_warning_op に問い、警告があれば locality-note に出す。外部へ送る設定が無ければ何も出さない","処理":["EXTERNAL_SEND_SETTINGS を active_settings にして op を呼ぶ","応答の warning（result の中でもよい）を locality-note に出す","文言が空なら行を隠す","通信に失敗したら画面の判定（renderLocality）で代える"],"引数":{},"戻り値":"Promise。表示した文言","副作用":{"画面":"locality-note の文言と表示を変える","通信":"POST /ops/utility_external_send_warning_op"},"エラー":"通信や応答の失敗は画面の判定で代え、例外は投げない"}
+  function showPrivacyNotice() {
+    var el = document.getElementById("locality-note");
+    return callOp("utility_external_send_warning_op", { active_settings: EXTERNAL_SEND_SETTINGS.slice() }).then(function (res) {
+      // 応答が result の中に入る時と、そのまま入る時の両方を読む
+      var payload = res && res.result !== undefined ? res.result : res;
+      var text = payload && typeof payload.warning === "string" ? payload.warning : "";
+      if (el) { el.textContent = text; el.hidden = text === ""; }
+      return text;
+    }).catch(function () { return renderLocality(); });
+  }
+
   // {"責務":"文字列が整数を表すか調べて数にする（安全な整数の範囲だけ。桁が多すぎる値は Infinity や丸めにせず拒否する。U491）","処理":["整数の書式（符号と数字だけ）でなければ null","Number.isSafeInteger でなければ null（Infinity や 2 の 53 乗を超える丸めを送らない）"],"引数":{"s":"入力の文字列"},"戻り値":"整数。整数でなければ null"}
   function toInt(s) {
     var t = String(s).trim();
@@ -1054,12 +1066,29 @@
     runCompare();
   });
 
+  // {"責務":"直近の progress から順番待ちの見積もり（wait_estimate_op・推定）を一行に出す。速度が無ければ「不明」","処理":["step と elapsed_seconds から 1 反復の秒数（経過 ÷ step）を作り、残りの反復数を件数にして callOp で呼ぶ","step が変わらない時は呼ばない","失敗や数でない応答は「不明」"],"引数":{"last":"直近の progress の data（無ければ null）"},"戻り値":"なし","副作用":"train-wait の表示を書き換え、通信を行う"}
+  var lastWaitStep = null;
+  function showWaitEstimate(last) {
+    var el = document.getElementById("train-wait");
+    if (!el) { el = document.createElement("p"); el.id = "train-wait"; el.className = "status"; document.getElementById("train-elapsed").insertAdjacentElement("afterend", el); }
+    var ok = last && typeof last.step === "number" && last.step > 0 && typeof last.elapsed_seconds === "number" && last.elapsed_seconds > 0 && typeof last.steps === "number";
+    if (!ok) { lastWaitStep = null; el.textContent = "待ちの見積もり: 不明"; return; }
+    if (last.step === lastWaitStep) { return; }
+    lastWaitStep = last.step;
+    var req = { seconds_per_iter: last.elapsed_seconds / last.step, waiting_count: Math.max(0, Math.round(last.steps - last.step)) };
+    callOp("wait_estimate_op", req).then(function (doc) {
+      var sec = doc && doc.result;
+      el.textContent = typeof sec === "number" ? "待ちの見積もり: 約 " + OllLearnOps.formatElapsed(sec) + "（推定）" : "待ちの見積もり: 不明";
+    }).catch(function () { el.textContent = "待ちの見積もり: 不明"; });
+  }
+
   // ---- 進捗と経過時間（U1202・O7）: EVENT 行の progress から、経過・残り・損失と損失の推移の折れ線を出す ----
 
   // {"責務":"今の学習の EVENT 行（trainEvents）から、経過時間・残り・損失・step の一行と、損失の推移の折れ線を描く","処理":["最後の progress の数値だけを一行にする（無ければ空）","一行の末尾に損失の傾き（LossTrendLabel.trendText、U3306）を足す。読み込まれていなければ足さない","損失の推移は OllLearnOps.lossPoints の点を polyline に入れる"],"副作用":"train-elapsed の表示と loss-line の points を書き換える"}
   function renderMetrics() {
     var last = null;
     trainEvents.forEach(function (ev) { if (ev && ev.name === "progress" && ev.data) { last = ev.data; } });
+    showWaitEstimate(last);
     var el = document.getElementById("train-elapsed");
     // 直近の評価の損失と困惑度（W4）。評価が無ければ空
     var evalText = lastEval && typeof lastEval.loss === "number"
@@ -1876,7 +1905,7 @@
   document.getElementById("idle-stop").addEventListener("click", function () { toggleIdle("idle_stop"); });
   setInterval(pollIdle, 5000);
   checkEnv();
-  renderLocality();
+  showPrivacyNotice();
 
   // ---- 補助機能（U2805） ----
   // {"責務":"話者ごとの区間の表（話者・開始・終了・本文）を結果の欄の代わりに出す。表は textContent で組み、HTML の文字列連結は使わない","引数":{"rows":"行（4 個の文字列の配列）の列"},"処理":["結果の JSON 欄を隠す","表の欄を空にして、見出しの行を作る","行ごとに td を作って文字を入れる"],"戻り値":"なし","副作用":{"画面":"util-table の中身を作り直し、util-out を隠す"}}

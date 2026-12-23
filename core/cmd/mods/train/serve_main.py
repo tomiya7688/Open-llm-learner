@@ -53,6 +53,7 @@ LEARN_OPS = LEARN_OPS + ("model_fetch",)  # 学習画面のモデルの取得（
 LEARN_OPS = LEARN_OPS + ("spill_offer",)  # 退避先の提案（W21。gui/learn/app.js が callOp で呼ぶ）
 LEARN_OPS = LEARN_OPS + ("spill_choice",)  # 退避先の利用者の選択（W21。gui/learn/app.js が callOp で呼ぶ）
 LEARN_OPS = LEARN_OPS + ("bm25_build",)  # 学習画面の課題欄（gui/learn/tasks.js の task.op）の BM25 の作成（W21）
+LEARN_OPS = LEARN_OPS + ("wait_estimate_op",)  # 学習画面の順番待ちの見積もり（推定。gui/learn/app.js が callOp で呼ぶ。assist_ops_wait が登録する）
 LEARN_OPS = LEARN_OPS + ("judgment_train",)  # 学習画面の課題欄の判断（judgment）の学習（W21）
 LEARN_OPS = LEARN_OPS + ("ranker_train",)  # 学習画面の課題欄の規則・検索（ranker）の学習（W21）
 LEARN_OPS = LEARN_OPS + ("seq2seq_train",)  # 学習画面の課題欄の翻訳・校正・補足（seq2seq）の学習（W21）
@@ -112,6 +113,8 @@ LEARN_OPS = LEARN_OPS + ("utility_url_scheme_check_op", "utility_vocab_check_op"
 LEARN_OPS = LEARN_OPS + ("utility_window_range_check_op", "utility_window_wrap_check_op", "utility_yaml_key_check_op", "utility_zip_entry_check_op", "utility_zip_name_check_op", "utility_zoom_range_check_op")  # 第九十七陣の配信 op（検査の配線 6 件。assist_ops86 が trainer.OPS に登録する）
 LEARN_OPS = LEARN_OPS + ("utility_subtitle_timecode_order_check_op", "utility_translation_length_ratio_check_op", "utility_image_pixel_budget_check_op", "utility_audio_duration_limit_check_op", "utility_date_range_order_check_op", "utility_sentence_count_range_check_op", "utility_csv_header_unique_check_op", "utility_md_table_column_match_check_op")  # 第九十八陣の配信 op（検査の新規 8 件。assist_ops87 が trainer.OPS に登録する）
 LEARN_OPS = LEARN_OPS + ("utility_improve_check_op",)  # 第九十九陣の配信 op（既存検査 1 件。assist_ops88 が trainer.OPS に登録する）
+LEARN_OPS = LEARN_OPS + ("utility_garbage_schedule_op", "utility_bill_due_op",)  # 第百陣の配信 op（ごみの収集日・支払い期限。assist_ops89 が trainer.OPS に登録する）
+LEARN_OPS = LEARN_OPS + ("utility_moving_boxes_op", "utility_rental_due_op")  # 第百一陣の配信 op（既存の純粋関数 2 件。assist_ops90 が trainer.OPS に登録する）
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 
 
@@ -892,6 +895,15 @@ def with_ops(base):
                 trainer.OPS.setdefault(assist87_name, assist87_func)
             for assist88_name, assist88_func in assist_ops88.OPS.items():  # 第九十九陣の配信 op（既存検査 1 件: 改善判定）
                 trainer.OPS.setdefault(assist88_name, assist88_func)
+            import assist_ops89
+            for assist89_name, assist89_func in assist_ops89.OPS.items():  # 第百陣の配信 op（ごみの収集日・支払い期限の 2 件）。assist_ops89 が登録する
+                trainer.OPS.setdefault(assist89_name, assist89_func)
+            import assist_ops90
+            for assist90_name, assist90_func in assist_ops90.OPS.items():  # 第百一陣の配信 op（既存の純粋関数 2 件: 段ボール一覧・返却期限）
+                trainer.OPS.setdefault(assist90_name, assist90_func)
+            import assist_ops_wait
+            for assist_wait_name, assist_wait_func in assist_ops_wait.OPS.items():  # 順番待ちの見積もり時間（推定 1 件: wait_estimate_op）
+                trainer.OPS.setdefault(assist_wait_name, assist_wait_func)
             import eviction_read_op
             for eviction_name, eviction_func in eviction_read_op.OPS.items():  # GPU 退避の計画の記録の読取り（W13）。読むだけで書き込まない
                 trainer.OPS.setdefault(eviction_name, eviction_func)

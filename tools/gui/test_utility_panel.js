@@ -15,7 +15,11 @@ const G12_OPS = ['utility_glossary_check', 'utility_proofread_diff'];
 const H06_OPS = ['utility_pair_stats'];
 // 規則表の検査（W17）は test_utility_rule_table.js で確かめる
 const W17_OPS = ['utility_rule_table_check'];
-const baseOps = ops.filter((n) => R14_OPS.indexOf(n) < 0 && G12_OPS.indexOf(n) < 0 && H06_OPS.indexOf(n) < 0 && W17_OPS.indexOf(n) < 0);
+// 段ボール一覧と返却期限切れ（第百一陣）は下の (m) の試験で確かめる
+const MR_OPS = ['utility_moving_boxes_op', 'utility_rental_due_op'];
+// ごみの収集日と支払い期限の分類（第百陣）は test_utility_garbage_bill.js で確かめる
+const GB_OPS = ['utility_garbage_schedule_op', 'utility_bill_due_op'];
+const baseOps = ops.filter((n) => R14_OPS.indexOf(n) < 0 && G12_OPS.indexOf(n) < 0 && H06_OPS.indexOf(n) < 0 && W17_OPS.indexOf(n) < 0 && MR_OPS.indexOf(n) < 0 && GB_OPS.indexOf(n) < 0);
 
 // 12 個の op の正常系の入力（欄の値は画面と同じく文字列）と、期待する要求の形
 const CASES = {
@@ -456,6 +460,37 @@ test('(k) 結果の表示: 表の形でない結果では表が空のままに�
     assert.strictEqual(panel.renderResultTable(doc, box, payload), false, JSON.stringify(payload));
     assert.strictEqual(box.children.length, 0, `表が出ない: ${JSON.stringify(payload)}`);
     assert.strictEqual(box.textContent, '');
+  }
+});
+
+test('(m) 段ボール一覧と返却期限切れ: 正常系の要求の形、型違い・欠落の拒否、欄の定義との一致', () => {
+  // 正常系: 行と貸し出しの列はそのまま要求に入り、今日の日付は文字列のまま入る
+  const boxes = [{ box: 'B1', room: '寝室', contents: '服' }];
+  const okBoxes = panel.validateUtility('utility_moving_boxes_op', { rows: JSON.stringify(boxes) });
+  assert.strictEqual(okBoxes.ok, true, JSON.stringify(okBoxes.errors));
+  assert.deepStrictEqual(okBoxes.req, { rows: boxes });
+  const loans = [{ item: 'ドリル', lent_on: '2026-01-01', days: 10 }];
+  const okLoans = panel.validateUtility('utility_rental_due_op', { loans: JSON.stringify(loans), today: '2026-02-01' });
+  assert.strictEqual(okLoans.ok, true, JSON.stringify(okLoans.errors));
+  assert.deepStrictEqual(okLoans.req, { loans, today: '2026-02-01' });
+  // 空の入力と型違いは errors に入り、要求は作られない
+  const emptyBoxes = panel.validateUtility('utility_moving_boxes_op', { rows: '' });
+  assert.strictEqual(emptyBoxes.ok, false);
+  assert.ok(emptyBoxes.errors.rows && emptyBoxes.errors.rows.length > 0);
+  const badBoxes = panel.validateUtility('utility_moving_boxes_op', { rows: '["B1"]' });
+  assert.strictEqual(badBoxes.ok, false);
+  assert.ok(badBoxes.errors.rows);
+  const badLoans = panel.validateUtility('utility_rental_due_op', { loans: '[1]', today: '2026-02-01' });
+  assert.strictEqual(badLoans.ok, false);
+  assert.ok(badLoans.errors.loans);
+  const noToday = panel.validateUtility('utility_rental_due_op', { loans: JSON.stringify(loans), today: '' });
+  assert.strictEqual(noToday.ok, false);
+  assert.ok(noToday.errors.today);
+  // 欄の定義と文言が二つの op にそろっている
+  for (const name of MR_OPS) {
+    assert.ok(Array.isArray(panel.UTILITY_FIELDS[name]) && panel.UTILITY_FIELDS[name].length > 0, `${name} に欄がある`);
+    assert.ok(typeof panel.UTILITY_TITLES[name] === 'string' && panel.UTILITY_TITLES[name].length > 0, `${name} に文言がある`);
+    assert.ok(ops.indexOf(name) >= 0, `${name} が op の一覧にある`);
   }
 });
 

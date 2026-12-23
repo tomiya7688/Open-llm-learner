@@ -39,10 +39,12 @@
     "utility_glossary_check", "utility_proofread_diff",
     "utility_pair_stats",
     "utility_rule_table_check",
-    "utility_batch_fit_op", "utility_bracket_balance_op", "utility_char_split_op", "utility_classify_char_op",
+    "utility_moving_boxes_op", "utility_rental_due_op",
+    "utility_batch_fit_op","utility_bracket_balance_op", "utility_char_split_op", "utility_classify_char_op",
     "utility_close_brackets_suffix_op", "utility_code_comment_strip_op", "utility_code_token_split_op",
     "utility_csv_column_consistency_op", "utility_date_format_ja_op", "utility_dms_to_decimal_op",
-    "utility_eta_op", "utility_export_filename_op"
+    "utility_eta_op", "utility_export_filename_op",
+    "utility_garbage_schedule_op", "utility_bill_due_op"
   ];
 
   // ひな形の名前の選択肢（templates.list_names() と同じ並び。試験で一致を確かめる）
@@ -89,6 +91,7 @@
     utility_glossary_check: "用語集の検査（訳語の欠落）", utility_proofread_diff: "校正の差分（原文と修正文）",
     utility_pair_stats: "対訳データの統計（件数・平均の長さ・空の件数）",
     utility_rule_table_check: "規則表の検査（規則の種類・対象・内容が揃っているか）",
+    utility_moving_boxes_op: "段ボール一覧（箱順・部屋順）", utility_rental_due_op: "返却期限切れの貸し出し品",
     utility_batch_fit_op: "バッチ幅の見積もり（空きの量から）",
     utility_bracket_balance_op: "括弧の釣り合いの検査",
     utility_char_split_op: "文字の分割と回数の一覧",
@@ -100,7 +103,9 @@
     utility_date_format_ja_op: "日付の日本語表記",
     utility_dms_to_decimal_op: "度分秒から十進度へ",
     utility_eta_op: "残り時間の見積もり",
-    utility_export_filename_op: "書出しファイル名の作成"
+    utility_export_filename_op: "書出しファイル名の作成",
+    utility_garbage_schedule_op: "ごみの収集日の一覧",
+    utility_bill_due_op: "支払い期限の分類"
   };
 
   // 入力欄の定義。画面はこの一覧から入力欄を作り、検査（validateUtility）は同じ key と label を使う
@@ -385,6 +390,15 @@
     utility_rule_table_check: [
       field("rows", "規則表の行（JSON の列。各件は {\"rule_kind\", \"target\", \"content\"}）", "json", { placeholder: "例: [{\"rule_kind\": \"語\", \"target\": \"猫\", \"content\": \"cat\"}]" })
     ],
+    // 段ボール一覧（第百一陣）。各行は box・room・contents を持つ JSON のオブジェクトの列
+    utility_moving_boxes_op: [
+      field("rows", "段ボールの行（JSON の列。各件は {\"box\", \"room\", \"contents\"}）", "json", { placeholder: "例: [{\"box\": \"B1\", \"room\": \"寝室\", \"contents\": \"服\"}]" })
+    ],
+    // 返却期限切れ（第百一陣）。貸し出しの列（item・lent_on・days）と今日の日付
+    utility_rental_due_op: [
+      field("loans", "貸し出し（JSON の列。各件は {\"item\", \"lent_on\"（YYYY-MM-DD）, \"days\"（整数）}）", "json", { placeholder: "例: [{\"item\": \"ドリル\", \"lent_on\": \"2026-01-01\", \"days\": 10}]" }),
+      field("today", "今日の日付（YYYY-MM-DD）", "text", { placeholder: "例: 2026-02-01" })
+    ],
     // バッチ幅の見積もり。空きの量と一件の量は整数、予約の量は省略可
     utility_batch_fit_op: [
       field("free_bytes", "空きメモリの量（バイト。整数）", "integer", { placeholder: "例: 8589934592" }),
@@ -445,6 +459,17 @@
     utility_export_filename_op: [
       field("model", "モデルの名前", "text", { placeholder: "例: my-model" }),
       field("version", "版（バージョン）", "text", { placeholder: "例: v1" })
+    ],
+    // ごみの収集日。開始日と終了日は日付、収集する曜日は 0（月）〜 6（日）の整数の一覧
+    utility_garbage_schedule_op: [
+      field("start", "開始日（YYYY-MM-DD）", "text", { placeholder: "例: 2026-12-01" }),
+      field("days_of_week", "収集する曜日（JSON の一覧。月曜=0、日曜=6）", "json", { placeholder: "例: [0, 3]" }),
+      field("until", "終了日（YYYY-MM-DD）", "text", { placeholder: "例: 2026-12-15" })
+    ],
+    // 支払い期限の分類。今日の日付と、name・due を持つ項目の一覧
+    utility_bill_due_op: [
+      field("today", "今日（YYYY-MM-DD）", "text", { placeholder: "例: 2026-12-10" }),
+      field("items", "支払い項目（JSON の一覧。name と due を持つ）", "json", { placeholder: "例: [{\"name\": \"電気\", \"due\": \"2026-12-20\"}]" })
     ]
   };
 
@@ -1201,6 +1226,19 @@
       if (rows && !objectRows(rows)) { e.rows = "各行は { } で囲んだオブジェクトで入力してください"; }
       return { rows: rows };
     },
+    // 段ボール一覧（第百一陣）の要求を作る（行の JSON の列を受け、各行がオブジェクトかを確かめる）
+    utility_moving_boxes_op: function (v, e) {
+      var rows = needJsonList("utility_moving_boxes_op", v, "rows", e);
+      if (rows && !objectRows(rows)) { e.rows = "各行は { } で囲んだオブジェクトで入力してください"; }
+      return { rows: rows };
+    },
+    // 返却期限切れ（第百一陣）の要求を作る（貸し出しの列は各件がオブジェクトかを確かめ、今日の日付は文字列として受ける）
+    utility_rental_due_op: function (v, e) {
+      var loans = needJsonList("utility_rental_due_op", v, "loans", e);
+      if (loans && !objectRows(loans)) { e.loans = "各貸し出しは { } で囲んだオブジェクトで入力してください"; }
+      var today = needText("utility_rental_due_op", v, "today", e);
+      return { loans: loans, today: today };
+    },
     // バッチ幅の見積もりの要求を作る（空きの量と一件の量は整数。予約の量は入力がある時だけ送る）
     utility_batch_fit_op: function (v, e) {
       var req = {
@@ -1278,6 +1316,32 @@
       var model = needText("utility_export_filename_op", v, "model", e).trim();
       var version = needText("utility_export_filename_op", v, "version", e).trim();
       return { model: model, version: version };
+    },
+    // {"責務":"ごみの収集日の要求を作る（日付は実在を確かめ、曜日は 0〜6 の整数の一覧にする）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_garbage_schedule_op: function (v, e) {
+      var start = strOf(v, "start");
+      var until = strOf(v, "until");
+      if (!isRealDate(start)) { e.start = "開始日は YYYY-MM-DD の日付で入力してください"; }
+      if (!isRealDate(until)) { e.until = "終了日は YYYY-MM-DD の日付で入力してください"; }
+      var days = needJsonList("utility_garbage_schedule_op", v, "days_of_week", e);
+      if (days && days.some(function (d) { return typeof d !== "number" || !Number.isInteger(d) || d < 0 || d > 6; })) {
+        e.days_of_week = "曜日は 0（月）〜 6（日）の整数の一覧で入力してください";
+      }
+      if (Object.keys(e).length > 0) { return {}; }
+      return { start: start, days_of_week: days, until: until };
+    },
+    // {"責務":"支払い期限の分類の要求を作る（今日は実在する日付、項目は name と due を持つ一覧にする）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_bill_due_op: function (v, e) {
+      var today = strOf(v, "today");
+      if (!isRealDate(today)) { e.today = "今日は YYYY-MM-DD の日付で入力してください"; }
+      var items = needJsonList("utility_bill_due_op", v, "items", e);
+      if (items && !items.every(function (it) {
+        return !!it && typeof it === "object" && !Array.isArray(it) && isNonEmptyString(it.name) && typeof it.due === "string" && isRealDate(it.due);
+      })) {
+        e.items = "各項目は name（空でない文字列）と due（YYYY-MM-DD）を持つ JSON の一覧で入力してください";
+      }
+      if (Object.keys(e).length > 0) { return {}; }
+      return { items: items, today: today };
     }
   };
 
