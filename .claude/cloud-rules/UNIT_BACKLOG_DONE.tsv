@@ -3104,3 +3104,4 @@ G102	602	450	画面: 補助 op の結果を、見出しと一行の要約で整�
 C104	608	200	学習: 保存先の使用量（件数・合計バイト）を表示用の文字列にする純粋な関数を足す（GUI 表示は G101 で接続）	docs/design/user-learning-steps.md
 G104	700	350	画面: 追加した 12 個の補助 op（batch_fit・bracket_balance ほか）を画面の選択欄（UTILITY_OPS）に出し、関係する試験の表も直す	docs/design/user-utilities-12.md
 X308	508	90	既存改良: 候補表の ID 重複と見積もり列の不正値を検出する check_backlog の試験を足す	docs/design/user-utilities-39.md
+X305	505	90	試験拡充: wire の境界値（最小・最大・ちょうど上限）を各 wire 試験に 1 件ずつ足す検査スクリプト	docs/design/user-utilities-39.md
