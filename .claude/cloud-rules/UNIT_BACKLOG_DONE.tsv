@@ -3094,3 +3094,5 @@ X306	506	90	既存改良: 登録済み op の一覧を docs に自動出力す�
 W104	22	100	試験の拡充: W95〜W102 の wire の誤り入力（型違い・キー欠落・空文字）を一括で確かめる（test_wire_w95_w102_errors.py）	docs/design/user-utilities-28.md
 B101	606	700	不具合: 辞書でない入力で AttributeError になる 70 件の op を、入力検査で InputError に直す（assist_ops2〜10 ほか。試験 EXCLUDED_OPS から外す）	docs/design/user-utilities-39.md
 C103	607	400	学習: plan_retention を学習ループの保存後に接続する。削除は設定が有効な時だけ、削除前に候補一覧を記録する	docs/design/user-learning-steps.md
+C101	604	500	学習: チェックポイントの保存数・合計容量の上限を設定できるようにする（超えた古い順に消す。上限は 0 以上の整数）	docs/design/user-learning-steps.md
+W547	547	90	配線: 検査（neo_improve_check）を wire_improve_check で配信 op にする	docs/design/user-utilities-40.md
