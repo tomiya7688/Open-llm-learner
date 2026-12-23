@@ -3075,3 +3075,11 @@ W490	490	90	配線: 検査（neo_hours_text_check）を wire_hours_text_check �
 W491	491	90	配線: 検査（neo_hub_repo_check）を wire_hub_repo_check で配信 op にする	docs/design/user-utilities-40.md
 W492	492	90	配線: 検査（neo_hub_repo_id_check）を wire_hub_repo_id_check で配信 op にする	docs/design/user-utilities-40.md
 W493	493	90	配線: 検査（neo_idle_detect_check）を wire_idle_detect_check で配信 op にする	docs/design/user-utilities-40.md
+W494	494	90	配線: 検査（neo_idle_percent_check）を wire_idle_percent_check で配信 op にする	docs/design/user-utilities-40.md
+W495	495	90	配線: 検査（neo_idle_window_check）を wire_idle_window_check で配信 op にする	docs/design/user-utilities-40.md
+W496	496	90	配線: 検査（neo_idle_yield_check）を wire_idle_yield_check で配信 op にする	docs/design/user-utilities-40.md
+W497	497	90	配線: 検査（neo_image_attach_check）を wire_image_attach_check で配信 op にする	docs/design/user-utilities-40.md
+W530	530	90	配線: 検査（neo_max_length_check）を wire_max_length_check で配信 op にする	docs/design/user-utilities-40.md
+W531	531	90	配線: 検査（neo_max_new_tokens_check）を wire_max_new_tokens_check で配信 op にする	docs/design/user-utilities-40.md
+W532	532	90	配線: 検査（neo_max_tokens_check）を wire_max_tokens_check で配信 op にする	docs/design/user-utilities-40.md
+W533	533	90	配線: 検査（neo_mem_release_check）を wire_mem_release_check で配信 op にする	docs/design/user-utilities-40.md

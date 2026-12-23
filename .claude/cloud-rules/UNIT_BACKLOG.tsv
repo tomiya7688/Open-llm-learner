@@ -11,14 +11,6 @@ X305	505	90	試験拡充: wire の境界値（最小・最大・ちょうど上�
 X306	506	90	既存改良: 登録済み op の一覧を docs に自動出力する tools/cloud/list_ops.py を作る	docs/design/user-utilities-39.md
 X307	507	90	試験拡充: assist_ops41・42 の全 op が trainer.OPS に載ることを確かめる試験を足す	docs/design/user-utilities-39.md
 X308	508	90	既存改良: 候補表の ID 重複と見積もり列の不正値を検出する check_backlog の試験を足す	docs/design/user-utilities-39.md
-W494	494	90	配線: 検査（neo_idle_percent_check）を wire_idle_percent_check で配信 op にする	docs/design/user-utilities-40.md
-W495	495	90	配線: 検査（neo_idle_window_check）を wire_idle_window_check で配信 op にする	docs/design/user-utilities-40.md
-W496	496	90	配線: 検査（neo_idle_yield_check）を wire_idle_yield_check で配信 op にする	docs/design/user-utilities-40.md
-W497	497	90	配線: 検査（neo_image_attach_check）を wire_image_attach_check で配信 op にする	docs/design/user-utilities-40.md
-W530	530	90	配線: 検査（neo_max_length_check）を wire_max_length_check で配信 op にする	docs/design/user-utilities-40.md
-W531	531	90	配線: 検査（neo_max_new_tokens_check）を wire_max_new_tokens_check で配信 op にする	docs/design/user-utilities-40.md
-W532	532	90	配線: 検査（neo_max_tokens_check）を wire_max_tokens_check で配信 op にする	docs/design/user-utilities-40.md
-W533	533	90	配線: 検査（neo_mem_release_check）を wire_mem_release_check で配信 op にする	docs/design/user-utilities-40.md
 W534	534	90	配線: 検査（neo_memory_slot_check）を wire_memory_slot_check で配信 op にする	docs/design/user-utilities-40.md
 W535	535	90	配線: 検査（neo_merge_base_check）を wire_merge_base_check で配信 op にする	docs/design/user-utilities-40.md
 W536	536	90	配線: 検査（neo_message_role_check）を wire_message_role_check で配信 op にする	docs/design/user-utilities-40.md
