@@ -10,6 +10,5 @@ G101	601	600	画面: 学習画面（gui/learn）から、登録済みの補助 o
 G102	602	450	画面: 補助 op の結果を、見出しと一行の要約で整える表示関数を足す（gui/learn/op_result_view.js を新規。試験付き）	docs/design/user-utilities-12.md
 G103	603	400	試験: gui/learn の補助 op 入力欄の試験（入力→送信→表示を、ブラウザ不要の関数試験で確かめる）	docs/design/user-utilities-12.md
 C101	604	500	学習: チェックポイントの保存数・合計容量の上限を設定できるようにする（超えた古い順に消す。上限は 0 以上の整数）	docs/design/user-learning-steps.md
-B101	606	700	不具合: 辞書でない入力で AttributeError になる 70 件の op を、入力検査で InputError に直す（assist_ops2〜10 ほか。試験 EXCLUDED_OPS から外す）	docs/design/user-utilities-39.md
 C103	607	400	学習: plan_retention を学習ループの保存後に接続する。削除は設定が有効な時だけ、削除前に候補一覧を記録する	docs/design/user-learning-steps.md
 C104	608	200	学習: 保存先の使用量（件数・合計バイト）を表示用の文字列にする純粋な関数を足す（GUI 表示は G101 で接続）	docs/design/user-learning-steps.md

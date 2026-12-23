@@ -3092,3 +3092,4 @@ X302	502	90	既存改良: wire 登録の整合検査（OP_NAME の重複・未�
 X304	504	90	既存改良: serve_main の LEARN_OPS 追加を一覧検査し、引用符の欠落を検出する tools/cloud/check_learn_ops.py を作る	docs/design/user-utilities-39.md
 X306	506	90	既存改良: 登録済み op の一覧を docs に自動出力する tools/cloud/list_ops.py を作る	docs/design/user-utilities-39.md
 W104	22	100	試験の拡充: W95〜W102 の wire の誤り入力（型違い・キー欠落・空文字）を一括で確かめる（test_wire_w95_w102_errors.py）	docs/design/user-utilities-28.md
+B101	606	700	不具合: 辞書でない入力で AttributeError になる 70 件の op を、入力検査で InputError に直す（assist_ops2〜10 ほか。試験 EXCLUDED_OPS から外す）	docs/design/user-utilities-39.md
