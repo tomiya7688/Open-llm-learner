@@ -1,4 +1,4 @@
-"""第八十二陣（検査の配線 8 件）の配信 op を trainer.OPS に並べるモジュールです。
+"""第八十二陣（検査の配線 9 件）の配信 op を trainer.OPS に並べるモジュールです。
 
 各 op は wire_*.py の run(params) を呼び、検査の誤り（TypeError・ValueError）を
 trainer.InputError に変えて返します。学習の状態には触れません。

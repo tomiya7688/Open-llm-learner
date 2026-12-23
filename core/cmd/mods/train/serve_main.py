@@ -814,19 +814,19 @@ def with_ops(base):
             for assist63_name, assist63_func in assist_ops63.OPS.items():  # 第七十四陣の配信 op（画像系の検査 8 件）
                 trainer.OPS.setdefault(assist63_name, assist63_func)
             import assist_ops64
-            for assist64_name, assist64_func in assist_ops64.OPS.items():  # 第七十五陣の配信 op（検査の配線 8 件）
+            for assist64_name, assist64_func in assist_ops64.OPS.items():  # 第七十五陣の配信 op（検査の配線 9 件）
                 trainer.OPS.setdefault(assist64_name, assist64_func)
             import assist_ops65
             for assist65_name, assist65_func in assist_ops65.OPS.items():  # 第七十六陣の配信 op（検査の配線 7 件）
                 trainer.OPS.setdefault(assist65_name, assist65_func)
             import assist_ops66
-            for assist66_name, assist66_func in assist_ops66.OPS.items():  # 第七十七陣の配信 op（検査の配線 8 件）
+            for assist66_name, assist66_func in assist_ops66.OPS.items():  # 第七十七陣の配信 op（検査の配線 9 件）
                 trainer.OPS.setdefault(assist66_name, assist66_func)
             import assist_ops67
-            for assist67_name, assist67_func in assist_ops67.OPS.items():  # 第七十八陣の配信 op（検査の配線 8 件）
+            for assist67_name, assist67_func in assist_ops67.OPS.items():  # 第七十八陣の配信 op（検査の配線 9 件）
                 trainer.OPS.setdefault(assist67_name, assist67_func)
             import assist_ops68
-            for assist68_name, assist68_func in assist_ops68.OPS.items():  # 第七十九陣の配信 op（検査の配線 8 件）
+            for assist68_name, assist68_func in assist_ops68.OPS.items():  # 第七十九陣の配信 op（検査の配線 9 件）
                 trainer.OPS.setdefault(assist68_name, assist68_func)
             import assist_ops69
             for assist69_name, assist69_func in assist_ops69.OPS.items():  # 第八十陣の配信 op（検査の配線 9 件）
@@ -835,7 +835,7 @@ def with_ops(base):
             for assist70_name, assist70_func in assist_ops70.OPS.items():  # 第八十一陣の配信 op（検査の配線 9 件）
                 trainer.OPS.setdefault(assist70_name, assist70_func)
             import assist_ops71
-            for assist71_name, assist71_func in assist_ops71.OPS.items():  # 第八十二陣の配信 op（検査の配線 8 件）
+            for assist71_name, assist71_func in assist_ops71.OPS.items():  # 第八十二陣の配信 op（検査の配線 9 件）
                 trainer.OPS.setdefault(assist71_name, assist71_func)
             import eviction_read_op
             for eviction_name, eviction_func in eviction_read_op.OPS.items():  # GPU 退避の計画の記録の読取り（W13）。読むだけで書き込まない
