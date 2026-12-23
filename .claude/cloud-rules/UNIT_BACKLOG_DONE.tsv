@@ -3096,3 +3096,4 @@ B101	606	700	不具合: 辞書でない入力で AttributeError になる 70 件
 C103	607	400	学習: plan_retention を学習ループの保存後に接続する。削除は設定が有効な時だけ、削除前に候補一覧を記録する	docs/design/user-learning-steps.md
 C101	604	500	学習: チェックポイントの保存数・合計容量の上限を設定できるようにする（超えた古い順に消す。上限は 0 以上の整数）	docs/design/user-learning-steps.md
 W547	547	90	配線: 検査（neo_improve_check）を wire_improve_check で配信 op にする	docs/design/user-utilities-40.md
+G103	603	400	試験: gui/learn の補助 op 入力欄の試験（入力→送信→表示を、ブラウザ不要の関数試験で確かめる）	docs/design/user-utilities-12.md
