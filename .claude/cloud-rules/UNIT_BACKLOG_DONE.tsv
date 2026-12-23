@@ -3085,3 +3085,9 @@ W532	532	90	配線: 検査（neo_max_tokens_check）を wire_max_tokens_check �
 W533	533	90	配線: 検査（neo_mem_release_check）を wire_mem_release_check で配信 op にする	docs/design/user-utilities-40.md
 # 以下は統合前に実装済みと確かめた行（wire が追跡済み。候補表の記述が古かったため移した）
 W534 to W577 (43 rows, wire_memory_slot_check etc. already tracked and registered in assist_ops63〜65 or later)
+C102	605	0	学習: 上限の判定（plan_retention）は 856947b で実装済み（候補表の記述が古かったため移した）	docs/design/user-learning-steps.md
+W103	21	150	試験の拡充: assist_ops17〜22 の全 op を一括で呼び、誤った入力が全て InputError になることと、登録数の一覧を確かめる（test_assist_ops17_22_all.py）	docs/design/user-utilities-28.md
+X301	501	90	既存改良: assist_ops の全 op に非 dict 入力の一括試験を足す（test_assist_ops_all_inputs）	docs/design/user-utilities-39.md
+X302	502	90	既存改良: wire 登録の整合検査（OP_NAME の重複・未登録・_ARG_TYPES の抜け）を tools/cloud/check_wire_registry.py で自動化	docs/design/user-utilities-39.md
+X304	504	90	既存改良: serve_main の LEARN_OPS 追加を一覧検査し、引用符の欠落を検出する tools/cloud/check_learn_ops.py を作る	docs/design/user-utilities-39.md
+X306	506	90	既存改良: 登録済み op の一覧を docs に自動出力する tools/cloud/list_ops.py を作る	docs/design/user-utilities-39.md
