@@ -3083,3 +3083,5 @@ W530	530	90	配線: 検査（neo_max_length_check）を wire_max_length_check �
 W531	531	90	配線: 検査（neo_max_new_tokens_check）を wire_max_new_tokens_check で配信 op にする	docs/design/user-utilities-40.md
 W532	532	90	配線: 検査（neo_max_tokens_check）を wire_max_tokens_check で配信 op にする	docs/design/user-utilities-40.md
 W533	533	90	配線: 検査（neo_mem_release_check）を wire_mem_release_check で配信 op にする	docs/design/user-utilities-40.md
+# 以下は統合前に実装済みと確かめた行（wire が追跡済み。候補表の記述が古かったため移した）
+W534 to W577 (43 rows, wire_memory_slot_check etc. already tracked and registered in assist_ops63〜65 or later)
