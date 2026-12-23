@@ -974,7 +974,12 @@
       out.textContent = "見積もっています…";
       callOp("utility_evacuation_plan", built.req).then(function (res) {
         var payload = res && res.result !== undefined ? res.result : res;
-        out.textContent = F.summaryText(payload) || "見積もりの結果を読めませんでした";
+        var text = F.summaryText(payload); // 要約が作れた時は従来どおりこの文を出す
+        // 要約が空で、結果がオブジェクトの時だけ、操作の結果の文（op_result_view）を出す
+        if (!text && payload && typeof payload === "object" && typeof opResultView !== "undefined") {
+          text = opResultView.formatOpResult("utility_evacuation_plan", payload); // 生の結果を平文で見せる（textContent で入れる）
+        }
+        out.textContent = text || "見積もりの結果を読めませんでした";
       }).catch(function (e) {
         out.textContent = "見積もりに失敗しました: " + String(e.message || e);
         out.className = "status error";
