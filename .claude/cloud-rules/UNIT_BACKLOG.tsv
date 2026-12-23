@@ -4,3 +4,10 @@ W36	9	100	試験の拡充: W28〜W35 の全 op を一括で呼ぶ統合試験（
 X303	503	90	既存改良: wire 試験の共通ヘルパーを作り、各 test_wire_*.py の重複を減らす（挙動は変えない）	docs/design/user-utilities-39.md
 X307	507	90	試験拡充: assist_ops41・42 の全 op が trainer.OPS に載ることを確かめる試験を足す	docs/design/user-utilities-39.md
 E101	801	600	配線: 既存の img2txt_generate（学習済み model_dir と画素が必要）を、学習済みモデルの選択と画像の入力つきの補助 op として配線する。placeholder は作らない	docs/design/user-utilities-12.md
+U3707	901	120	配線: ゴミの収集日の一覧（garbage_schedule）を op・LEARN_OPS・画面の入力欄につなぐ	docs/design/user-utilities-12.md
+U3708	902	120	配線: 家計の支払期日（bill_due）を op・LEARN_OPS・画面の入力欄につなぐ	docs/design/user-utilities-12.md
+U3709	903	120	配線: 引っ越しの箱（moving_boxes）を op・LEARN_OPS・画面の入力欄につなぐ	docs/design/user-utilities-12.md
+U3710	904	120	配線: 貸出の期限（rental_due）を op・LEARN_OPS・画面の入力欄につなぐ	docs/design/user-utilities-12.md
+U1318	905	160	配線: 見積もり待ち時間（wait_estimate）を LEARN_OPS と学習画面から呼ぶ	docs/design/user-personas.md
+U1316	906	80	画面: 機密の判定文言（U1311 の関数）を学習画面の送信前に表示する	docs/design/user-personas.md
+U3711	907	200	実装: 公開モデルの設定ファイルを取得する hf_fetch（取得の経路と試験。ネットワーク無しの試験は偽の取得をしない）	docs/design/user-utilities-12.md
