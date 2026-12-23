@@ -84,7 +84,19 @@
     utility_records_table: "記録の表（Markdown・CSV）",
     utility_glossary_check: "用語集の検査（訳語の欠落）", utility_proofread_diff: "校正の差分（原文と修正文）",
     utility_pair_stats: "対訳データの統計（件数・平均の長さ・空の件数）",
-    utility_rule_table_check: "規則表の検査（規則の種類・対象・内容が揃っているか）"
+    utility_rule_table_check: "規則表の検査（規則の種類・対象・内容が揃っているか）",
+    utility_batch_fit_op: "バッチ幅の見積もり（空きの量から）",
+    utility_bracket_balance_op: "括弧の釣り合いの検査",
+    utility_char_split_op: "文字の分割と回数の一覧",
+    utility_classify_char_op: "1 文字の文字種の判定",
+    utility_close_brackets_suffix_op: "閉じ括弧の補い",
+    utility_code_comment_strip_op: "コードのコメントの除去",
+    utility_code_token_split_op: "コードの字句の分割",
+    utility_csv_column_consistency_op: "CSV の列数の検査",
+    utility_date_format_ja_op: "日付の日本語表記",
+    utility_dms_to_decimal_op: "度分秒から十進度へ",
+    utility_eta_op: "残り時間の見積もり",
+    utility_export_filename_op: "書出しファイル名の作成"
   };
 
   // 入力欄の定義。画面はこの一覧から入力欄を作り、検査（validateUtility）は同じ key と label を使う
@@ -368,6 +380,67 @@
     // 規則表の検査（W17）。各行は規則の種類・対象・内容の三つの文字列を持つ JSON のオブジェクトの列
     utility_rule_table_check: [
       field("rows", "規則表の行（JSON の列。各件は {\"rule_kind\", \"target\", \"content\"}）", "json", { placeholder: "例: [{\"rule_kind\": \"語\", \"target\": \"猫\", \"content\": \"cat\"}]" })
+    ],
+    // バッチ幅の見積もり。空きの量と一件の量は整数、予約の量は省略可
+    utility_batch_fit_op: [
+      field("free_bytes", "空きメモリの量（バイト。整数）", "integer", { placeholder: "例: 8589934592" }),
+      field("bytes_per_sample", "一件あたりの使用量（バイト。整数）", "integer", { placeholder: "例: 4194304" }),
+      field("reserve_bytes", "予約する量（省略可。バイト・整数）", "integer", { placeholder: "例: 1073741824" })
+    ],
+    // 括弧の釣り合いの検査。本文を一つ入れる
+    utility_bracket_balance_op: [
+      field("text", "調べる本文", "textarea", { placeholder: "例: (a[b]{c})" })
+    ],
+    // 文字の分割と回数の一覧。本文と分け方（1 文字ずつ、または回数）
+    utility_char_split_op: [
+      field("text", "本文", "textarea", { placeholder: "例: 猫ab" }),
+      field("mode", "分け方", "select", { options: [["split", "1 文字ずつ並べる"], ["inventory", "文字ごとの回数を数える"]] })
+    ],
+    // 1 文字の文字種の判定。一文字だけを入れる
+    utility_classify_char_op: [
+      field("ch", "1 文字", "text", { placeholder: "例: 猫" })
+    ],
+    // 閉じ括弧の補い。途中までの本文を入れる
+    utility_close_brackets_suffix_op: [
+      field("text", "途中までの本文", "textarea", { placeholder: "例: f(a, [1, 2" })
+    ],
+    // コードのコメントの除去。言語とコードの本文
+    utility_code_comment_strip_op: [
+      field("language", "言語", "select", { options: [["python", "Python"], ["javascript", "JavaScript"], ["c", "C"]] }),
+      field("text", "コードの本文", "textarea", { placeholder: "例: x = 1  # 注釈" })
+    ],
+    // コードの字句の分割。コードの本文を一つ入れる
+    utility_code_token_split_op: [
+      field("text", "コードの本文", "textarea", { placeholder: "例: total = count + 1" })
+    ],
+    // CSV の列数の検査。CSV の本文と区切り文字（省略可。1 文字）
+    utility_csv_column_consistency_op: [
+      field("text", "CSV の本文", "textarea", { placeholder: "例: 名前,年齢 の次の行に 太郎,20" }),
+      field("delimiter", "区切り文字（省略可。1 文字。既定は ,）", "text", { placeholder: "例: ," })
+    ],
+    // 日付の日本語表記。年・月・日は整数
+    utility_date_format_ja_op: [
+      field("year", "年（整数）", "integer", { placeholder: "例: 2026" }),
+      field("month", "月（整数）", "integer", { placeholder: "例: 12" }),
+      field("day", "日（整数）", "integer", { placeholder: "例: 14" })
+    ],
+    // 度分秒から十進度へ。度と分は整数、秒は数、方位は一覧から選ぶ
+    utility_dms_to_decimal_op: [
+      field("degrees", "度（整数）", "integer", { placeholder: "例: 35" }),
+      field("minutes", "分（整数。0〜59）", "integer", { placeholder: "例: 40" }),
+      field("seconds", "秒（数。0 以上 60 未満）", "number", { placeholder: "例: 12.5" }),
+      field("hemisphere", "方位", "select", { options: [["N", "北緯"], ["S", "南緯"], ["E", "東経"], ["W", "西経"]] })
+    ],
+    // 残り時間の見積もり。完了と全体の段数は整数、経過時間は秒の数
+    utility_eta_op: [
+      field("done_steps", "完了した段数（整数）", "integer", { placeholder: "例: 30" }),
+      field("total_steps", "全体の段数（整数）", "integer", { placeholder: "例: 100" }),
+      field("elapsed_s", "経過時間（秒。数）", "number", { placeholder: "例: 120" })
+    ],
+    // 書出しファイル名の作成。モデルの名前と版
+    utility_export_filename_op: [
+      field("model", "モデルの名前", "text", { placeholder: "例: my-model" }),
+      field("version", "版（バージョン）", "text", { placeholder: "例: v1" })
     ]
   };
 
@@ -471,6 +544,13 @@
   // {"責務":"行の列が、どの行もオブジェクト（{ }）かを確かめる","処理":["各行が null でない、配列でないオブジェクトかを見る"],"引数":{"list":"行の列"},"戻り値":"真偽（全行が合えば真）","副作用":"なし","エラー":"なし"}
   function objectRows(list) {
     return list.every(function (r) { return !!r && typeof r === "object" && !Array.isArray(r); });
+  }
+
+  // {"責務":"選択欄の値を検査する（一覧に無い値や空の値は画面の文言をエラーに入れる）","処理":["値の前後の空白を除いて一覧と比べる","一覧に無ければ誤りを入れる"],"引数":{"op":"op の名前","v":"入力の値","key":"項目","choices":"選べる値の配列","e":"エラーの辞書"},"戻り値":"選ばれた値（誤りなら空文字）","副作用":"なし","エラー":"なし（誤りは e に入る）"}
+  function needChoice(op, v, key, choices, e) {
+    var s = strOf(v, key);
+    if (choices.indexOf(s) < 0) { e[key] = labelOf(op, key) + "は一覧から選んでください"; return ""; }
+    return s;
   }
 
   // 31 個の op ごとの要求の作り方。誤りは e に入れ、要求は返す（誤りが無い時だけ使う）
@@ -1116,6 +1196,84 @@
       var rows = needJsonArray("utility_rule_table_check", v, "rows", e);
       if (rows && !objectRows(rows)) { e.rows = "各行は { } で囲んだオブジェクトで入力してください"; }
       return { rows: rows };
+    },
+    // バッチ幅の見積もりの要求を作る（空きの量と一件の量は整数。予約の量は入力がある時だけ送る）
+    utility_batch_fit_op: function (v, e) {
+      var req = {
+        free_bytes: needInteger("utility_batch_fit_op", v, "free_bytes", e),
+        bytes_per_sample: needInteger("utility_batch_fit_op", v, "bytes_per_sample", e)
+      };
+      if (strOf(v, "reserve_bytes") !== "") { req.reserve_bytes = needInteger("utility_batch_fit_op", v, "reserve_bytes", e); }
+      return req;
+    },
+    // 括弧の釣り合いの要求を作る（本文を入力のまま送る）
+    utility_bracket_balance_op: function (v, e) {
+      return { text: needText("utility_bracket_balance_op", v, "text", e) };
+    },
+    // 文字の分割の要求を作る（分け方は split か inventory）
+    utility_char_split_op: function (v, e) {
+      var text = needText("utility_char_split_op", v, "text", e);
+      var mode = needChoice("utility_char_split_op", v, "mode", ["split", "inventory"], e);
+      return { text: text, mode: mode };
+    },
+    // 1 文字の文字種の判定の要求を作る（一文字だけを受け付ける）
+    utility_classify_char_op: function (v, e) {
+      var ch = needText("utility_classify_char_op", v, "ch", e);
+      if (ch !== "" && Array.from(ch).length !== 1) { e.ch = labelOf("utility_classify_char_op", "ch") + "は 1 文字で入力してください"; }
+      return { ch: ch };
+    },
+    // 閉じ括弧の補いの要求を作る（本文を入力のまま送る）
+    utility_close_brackets_suffix_op: function (v, e) {
+      return { text: needText("utility_close_brackets_suffix_op", v, "text", e) };
+    },
+    // コメントの除去の要求を作る（言語は python・javascript・c のいずれか）
+    utility_code_comment_strip_op: function (v, e) {
+      var language = needChoice("utility_code_comment_strip_op", v, "language", ["python", "javascript", "c"], e);
+      var text = needText("utility_code_comment_strip_op", v, "text", e);
+      return { text: text, language: language };
+    },
+    // 字句の分割の要求を作る（コードの本文を入力のまま送る）
+    utility_code_token_split_op: function (v, e) {
+      return { text: needText("utility_code_token_split_op", v, "text", e) };
+    },
+    // CSV の列数の検査の要求を作る（区切り文字は入力がある時だけ送り、1 文字に限る）
+    utility_csv_column_consistency_op: function (v, e) {
+      var text = needText("utility_csv_column_consistency_op", v, "text", e);
+      var req = { text: text };
+      var d = v && typeof v.delimiter === "string" ? v.delimiter : "";
+      if (d !== "") {
+        if (Array.from(d).length !== 1) { e.delimiter = labelOf("utility_csv_column_consistency_op", "delimiter") + "は 1 文字で入力してください"; }
+        else { req.delimiter = d; }
+      }
+      return req;
+    },
+    // 日付の日本語表記の要求を作る（年・月・日は整数）
+    utility_date_format_ja_op: function (v, e) {
+      var year = needInteger("utility_date_format_ja_op", v, "year", e);
+      var month = needInteger("utility_date_format_ja_op", v, "month", e);
+      var day = needInteger("utility_date_format_ja_op", v, "day", e);
+      return { year: year, month: month, day: day };
+    },
+    // 度分秒から十進度への要求を作る（度と分は整数、秒は数、方位は N・S・E・W のいずれか）
+    utility_dms_to_decimal_op: function (v, e) {
+      var degrees = needInteger("utility_dms_to_decimal_op", v, "degrees", e);
+      var minutes = needInteger("utility_dms_to_decimal_op", v, "minutes", e);
+      var seconds = needNumber("utility_dms_to_decimal_op", v, "seconds", e);
+      var hemisphere = needChoice("utility_dms_to_decimal_op", v, "hemisphere", ["N", "S", "E", "W"], e);
+      return { degrees: degrees, minutes: minutes, seconds: seconds, hemisphere: hemisphere };
+    },
+    // 残り時間の見積もりの要求を作る（完了と全体の段数は整数、経過時間は数）
+    utility_eta_op: function (v, e) {
+      var done = needInteger("utility_eta_op", v, "done_steps", e);
+      var total = needInteger("utility_eta_op", v, "total_steps", e);
+      var elapsed = needNumber("utility_eta_op", v, "elapsed_s", e);
+      return { done_steps: done, total_steps: total, elapsed_s: elapsed };
+    },
+    // 書出しファイル名の要求を作る（モデルの名前と版は前後の空白を除いて送る）
+    utility_export_filename_op: function (v, e) {
+      var model = needText("utility_export_filename_op", v, "model", e).trim();
+      var version = needText("utility_export_filename_op", v, "version", e).trim();
+      return { model: model, version: version };
     }
   };
 
