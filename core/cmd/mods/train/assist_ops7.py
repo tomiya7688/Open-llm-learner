@@ -33,7 +33,9 @@ def utility_template_render_op(req):
 #  "副作用":"なし",
 #  "エラー":"なし"}
 def utility_template_names_op(req):
-    # 入力の項目は無いので、要求の中身は見ない
+    # 入力の項目は無いが、辞書でない要求は契約違反なので InputError にする
+    if not isinstance(req, dict):
+        raise trainer.InputError("入力は辞書である必要があります")
     return templates.list_names()
 
 

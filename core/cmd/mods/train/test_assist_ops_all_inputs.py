@@ -16,9 +16,6 @@ NON_DICT_INPUTS = ("not a dict", None, 123, [1])
 # InputError を送出しない op の記録。モジュール名 → {op 名: 辞書でない入力で実際に起きた例外名}。
 # "NoRaise" は例外が起きなかったことを表す。本体は変更せず、この表で対象外にしている。
 EXCLUDED_OPS = {
-    "assist_ops7": {
-        "utility_template_names": "NoRaise",
-    },
 }
 
 
