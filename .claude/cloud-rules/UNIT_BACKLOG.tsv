@@ -10,4 +10,3 @@ U3709	903	120	配線: 引っ越しの箱（moving_boxes）を op・LEARN_OPS・�
 U3710	904	120	配線: 貸出の期限（rental_due）を op・LEARN_OPS・画面の入力欄につなぐ	docs/design/user-utilities-12.md
 U1318	905	160	配線: 見積もり待ち時間（wait_estimate）を LEARN_OPS と学習画面から呼ぶ	docs/design/user-personas.md
 U1316	906	80	画面: 機密の判定文言（U1311 の関数）を学習画面の送信前に表示する	docs/design/user-personas.md
-U3711	907	200	実装: 公開モデルの設定ファイルを取得する hf_fetch（取得の経路と試験。ネットワーク無しの試験は偽の取得をしない）	docs/design/user-utilities-12.md
