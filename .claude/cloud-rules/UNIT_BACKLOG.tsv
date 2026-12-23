@@ -11,14 +11,6 @@ X305	505	90	試験拡充: wire の境界値（最小・最大・ちょうど上�
 X306	506	90	既存改良: 登録済み op の一覧を docs に自動出力する tools/cloud/list_ops.py を作る	docs/design/user-utilities-39.md
 X307	507	90	試験拡充: assist_ops41・42 の全 op が trainer.OPS に載ることを確かめる試験を足す	docs/design/user-utilities-39.md
 X308	508	90	既存改良: 候補表の ID 重複と見積もり列の不正値を検出する check_backlog の試験を足す	docs/design/user-utilities-39.md
-W486	486	90	配線: 検査（neo_hidden_size_check）を wire_hidden_size_check で配信 op にする	docs/design/user-utilities-40.md
-W487	487	90	配線: 検査（neo_history_limit_check）を wire_history_limit_check で配信 op にする	docs/design/user-utilities-40.md
-W488	488	90	配線: 検査（neo_holdout_ratio_check）を wire_holdout_ratio_check で配信 op にする	docs/design/user-utilities-40.md
-W489	489	90	配線: 検査（neo_hour_in_window_check）を wire_hour_in_window_check で配信 op にする	docs/design/user-utilities-40.md
-W490	490	90	配線: 検査（neo_hours_text_check）を wire_hours_text_check で配信 op にする	docs/design/user-utilities-40.md
-W491	491	90	配線: 検査（neo_hub_repo_check）を wire_hub_repo_check で配信 op にする	docs/design/user-utilities-40.md
-W492	492	90	配線: 検査（neo_hub_repo_id_check）を wire_hub_repo_id_check で配信 op にする	docs/design/user-utilities-40.md
-W493	493	90	配線: 検査（neo_idle_detect_check）を wire_idle_detect_check で配信 op にする	docs/design/user-utilities-40.md
 W494	494	90	配線: 検査（neo_idle_percent_check）を wire_idle_percent_check で配信 op にする	docs/design/user-utilities-40.md
 W495	495	90	配線: 検査（neo_idle_window_check）を wire_idle_window_check で配信 op にする	docs/design/user-utilities-40.md
 W496	496	90	配線: 検査（neo_idle_yield_check）を wire_idle_yield_check で配信 op にする	docs/design/user-utilities-40.md
