@@ -4,7 +4,6 @@ W36	9	100	試験の拡充: W28〜W35 の全 op を一括で呼ぶ統合試験（
 X303	503	90	既存改良: wire 試験の共通ヘルパーを作り、各 test_wire_*.py の重複を減らす（挙動は変えない）	docs/design/user-utilities-39.md
 X305	505	90	試験拡充: wire の境界値（最小・最大・ちょうど上限）を各 wire 試験に 1 件ずつ足す検査スクリプト	docs/design/user-utilities-39.md
 X307	507	90	試験拡充: assist_ops41・42 の全 op が trainer.OPS に載ることを確かめる試験を足す	docs/design/user-utilities-39.md
-X308	508	90	既存改良: 候補表の ID 重複と見積もり列の不正値を検出する check_backlog の試験を足す	docs/design/user-utilities-39.md
 C105	611	300	学習: 保持計画の報告（retention_report）を学習画面に表示する。削除はせず候補を見せるだけ	docs/design/user-learning-steps.md
 T601	613	250	試験: 学習画面の結果表示（formatOpResult の表示経路）を Node の試験で固定する	docs/design/user-learning-steps.md
 V101	800	400	検証: 既存の GGUF 出力を公式の gguf パッケージ（pypi）で読めるかを確かめる試験を足す。読めない時は理由を試験に残す	docs/design/gguf-quantization-distribution.md
