@@ -3025,3 +3025,11 @@ W474	474	90	配線: 検査（neo_gpu_util_check）を wire_gpu_util_check で配
 W475	475	90	配線: 検査（neo_grad_clip_check）を wire_grad_clip_check で配信 op にする	docs/design/user-utilities-40.md
 W476	476	90	配線: 検査（neo_grad_clip_status_check）を wire_grad_clip_status_check で配信 op にする	docs/design/user-utilities-40.md
 W477	477	90	配線: 検査（neo_grad_norm_check）を wire_grad_norm_check で配信 op にする	docs/design/user-utilities-40.md
+W498	498	90	配線: 検査（neo_image_attach_limit_check）を wire_image_attach_limit_check で配信 op にする	docs/design/user-utilities-40.md
+W499	499	90	配線: 検査（neo_image_ext_check）を wire_image_ext_check で配信 op にする	docs/design/user-utilities-40.md
+W500	500	90	配線: 検査（neo_image_format_check）を wire_image_format_check で配信 op にする	docs/design/user-utilities-40.md
+W501	501	90	配線: 検査（neo_image_prompt_check）を wire_image_prompt_check で配信 op にする	docs/design/user-utilities-40.md
+W502	502	90	配線: 検査（neo_image_prompt_len_check）を wire_image_prompt_len_check で配信 op にする	docs/design/user-utilities-40.md
+W503	503	90	配線: 検査（neo_image_ratio_check）を wire_image_ratio_check で配信 op にする	docs/design/user-utilities-40.md
+W504	504	90	配線: 検査（neo_image_seed_check）を wire_image_seed_check で配信 op にする	docs/design/user-utilities-40.md
+W505	505	90	配線: 検査（neo_image_size_check）を wire_image_size_check で配信 op にする	docs/design/user-utilities-40.md
