@@ -3105,3 +3105,4 @@ C104	608	200	学習: 保存先の使用量（件数・合計バイト）を表�
 G104	700	350	画面: 追加した 12 個の補助 op（batch_fit・bracket_balance ほか）を画面の選択欄（UTILITY_OPS）に出し、関係する試験の表も直す	docs/design/user-utilities-12.md
 X308	508	90	既存改良: 候補表の ID 重複と見積もり列の不正値を検出する check_backlog の試験を足す	docs/design/user-utilities-39.md
 X305	505	90	試験拡充: wire の境界値（最小・最大・ちょうど上限）を各 wire 試験に 1 件ずつ足す検査スクリプト	docs/design/user-utilities-39.md
+V101	800	400	検証: 既存の GGUF 出力を公式の gguf パッケージ（pypi）で読めるかを確かめる試験を足す。読めない時は理由を試験に残す	docs/design/gguf-quantization-distribution.md

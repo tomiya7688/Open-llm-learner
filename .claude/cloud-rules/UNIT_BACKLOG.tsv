@@ -5,5 +5,4 @@ X303	503	90	既存改良: wire 試験の共通ヘルパーを作り、各 test_w
 X307	507	90	試験拡充: assist_ops41・42 の全 op が trainer.OPS に載ることを確かめる試験を足す	docs/design/user-utilities-39.md
 C105	611	300	学習: 保持計画の報告（retention_report）を学習画面に表示する。削除はせず候補を見せるだけ	docs/design/user-learning-steps.md
 T601	613	250	試験: 学習画面の結果表示（formatOpResult の表示経路）を Node の試験で固定する	docs/design/user-learning-steps.md
-V101	800	400	検証: 既存の GGUF 出力を公式の gguf パッケージ（pypi）で読めるかを確かめる試験を足す。読めない時は理由を試験に残す	docs/design/gguf-quantization-distribution.md
 E101	801	600	配線: 画像の入力を読み、テキストを返す補助 op（img2txt）を、既存の画像読み取り関数で配線する。実行の経路を設計書に書く	docs/design/user-utilities-12.md
