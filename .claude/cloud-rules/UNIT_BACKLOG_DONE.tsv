@@ -481,13 +481,11 @@ U1312	1312	400	実装: 量子化の方式ごとの大きさと評価の結果を
 U1308	1308	400	実装: 学習の要求と資源の設定を一つのファイルに書き出し、同じ条件で再実行できるようにする（user-personas.md「実験の再現用の設定の書き出し」）	docs/design/user-personas.md
 U1305	1305	400	実装: 利用者ごとのトークンを一覧し、一つを失効させる。失効は監査記録に残す（user-personas.md「利用者のトークンの失効」）	docs/design/user-personas.md
 U1301	1301	400	実装: 学習前の見積もり（収まるか・必要な RAM/VRAM/ストレージ・目安の時間）を出す。推定であることを明記する（user-personas.md「学習前の見積もり」）	docs/design/user-personas.md
-U1318	1318	300	実装: 直近の学習の速度から待ち時間を推定する。速度の記録が無い時は「不明」のまま（user-personas.md「見積もり待ち時間の推定」）	docs/design/user-personas.md
 U1314	1314	300	実装: 人物像 100 件の資源を区分の判定に通し、期待の区分と一致することを試験で確かめる（user-personas.md「人物像の資源区分と既定の試験」）	docs/design/user-personas.md
 U1313	1313	300	実装: 取り込みの入口で check_import_capacity を呼び、収まらない時は取り込まず不足量と理由を返す。収まる時は従来どおり取り込む（user-personas.md「取り込みへの容量確認の配線」）	docs/design/user-personas.md
 U1319	1319	200	実装: serve_main の許可リストに一時停止と再開を足す。未知の名前は拒否する（user-personas.md「一時停止と再開の画面からの呼び出し」）	docs/design/user-personas.md
 U1320	1320	300	実装: oll の入口に一時停止と再開の副命令を足す。既存の副命令の作りに合わせる（user-personas.md「一時停止と再開の CLI 副命令」） docs/design/user-personas.md (U1324 に置き換え)	docs/design/user-personas.md
 U1317	1317	300	修正: 利用者が立てた一時停止の印を、常駐の idle 窓の判定が外さないようにする（user-personas.md「一時停止の印が外される問題の修正」）	docs/design/user-personas.md
-U1316	1316	300	実装: 学習の画面に、機密の判定の文言を表示する。外部へ送る設定が無い時は何も出さない（user-personas.md「機密の表示の画面への反映」）	docs/design/user-personas.md
 U1321	1321	300	実装: 人物像の表の四件（P071・P077・P081・P099）に VRAM の容量を書き、試験の除外を外す（user-personas.md「人物像の表に VRAM の容量を書き、除外の件を戻す」）	docs/design/user-personas.md
 U1315	1315	300	実装: 取り込みの設定に「文字単位」を足し、既定は従来どおりにする。文字単位を選んだ時だけ split_chars を使う（user-personas.md「文字単位の取り込みの既定化」）	docs/design/user-personas.md
 U1322	1322	300	実装: 学習の進みを成果物フォルダに一行ずつ追記し、直近の一反復の秒数を待ち時間の推定に渡せるようにする（user-personas.md「学習の進みを保存して速度の元にする」）	docs/design/user-personas.md
@@ -687,11 +685,6 @@ U3615	15	130	発注が必要な品目の一覧	docs/design/user-utilities-11.md
 U3616	16	150	売上の期間集計（前の期間との差）	docs/design/user-utilities-11.md
 U3617	17	120	注文の一覧と合計	docs/design/user-utilities-11.md
 U3706	6	120	郵便の重さ区分と料金の目安	docs/design/user-utilities-12.md
-U3707	7	120	ゴミの収集日の一覧	docs/design/user-utilities-12.md
-U3708	8	120	支払期日の残り日数の区分	docs/design/user-utilities-12.md
-U3709	9	120	引っ越しの箱の中身の一覧	docs/design/user-utilities-12.md
-U3710	10	120	貸出の返却期限	docs/design/user-utilities-12.md
-U3711	11	200	Hugging Face からの実取得試験	docs/design/user-utilities-12.md
 U3712	12	250	llama.cpp による GGUF の実読込試験	docs/design/user-utilities-12.md
 U3701	1	350	9 関数の op（assist_ops3）	docs/design/user-utilities-12.md
 U3702	2	300	8 関数の op（assist_ops4）	docs/design/user-utilities-12.md
