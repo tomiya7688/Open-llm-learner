@@ -40,11 +40,15 @@
     "utility_pair_stats",
     "utility_rule_table_check",
     "utility_moving_boxes_op", "utility_rental_due_op",
+    "utility_ruby_op", "utility_srt_out_op", "utility_bibtex_out_op",
     "utility_batch_fit_op","utility_bracket_balance_op", "utility_char_split_op", "utility_classify_char_op",
     "utility_close_brackets_suffix_op", "utility_code_comment_strip_op", "utility_code_token_split_op",
     "utility_csv_column_consistency_op", "utility_date_format_ja_op", "utility_dms_to_decimal_op",
     "utility_eta_op", "utility_export_filename_op",
-    "utility_garbage_schedule_op", "utility_bill_due_op"
+    "utility_garbage_schedule_op", "utility_bill_due_op",
+    "utility_braille_op", "utility_dialect_op", "utility_sign_gloss_op",
+    "utility_reminder_op", "utility_ics_export_op",
+    "utility_local_profiles_op", "utility_secure_store_op"
   ];
 
   // ひな形の名前の選択肢（templates.list_names() と同じ並び。試験で一致を確かめる）
@@ -92,6 +96,7 @@
     utility_pair_stats: "対訳データの統計（件数・平均の長さ・空の件数）",
     utility_rule_table_check: "規則表の検査（規則の種類・対象・内容が揃っているか）",
     utility_moving_boxes_op: "段ボール一覧（箱順・部屋順）", utility_rental_due_op: "返却期限切れの貸し出し品",
+    utility_ruby_op: "ふりがな（ルビ）の HTML", utility_srt_out_op: "字幕の書き出し（SRT）", utility_bibtex_out_op: "文献の引用形式（BibTeX）",
     utility_batch_fit_op: "バッチ幅の見積もり（空きの量から）",
     utility_bracket_balance_op: "括弧の釣り合いの検査",
     utility_char_split_op: "文字の分割と回数の一覧",
@@ -105,7 +110,14 @@
     utility_eta_op: "残り時間の見積もり",
     utility_export_filename_op: "書出しファイル名の作成",
     utility_garbage_schedule_op: "ごみの収集日の一覧",
-    utility_bill_due_op: "支払い期限の分類"
+    utility_bill_due_op: "支払い期限の分類",
+    utility_braille_op: "点字の出力（仮名・数字から点字へ）",
+    utility_dialect_op: "方言の変換（関西・東北の代表的な語）",
+    utility_sign_gloss_op: "手話の語順（ガロス表記）",
+    utility_reminder_op: "予定の知らせ（追加・時刻の判定・一覧）",
+    utility_ics_export_op: "予定の ICS 書き出し",
+    utility_local_profiles_op: "利用者ごとの保存先（この機器の中だけの名前）",
+    utility_secure_store_op: "保存データの暗号化（パスワードで保存・読み出し）"
   };
 
   // 入力欄の定義。画面はこの一覧から入力欄を作り、検査（validateUtility）は同じ key と label を使う
@@ -390,6 +402,18 @@
     utility_rule_table_check: [
       field("rows", "規則表の行（JSON の列。各件は {\"rule_kind\", \"target\", \"content\"}）", "json", { placeholder: "例: [{\"rule_kind\": \"語\", \"target\": \"猫\", \"content\": \"cat\"}]" })
     ],
+    // ふりがな（U2001）。「漢字(かな)」の形を <ruby> の HTML にする
+    utility_ruby_op: [
+      field("text", "本文（漢字の直後の括弧に読みを書く。例: 漢字(かんじ)）", "textarea", { placeholder: "例: 漢字(かんじ)を読む" })
+    ],
+    // 字幕の書き出し（U2003）。各区間は start・end（秒）と text を持つ JSON のオブジェクトの列
+    utility_srt_out_op: [
+      field("cues", "字幕の区間（JSON の列。各件は {\"start\"（秒）, \"end\"（秒）, \"text\"}）", "json", { placeholder: "例: [{\"start\": 0, \"end\": 1.5, \"text\": \"こんにちは\"}]" })
+    ],
+    // 文献の引用形式（U2004）。各件は key・type・title・year と、省略できる authors を持つ JSON のオブジェクトの列
+    utility_bibtex_out_op: [
+      field("entries", "文献（JSON の列。各件は {\"key\", \"type\", \"title\", \"year\", \"authors\"（省略可）}）", "json", { placeholder: "例: [{\"key\": \"tomiya2026\", \"type\": \"article\", \"title\": \"題名\", \"year\": 2026, \"authors\": [\"著者\"]}]" })
+    ],
     // 段ボール一覧（第百一陣）。各行は box・room・contents を持つ JSON のオブジェクトの列
     utility_moving_boxes_op: [
       field("rows", "段ボールの行（JSON の列。各件は {\"box\", \"room\", \"contents\"}）", "json", { placeholder: "例: [{\"box\": \"B1\", \"room\": \"寝室\", \"contents\": \"服\"}]" })
@@ -470,6 +494,47 @@
     utility_bill_due_op: [
       field("today", "今日（YYYY-MM-DD）", "text", { placeholder: "例: 2026-12-10" }),
       field("items", "支払い項目（JSON の一覧。name と due を持つ）", "json", { placeholder: "例: [{\"name\": \"電気\", \"due\": \"2026-12-20\"}]" })
+    ],
+    // 予定の知らせ（U2101）。操作（add・due・list_all）と保存先のパス。add は日時と文言、due は今の時刻を使う
+    utility_reminder_op: [
+      field("action", "操作（add=追加、due=時刻を過ぎた知らせ、list_all=全件）", "text", { placeholder: "例: list_all" }),
+      field("path", "保存ファイルのパス（JSON）", "text", { placeholder: "例: /home/user/reminders.json" }),
+      field("at", "日時（YYYY-MM-DDTHH:MM:SS。add のみ）", "text", { placeholder: "例: 2026-12-24T09:00:00" }),
+      field("text", "知らせる文言（add のみ）", "text", { placeholder: "例: 資源ごみを出す" }),
+      field("now", "今の時刻（YYYY-MM-DDTHH:MM:SS。due のみ）", "text", { placeholder: "例: 2026-12-24T09:30:00" })
+    ],
+    // 予定の ICS 書き出し（U2104）。at と text を持つ予定の一覧と、DTSTAMP に使う今の時刻
+    utility_ics_export_op: [
+      field("items", "予定（JSON の一覧。at と text を持つ）", "json", { placeholder: "例: [{\"at\": \"2026-12-24T09:00:00\", \"text\": \"資源ごみ\"}]" }),
+      field("now", "今の時刻（YYYY-MM-DDTHH:MM:SS）", "text", { placeholder: "例: 2026-12-24T09:30:00" })
+    ],
+    // 利用者ごとの保存先（U2102）。操作の種類と保存ファイル、名前（list 以外）、保存先（add のみ）
+    utility_local_profiles_op: [
+      field("action", "操作（add: 登録・list: 一覧・root_of: 保存先の取り出し）", "text", { placeholder: "例: list" }),
+      field("store_path", "保存ファイルのパス", "text", { placeholder: "例: /data/profiles.json" }),
+      field("name", "利用者の名前（英数字・日本語、1〜20 文字。list 以外で必要）", "text", { placeholder: "例: 家族A" }),
+      field("root", "保存先のフォルダ（add の時に必要）", "text", { placeholder: "例: /data/family_a" })
+    ],
+    // 保存データの暗号化（U2107）。操作の種類と保存ファイル、パスワード（8 文字以上）、保存する文字列（seal のみ）
+    utility_secure_store_op: [
+      field("action", "操作（seal: 暗号化して保存・open: 復号して読む）", "text", { placeholder: "例: open" }),
+      field("path", "保存ファイルのパス", "text", { placeholder: "例: /data/secret.bin" }),
+      field("password", "パスワード（8 文字以上）", "text", { placeholder: "8 文字以上" }),
+      field("text", "保存する文字列（seal の時に必要）", "textarea", { placeholder: "例: メモの本文" })
+    ],
+    // 点字の出力（U2103）。仮名と数字の文字列を点字の文字列にする
+    utility_braille_op: [
+      field("text", "点字にする文字（仮名・数字）", "text", { placeholder: "例: あいうえお 123" })
+    ],
+    // 方言の変換（U2105）。文字列・地域（kansai か tohoku）・向き（標準語から方言、方言から標準語）
+    utility_dialect_op: [
+      field("text", "変換する文", "text", { placeholder: "例: ありがとう" }),
+      field("region", "地域", "select", { options: [["kansai", "関西"], ["tohoku", "東北"]] }),
+      field("direction", "向き", "select", { options: [["to_dialect", "標準語から方言へ"], ["to_standard", "方言から標準語へ"]] })
+    ],
+    // 手話の語順（U2106）。対応表の語だけを扱い、ガロス文字列と未対応語を返す
+    utility_sign_gloss_op: [
+      field("text", "手話にする短文（対応表の語だけ）", "text", { placeholder: "例: こんにちは 私 行く" })
     ]
   };
 
@@ -1226,6 +1291,23 @@
       if (rows && !objectRows(rows)) { e.rows = "各行は { } で囲んだオブジェクトで入力してください"; }
       return { rows: rows };
     },
+    // ふりがな（U2001）の要求を作る（本文は空でない文字列として受ける）
+    utility_ruby_op: function (v, e) {
+      var text = needText("utility_ruby_op", v, "text", e);
+      return { text: text };
+    },
+    // 字幕の書き出し（U2003）の要求を作る（区間の列は各件がオブジェクトかを確かめる。時刻の検査は画面の外の処理に任せる）
+    utility_srt_out_op: function (v, e) {
+      var cues = needJsonList("utility_srt_out_op", v, "cues", e);
+      if (cues && !objectRows(cues)) { e.cues = "各区間は { } で囲んだオブジェクトで入力してください"; }
+      return { cues: cues };
+    },
+    // 文献の引用形式（U2004）の要求を作る（文献の列は各件がオブジェクトかを確かめる。key と type の形式は処理の側で検査する）
+    utility_bibtex_out_op: function (v, e) {
+      var entries = needJsonList("utility_bibtex_out_op", v, "entries", e);
+      if (entries && !objectRows(entries)) { e.entries = "各文献は { } で囲んだオブジェクトで入力してください"; }
+      return { entries: entries };
+    },
     // 段ボール一覧（第百一陣）の要求を作る（行の JSON の列を受け、各行がオブジェクトかを確かめる）
     utility_moving_boxes_op: function (v, e) {
       var rows = needJsonList("utility_moving_boxes_op", v, "rows", e);
@@ -1317,6 +1399,28 @@
       var version = needText("utility_export_filename_op", v, "version", e).trim();
       return { model: model, version: version };
     },
+    // {"責務":"利用者の保存先の要求を作る（操作は add・list・root_of のいずれか。list 以外は名前、add は保存先も必要）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書（エラーがあれば空）"}
+    utility_local_profiles_op: function (v, e) {
+      var action = strOf(v, "action");
+      if (["add", "list", "root_of"].indexOf(action) < 0) { e.action = "操作は add・list・root_of のどれかを入力してください"; }
+      var req = { action: action, store_path: needText("utility_local_profiles_op", v, "store_path", e) };
+      if (action !== "list") { req.name = needText("utility_local_profiles_op", v, "name", e); }
+      if (action === "add") { req.root = needText("utility_local_profiles_op", v, "root", e); }
+      if (Object.keys(e).length > 0) { return {}; }
+      return req;
+    },
+    // {"責務":"保存データの暗号化の要求を作る（操作は seal か open。パスワードは 8 文字以上、seal の時は保存する文字列も必要）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書（エラーがあれば空）"}
+    utility_secure_store_op: function (v, e) {
+      var action = strOf(v, "action");
+      if (action !== "seal" && action !== "open") { e.action = "操作は seal か open を入力してください"; }
+      var path = needText("utility_secure_store_op", v, "path", e);
+      var password = needText("utility_secure_store_op", v, "password", e);
+      if (password !== "" && Array.from(password).length < 8) { e.password = "パスワードは 8 文字以上にしてください"; }
+      var req = { action: action, path: path, password: password };
+      if (action === "seal") { req.text = needText("utility_secure_store_op", v, "text", e); }
+      if (Object.keys(e).length > 0) { return {}; }
+      return req;
+    },
     // {"責務":"ごみの収集日の要求を作る（日付は実在を確かめ、曜日は 0〜6 の整数の一覧にする）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
     utility_garbage_schedule_op: function (v, e) {
       var start = strOf(v, "start");
@@ -1342,6 +1446,59 @@
       }
       if (Object.keys(e).length > 0) { return {}; }
       return { items: items, today: today };
+    },
+    // {"責務":"予定の知らせの要求を作る（操作は add・due・list_all のどれか。add は日時と文言、due は今の時刻を必須にする）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_reminder_op: function (v, e) {
+      var action = strOf(v, "action");
+      if (["add", "due", "list_all"].indexOf(action) < 0) { e.action = "操作は add・due・list_all のどれかを入力してください"; }
+      var path = strOf(v, "path");
+      if (path === "") { e.path = labelOf("utility_reminder_op", "path") + "を入力してください"; }
+      var req = { action: action, path: path };
+      if (action === "add") {
+        var at = strOf(v, "at");
+        if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(at)) { e.at = "日時は YYYY-MM-DDTHH:MM:SS で入力してください"; }
+        var text = strOf(v, "text");
+        if (text === "") { e.text = labelOf("utility_reminder_op", "text") + "を入力してください"; }
+        req.at = at;
+        req.text = text;
+      } else if (action === "due") {
+        var now = strOf(v, "now");
+        if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(now)) { e.now = "今の時刻は YYYY-MM-DDTHH:MM:SS で入力してください"; }
+        req.now = now;
+      }
+      if (Object.keys(e).length > 0) { return {}; }
+      return req;
+    },
+    // {"責務":"予定の ICS 書き出しの要求を作る（予定は at と text を持つ一覧、今の時刻は YYYY-MM-DDTHH:MM:SS）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_ics_export_op: function (v, e) {
+      var items = needJsonList("utility_ics_export_op", v, "items", e);
+      if (items && !items.every(function (it) {
+        return !!it && typeof it === "object" && !Array.isArray(it) && typeof it.at === "string"
+          && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(it.at) && isNonEmptyString(it.text);
+      })) {
+        e.items = "各予定は at（YYYY-MM-DDTHH:MM:SS）と text（空でない文字列）を持つ JSON の一覧で入力してください";
+      }
+      var now = strOf(v, "now");
+      if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(now)) { e.now = "今の時刻は YYYY-MM-DDTHH:MM:SS で入力してください"; }
+      if (Object.keys(e).length > 0) { return {}; }
+      return { items: items, now: now };
+    },
+    // 点字の出力（U2103）の要求を作る（文字列の欄は空でないことを確かめる）
+    utility_braille_op: function (v, e) {
+      var text = needText("utility_braille_op", v, "text", e);
+      return { text: text };
+    },
+    // 方言の変換（U2105）の要求を作る（文字列の欄と、地域・向きの選択を確かめる）
+    utility_dialect_op: function (v, e) {
+      var text = needText("utility_dialect_op", v, "text", e);
+      var region = needChoice("utility_dialect_op", v, "region", ["kansai", "tohoku"], e);
+      var direction = needChoice("utility_dialect_op", v, "direction", ["to_dialect", "to_standard"], e);
+      return { text: text, region: region, direction: direction };
+    },
+    // 手話の語順（U2106）の要求を作る（文字列の欄は空でないことを確かめる）
+    utility_sign_gloss_op: function (v, e) {
+      var text = needText("utility_sign_gloss_op", v, "text", e);
+      return { text: text };
     }
   };
 

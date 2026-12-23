@@ -19,7 +19,16 @@ const W17_OPS = ['utility_rule_table_check'];
 const MR_OPS = ['utility_moving_boxes_op', 'utility_rental_due_op'];
 // ごみの収集日と支払い期限の分類（第百陣）は test_utility_garbage_bill.js で確かめる
 const GB_OPS = ['utility_garbage_schedule_op', 'utility_bill_due_op'];
-const baseOps = ops.filter((n) => R14_OPS.indexOf(n) < 0 && G12_OPS.indexOf(n) < 0 && H06_OPS.indexOf(n) < 0 && W17_OPS.indexOf(n) < 0 && MR_OPS.indexOf(n) < 0 && GB_OPS.indexOf(n) < 0);
+// 予定の知らせ（U2101）と ICS 書き出し（U2104）は下の (n) の試験で確かめる
+const RW_OPS = ['utility_reminder_op', 'utility_ics_export_op'];
+// 利用者の保存先（U2102）と保存データの暗号化（U2107）は下の (p) の試験で確かめる
+const PF_OPS = ['utility_local_profiles_op', 'utility_secure_store_op'];
+// 文字の補助（点字 U2103・方言 U2105・手話の語順 U2106）は下の (m) の試験で確かめる
+const TX_OPS = ['utility_braille_op', 'utility_dialect_op', 'utility_sign_gloss_op'];
+// ふりがな・字幕の書き出し（SRT）・文献の引用形式（BibTeX）は下の (n) の試験で確かめる
+const WR_OPS = ['utility_ruby_op', 'utility_srt_out_op', 'utility_bibtex_out_op'];
+const baseOps = ops.filter((n) => WR_OPS.indexOf(n) < 0 && TX_OPS.indexOf(n) < 0&& R14_OPS.indexOf(n) < 0 &&G12_OPS.indexOf(n) < 0 && H06_OPS.indexOf(n) < 0 && W17_OPS.indexOf(n) < 0 && MR_OPS.indexOf(n) < 0 && GB_OPS.indexOf(n) < 0 && RW_OPS.indexOf(n) < 0 && PF_OPS.indexOf(n) < 0);
+
 
 // 12 個の op の正常系の入力（欄の値は画面と同じく文字列）と、期待する要求の形
 const CASES = {
@@ -368,6 +377,40 @@ test('(d) 未知の op 名は拒否される', () => {
   assert.strictEqual(panel.validateUtility('__proto__', {}).ok, false);
 });
 
+test('(n) ふりがな・字幕の書き出し（SRT）・文献の引用形式（BibTeX）: 正常系の要求の形、型違いと空の拒否、欄の定義との一致', () => {
+  // 正常系: 本文・区間の列・文献の列がそのまま要求に入る
+  const ruby = panel.validateUtility('utility_ruby_op', { text: '漢字(かんじ)' });
+  assert.strictEqual(ruby.ok, true, JSON.stringify(ruby.errors));
+  assert.deepStrictEqual(ruby.req, { text: '漢字(かんじ)' });
+  const cues = [{ start: 0, end: 1.5, text: 'こんにちは' }];
+  const srt = panel.validateUtility('utility_srt_out_op', { cues: JSON.stringify(cues) });
+  assert.strictEqual(srt.ok, true, JSON.stringify(srt.errors));
+  assert.deepStrictEqual(srt.req, { cues });
+  const entries = [{ key: 'tomiya2026', type: 'article', title: '題名', year: 2026, authors: ['著者'] }];
+  const bib = panel.validateUtility('utility_bibtex_out_op', { entries: JSON.stringify(entries) });
+  assert.strictEqual(bib.ok, true, JSON.stringify(bib.errors));
+  assert.deepStrictEqual(bib.req, { entries });
+  // 空の入力と型違いは errors に入り、要求は作られない
+  const noText = panel.validateUtility('utility_ruby_op', { text: '' });
+  assert.strictEqual(noText.ok, false);
+  assert.ok(noText.errors.text);
+  const badCues = panel.validateUtility('utility_srt_out_op', { cues: '[1]' });
+  assert.strictEqual(badCues.ok, false);
+  assert.ok(badCues.errors.cues);
+  const emptyCues = panel.validateUtility('utility_srt_out_op', { cues: '' });
+  assert.strictEqual(emptyCues.ok, false);
+  assert.ok(emptyCues.errors.cues);
+  const badEntries = panel.validateUtility('utility_bibtex_out_op', { entries: '["a"]' });
+  assert.strictEqual(badEntries.ok, false);
+  assert.ok(badEntries.errors.entries);
+  // 欄の定義と文言が三つの op にそろっていて、一覧に入っている
+  for (const name of WR_OPS) {
+    assert.ok(Array.isArray(panel.UTILITY_FIELDS[name]) && panel.UTILITY_FIELDS[name].length > 0, `${name} に欄がある`);
+    assert.ok(typeof panel.UTILITY_TITLES[name] === 'string' && panel.UTILITY_TITLES[name].length > 0, `${name} に文言がある`);
+    assert.ok(ops.indexOf(name) >= 0, `${name} が op の一覧にある`);
+  }
+});
+
 test('(e) 入力欄の定義は 64 個の op をすべて持ち、要求の項目と欄の名前が対応する', () => {
   // 欄の定義は一覧の op を全て持つ（件数の固定ではなく包含で確かめる）
   for (const name of ops) {
@@ -494,6 +537,56 @@ test('(m) 段ボール一覧と返却期限切れ: 正常系の要求の形、�
   }
 });
 
+test('(n) 予定の知らせと ICS 書き出し: 正常系の要求の形、誤りの拒否、欄の定義との一致', () => {
+  // 正常系: add は日時と文言を、due は今の時刻を、list_all は保存先だけを要求に入れる
+  const path = '/p/r.json';
+  const okAdd = panel.validateUtility('utility_reminder_op', { action: 'add', path, at: '2026-12-24T09:00:00', text: '資源ごみ' });
+  assert.strictEqual(okAdd.ok, true, JSON.stringify(okAdd.errors));
+  assert.deepStrictEqual(okAdd.req, { action: 'add', path, at: '2026-12-24T09:00:00', text: '資源ごみ' });
+  const okDue = panel.validateUtility('utility_reminder_op', { action: 'due', path, now: '2026-12-24T09:30:00' });
+  assert.strictEqual(okDue.ok, true, JSON.stringify(okDue.errors));
+  assert.deepStrictEqual(okDue.req, { action: 'due', path, now: '2026-12-24T09:30:00' });
+  const okList = panel.validateUtility('utility_reminder_op', { action: 'list_all', path });
+  assert.strictEqual(okList.ok, true, JSON.stringify(okList.errors));
+  assert.deepStrictEqual(okList.req, { action: 'list_all', path });
+  // 誤り: 操作の名前・保存先・日時・文言・今の時刻は errors に入り、要求は作られない
+  const badAction = panel.validateUtility('utility_reminder_op', { action: 'remove', path });
+  assert.strictEqual(badAction.ok, false);
+  assert.ok(badAction.errors.action);
+  const noPath = panel.validateUtility('utility_reminder_op', { action: 'list_all', path: '' });
+  assert.strictEqual(noPath.ok, false);
+  assert.ok(noPath.errors.path);
+  const badAt = panel.validateUtility('utility_reminder_op', { action: 'add', path, at: '2026-13-01', text: '資源ごみ' });
+  assert.strictEqual(badAt.ok, false);
+  assert.ok(badAt.errors.at);
+  const noText = panel.validateUtility('utility_reminder_op', { action: 'add', path, at: '2026-12-24T09:00:00', text: '' });
+  assert.strictEqual(noText.ok, false);
+  assert.ok(noText.errors.text);
+  const noNow = panel.validateUtility('utility_reminder_op', { action: 'due', path, now: '' });
+  assert.strictEqual(noNow.ok, false);
+  assert.ok(noNow.errors.now);
+  const emptyReminder = panel.validateUtility('utility_reminder_op', {});
+  assert.strictEqual(emptyReminder.ok, false);
+  // 正常系: ICS は予定の一覧と今の時刻を要求に入れる
+  const items = [{ at: '2026-12-24T09:00:00', text: '資源ごみ' }];
+  const okIcs = panel.validateUtility('utility_ics_export_op', { items: JSON.stringify(items), now: '2026-12-24T09:30:00' });
+  assert.strictEqual(okIcs.ok, true, JSON.stringify(okIcs.errors));
+  assert.deepStrictEqual(okIcs.req, { items, now: '2026-12-24T09:30:00' });
+  // 誤り: 予定の形・今の時刻・空の入力は errors に入る
+  const badItems = panel.validateUtility('utility_ics_export_op', { items: '[1]', now: '2026-12-24T09:30:00' });
+  assert.strictEqual(badItems.ok, false);
+  assert.ok(badItems.errors.items);
+  const emptyIcs = panel.validateUtility('utility_ics_export_op', { items: '', now: '' });
+  assert.strictEqual(emptyIcs.ok, false);
+  assert.ok(emptyIcs.errors.items && emptyIcs.errors.now);
+  // 欄の定義と文言が二つの op にそろっている
+  for (const name of RW_OPS) {
+    assert.ok(Array.isArray(panel.UTILITY_FIELDS[name]) && panel.UTILITY_FIELDS[name].length > 0, `${name} に欄がある`);
+    assert.ok(typeof panel.UTILITY_TITLES[name] === 'string' && panel.UTILITY_TITLES[name].length > 0, `${name} に文言がある`);
+    assert.ok(ops.indexOf(name) >= 0, `${name} が op の一覧にある`);
+  }
+});
+
 test('(l) 結果の表示: 表の形でない結果が来たら、前の表は消えて空になる', () => {
   const doc = fakeDoc();
   const box = doc.createElement('div');
@@ -501,4 +594,88 @@ test('(l) 結果の表示: 表の形でない結果が来たら、前の表は�
   assert.strictEqual(box.children.length, 1);
   assert.strictEqual(panel.renderResultTable(doc, box, { value: 1 }), false);
   assert.strictEqual(box.children.length, 0, '前の表は残らない');
+});
+
+test('(m) 文字の補助（点字・方言・手話の語順）: 一覧・欄・文言がそろい、要求が作られ、誤りは errors に入る', () => {
+  const TEXT_OPS = ['utility_braille_op', 'utility_dialect_op', 'utility_sign_gloss_op'];
+  for (const name of TEXT_OPS) {
+    assert.ok(ops.indexOf(name) >= 0, `${name} が op の一覧にある`);
+    assert.ok(Array.isArray(panel.UTILITY_FIELDS[name]) && panel.UTILITY_FIELDS[name].length > 0, `${name} に欄がある`);
+    assert.ok(typeof panel.UTILITY_TITLES[name] === 'string' && panel.UTILITY_TITLES[name].length > 0, `${name} に文言がある`);
+  }
+  // 点字と手話の語順は text だけを受ける
+  const braille = panel.validateUtility('utility_braille_op', { text: 'あいう 12' });
+  assert.strictEqual(braille.ok, true);
+  assert.deepStrictEqual(braille.req, { text: 'あいう 12' });
+  const signGloss = panel.validateUtility('utility_sign_gloss_op', { text: 'こんにちは 私 行く' });
+  assert.strictEqual(signGloss.ok, true);
+  assert.deepStrictEqual(signGloss.req, { text: 'こんにちは 私 行く' });
+  const emptyBraille = panel.validateUtility('utility_braille_op', { text: '' });
+  assert.strictEqual(emptyBraille.ok, false);
+  assert.ok(emptyBraille.errors.text);
+  // 方言は文字列・地域・向きをそろえて要求にする
+  const dialect = panel.validateUtility('utility_dialect_op', { text: 'ありがとう', region: 'kansai', direction: 'to_dialect' });
+  assert.strictEqual(dialect.ok, true);
+  assert.deepStrictEqual(dialect.req, { text: 'ありがとう', region: 'kansai', direction: 'to_dialect' });
+  // 地域や向きが一覧にない時は、その欄に誤りを入れる
+  const badRegion = panel.validateUtility('utility_dialect_op', { text: 'ありがとう', region: 'osaka', direction: 'to_dialect' });
+  assert.strictEqual(badRegion.ok, false);
+  assert.ok(badRegion.errors.region);
+  const badDirection = panel.validateUtility('utility_dialect_op', { text: 'ありがとう', region: 'kansai', direction: 'both' });
+  assert.strictEqual(badDirection.ok, false);
+  assert.ok(badDirection.errors.direction);
+});
+
+// 利用者の保存先（U2102）と保存データの暗号化（U2107）: 正常系の要求の形、欠落・型違い・未対応の操作の拒否、文言（パスワードを文言に含めない）
+test('(p) 利用者の保存先と保存データの暗号化: 正常系の要求の形、欠落・未対応の拒否、文言', () => {
+  // 全 op で空の入力は拒否され、文言が入る
+  for (const name of PF_OPS) {
+    const chk = panel.validateUtility(name, EMPTY);
+    assert.strictEqual(chk.ok, false, `${name} は空を拒否する`);
+    assert.deepStrictEqual(chk.req, {});
+    assert.ok(Object.keys(chk.errors).length > 0, `${name} に errors がある`);
+    assert.ok(typeof panel.UTILITY_TITLES[name] === 'string' && panel.UTILITY_TITLES[name].length > 0, `${name} に文言がある`);
+    assert.ok(ops.indexOf(name) >= 0, `${name} が op の一覧にある`);
+  }
+  // 保存先の登録（add）は名前と保存先を送る
+  const add = panel.validateUtility('utility_local_profiles_op', { action: 'add', store_path: '/d/p.json', name: '家族A', root: '/d/a' });
+  assert.strictEqual(add.ok, true, JSON.stringify(add.errors));
+  assert.deepStrictEqual(add.req, { action: 'add', store_path: '/d/p.json', name: '家族A', root: '/d/a' });
+  // 一覧（list）は名前と保存先を送らない
+  const list = panel.validateUtility('utility_local_profiles_op', { action: 'list', store_path: '/d/p.json', name: '', root: '' });
+  assert.strictEqual(list.ok, true, JSON.stringify(list.errors));
+  assert.deepStrictEqual(list.req, { action: 'list', store_path: '/d/p.json' });
+  // add で保存先が無い、未対応の操作は errors に入る
+  const noRoot = panel.validateUtility('utility_local_profiles_op', { action: 'add', store_path: '/d/p.json', name: 'a', root: '' });
+  assert.strictEqual(noRoot.ok, false);
+  assert.ok(noRoot.errors.root);
+  const badAction = panel.validateUtility('utility_local_profiles_op', { action: 'delete', store_path: '/d/p.json', name: 'a' });
+  assert.strictEqual(badAction.ok, false);
+  assert.ok(badAction.errors.action);
+  assert.deepStrictEqual(badAction.req, {});
+  // 暗号化（seal）は文字列とパスワードを送る
+  const seal = panel.validateUtility('utility_secure_store_op', { action: 'seal', path: '/d/s.bin', password: 'abcdefgh', text: 'メモ' });
+  assert.strictEqual(seal.ok, true, JSON.stringify(seal.errors));
+  assert.deepStrictEqual(seal.req, { action: 'seal', path: '/d/s.bin', password: 'abcdefgh', text: 'メモ' });
+  // 復号（open）は文字列を送らない
+  const open = panel.validateUtility('utility_secure_store_op', { action: 'open', path: '/d/s.bin', password: 'abcdefgh', text: '' });
+  assert.strictEqual(open.ok, true, JSON.stringify(open.errors));
+  assert.deepStrictEqual(open.req, { action: 'open', path: '/d/s.bin', password: 'abcdefgh' });
+  // 短いパスワードは拒否し、文言にパスワードの値を含めない
+  const short = panel.validateUtility('utility_secure_store_op', { action: 'open', path: '/d/s.bin', password: 'abc', text: '' });
+  assert.strictEqual(short.ok, false);
+  assert.ok(short.errors.password);
+  assert.strictEqual(JSON.stringify(short.errors).indexOf('abc'), -1, '文言にパスワードを含めない');
+  // seal で文字列が無い、操作が未対応の時は拒否する
+  const noText = panel.validateUtility('utility_secure_store_op', { action: 'seal', path: '/d/s.bin', password: 'abcdefgh', text: '' });
+  assert.strictEqual(noText.ok, false);
+  assert.ok(noText.errors.text);
+  const badOp = panel.validateUtility('utility_secure_store_op', { action: 'x', path: '/d/s.bin', password: 'abcdefgh', text: 'a' });
+  assert.strictEqual(badOp.ok, false);
+  assert.ok(badOp.errors.action);
+  // 欄の定義は要求の項目を持つ
+  for (const name of PF_OPS) {
+    const keys = panel.UTILITY_FIELDS[name].map((f) => f.key);
+    assert.ok(keys.indexOf('action') >= 0, `${name} に操作の欄がある`);
+  }
 });

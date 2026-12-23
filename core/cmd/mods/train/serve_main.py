@@ -55,6 +55,12 @@ LEARN_OPS = LEARN_OPS + ("spill_choice",)  # 退避先の利用者の選択（W2
 LEARN_OPS = LEARN_OPS + ("bm25_build",)  # 学習画面の課題欄（gui/learn/tasks.js の task.op）の BM25 の作成（W21）
 LEARN_OPS = LEARN_OPS + ("wait_estimate_op",)  # 学習画面の順番待ちの見積もり（推定。gui/learn/app.js が callOp で呼ぶ。assist_ops_wait が登録する）
 LEARN_OPS = LEARN_OPS + ("judgment_train",)  # 学習画面の課題欄の判断（judgment）の学習（W21）
+LEARN_OPS = LEARN_OPS + ("utility_sign_gloss_op",)  # 学習画面の補助機能の手話の語順（U2106。gui/learn/utility_panel.js から callOp で呼ぶ）
+LEARN_OPS = LEARN_OPS + ("utility_local_profiles_op",)  # 学習画面の補助機能の利用者ごとの保存先（U2102）
+LEARN_OPS = LEARN_OPS + ("utility_secure_store_op",)  # 学習画面の補助機能の保存データの暗号化（U2107）。秘密の値は結果に出さない
+LEARN_OPS = LEARN_OPS + ("utility_braille_op",)  # 学習画面の補助機能の点字の出力（U2103）
+LEARN_OPS = LEARN_OPS + ("utility_dialect_op",)  # 学習画面の補助機能の方言の変換（U2105）
+LEARN_OPS = LEARN_OPS + ("utility_consent_op",)  # 保護者の同意の判定（U2008）。画面の表示は未実装で、op の呼び出しだけ許可する
 LEARN_OPS = LEARN_OPS + ("ranker_train",)  # 学習画面の課題欄の規則・検索（ranker）の学習（W21）
 LEARN_OPS = LEARN_OPS + ("seq2seq_train",)  # 学習画面の課題欄の翻訳・校正・補足（seq2seq）の学習（W21）
 LEARN_OPS = LEARN_OPS + ("img2txt_train",)  # 学習画面の課題欄の画像説明（img2txt）の学習（W21）
@@ -115,6 +121,8 @@ LEARN_OPS = LEARN_OPS + ("utility_subtitle_timecode_order_check_op", "utility_tr
 LEARN_OPS = LEARN_OPS + ("utility_improve_check_op",)  # 第九十九陣の配信 op（既存検査 1 件。assist_ops88 が trainer.OPS に登録する）
 LEARN_OPS = LEARN_OPS + ("utility_garbage_schedule_op", "utility_bill_due_op",)  # 第百陣の配信 op（ごみの収集日・支払い期限。assist_ops89 が trainer.OPS に登録する）
 LEARN_OPS = LEARN_OPS + ("utility_moving_boxes_op", "utility_rental_due_op")  # 第百一陣の配信 op（既存の純粋関数 2 件。assist_ops90 が trainer.OPS に登録する）
+LEARN_OPS = LEARN_OPS + ("utility_ruby_op", "utility_srt_out_op", "utility_bibtex_out_op")  # 文章の書式の既存の純粋関数（ふりがな・字幕 SRT・BibTeX）。assist_ops_writing が trainer.OPS に登録し、学習画面の補助機能から呼ぶ（保護者の同意は画面に出さないので含めない）
+LEARN_OPS = LEARN_OPS + ("utility_reminder_op", "utility_ics_export_op")  # 予定の知らせ（U2101）と ICS 書き出し（U2104）。assist_ops_reminder が trainer.OPS に登録する
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 
 
@@ -901,9 +909,21 @@ def with_ops(base):
             import assist_ops90
             for assist90_name, assist90_func in assist_ops90.OPS.items():  # 第百一陣の配信 op（既存の純粋関数 2 件: 段ボール一覧・返却期限）
                 trainer.OPS.setdefault(assist90_name, assist90_func)
+            import assist_ops_writing
+            for writing_name, writing_func in assist_ops_writing.OPS.items():  # 文章の書式の既存の純粋関数 4 件（ふりがな・字幕 SRT・BibTeX・保護者の同意）。assist_ops_writing が登録する
+                trainer.OPS.setdefault(writing_name, writing_func)
             import assist_ops_wait
             for assist_wait_name, assist_wait_func in assist_ops_wait.OPS.items():  # 順番待ちの見積もり時間（推定 1 件: wait_estimate_op）
                 trainer.OPS.setdefault(assist_wait_name, assist_wait_func)
+            import assist_ops_profiles
+            for assist_profiles_name, assist_profiles_func in assist_ops_profiles.OPS.items():  # 利用者の保存先（U2102）と保存データの暗号化（U2107）の配信 op（2 件）
+                trainer.OPS.setdefault(assist_profiles_name, assist_profiles_func)
+            import assist_ops_reminder
+            for assist_rem_name, assist_rem_func in assist_ops_reminder.OPS.items():  # 予定の知らせ（U2101）と ICS 書き出し（U2104）
+                trainer.OPS.setdefault(assist_rem_name, assist_rem_func)
+            import assist_ops_text_aids
+            for text_aid_name, text_aid_func in assist_ops_text_aids.OPS.items():  # 文字の補助（点字 U2103・方言 U2105・手話の語順 U2106）の配信 op（3 件）
+                trainer.OPS.setdefault(text_aid_name, text_aid_func)
             import eviction_read_op
             for eviction_name, eviction_func in eviction_read_op.OPS.items():  # GPU 退避の計画の記録の読取り（W13）。読むだけで書き込まない
                 trainer.OPS.setdefault(eviction_name, eviction_func)
