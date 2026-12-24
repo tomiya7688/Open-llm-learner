@@ -3,5 +3,4 @@ N204	813	600	ノードの組み合わせ G3: 画面でノードをつないで D
 N301	830	240	学習・評価・比較・取得の長い処理に停止と進捗を付ける（拡散・Task・評価と比較・元モデル取得）	docs/design/learn-screen-usability.md
 N309	843	400	GUI の見た目を整える（配色・余白・文字・ボタンの統一・暗い背景の対応）。設計は learn-screen-usability.md の節 5	docs/design/learn-screen-usability.md
 Z210	190	250	学習画面: Z203 の進捗の数値を進捗行に出す（評価・比較・取得）	docs/design/learn-screen-usability.md
-Z218	540	300	画像生成の指示文の欄: 既存の「画像を生成」に、画像用の指示文の欄を足す（別のボタンは作らない。op は既存の image_generate を使う）	docs/design/gui-chat.md
 Z220	570	300	進捗と検証結果の op: 評価の進捗（done・total）と検証報告（build_validation_report）を返す op を登録し、Z207・Z210 の表示が画面で実際に出るようにする	docs/design/learn-screen-usability.md
