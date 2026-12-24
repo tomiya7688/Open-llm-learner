@@ -57,6 +57,7 @@ LEARN_OPS = LEARN_OPS + ("bm25_build",)  # 学習画面の課題欄（gui/learn/
 LEARN_OPS = LEARN_OPS + ("utility_artifact_lifecycle_op",)  # 成果物の昇格・巻き戻し・整理の計画と実行（設計書 8〜10。assist_ops_lifecycle が trainer.OPS に登録する。画面は未実装）
 LEARN_OPS = LEARN_OPS + ("wait_estimate_op",)
 LEARN_OPS = LEARN_OPS + ("utility_validation_report_op",)  # 学習の分厚い検証の報告（records と reference_inputs から検証の報告を返す。学習画面の結果欄に出す）  # 学習画面の順番待ちの見積もり（推定。gui/learn/app.js が callOp で呼ぶ。assist_ops_wait が登録する）
+LEARN_OPS = LEARN_OPS + ("layer_sizes_op",)  # 学習済みモデルの層ごとの大きさ（model_dir 直下の通常ファイルを名前順に返す。読むだけ。assist_ops_layers が trainer.OPS に登録する）
 LEARN_OPS = LEARN_OPS + ("utility_dataset_mapping",)  # Task 定義・Dataset Mapping・プリセット推薦（U851。validate・recommend・map。assist_ops_task が trainer.OPS に登録する）
 LEARN_OPS = LEARN_OPS + ("judgment_train",)  # 学習画面の課題欄の判断（judgment）の学習（W21）
 LEARN_OPS = LEARN_OPS + ("utility_sign_gloss_op",)  # 学習画面の補助機能の手話の語順（U2106。gui/learn/utility_panel.js から callOp で呼ぶ）
@@ -930,6 +931,9 @@ def with_ops(base):
             import assist_ops_validation
             for assist_validation_name, assist_validation_func in assist_ops_validation.OPS.items():  # 学習の分厚い検証の報告（utility_validation_report_op）
                 trainer.OPS.setdefault(assist_validation_name, assist_validation_func)
+            import assist_ops_layers
+            for assist_layers_name, assist_layers_func in assist_ops_layers.OPS.items():  # 学習済みモデルの層ごとの大きさ（layer_sizes_op。model_dir 直下の通常ファイル）
+                trainer.OPS.setdefault(assist_layers_name, assist_layers_func)
             import assist_ops_wait
             for assist_wait_name, assist_wait_func in assist_ops_wait.OPS.items():  # 順番待ちの見積もり時間（推定 1 件: wait_estimate_op）
                 trainer.OPS.setdefault(assist_wait_name, assist_wait_func)

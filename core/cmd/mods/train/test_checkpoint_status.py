@@ -44,5 +44,45 @@ class CheckpointStatusTest(unittest.TestCase):
                     cs.checkpoint_status(req)
 
 
+# {"責務":{"CheckpointStatusFieldsTest":"checkpoint_status の has_checkpoint と step（Z222）を試験する"},"処理":["無い・空の保存先で has_checkpoint が偽、step が null になることを確かめる","複数の世代で step が最大の番号になることを確かめる","関係の無いファイルを数えず、step に反映しないことを確かめる"],"引数":[],"戻り値":[],"副作用":{"対象":"一時フォルダだけを作って消す"}}
+class CheckpointStatusFieldsTest(unittest.TestCase):
+    # {"責務":"一時フォルダに指定の名前の空ファイルを置く","処理":["各名前でファイルを作る"],"引数":{"names":"置く名前の列"},"戻り値":"一時フォルダのパス","副作用":{"対象":"一時フォルダの中のファイル"}}
+    def _touch(self, names):
+        d = tempfile.mkdtemp()
+        for name in names:
+            with open(os.path.join(d, name), "wb") as f:
+                f.write(b"x")
+        return d
+
+    # {"責務":"保存先が無い・空の時は has_checkpoint が偽、step が null になることを確かめる","処理":["存在しないフォルダで確かめる","空のフォルダで確かめる"],"引数":[],"戻り値":[],"副作用":{"対象":"なし"}}
+    def test_no_checkpoints(self):
+        missing = os.path.join(tempfile.gettempdir(), "no-such-dir-z222")
+        for d in [missing, tempfile.mkdtemp()]:
+            with self.subTest(d=d):
+                r = cs.checkpoint_status({"out_dir": d})["result"]
+                self.assertIs(r["has_checkpoint"], False)
+                self.assertIsNone(r["step"])
+                self.assertEqual(r["count"], 0)
+
+    # {"責務":"複数の世代がある時に step が最大の番号を返し、has_checkpoint が真になることを確かめる","処理":["step 1・2・3 を置いて step が 3 になることを確かめる","checkpoint.pt だけの時は番号が無いので step が null になることを確かめる"],"引数":[],"戻り値":[],"副作用":{"対象":"一時フォルダ"}}
+    def test_several_checkpoints_return_largest_step(self):
+        d = self._touch(["checkpoint-step00000002.pt", "checkpoint-step00000010.pt", "checkpoint-step00000003.pt"])
+        r = cs.checkpoint_status({"out_dir": d})["result"]
+        self.assertIs(r["has_checkpoint"], True)
+        self.assertEqual(r["step"], 10)
+        d2 = self._touch(["checkpoint.pt"])
+        r2 = cs.checkpoint_status({"out_dir": d2})["result"]
+        self.assertIs(r2["has_checkpoint"], True)
+        self.assertIsNone(r2["step"])
+
+    # {"責務":"名前の合わないファイル（notes.txt や .bak など）を数えず、step にも反映しないことを確かめる","処理":["notes.txt と .bak の名前を置いて 0 件・null になることを確かめる","既存のキーが変わらないことを確かめる"],"引数":[],"戻り値":[],"副作用":{"対象":"一時フォルダ"}}
+    def test_unrelated_file_is_ignored(self):
+        d = self._touch(["notes.txt", "checkpoint-step00000007.pt.bak"])
+        r = cs.checkpoint_status({"out_dir": d, "max_count": 0, "max_bytes": 0})["result"]
+        self.assertIs(r["has_checkpoint"], False)
+        self.assertIsNone(r["step"])
+        self.assertEqual((r["count"], r["total_bytes"], r["delete"], r["over"]), (0, 0, [], False))
+
+
 if __name__ == "__main__":
     unittest.main()
