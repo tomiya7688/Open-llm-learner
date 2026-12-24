@@ -2,3 +2,13 @@
 N204	813	600	ノードの組み合わせ G3: 画面でノードをつないで DSL を編集	docs/design/node-graph-composition.md
 N301	830	240	学習・評価・比較・取得の長い処理に停止と進捗を付ける（拡散・Task・評価と比較・元モデル取得）	docs/design/learn-screen-usability.md
 N309	843	400	GUI の見た目を整える（配色・余白・文字・ボタンの統一・暗い背景の対応）。設計は learn-screen-usability.md の節 5	docs/design/learn-screen-usability.md
+Z201	100	450	学習の分厚い検証: 予測の精度に加え、誤りの分布・入力の長さ別の成績・ずれの検出を検証結果として出す（既存の評価の後に呼ぶ純粋関数と試験）	docs/design/user-utilities-12.md
+Z202	110	350	自動調整の検証結果を画面で比べる: 試した候補ごとの検証値を並べ、良い候補を選べるようにする（U3905 の配線）	docs/design/user-utilities-13.md
+Z203	120	300	進捗の数値: 評価・比較・取得の op が進捗（完了数・総数）を返すようにし、画面の進捗行に出す（N301 の残り）	docs/design/learn-screen-usability.md
+Z204	130	400	見た目の仕上げ: 学習画面の主要ボタンの並びと見出しの余白を整え、狭い画面でも崩れないようにする（N309 の残り）	docs/design/learn-screen-usability.md
+Z205	140	350	資源の時間帯の表示: 時間帯の指定と現在の資源の使用を一画面で確かめられるようにする	docs/design/user-utilities-2.md
+Z206	150	450	チャットの画像生成の入口: 画像生成の op を添付欄の隣に出し、生成結果を会話に載せる（既存の画像生成の op を使う）	docs/design/gui-chat.md
+Z207	160	350	学習画面: Z201 の検証結果（誤りの分布・長さ別の成績・ずれ）を学習の結果欄に出す	docs/design/learn-screen-usability.md
+Z208	170	300	学習画面: Z202 の候補比較を自動調整の結果欄に出す	docs/design/user-utilities-13.md
+Z209	180	250	学習画面: Z205 の時間帯の一行を資源の欄に出す	docs/design/user-utilities-2.md
+Z210	190	250	学習画面: Z203 の進捗の数値を進捗行に出す（評価・比較・取得）	docs/design/learn-screen-usability.md
