@@ -13,4 +13,3 @@ Z216	520	350	層ごとの保存の一覧: 保存先のモデルの層の一覧�
 Z217	530	300	停止後の再開の表示: 停止した学習の保存点から再開できるかを、画面で一行で示す	docs/design/learn-screen-usability.md
 Z218	540	300	画像生成の指示文の欄: 既存の「画像を生成」に、画像用の指示文の欄を足す（別のボタンは作らない。op は既存の image_generate を使う）	docs/design/gui-chat.md
 Z220	570	300	進捗と検証結果の op: 評価の進捗（done・total）と検証報告（build_validation_report）を返す op を登録し、Z207・Z210 の表示が画面で実際に出るようにする	docs/design/learn-screen-usability.md
-Z224	700	300	core: vram_gb の上限を読み、学習の資源の判定に使う（上限を超える時は止める。現状は要求に入るが train(req) が読まないため効かない）	docs/design/user-utilities-2.md

@@ -3147,3 +3147,4 @@ Z219	560	300	候補比較の表示の符号: 自動調整の検証欄が損失�
 Z221	600	300	資源の欄に VRAM の上限の入力を足す（学習の資源の設定に vram_gb を保存し、resourceLimitText に渡す。Z215 の前提）	docs/design/user-utilities-2.md	054706e
 Z222	610	250	checkpoint_status に has_checkpoint と step を足す（保存点の有無と最後の step を返し、Z217 の前提）	docs/design/learn-screen-usability.md	054706e
 Z223	620	300	層ごとのバイト数を返す op（layer_sizes_op）を足す（保存先のモデルの層を大きさとともに返し、Z216 の前提）	docs/design/model-artifact-lifecycle.md	054706e
+Z224	700	300	core: vram_gb の上限を読み、学習の資源の判定に使う（上限を超える時は止める。現状は要求に入るが train(req) が読まないため効かない）	docs/design/user-utilities-2.md	8dae5a1
