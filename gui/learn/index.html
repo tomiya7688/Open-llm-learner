@@ -653,6 +653,28 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
       <textarea id="graph-dsl" rows="10" autocomplete="off"></textarea>
     </div>
   </section>
+  <section id="lifecycle-section" aria-labelledby="lifecycle-h">
+    <h2 id="lifecycle-h">成果物の段階（昇格・巻き戻し・整理の計画）</h2>
+    <p class="status">昇格と巻き戻しは正本を置き換えます。整理は削除の候補を表示するだけで、消しません。</p>
+    <div class="grid" role="group" aria-label="成果物の段階の操作">
+      <label for="lifecycle-action">操作</label>
+      <select id="lifecycle-action">
+        <option value="promote">昇格（候補を正本にする）</option>
+        <option value="rollback">巻き戻し（退避先から正本に戻す）</option>
+        <option value="gc">整理の計画（削除候補の表示）</option>
+      </select>
+      <label for="lifecycle-path">成果物のフォルダ（パス）</label>
+      <input id="lifecycle-path" type="text" placeholder="例: /data/artifacts/candidate" autocomplete="off">
+      <label for="lifecycle-other">正本または退避先のフォルダ（昇格・巻き戻しで使う）</label>
+      <input id="lifecycle-other" type="text" placeholder="例: /data/artifacts/canonical" autocomplete="off">
+      <label for="lifecycle-keep">保持する件数（整理の計画で使う）</label>
+      <input id="lifecycle-keep" type="number" min="0" step="1" value="1" autocomplete="off">
+    </div>
+    <div class="toolbar">
+      <button id="lifecycle-run" type="button" class="secondary">実行</button>
+    </div>
+    <pre id="lifecycle-result" role="status" aria-live="polite"></pre>
+  </section>
 </main>
 <script src="/learn/static/operations.js"></script>
 <script src="/learn/static/gguf_failure_text.js"></script>
@@ -676,7 +698,10 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
 <script src="/learn/static/retention_view.js"></script>
 <script src="/learn/static/progress_view.js"></script>
 <script src="/learn/static/graph_editor.js"></script>
+<script src="/learn/static/lifecycle_view.js"></script>
+<script src="/learn/static/lifecycle_panel.js"></script>
 <script src="/learn/static/app.js"></script>
 <script src="/learn/static/tasks.js"></script>
+<script src="/learn/static/lifecycle_wire.js"></script>
 </body>
 </html>
