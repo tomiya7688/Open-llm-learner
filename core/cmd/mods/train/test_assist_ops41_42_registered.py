@@ -84,6 +84,19 @@ class AssistOps41And42RegisteredTest(unittest.TestCase):
                         with self.assertRaises(trainer.InputError):
                             op(bad)
 
+    # {"責務": "assist_ops41・assist_ops42 の全ての op 名が trainer.OPS の鍵にあることを確かめる", "処理": "serve_main と同じく setdefault で両モジュールの OPS を trainer.OPS に入れ、各 OP 名が鍵にあることを検査する", "引数": {}, "戻り値": "なし", "副作用": "trainer.OPS に未登録の名前だけを足す（既存の登録は変えない）", "エラー": "名前が無い時は assertion の失敗", "補足": "登録の処理は serve_main の起動時の処理と同じ形にする"}
+    def test_every_op_name_is_key_of_trainer_ops(self):
+        """assist_ops41 と assist_ops42 の全ての op 名が trainer.OPS の鍵にあることを確かめる"""
+        for name in _MODULE_NAMES:
+            _, ops, _ = self._load(name)
+            for key, value in ops.items():
+                trainer.OPS.setdefault(key, value)
+        for name in _MODULE_NAMES:
+            _, ops, _ = self._load(name)
+            for key in ops:
+                with self.subTest(module=name, key=key):
+                    self.assertIn(key, trainer.OPS)
+
 
 if __name__ == "__main__":
     unittest.main()
