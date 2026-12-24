@@ -1988,6 +1988,7 @@
       exportDir: document.getElementById("trainall-export-dir").value
     });
     if (!chk.ok) { showTrainAllState(chk.error, true, []); return; }
+    if (graphDraft && graphDraft.nodes && graphDraft.nodes.length > 0) { chk.req.graph = GE.toDsl(graphDraft); } // 一括実行でもグラフエディタの節が一つ以上あれば、DSL を graph の鍵で足す（N204）
     showTrainAllState("train-all を実行しています…（学習の時間がかかります）", false, []);
     callOp(chk.op, chk.req).then(function (doc) {
       var res = (doc && doc.result) || doc || {};
