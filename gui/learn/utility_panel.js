@@ -57,6 +57,7 @@
     "utility_bad_text", "utility_checkpoint_keep", "utility_image_prompt", "utility_image_size", "utility_label_check",
     "utility_length_histogram", "utility_paragraph_split", "utility_proofread_priority", "utility_search_normalize",
     "utility_time_window_check",
+    "utility_validation_report_op",
     // 画面の無かった学習画面の op（22 個。LEARN_OPS のうち utility_ 以外の名前。serve_main.py の許可リストに対応する）
     "train", "evaluate", "package_describe", "profile_defaults", "preset_list", "package_run", "auto_tune",
     "artifact_list", "artifact_delete", "env_setup", "profile_save", "profile_load", "artifact_delete_file",
@@ -145,6 +146,7 @@
     utility_label_check: "クラス名の検査", utility_length_histogram: "生成文の長さの分布",
     utility_paragraph_split: "長文の段落分け", utility_proofread_priority: "校正の優先順位",
     utility_search_normalize: "検索語の正規化", utility_time_window_check: "推論時学習の時間の検査",
+    utility_validation_report_op: "検証の報告",
     // 画面の無かった学習画面の op（22 個）の選択欄の名前
     train: "言語モデルの学習", evaluate: "言語モデルの評価（損失と複雑さ）", package_describe: "パッケージの内容の確認",
     profile_defaults: "利用者の既定値（意図と型から）", preset_list: "プリセットの一覧", package_run: "パッケージで文を生成",
@@ -680,6 +682,11 @@
       field("lr", "学習率（数）", "number", { placeholder: "例: 0.001" }),
       field("max_steps", "ステップ数の上限（省略可。整数）", "integer", { placeholder: "例: 64" }),
       field("max_lr", "学習率の上限（省略可。数）", "number", { placeholder: "例: 0.01" })
+    ],
+    // 学習の分厚い検証の報告（validation_report_op）。records は {input・pred・gold} の一覧、reference_inputs は参照の入力文の一覧（どちらも一つ以上）
+    utility_validation_report_op: [
+      field("records", "検証の記録（JSON の列。各件は {\"input\", \"pred\", \"gold\"}）", "json", { placeholder: "例: [{\"input\": \"猫\", \"pred\": \"cat\", \"gold\": \"cat\"}]" }),
+      field("reference_inputs", "参照の入力文（JSON の文字列の列）", "json", { placeholder: "例: [\"猫\", \"犬\"]" })
     ],
     // 以下、画面の無かった学習画面の op（22 個）。省略可の欄は空なら要求に入れず、サーバーの既定に任せる
     // 言語モデルの学習（train）。データと出力先は必須、ほかは省略可（既定は括弧内）
@@ -2003,6 +2010,14 @@
       if (strOf(v, "max_lr") !== "") { req.max_lr = needNumber(op, v, "max_lr", e); }
       if (Object.keys(e).length > 0) { return {}; }
       return req;
+    },
+    // {"責務":"学習の分厚い検証の報告の要求を作る（records と reference_inputs は JSON の空でない一覧）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書（誤りが無い時だけ使う）","副作用":"なし","エラー":"誤りは e に入る"}
+    utility_validation_report_op: function (v, e) {
+      var op = "utility_validation_report_op";
+      var records = needJsonList(op, v, "records", e);
+      var refs = needJsonList(op, v, "reference_inputs", e);
+      if (Object.keys(e).length > 0) { return {}; }
+      return { records: records, reference_inputs: refs };
     },
     // ---- 画面の無かった学習画面の op（22 個）。要求の形は serve_main.py の許可リストと各 run() の引数に合わせる ----
     // 言語モデルの学習（train）。データと出力先は必須。ステップ・学習率・バッチは省略でき、省略時はサーバーの既定
