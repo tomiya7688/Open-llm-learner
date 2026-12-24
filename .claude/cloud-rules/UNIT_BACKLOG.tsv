@@ -18,3 +18,4 @@ N313	903	350	GPU 退避の記録（vram_eviction）を読む op を登録し、�
 N314	904	350	チェックポイントの保持（checkpoint_retention）の結果を、学習画面の保存欄に要約表示する	docs/design/learn-screen-usability.md
 N315	905	350	チャットの画像添付の大きさ検査（chat_image_attach_check）を、添付の時点で画面に出す	docs/design/gui-chat.md
 N319	909	300	エージェント画面: 設定フォームの呼出しに認証のトークンを付ける（401 の時だけでなく、既定で付ける）	docs/design/agent-runner.md
+N320	910	1500	画面の無い LEARN_OPS の op（約550件）を、辞書の形で分けて入力欄の表に載せる（形ごとに分類し、画面から実行できるようにする）	docs/design/learn-screen-usability.md
