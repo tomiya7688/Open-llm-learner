@@ -18,6 +18,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import run_stop  # 取得の停止要求（N306）
+
 DEFAULT_BASE = "https://huggingface.co"
 ALLOWED_HOSTS = {"huggingface.co"}
 LOOPBACK = {"127.0.0.1", "localhost"}
@@ -135,13 +137,14 @@ def download(base, repo, revision, name, out, max_bytes=MAX_BYTES, retries=RETRI
         raise ValueError(f"既にあります（上書きしない）: {name}")
     url = f"{base}/{repo}/resolve/{revision}/{name}"
     last = None
-    for attempt in range(retries + 1):
-        try:
-            return _download_once(url, name, dest, max_bytes, token)
-        except _Transient as exc:
-            last = exc
-            if attempt < retries:
-                sleep(RETRY_WAIT * (attempt + 1))
+    with run_stop.run_registered(out):  # 取得を実行中として登録し、POST /ops/stop で止められるようにする（N306）
+        for attempt in range(retries + 1):
+            try:
+                return _download_once(url, name, dest, max_bytes, token)
+            except _Transient as exc:
+                last = exc
+                if attempt < retries:
+                    sleep(RETRY_WAIT * (attempt + 1))
     raise ValueError(_redact(f"取得できません（再試行を使い切りました）: {name}: {last}", token))
 
 
@@ -158,6 +161,8 @@ def _download_once(url, name, dest, max_bytes, token=None):
     try:
         with urllib.request.urlopen(req, timeout=600) as resp, open(dest, "wb") as f:
             while True:
+                if run_stop.stop_requested():  # 停止要求は一塊（チャンク）ごとに見る。途中のファイルは消して止める
+                    raise ValueError(f"停止要求で取得を止めました: {name}")
                 chunk = resp.read(CHUNK)
                 if not chunk:
                     break

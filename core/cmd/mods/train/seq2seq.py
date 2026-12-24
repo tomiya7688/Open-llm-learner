@@ -14,6 +14,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 import datasets
+import run_stop  # 停止要求の登録と確認（N306）
 
 FORMAT = "open-llm-learner.seq2seq"  # 成果物の形式名（config.json の format）
 FORMAT_VERSION = "1"
@@ -173,24 +174,30 @@ def seq2seq_train(req):
     rng = random.Random(seed)
     first = last = 0.0
     model.train()
-    for ep in range(epochs):
-        rng.shuffle(data)
-        total, count = 0.0, 0
-        for b in range(0, len(data), batch_size):
-            chunk = data[b:b + batch_size]
-            src = _pad_batch([s for s, _ in chunk])
-            tgt_in = _pad_batch([[BOS] + t for _, t in chunk])
-            tgt_out = _pad_batch([t + [EOS] for _, t in chunk])
-            logits = model(src, tgt_in)
-            loss = F.cross_entropy(logits.reshape(-1, vocab), tgt_out.reshape(-1), ignore_index=PAD)
-            opt.zero_grad()
-            loss.backward()
-            opt.step()
-            total += float(loss) * len(chunk)
-            count += len(chunk)
-        last = total / count
-        if ep == 0:
-            first = last
+    done, stopped = 0, False
+    with run_stop.run_registered(out_dir):  # 実行中として登録し、POST /ops/stop を受けられるようにする（N306）
+        for ep in range(epochs):
+            if run_stop.stop_requested():  # 停止要求は一周（エポック）ごとに見る。今までの重みを保存して正常終了する
+                stopped = True
+                break
+            rng.shuffle(data)
+            total, count = 0.0, 0
+            for b in range(0, len(data), batch_size):
+                chunk = data[b:b + batch_size]
+                src = _pad_batch([s for s, _ in chunk])
+                tgt_in = _pad_batch([[BOS] + t for _, t in chunk])
+                tgt_out = _pad_batch([t + [EOS] for _, t in chunk])
+                logits = model(src, tgt_in)
+                loss = F.cross_entropy(logits.reshape(-1, vocab), tgt_out.reshape(-1), ignore_index=PAD)
+                opt.zero_grad()
+                loss.backward()
+                opt.step()
+                total += float(loss) * len(chunk)
+                count += len(chunk)
+            last = total / count
+            if ep == 0:
+                first = last
+            done += 1
     os.makedirs(out_dir, exist_ok=True)
     torch.save(model.state_dict(), os.path.join(out_dir, "model.pt"))
     cfg = {
@@ -200,7 +207,10 @@ def seq2seq_train(req):
     }
     with open(os.path.join(out_dir, "config.json"), "w", encoding="utf-8") as f:
         json.dump(cfg, f, ensure_ascii=False)
-    res = {"out_dir": out_dir, "vocab": vocab, "pairs": len(pairs), "first_loss": first, "final_loss": last}
+    res = {"out_dir": out_dir, "vocab": vocab, "pairs": len(pairs), "first_loss": first, "final_loss": last,
+           "stopped": stopped, "stopped_at_step": done}
+    if stopped:
+        run_stop.emit_stopped({"step": done, "steps": epochs, "kind": "seq2seq"})  # 停止で終わったことを EVENT で知らせる
     if ignored is not None:
         res["preset_ignored"] = ignored
     return res

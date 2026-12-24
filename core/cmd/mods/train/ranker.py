@@ -11,6 +11,7 @@ import random
 import zlib
 
 import bm25
+import run_stop  # 停止要求の登録と確認（N306）
 
 FORMAT = "open-llm-learner.ranker"  # 成果物の形式名（ranker.json の format）
 FORMAT_VERSION = "1"
@@ -101,20 +102,28 @@ def ranker_train(req):
     bias = 0.0
     rng = random.Random(seed)
     order = list(range(len(pairs)))
-    for _ in range(epochs):
-        rng.shuffle(order)
-        for i in order:
-            p = 1.0 / (1.0 + math.exp(-max(-30.0, min(30.0, _score(weights, bias, feats[i])))))
-            g = (p - labels[i]) * lr
-            for k, v in feats[i].items():
-                weights[k] -= g * v
-            bias -= g
+    done, stopped = 0, False
+    with run_stop.run_registered(out_dir):  # 実行中として登録し、POST /ops/stop を受けられるようにする（N306）
+        for _ in range(epochs):
+            if run_stop.stop_requested():  # 停止要求は一周（エポック）ごとに見る。今までの重みを保存して正常終了する
+                stopped = True
+                break
+            rng.shuffle(order)
+            for i in order:
+                p = 1.0 / (1.0 + math.exp(-max(-30.0, min(30.0, _score(weights, bias, feats[i])))))
+                g = (p - labels[i]) * lr
+                for k, v in feats[i].items():
+                    weights[k] -= g * v
+                bias -= g
+            done += 1
     os.makedirs(out_dir, exist_ok=True)
     body = {"format": FORMAT, "version": FORMAT_VERSION, "buckets": BUCKETS,
             "bias": bias, "weights": weights}
     with open(os.path.join(out_dir, "ranker.json"), "w", encoding="utf-8") as f:
         json.dump(body, f)
-    return {"pairs": len(pairs), "out_dir": out_dir, "format": FORMAT}
+    if stopped:
+        run_stop.emit_stopped({"step": done, "steps": epochs, "kind": "ranker"})  # 停止で終わったことを EVENT で知らせる
+    return {"pairs": len(pairs), "out_dir": out_dir, "format": FORMAT, "stopped": stopped, "stopped_at_step": done}
 
 
 # {"責務":{"_load":"ranker.json を読み、形式と番号の数を確かめて返す"},

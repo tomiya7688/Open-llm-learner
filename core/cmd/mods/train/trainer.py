@@ -1751,8 +1751,7 @@ def load_initial_weights(model, model_dir, cfg, device):
     model.load_state_dict(state)
 
 
-STOP_LOCK = threading.Lock()  # 停止要求の登録簿を守る錠
-ACTIVE_RUNS = {}  # 実行中の学習の out_dir（絶対パス）→ 停止要求の印（threading.Event）。同じ学習の中だけ停止を有効にする（U482）
+from run_stop import STOP_LOCK, ACTIVE_RUNS  # 停止要求の登録簿と錠は run_stop と共有する（U482・N306）
 
 
 # {"責務":{"stop_key":"学習の要求から、停止要求の宛先（out_dir の絶対パス）を作る"},

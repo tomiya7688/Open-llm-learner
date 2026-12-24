@@ -8,6 +8,7 @@ import math
 import os
 
 import atomic_io
+import run_stop  # 停止要求の登録と確認（N306）
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -136,19 +137,25 @@ def img2txt_train(req):
     model = ImageTextModel(d_model, channels=channels, in_dim=vit_dim)
     opt = torch.optim.Adam(model.parameters(), lr=lr)
     final = float("nan")
-    for _ in range(steps):
-        opt.zero_grad()
-        loss = 0.0
-        for patches, ids in data:
-            # 先頭に区切りの 0 を置き、文章の各 byte を次々に予測する（生成と同じ並び）
-            x = torch.tensor([[0] + ids[:-1]], dtype=torch.long)
-            y = torch.tensor([ids], dtype=torch.long)
-            logits = model(patches.unsqueeze(0), x)
-            loss = loss + F.cross_entropy(logits.reshape(-1, 256), y.reshape(-1))
-        loss = loss / len(data)
-        loss.backward()
-        opt.step()
-        final = float(loss.detach())
+    done, stopped = 0, False
+    with run_stop.run_registered(req.get("out_dir")):  # 実行中として登録し、POST /ops/stop を受けられるようにする（N306）
+        for _ in range(steps):
+            if run_stop.stop_requested():  # 停止要求は一歩ごとに見る。今までの重みを保存して正常終了する
+                stopped = True
+                break
+            opt.zero_grad()
+            loss = 0.0
+            for patches, ids in data:
+                # 先頭に区切りの 0 を置き、文章の各 byte を次々に予測する（生成と同じ並び）
+                x = torch.tensor([[0] + ids[:-1]], dtype=torch.long)
+                y = torch.tensor([ids], dtype=torch.long)
+                logits = model(patches.unsqueeze(0), x)
+                loss = loss + F.cross_entropy(logits.reshape(-1, 256), y.reshape(-1))
+            loss = loss / len(data)
+            loss.backward()
+            opt.step()
+            final = float(loss.detach())
+            done += 1
     out = req["out_dir"]
     os.makedirs(out, exist_ok=True)
     torch.save(model.state_dict(), os.path.join(out, "model.pt"))
@@ -161,7 +168,10 @@ def img2txt_train(req):
         if vit_dir:
             cfg.update({"vit_dir": vit_dir, "vit_dim": vit_dim})
         json.dump(cfg, f, ensure_ascii=False, indent=2, sort_keys=True)
-    return {"out_dir": out, "examples": len(data), "final_loss": final, "channels": channels, "encoder": encoder}
+    if stopped:
+        run_stop.emit_stopped({"step": done, "steps": steps, "kind": "img2txt"})  # 停止で終わったことを EVENT で知らせる
+    return {"out_dir": out, "examples": len(data), "final_loss": final, "channels": channels, "encoder": encoder,
+            "stopped": stopped, "stopped_at_step": done}
 
 
 # {"責務":{"_encoder_option":"学習の要求から encoder（linear か vit）と vit_dir を取り出して検査する"},

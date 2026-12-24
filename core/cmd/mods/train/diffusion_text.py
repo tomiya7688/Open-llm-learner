@@ -8,6 +8,7 @@ import torch
 import torch.nn.functional as F
 
 from atomic_io import atomic_write
+import run_stop  # 停止要求の登録と確認（N306）
 
 T_MIN = 1e-3  # 伏せる割合の下限（1/t の重みの発散を防ぐ）
 ARCH = "diffusion"  # config.json の arch（学習の arch の表には入れず、専用の操作から使う）
@@ -178,8 +179,8 @@ def load_artifact(model_dir):
 # {"責務":{"train_run":"拡散の学習を要求どおりに行い、成果物を out_dir に保存する（op: diffusion_train の本体）"},
 #  "処理":["out_dir・語彙・構造・steps・seed・lr を検査する","tokens を検査してテンソルにする","TinyDenoiser と Adam を作り、train_step を steps 回回す","成果物を save_artifact で out_dir に保存する"],
 #  "引数":{"req":"out_dir（文字列）・tokens（整数の二重の list）・vocab（必須）・d_model・n_layer・n_head・context・steps・seed・lr（省略可）"},
-#  "戻り値":{"result":"out_dir・arch・steps・first_loss・last_loss の辞書"},
-#  "副作用":{"ファイル":"out_dir に model.pt と config.json を書く"},
+#  "戻り値":{"result":"out_dir・arch・steps・first_loss・last_loss・stopped・stopped_at_step の辞書（停止要求で止めた時は stopped が真で、その時点までの重みを保存する）"},
+#  "副作用":{"ファイル":"out_dir に model.pt と config.json を書く。停止の時は stopped の EVENT を出す"},
 #  "エラー":{"ValueError":"入力が不正な時（InputError への変換は trainer 側で行う）"},
 #  "補足":["GGUF の書き出しは対象外（arch が diffusion の成果物は export_gguf が拒否する）","学習は CPU で行う（重みの書き出しと乱数は CPU のまま）"]}
 def train_run(req):
@@ -205,14 +206,23 @@ def train_run(req):
     opt = torch.optim.Adam(model.parameters(), lr=float(lr))
     gen = torch.Generator().manual_seed(seed)
     first = last = None
-    for _ in range(steps):
-        last = train_step(model, opt, tokens, vocab, gen)  # 損失が有限でなければ train_step が ValueError を出す
-        if first is None:
-            first = last
+    done, stopped = 0, False
+    with run_stop.run_registered(out_dir):  # 実行中として登録し、POST /ops/stop を受けられるようにする（N306）
+        for _ in range(steps):
+            if run_stop.stop_requested():  # 停止要求は一歩ごとに見る。今までの重みを保存して正常終了する
+                stopped = True
+                break
+            last = train_step(model, opt, tokens, vocab, gen)  # 損失が有限でなければ train_step が ValueError を出す
+            if first is None:
+                first = last
+            done += 1
     cfg = {"arch": ARCH, "vocab": vocab, "d_model": d_model, "n_layer": n_layer, "n_head": n_head,
-           "context": context, "steps": steps, "seed": seed}
+           "context": context, "steps": done if stopped else steps, "seed": seed}
     save_artifact(out_dir, model, cfg)
-    return {"out_dir": out_dir, "arch": ARCH, "steps": steps, "first_loss": first, "last_loss": last}
+    if stopped:
+        run_stop.emit_stopped({"step": done, "steps": steps, "kind": "diffusion"})  # 停止で終わったことを EVENT で知らせる
+    return {"out_dir": out_dir, "arch": ARCH, "steps": done if stopped else steps, "first_loss": first,
+            "last_loss": last, "stopped": stopped, "stopped_at_step": done}
 
 
 # {"責務":{"generate_run":"保存された拡散の成果物から、長さ length の列を生成する（op: diffusion_generate の本体）"},
