@@ -51,6 +51,22 @@ const cases = [
     assert.strictEqual(summary('keep'), '');
     assert.strictEqual(summary(42), '');
   }],
+  ['学習画面の配線: 保持の結果の欄と読み込みの順番が index.html にある', function () {
+    const fs = require('fs');
+    const html = fs.readFileSync(path.join(__dirname, '..', '..', 'gui', 'learn', 'index.html'), 'utf8');
+    assert.ok(html.includes('id="ckpt-retention"'), 'ボタン ckpt-retention が無い');
+    assert.ok(html.includes('id="retention-summary-result"'), '結果の欄 retention-summary-result が無い');
+    const viewAt = html.indexOf('/learn/static/retention_view.js');
+    const textAt = html.indexOf('/learn/static/retention_text.js');
+    assert.ok(viewAt >= 0 && textAt > viewAt, 'retention_text.js の読み込みが retention_view.js の後に無い');
+  }],
+  ['学習画面の配線: app.js がボタンと checkpoint_status と文の関数をつなぐ', function () {
+    const fs = require('fs');
+    const js = fs.readFileSync(path.join(__dirname, '..', '..', 'gui', 'learn', 'app.js'), 'utf8');
+    assert.ok(js.includes('getElementById("ckpt-retention").addEventListener("click", showRetentionSummary)'), 'クリックの登録が無い');
+    assert.ok(js.includes('callOp("checkpoint_status", chk.req)'), '読むだけの op の呼び出しが無い');
+    assert.ok(js.includes('helper.retentionSummaryText(retentionPlanFromStatus('), '文の関数の呼び出しが無い');
+  }],
 ];
 
 let passed = 0;

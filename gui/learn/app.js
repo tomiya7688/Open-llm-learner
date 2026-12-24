@@ -1731,6 +1731,7 @@
 
   document.getElementById("eval-pick-compare").addEventListener("click", comparePicked);
   document.getElementById("ckpt-refresh").addEventListener("click", refreshCkptStatus); // チェックポイントの欄（Z116）は利用者が押した時だけ読む（入力のたびに送らない）
+  document.getElementById("ckpt-retention").addEventListener("click", showRetentionSummary); // 保持の結果は利用者が押した時だけ読む（N314）
 
   // {"責務":"チェックポイントの欄（Z116）の入力を確かめ、checkpoint_status へ送る要求を作る。上限の欄が空なら上限なし（0）","処理":["保存先は前後の空白を除いて空でないこと","件数の上限と容量の上限は、空（0 と同じ）か 1 以上の整数であること"],"引数":{"v":"{out_dir, max_count, max_bytes} の文字列"},"戻り値":"{ok, req, errors}。errors は {項目名: 理由}。ok が偽なら req は空"}
   function validateCkptStatus(v) {
@@ -1796,6 +1797,45 @@
       if (seq !== ckptSeq) { return; }
       statusEl.textContent = "チェックポイントを取れません: " + String(e.message || e);
       statusEl.className = "status error";
+    });
+  }
+
+  // {"責務":"checkpoint_status の結果を、保持の結果の文（retentionSummaryText）に渡す形（keep・delete・上限）にする（N314）","処理":["delete は削除候補の名前の配列にする（無ければ空）","keep は件数から削除候補の数を引いた数の配列にする（中身は使わない）","上限は 0（上限なし）の時は入れない"],"引数":{"r":"checkpoint_status の result"},"戻り値":"{keep, delete, max_count（任意）, max_bytes（任意）}","エラー":"例外は投げない（欠けた値は空・省く）","副作用":"なし","補足":"checkpoint_status は残す名前の一覧と削除の容量を返さないため、keep は件数だけの配列にし、delete_bytes は出さない"}
+  function retentionPlanFromStatus(r) {
+    var del = Array.isArray(r.delete) ? r.delete : [];
+    var count = typeof r.count === "number" && isFinite(r.count) ? r.count : del.length;
+    // 残す数は全体の件数から削除候補を引いた数（負にはしない）
+    var keepCount = Math.max(0, count - del.length);
+    var plan = { keep: new Array(keepCount).fill(""), delete: del };
+    if (r.max_count > 0) { plan.max_count = r.max_count; }
+    if (r.max_bytes > 0) { plan.max_bytes = r.max_bytes; }
+    return plan;
+  }
+
+  // {"責務":"保持の結果を見る（N314）。現在の保存先と上限で checkpoint_status を呼び、残す数・上限・削除の予定を日本語の平文にして retention-summary-result に出す","処理":["validateCkptStatus で保存先と上限を確かめ、誤りは欄に出して送らない","callOp で checkpoint_status を呼ぶ（読むだけ。消す候補を求める op）","結果を retentionPlanFromStatus で保持の計画の形にし、window.retentionText.retentionSummaryText で文にする","文が空なら「表示する結果がありません」と出す。通信の失敗は理由を出す"],"引数":{},"戻り値":"なし","副作用":"POST /ops/checkpoint_status を呼び、retention-summary-result の文字を書き換える。ファイルには触れない","エラー":"誤りや通信の失敗は欄に理由を出し、例外は投げない"}
+  function showRetentionSummary() {
+    var outEl = document.getElementById("retention-summary-result");
+    if (!outEl) { return Promise.resolve(); }
+    var helper = window.retentionText;
+    if (!helper || typeof helper.retentionSummaryText !== "function") {
+      outEl.textContent = "保持の結果の表示を読み込めません。";
+      return Promise.resolve();
+    }
+    var chk = validateCkptStatus({
+      out_dir: document.getElementById("t-out").value,
+      max_count: document.getElementById("t-ckpt-count").value,
+      max_bytes: document.getElementById("t-ckpt-bytes").value
+    });
+    if (!chk.ok) {
+      outEl.textContent = chk.errors.out_dir ? "保存先を入れてから押してください。" : Object.keys(chk.errors).map(function (k) { return chk.errors[k]; }).join(" / ");
+      return Promise.resolve();
+    }
+    outEl.textContent = "保持の結果を調べています…";
+    return callOp("checkpoint_status", chk.req).then(function (res) {
+      var text = helper.retentionSummaryText(retentionPlanFromStatus((res && res.result) || {}));
+      outEl.textContent = text !== "" ? text : "表示する結果がありません。";
+    }).catch(function (e) {
+      outEl.textContent = "保持の結果を取れません: " + String(e.message || e);
     });
   }
 

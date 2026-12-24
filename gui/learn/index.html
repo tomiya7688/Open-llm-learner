@@ -163,6 +163,8 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     </form>
     <p id="ckpt-status" class="status" aria-live="polite">チェックポイント: 「チェックポイントを数える」を押すと、件数・合計容量・上限を表示します。</p>
     <button id="ckpt-refresh" type="button" class="secondary">チェックポイントを数える</button>
+    <button id="ckpt-retention" type="button" class="secondary">保持の結果を見る</button>
+    <pre id="retention-summary-result" class="status" aria-live="polite"></pre>
     <div class="toolbar">
       <button id="train-start" type="submit" form="train-form" class="primary">学習を開始</button>
       <button id="train-stop" type="button" class="danger" disabled>学習を停止</button>
@@ -721,6 +723,7 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
 <script src="/learn/static/op_result_view.js"></script>
 <script src="/learn/static/op_summary_view.js"></script>
 <script src="/learn/static/retention_view.js"></script>
+<script src="/learn/static/retention_text.js"></script>
 <script src="/learn/static/progress_view.js"></script>
 <script src="/learn/static/graph_editor.js"></script>
 <script src="/learn/static/graph_panel.js"></script>
