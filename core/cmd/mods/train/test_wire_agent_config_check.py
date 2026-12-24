@@ -10,6 +10,7 @@ import tempfile
 import unittest
 
 import wire_agent_config_check as wire
+from wire_test_support import make_temp_dir
 
 
 class TestWireAgentConfigCheck(unittest.TestCase):
@@ -17,15 +18,15 @@ class TestWireAgentConfigCheck(unittest.TestCase):
 
     # {"責務":"設定フォルダを一時的に作り、中に runs/night.json を置く","処理":["一時フォルダを作る","runs フォルダと空の設定ファイルを作る"],"引数":{},"戻り値":{"型":"str","内容":"設定フォルダの絶対パス"},"副作用":{"ファイル":"一時フォルダを作る"},"エラー":{"OSError":"作成に失敗した時"}}
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.root = os.path.realpath(self._tmp.name)
+        tmp_path, self._cleanup_tmp = make_temp_dir()
+        self.root = os.path.realpath(tmp_path)
         os.makedirs(os.path.join(self.root, "runs"))
         with open(os.path.join(self.root, "runs", "night.json"), "w", encoding="utf-8") as f:
             f.write("{}")
 
     # {"責務":"一時フォルダを消す","処理":["TemporaryDirectory を閉じる"],"引数":{},"戻り値":{"型":"なし","内容":"なし"},"副作用":{"ファイル":"一時フォルダを消す"},"エラー":{}}
     def tearDown(self):
-        self._tmp.cleanup()
+        self._cleanup_tmp()
 
     # 正常系: 相対パスで config の絶対パスが返り、例外が出ない
     def test_ok_path_returns_config_absolute_path(self):

@@ -7,7 +7,6 @@
 #  "引数":[],"戻り値":[],"副作用":{"ファイル":"一時フォルダの中だけに書く（試験の終わりに消える）"}}
 import os
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -16,6 +15,7 @@ import assist_ops_profiles  # noqa: E402
 import trainer  # noqa: E402
 import wire_local_profiles_check as profiles  # noqa: E402
 import wire_secure_store_check as secure  # noqa: E402
+from wire_test_support import make_temp_dir  # noqa: E402
 
 PASSWORD = "秘密の合言葉abc"
 PLAIN = "秘密のメモ本文"
@@ -25,15 +25,15 @@ PLAIN = "秘密のメモ本文"
 class TestWireLocalProfilesCheck(unittest.TestCase):
     # {"責務":"一時フォルダと保存ファイル、保存先のフォルダを用意する","処理":["一時フォルダを作る","保存ファイルと既存の保存先フォルダのパスを決める"],"引数":{},"戻り値":{"型":"なし","内容":"self に用意した値を入れる"},"副作用":{"ファイル":"一時フォルダを作る"},"エラー":{"AssertionError":"なし"}}
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.base = Path(self._tmp.name)
+        tmp_path, self._cleanup_tmp = make_temp_dir()
+        self.base = Path(tmp_path)
         self.store = str(self.base / "profiles.json")
         self.root = str(self.base / "family_a")
         Path(self.root).mkdir()
 
     # {"責務":"一時フォルダを消す","処理":["一時フォルダを後始末する"],"引数":{},"戻り値":{"型":"なし","内容":"なし"},"副作用":{"ファイル":"一時フォルダを消す"},"エラー":{"AssertionError":"なし"}}
     def tearDown(self):
-        self._tmp.cleanup()
+        self._cleanup_tmp()
 
     # {"責務":"登録から一覧・取り出しまでの正常系を確かめる","処理":["登録し、結果の名前と保存先を確かめる","一覧と取り出しで同じ保存先が返ることを確かめる"],"引数":{},"戻り値":{"型":"なし","内容":"試験の結果"},"副作用":{"ファイル":"一時フォルダ内のみ"},"エラー":{"AssertionError":"期待と異なる時"}}
     def test_add_list_root_of(self):
@@ -92,12 +92,12 @@ class TestWireLocalProfilesCheck(unittest.TestCase):
 class TestWireSecureStoreCheck(unittest.TestCase):
     # {"責務":"一時フォルダと保存先のパスを用意する","処理":["一時フォルダを作る","保存先のパスを決める"],"引数":{},"戻り値":{"型":"なし","内容":"self に用意した値を入れる"},"副作用":{"ファイル":"一時フォルダを作る"},"エラー":{"AssertionError":"なし"}}
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.path = str(Path(self._tmp.name) / "secret.bin")
+        tmp_path, self._cleanup_tmp = make_temp_dir()
+        self.path = str(Path(tmp_path) / "secret.bin")
 
     # {"責務":"一時フォルダを消す","処理":["一時フォルダを後始末する"],"引数":{},"戻り値":{"型":"なし","内容":"なし"},"副作用":{"ファイル":"一時フォルダを消す"},"エラー":{"AssertionError":"なし"}}
     def tearDown(self):
-        self._tmp.cleanup()
+        self._cleanup_tmp()
 
     # {"責務":"seal と open の往復が元の文字列に戻ることを確かめる","処理":["seal で保存し、結果に平文とパスワードが無いことを確かめる","open で読み、元の文字列と同じことを確かめる"],"引数":{},"戻り値":{"型":"なし","内容":"試験の結果"},"副作用":{"ファイル":"一時フォルダ内のみ"},"エラー":{"AssertionError":"期待と異なる時"}}
     def test_seal_open_round_trip(self):

@@ -6,17 +6,16 @@
 
 import copy
 import os
-import tempfile
 import unittest
 
 from wire_artifact_lifecycle_check import OP_NAME, run
+from wire_test_support import make_temp_dir
 
 
 class WireArtifactLifecycleCheckTest(unittest.TestCase):
     # 試験の前に一時フォルダを用意し、候補の成果物を作る。
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.base = self._tmp.name
+        self.base, self._cleanup_tmp = make_temp_dir()
         self.cand = os.path.join(self.base, "cand")
         self.canon = os.path.join(self.base, "canon")
         self.backup = os.path.join(self.base, "backup")
@@ -26,7 +25,7 @@ class WireArtifactLifecycleCheckTest(unittest.TestCase):
 
     # 試験の後に一時フォルダを消す。
     def tearDown(self):
-        self._tmp.cleanup()
+        self._cleanup_tmp()
 
     # 操作の名前が定数どおりであることを確かめる。
     def test_op_name(self):
