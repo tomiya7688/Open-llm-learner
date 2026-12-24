@@ -3141,3 +3141,5 @@ Z202	110	350	自動調整の検証結果を画面で比べる: 試した候補�
 Z203	120	300	進捗の数値: 評価・比較・取得の op が進捗（完了数・総数）を返すようにし、画面の進捗行に出す（N301 の残り）	docs/design/learn-screen-usability.md	f4dc31c
 Z204	130	400	見た目の仕上げ: 学習画面の主要ボタンの並びと見出しの余白を整え、狭い画面でも崩れないようにする（N309 の残り）	docs/design/learn-screen-usability.md	f4dc31c
 Z205	140	350	資源の時間帯の表示: 時間帯の指定と現在の資源の使用を一画面で確かめられるようにする	docs/design/user-utilities-2.md	3401d8e
+Z211	200	300	学習画面の初めての案内: 「環境の確認」「入力データの確認」「学習の開始」の三手順を、初めての利用者向けに上に一行ずつ出す	docs/design/learn-screen-usability.md	e41dab9
+Z213	220	200	狭い画面の試験: Z204 の CSS が幅 390px で横にはみ出さないことを、ブラウザの試験で確かめる	docs/design/learn-screen-usability.md	5ec88a5
