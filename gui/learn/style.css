@@ -1,5 +1,6 @@
 /* 学習画面の見た目（N309）。docs/design/learn-screen-usability.md の 5 節に従う。
-   配色は役割の変数で持ち、暗い表示は文書ルートの class "dark"（画面の「暗い表示」の設定、U1501）だけで切り替える。OS の設定には従わない。
+   配色は役割の変数で持ち、暗い表示は文書ルートの class "dark"（画面の「暗い表示」の設定、U1501）で切り替える。
+   OS が暗い設定（prefers-color-scheme: dark）の時も暗い表示にする。class "light" で明るい表示に固定できる。
    既存の class 名・id は変えない（app.js と index.html が使う）。文字色と背景色の組は WCAG AA 以上。 */
 
 /* 明るい表示の色・余白・角・影・文字 */
@@ -10,11 +11,15 @@
   --border: #d0d7de; --warn: #9a6700; --focus: #2f6fdd; --error: #cf222e;
   --radius: 8px; --radius-sm: 8px;
   --shadow: 0 1px 2px rgba(31, 35, 40, 0.08);
-  --space-1: 8px; --space-2: 16px; --space-3: 24px;
+  /* 余白の段階は 8px・16px・24px の三段（設計書 5 節）。4px は小さい押しボタンと印の内側だけに使う */
+  --space-xs: 4px; --space-1: 8px; --space-2: 16px; --space-3: 24px;
   --font-body: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
   --font-size: calc(14px * var(--text-scale, 1));
   --font-size-sm: calc(12px * var(--text-scale, 1));
   --font-size-title: calc(18px * var(--text-scale, 1));
+  /* 状態の文と出力の箱（pre）は読みやすさのため本文に近い大きさにする */
+  --font-size-status: calc(13px * var(--text-scale, 1));
+  --font-size-mono: calc(13px * var(--text-scale, 1));
   --line-height: 1.6;
   /* 既存の名前（index.html の inline style と旧コード）を新しい役割に合わせる */
   --color-bg: var(--bg); --color-surface: var(--surface); --color-text: var(--text); --color-muted: var(--muted);
@@ -30,6 +35,18 @@
   --danger: #f85149; --danger-text: #0d1117;
   --border: #30363d; --warn: #d29922; --focus: #4493f8; --error: #ff7b72;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+/* OS が暗い設定の時の暗い表示。class "light" を付けた時だけ明るい表示に戻せる（:root.dark と同じ色）。 */
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    color-scheme: dark;
+    --bg: #0d1117; --surface: #161b22; --text: #e6edf3; --muted: #9198a1;
+    --accent: #4493f8; --accent-text: #0d1117; --accent-soft: #14233b;
+    --danger: #f85149; --danger-text: #0d1117;
+    --border: #30363d; --warn: #d29922; --focus: #4493f8; --error: #ff7b72;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  }
 }
 
 * { box-sizing: border-box; }
@@ -80,7 +97,7 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 button.secondary { background: var(--surface); color: var(--accent); border: 1px solid var(--accent); }
 button.secondary:hover:not(:disabled) { background: var(--accent-soft); filter: none; }
 button.danger { background: var(--danger); border-color: var(--danger); color: var(--danger-text); }
-button.small { padding: 4px var(--space-1); font-size: var(--font-size-sm); }
+button.small { padding: var(--space-xs) var(--space-1); font-size: var(--font-size-sm); }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* フォーカスの枠は必ず見せる（キーボード操作）。色はアクセントを使い、白と暗い背景の両方で見える */
@@ -93,7 +110,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
 /* 進み具合や状態の文字（小さく、本文より控えめな色） */
 .status {
-  margin: 0; min-height: 1.4em; font-size: var(--font-size-sm); color: var(--muted);
+  margin: 0; min-height: 1.4em; font-size: var(--font-size-status); color: var(--muted);
   overflow-wrap: anywhere;
 }
 .status.error { color: var(--error); }
@@ -109,7 +126,7 @@ progress { width: 100%; accent-color: var(--accent); }
 }
 .artifacts .path { flex: 1 1 12em; overflow-wrap: anywhere; font-size: var(--font-size-sm); }
 .badge {
-  display: inline-block; padding: 4px var(--space-1); border: 1px solid var(--border);
+  display: inline-block; padding: var(--space-xs) var(--space-1); border: 1px solid var(--border);
   border-radius: var(--radius-sm); font-size: var(--font-size-sm); color: var(--text);
 }
 
@@ -118,7 +135,7 @@ pre, .output, .result-text {
   margin: 0; padding: var(--space-1); background: var(--bg); color: var(--text);
   border: 1px solid var(--border); border-radius: var(--radius-sm);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Noto Sans Mono", monospace;
-  font-size: var(--font-size-sm); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
+  font-size: var(--font-size-mono); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
 }
 .result-text { font-family: var(--font-body); font-size: var(--font-size); white-space: normal; }
 
