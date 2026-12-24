@@ -33,7 +33,9 @@ const WR_OPS = ['utility_ruby_op', 'utility_srt_out_op', 'utility_bibtex_out_op'
 const LC_OPS = ['utility_artifact_lifecycle_op'];
 // 文字・数・選択だけの六件（N303）は末尾の (n303-a)〜(n303-c) の試験で確かめる
 const N303_OPS = ['utility_to_standard_op', 'utility_split_bill_op', 'utility_budget_check_op', 'utility_xml_tag_balance_op', 'utility_markdown_check_op', 'utility_vocab_size_check_op'];
-const baseOps = ops.filter((n) => WR_OPS.indexOf(n) < 0 && TX_OPS.indexOf(n) < 0&& R14_OPS.indexOf(n) < 0 &&G12_OPS.indexOf(n) < 0 && H06_OPS.indexOf(n) < 0 && W17_OPS.indexOf(n) < 0 && MR_OPS.indexOf(n) < 0 && GB_OPS.indexOf(n) < 0 && RW_OPS.indexOf(n) < 0 && PF_OPS.indexOf(n) < 0 && IMG_OPS.indexOf(n) < 0 && LC_OPS.indexOf(n) < 0 && N303_OPS.indexOf(n) < 0);
+// 登録済みで画面に無かった十個（N304）は末尾の (n304-a)〜(n304-c) の試験で確かめる
+const N304_OPS = ['utility_bad_text', 'utility_checkpoint_keep', 'utility_image_prompt', 'utility_image_size', 'utility_label_check', 'utility_length_histogram', 'utility_paragraph_split', 'utility_proofread_priority', 'utility_search_normalize', 'utility_time_window_check'];
+const baseOps = ops.filter((n) => WR_OPS.indexOf(n) < 0 && TX_OPS.indexOf(n) < 0&& R14_OPS.indexOf(n) < 0 &&G12_OPS.indexOf(n) < 0 && H06_OPS.indexOf(n) < 0 && W17_OPS.indexOf(n) < 0 && MR_OPS.indexOf(n) < 0 && GB_OPS.indexOf(n) < 0 && RW_OPS.indexOf(n) < 0 && PF_OPS.indexOf(n) < 0 && IMG_OPS.indexOf(n) < 0 && LC_OPS.indexOf(n) < 0 && N303_OPS.indexOf(n) < 0 && N304_OPS.indexOf(n) < 0);
 
 
 // 12 個の op の正常系の入力（欄の値は画面と同じく文字列）と、期待する要求の形
@@ -830,4 +832,68 @@ test('(n303-c) 文字の op: Markdown の検査の要求を作り、空の文を
   const empty = panel.validateUtility('utility_markdown_check_op', { text: '' });
   assert.strictEqual(empty.ok, false);
   assert.ok(empty.errors.text);
+});
+
+// 登録済みで画面に無かった十個の op（N304）: 正常系の要求の形、必須欄の空と型違いの拒否、欄と文言の定義
+test('(n304-a) 補助の十個（N304）: 正常系の要求の形が既存の op の引数と合う', () => {
+  assert.deepStrictEqual(panel.validateUtility('utility_bad_text', { lines: '["一行", "二行"]' }).req, { lines: ['一行', '二行'] });
+  const cp = panel.validateUtility('utility_checkpoint_keep', { sizes: '{"a.bin": 10}', max_count: '3', max_bytes: '100' });
+  assert.deepStrictEqual(cp.req, { sizes: { 'a.bin': 10 }, max_count: 3, max_bytes: 100 });
+  const ip = panel.validateUtility('utility_image_prompt', { subject: '山', style: '', size: '' });
+  assert.deepStrictEqual(ip.req, { subject: '山' }, '省略可の欄は空なら要求に入れない');
+  const ipFull = panel.validateUtility('utility_image_prompt', { subject: '山', style: '水彩', size: '[512, 512]' });
+  assert.deepStrictEqual(ipFull.req, { subject: '山', style: '水彩', size: [512, 512] });
+  const isz = panel.validateUtility('utility_image_size', { width: '1000', height: '750', max_side: '', multiple_of: '' });
+  assert.deepStrictEqual(isz.req, { width: 1000, height: 750 });
+  const iszFull = panel.validateUtility('utility_image_size', { width: '1000', height: '750', max_side: '2048', multiple_of: '8' });
+  assert.deepStrictEqual(iszFull.req, { width: 1000, height: 750, max_side: 2048, multiple_of: 8 });
+  assert.deepStrictEqual(panel.validateUtility('utility_label_check', { labels: '["猫"]', max_len: '' }).req, { labels: ['猫'] });
+  assert.deepStrictEqual(panel.validateUtility('utility_label_check', { labels: '["猫"]', max_len: '10' }).req, { labels: ['猫'], max_len: 10 });
+  assert.deepStrictEqual(panel.validateUtility('utility_length_histogram', { texts: '["ab"]', bin_size: '5' }).req, { texts: ['ab'], bin_size: 5 });
+  assert.deepStrictEqual(panel.validateUtility('utility_paragraph_split', { text: '本文', max_chars: '500' }).req, { text: '本文', max_chars: 500 });
+  const pp = panel.validateUtility('utility_proofread_priority', { matches: '[{"start": 0, "end": 2, "priority": 1, "rule": "誤字"}]' });
+  assert.deepStrictEqual(pp.req, { matches: [{ start: 0, end: 2, priority: 1, rule: '誤字' }] });
+  assert.deepStrictEqual(panel.validateUtility('utility_search_normalize', { text: 'ＡＢＣ' }).req, { text: 'ＡＢＣ' });
+  assert.deepStrictEqual(panel.validateUtility('utility_time_window_check', { steps: '10', lr: '0.001', max_steps: '', max_lr: '' }).req, { steps: 10, lr: 0.001 });
+  assert.deepStrictEqual(panel.validateUtility('utility_time_window_check', { steps: '10', lr: '0.001', max_steps: '64', max_lr: '0.01' }).req, { steps: 10, lr: 0.001, max_steps: 64, max_lr: 0.01 });
+});
+
+test('(n304-b) 補助の十個（N304）: 空と型違い・範囲外は errors に画面の文言で入り、要求は作られない', () => {
+  for (const name of N304_OPS) {
+    const empty = panel.validateUtility(name, {});
+    assert.strictEqual(empty.ok, false, `${name} は空の入力を拒否する`);
+    assert.deepStrictEqual(empty.req, {}, `${name} は誤りの時に要求を作らない`);
+    assert.ok(Object.keys(empty.errors).length > 0, `${name} に errors がある`);
+    for (const k of Object.keys(empty.errors)) {
+      assert.ok(empty.errors[k].length > 0, `${name}.${k} の文言が空でない`);
+    }
+  }
+  assert.ok(panel.validateUtility('utility_bad_text', { lines: '[1]' }).errors.lines);
+  assert.ok(panel.validateUtility('utility_checkpoint_keep', { sizes: '[1]', max_count: '3', max_bytes: '100' }).errors.sizes);
+  assert.ok(panel.validateUtility('utility_checkpoint_keep', { sizes: '{}', max_count: '0', max_bytes: '100' }).errors.max_count);
+  assert.ok(panel.validateUtility('utility_checkpoint_keep', { sizes: '{}', max_count: '3', max_bytes: '-1' }).errors.max_bytes);
+  assert.ok(panel.validateUtility('utility_image_prompt', { subject: '  ' }).errors.subject);
+  assert.ok(panel.validateUtility('utility_image_prompt', { subject: '山', size: '[0, 1]' }).errors.size);
+  assert.ok(panel.validateUtility('utility_image_size', { width: '0', height: '750' }).errors.width);
+  assert.ok(panel.validateUtility('utility_image_size', { width: '1000', height: 'x' }).errors.height);
+  assert.ok(panel.validateUtility('utility_label_check', { labels: '[""]' }).errors.labels);
+  assert.ok(panel.validateUtility('utility_label_check', { labels: '["猫"]', max_len: '0' }).errors.max_len);
+  assert.ok(panel.validateUtility('utility_length_histogram', { texts: '[1]', bin_size: '5' }).errors.texts);
+  assert.ok(panel.validateUtility('utility_length_histogram', { texts: '["a"]', bin_size: '0' }).errors.bin_size);
+  assert.ok(panel.validateUtility('utility_paragraph_split', { text: '本文', max_chars: '0' }).errors.max_chars);
+  assert.ok(panel.validateUtility('utility_proofread_priority', { matches: '["x"]' }).errors.matches);
+  assert.ok(panel.validateUtility('utility_time_window_check', { steps: '1.5', lr: '0.1' }).errors.steps);
+  assert.ok(panel.validateUtility('utility_time_window_check', { steps: '10', lr: 'x' }).errors.lr);
+});
+
+test('(n304-c) 補助の十個（N304）: 一覧・欄・文言がそろい、欄の名前が要求の項目と対応する', () => {
+  for (const name of N304_OPS) {
+    assert.ok(ops.indexOf(name) >= 0, `${name} は UTILITY_OPS に入っている`);
+    assert.ok(Array.isArray(panel.UTILITY_FIELDS[name]) && panel.UTILITY_FIELDS[name].length > 0, `${name} に欄がある`);
+    assert.ok(typeof panel.UTILITY_TITLES[name] === 'string' && panel.UTILITY_TITLES[name].length > 0, `${name} に文言がある`);
+    const fieldKeys = panel.UTILITY_FIELDS[name].map((f) => f.key);
+    const req = panel.validateUtility(name, {}).req;
+    assert.deepStrictEqual(Object.keys(req), [], `${name} は誤りの時に空の要求`);
+    assert.strictEqual(new Set(fieldKeys).size, fieldKeys.length, `${name} の欄の名前は重複しない`);
+  }
 });

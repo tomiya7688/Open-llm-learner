@@ -53,7 +53,10 @@
     "utility_artifact_lifecycle_op",
     "utility_to_standard_op", "utility_split_bill_op", "utility_budget_check_op",
     "utility_xml_tag_balance_op", "utility_markdown_check_op", "utility_vocab_size_check_op",
-    "utility_dataset_mapping"
+    "utility_dataset_mapping",
+    "utility_bad_text", "utility_checkpoint_keep", "utility_image_prompt", "utility_image_size", "utility_label_check",
+    "utility_length_histogram", "utility_paragraph_split", "utility_proofread_priority", "utility_search_normalize",
+    "utility_time_window_check"
   ];
 
   // ひな形の名前の選択肢（templates.list_names() と同じ並び。試験で一致を確かめる）
@@ -131,7 +134,12 @@
     utility_budget_check_op: "予算内か否かの判定",
     utility_xml_tag_balance_op: "XML・HTML のタグの対応の検査",
     utility_markdown_check_op: "Markdown の検査",
-    utility_vocab_size_check_op: "語彙の大きさの検査"
+    utility_vocab_size_check_op: "語彙の大きさの検査",
+    utility_bad_text: "悪い文の検査（行ごと）", utility_checkpoint_keep: "チェックポイントの残す量の計画",
+    utility_image_prompt: "画像の指示文の作成", utility_image_size: "画像の大きさの調整",
+    utility_label_check: "クラス名の検査", utility_length_histogram: "生成文の長さの分布",
+    utility_paragraph_split: "長文の段落分け", utility_proofread_priority: "校正の優先順位",
+    utility_search_normalize: "検索語の正規化", utility_time_window_check: "推論時学習の時間の検査"
   };
 
   // 入力欄の定義。画面はこの一覧から入力欄を作り、検査（validateUtility）は同じ key と label を使う
@@ -606,6 +614,59 @@
     // 手話の語順（U2106）。対応表の語だけを扱い、ガロス文字列と未対応語を返す
     utility_sign_gloss_op: [
       field("text", "手話にする短文（対応表の語だけ）", "text", { placeholder: "例: こんにちは 私 行く" })
+    ],
+    // 悪い文の検査（bad_text）。文字列の一覧を入れる
+    utility_bad_text: [
+      field("lines", "文の列（JSON の文字列の一覧）", "json", { placeholder: "例: [\"一行目\", \"二行目\"]" })
+    ],
+    // チェックポイントの残す量の計画（checkpoint_keep）。ファイル名から大きさへの辞書と、残す件数・合計の上限
+    utility_checkpoint_keep: [
+      field("sizes", "ファイルの大きさ（JSON のオブジェクト。ファイル名: バイト数）", "json", { placeholder: "例: {\"ckpt-1.bin\": 1024}" }),
+      field("max_count", "残す件数の上限（整数）", "integer", { placeholder: "例: 3" }),
+      field("max_bytes", "残す合計バイトの上限（整数）", "integer", { placeholder: "例: 1073741824" })
+    ],
+    // 画像の指示文（image_prompt）。主題は必須、様式と大きさは省略できる
+    utility_image_prompt: [
+      field("subject", "主題", "text", { placeholder: "例: 山と川" }),
+      field("style", "様式（省略可）", "text", { placeholder: "例: 水彩" }),
+      field("size", "大きさ（省略可。JSON の [幅, 高さ]。各 1 以上の整数）", "json", { placeholder: "例: [512, 512]" })
+    ],
+    // 画像の大きさの調整（image_size）。幅と高さは必須、上限と倍数は省略できる
+    utility_image_size: [
+      field("width", "幅（整数）", "integer", { placeholder: "例: 1000" }),
+      field("height", "高さ（整数）", "integer", { placeholder: "例: 750" }),
+      field("max_side", "辺の最大（省略可。整数）", "integer", { placeholder: "例: 2048" }),
+      field("multiple_of", "倍数（省略可。整数）", "integer", { placeholder: "例: 8" })
+    ],
+    // クラス名の検査（label_check）。クラス名の一覧と、名前の文字数の上限（省略可）
+    utility_label_check: [
+      field("labels", "クラス名（JSON の文字列の一覧）", "json", { placeholder: "例: [\"猫\", \"犬\"]" }),
+      field("max_len", "名前の文字数の上限（省略可。既定は 64）", "integer", { placeholder: "例: 64" })
+    ],
+    // 生成文の長さの分布（length_histogram）。文字列の一覧と区間の幅
+    utility_length_histogram: [
+      field("texts", "生成文（JSON の文字列の一覧）", "json", { placeholder: "例: [\"こんにちは\", \"さようなら\"]" }),
+      field("bin_size", "区間の幅（1 以上の整数）", "integer", { placeholder: "例: 10" })
+    ],
+    // 長文の段落分け（paragraph_split）。本文と一つの塊の文字数の上限
+    utility_paragraph_split: [
+      field("text", "本文", "textarea", { placeholder: "分ける本文" }),
+      field("max_chars", "一つの塊の文字数の上限（1 以上の整数）", "integer", { placeholder: "例: 500" })
+    ],
+    // 校正の優先順位（proofread_priority）。指摘の一覧（start・end・priority・rule を持つオブジェクトの列）
+    utility_proofread_priority: [
+      field("matches", "指摘（JSON の一覧。各件は {\"start\", \"end\", \"priority\", \"rule\"}）", "json", { placeholder: "例: [{\"start\": 0, \"end\": 2, \"priority\": 1, \"rule\": \"誤字\"}]" })
+    ],
+    // 検索語の正規化（search_normalize）。語句の文字列を一つ入れる
+    utility_search_normalize: [
+      field("text", "正規化する語句", "text", { placeholder: "例: ＡＢＣ" })
+    ],
+    // 推論時学習の時間の検査（time_window_check）。ステップ数と学習率は必須、上限は省略できる
+    utility_time_window_check: [
+      field("steps", "ステップ数（整数）", "integer", { placeholder: "例: 10" }),
+      field("lr", "学習率（数）", "number", { placeholder: "例: 0.001" }),
+      field("max_steps", "ステップ数の上限（省略可。整数）", "integer", { placeholder: "例: 64" }),
+      field("max_lr", "学習率の上限（省略可。数）", "number", { placeholder: "例: 0.01" })
     ]
   };
 
@@ -1690,6 +1751,118 @@
         var outputKind = needChoice(op, v, "output_kind", ["text", "label", "ranking", "image"], e);
         req.task = { name: name, input_kind: inputKind, output_kind: outputKind };
       }
+      if (Object.keys(e).length > 0) { return {}; }
+      return req;
+    },
+    // 悪い文の検査（bad_text）の要求を作る（文字列の一覧を必須にする）
+    utility_bad_text: function (v, e) {
+      var op = "utility_bad_text";
+      var lines = needJsonList(op, v, "lines", e);
+      if (lines && !lines.every(function (x) { return typeof x === "string"; })) { e.lines = "各行は文字列で入力してください"; }
+      if (Object.keys(e).length > 0) { return {}; }
+      return { lines: lines };
+    },
+    // チェックポイントの残す量の計画（checkpoint_keep）の要求を作る（大きさは 0 以上の整数の辞書、上限は整数）
+    utility_checkpoint_keep: function (v, e) {
+      var op = "utility_checkpoint_keep";
+      var sizes = needJsonObject(op, v, "sizes", e);
+      if (sizes && !Object.keys(sizes).every(function (k) { return Number.isInteger(sizes[k]) && sizes[k] >= 0; })) {
+        e.sizes = "各ファイルの大きさは 0 以上の整数で入力してください";
+      }
+      var maxCount = needInteger(op, v, "max_count", e);
+      if (maxCount !== null && maxCount < 1) { e.max_count = labelOf(op, "max_count") + "は 1 以上で入力してください"; }
+      var maxBytes = needInteger(op, v, "max_bytes", e);
+      if (maxBytes !== null && maxBytes < 0) { e.max_bytes = labelOf(op, "max_bytes") + "は 0 以上で入力してください"; }
+      if (Object.keys(e).length > 0) { return {}; }
+      return { sizes: sizes, max_count: maxCount, max_bytes: maxBytes };
+    },
+    // 画像の指示文（image_prompt）の要求を作る（主題は必須、様式と大きさは空なら要求に入れない）
+    utility_image_prompt: function (v, e) {
+      var op = "utility_image_prompt";
+      var req = { subject: needText(op, v, "subject", e) };
+      var style = strOf(v, "style");
+      if (style !== "") { req.style = style; }
+      if (strOf(v, "size") !== "") {
+        var pair = needJsonArray(op, v, "size", e);
+        if (pair && !(pair.length === 2 && pair.every(function (x) { return Number.isInteger(x) && x >= 1; }))) {
+          e.size = labelOf(op, "size") + "は [幅, 高さ]（各 1 以上の整数）で入力してください";
+        }
+        req.size = pair;
+      }
+      if (Object.keys(e).length > 0) { return {}; }
+      return req;
+    },
+    // 画像の大きさの調整（image_size）の要求を作る（幅と高さは 1 以上の整数、上限と倍数は空なら要求に入れない）
+    utility_image_size: function (v, e) {
+      var op = "utility_image_size";
+      var width = needInteger(op, v, "width", e);
+      var height = needInteger(op, v, "height", e);
+      if (width !== null && width < 1) { e.width = labelOf(op, "width") + "は 1 以上で入力してください"; }
+      if (height !== null && height < 1) { e.height = labelOf(op, "height") + "は 1 以上で入力してください"; }
+      var req = { width: width, height: height };
+      if (strOf(v, "max_side") !== "") { req.max_side = needInteger(op, v, "max_side", e); }
+      if (strOf(v, "multiple_of") !== "") { req.multiple_of = needInteger(op, v, "multiple_of", e); }
+      if (Object.keys(e).length > 0) { return {}; }
+      return req;
+    },
+    // クラス名の検査（label_check）の要求を作る（名前は空でない文字列の一覧、文字数の上限は省略できる）
+    utility_label_check: function (v, e) {
+      var op = "utility_label_check";
+      var labels = needJsonList(op, v, "labels", e);
+      if (labels && !labels.every(function (x) { return isNonEmptyString(x); })) { e.labels = "各クラス名は空でない文字列で入力してください"; }
+      var req = { labels: labels };
+      if (strOf(v, "max_len") !== "") {
+        var maxLen = needInteger(op, v, "max_len", e);
+        if (maxLen !== null && maxLen < 1) { e.max_len = labelOf(op, "max_len") + "は 1 以上で入力してください"; }
+        req.max_len = maxLen;
+      }
+      if (Object.keys(e).length > 0) { return {}; }
+      return req;
+    },
+    // 生成文の長さの分布（length_histogram）の要求を作る（生成文は文字列の一覧、区間の幅は 1 以上の整数）
+    utility_length_histogram: function (v, e) {
+      var op = "utility_length_histogram";
+      var texts = needJsonList(op, v, "texts", e);
+      if (texts && !texts.every(function (x) { return typeof x === "string"; })) { e.texts = "各生成文は文字列で入力してください"; }
+      var binSize = needInteger(op, v, "bin_size", e);
+      if (binSize !== null && binSize < 1) { e.bin_size = labelOf(op, "bin_size") + "は 1 以上で入力してください"; }
+      if (Object.keys(e).length > 0) { return {}; }
+      return { texts: texts, bin_size: binSize };
+    },
+    // 長文の段落分け（paragraph_split）の要求を作る（本文は空でない文字列、塊の文字数の上限は 1 以上の整数）
+    utility_paragraph_split: function (v, e) {
+      var op = "utility_paragraph_split";
+      var text = needText(op, v, "text", e);
+      var maxChars = needInteger(op, v, "max_chars", e);
+      if (maxChars !== null && maxChars < 1) { e.max_chars = labelOf(op, "max_chars") + "は 1 以上で入力してください"; }
+      if (Object.keys(e).length > 0) { return {}; }
+      return { text: text, max_chars: maxChars };
+    },
+    // 校正の優先順位（proofread_priority）の要求を作る（指摘は { } で囲んだオブジェクトの一覧）
+    utility_proofread_priority: function (v, e) {
+      var op = "utility_proofread_priority";
+      var matches = needJsonList(op, v, "matches", e);
+      if (matches && !matches.every(function (m) { return !!m && typeof m === "object" && !Array.isArray(m); })) {
+        e.matches = "各指摘は { } で囲んだ JSON のオブジェクトで入力してください";
+      }
+      if (Object.keys(e).length > 0) { return {}; }
+      return { matches: matches };
+    },
+    // 検索語の正規化（search_normalize）の要求を作る（語句は空でない文字列）
+    utility_search_normalize: function (v, e) {
+      var op = "utility_search_normalize";
+      var text = needText(op, v, "text", e);
+      if (Object.keys(e).length > 0) { return {}; }
+      return { text: text };
+    },
+    // 推論時学習の時間の検査（time_window_check）の要求を作る（ステップ数は整数、学習率は数、上限は空なら要求に入れない）
+    utility_time_window_check: function (v, e) {
+      var op = "utility_time_window_check";
+      var steps = needInteger(op, v, "steps", e);
+      var lr = needNumber(op, v, "lr", e);
+      var req = { steps: steps, lr: lr };
+      if (strOf(v, "max_steps") !== "") { req.max_steps = needInteger(op, v, "max_steps", e); }
+      if (strOf(v, "max_lr") !== "") { req.max_lr = needNumber(op, v, "max_lr", e); }
       if (Object.keys(e).length > 0) { return {}; }
       return req;
     }
