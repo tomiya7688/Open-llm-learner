@@ -52,7 +52,8 @@
     "utility_img2txt_op",
     "utility_artifact_lifecycle_op",
     "utility_to_standard_op", "utility_split_bill_op", "utility_budget_check_op",
-    "utility_xml_tag_balance_op", "utility_markdown_check_op", "utility_vocab_size_check_op"
+    "utility_xml_tag_balance_op", "utility_markdown_check_op", "utility_vocab_size_check_op",
+    "utility_dataset_mapping"
   ];
 
   // ひな形の名前の選択肢（templates.list_names() と同じ並び。試験で一致を確かめる）
@@ -124,6 +125,7 @@
     utility_local_profiles_op: "利用者ごとの保存先（この機器の中だけの名前）",
     utility_secure_store_op: "保存データの暗号化（パスワードで保存・読み出し）",
     utility_artifact_lifecycle_op: "成果物の昇格・巻き戻し・整理（計画と実行）",
+    utility_dataset_mapping: "Task の検査・プリセット推薦・列の対応（U851）",
     utility_to_standard_op: "方言から標準語へ",
     utility_split_bill_op: "割り勘の計算",
     utility_budget_check_op: "予算内か否かの判定",
@@ -532,6 +534,16 @@
       field("protected", "必ず残すパス（JSON の文字列の一覧。gc_plan のみ・任意）", "json", { placeholder: "例: [\"/data/run1\"]" }),
       field("plan", "整理の計画（JSON のオブジェクト。gc_apply のみ）", "json", { placeholder: "例: {\"keep\": [], \"delete\": []}" }),
       field("root", "削除を許すフォルダ（gc_apply のみ）", "text", { placeholder: "例: /data" })
+    ],
+    // Task 定義・列の対応・プリセット推薦（U851）。validate・recommend は task の三つの欄、map は rows・mapping・contract の JSON を使う（使わない欄は空のままでよい）
+    utility_dataset_mapping: [
+      field("action", "操作（validate=Task の検査、recommend=プリセット推薦、map=列の対応と検査）", "select", { options: [["validate", "Task を検査する"], ["recommend", "プリセットを推薦する"], ["map", "列の対応を付けて検査する"]] }),
+      field("task_name", "用途の名前（validate・recommend のみ）", "text", { placeholder: "例: 分類" }),
+      field("input_kind", "入力の種類（validate・recommend のみ）", "select", { options: [["text", "文章"], ["text_pair", "質問と候補の組"], ["image", "画像"]] }),
+      field("output_kind", "出力の種類（validate・recommend のみ）", "select", { options: [["text", "文章"], ["label", "ラベル"], ["ranking", "順位"], ["image", "画像"]] }),
+      field("rows", "学習データの行（JSON の一覧。map のみ）", "json", { placeholder: "例: [{\"q\": \"hi\", \"a\": \"yes\"}]" }),
+      field("mapping", "列の対応（JSON のオブジェクト。map のみ。元の列 → inputs.名前 か targets.名前）", "json", { placeholder: "例: {\"q\": \"inputs.text\", \"a\": \"targets.label\"}" }),
+      field("contract", "Contract（JSON のオブジェクト。map のみ。inputs と targets の列と型）", "json", { placeholder: "例: {\"inputs\": {\"text\": {\"type\": \"string\"}}, \"targets\": {\"label\": {\"type\": \"string\"}}}" })
     ],
     // 予定の ICS 書き出し（U2104）。at と text を持つ予定の一覧と、DTSTAMP に使う今の時刻
     utility_ics_export_op: [
@@ -1656,6 +1668,27 @@
         var plan = needJsonObject(op, v, "plan", e);
         req.plan = plan;
         req.root = needText(op, v, "root", e).trim();
+      }
+      if (Object.keys(e).length > 0) { return {}; }
+      return req;
+    },
+    // {"責務":"Dataset Mapping（U851）の要求を作る（validate・recommend は Task の三つの欄から task を、map は rows・mapping・contract の JSON から作る）","処理":["action が validate・recommend・map のどれかを確かめる","map は rows を一覧（一つ以上）、mapping と contract をオブジェクトで読む","validate・recommend は task_name と二つの種類を読む","誤りがあれば空の要求を返す"],"引数":{"v":"入力の値の辞書","e":"誤りの辞書（画面の文言を入れる）"},"戻り値":"要求の辞書（誤りが無い時だけ使う）","副作用":"なし","エラー":"誤りは e に画面の文言で入る"}
+    utility_dataset_mapping: function (v, e) {
+      var op = "utility_dataset_mapping";
+      var action = needChoice(op, v, "action", ["validate", "recommend", "map"], e);
+      if (action === "") { return {}; }
+      var req = { action: action };
+      if (action === "map") {
+        var rows = needJsonArray(op, v, "rows", e);
+        if (rows && rows.length === 0) { e.rows = "学習データの行を一つ以上入力してください"; }
+        req.rows = rows;
+        req.mapping = needJsonObject(op, v, "mapping", e);
+        req.contract = needJsonObject(op, v, "contract", e);
+      } else {
+        var name = needText(op, v, "task_name", e).trim();
+        var inputKind = needChoice(op, v, "input_kind", ["text", "text_pair", "image"], e);
+        var outputKind = needChoice(op, v, "output_kind", ["text", "label", "ranking", "image"], e);
+        req.task = { name: name, input_kind: inputKind, output_kind: outputKind };
       }
       if (Object.keys(e).length > 0) { return {}; }
       return req;

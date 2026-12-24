@@ -54,6 +54,10 @@ const CASES = {
     values: { outputs: '["はい", "はい。"]', max_len_ratio: '' },
     req: { outputs: ['はい', 'はい。'] },
   },
+  utility_dataset_mapping: {
+    values: { action: 'recommend', task_name: '分類', input_kind: 'text', output_kind: 'label' },
+    req: { action: 'recommend', task: { name: '分類', input_kind: 'text', output_kind: 'label' } },
+  },
   utility_unit: { values: { value: '1', src: 'inch', dst: 'cm' }, req: { value: 1, src: 'inch', dst: 'cm' } },
   utility_wareki: {
     values: { era: '', year: '2026', month: '12', day: '14' }, req: { year: 2026, month: 12, day: 14 },
@@ -735,6 +739,51 @@ test('(lc) 成果物の段階の操作: 昇格の要求を作り、操作ごと�
   const plan = panel.validateUtility('utility_artifact_lifecycle_op', { action: 'gc_plan', artifact_dirs: '["/a"]', keep_count: 'x' });
   assert.strictEqual(plan.ok, false);
   assert.ok(plan.errors.keep_count);
+});
+
+test('(lc2) 成果物の段階の操作: 巻き戻し・整理の計画と実行の要求の形と、欠けた欄の誤りを確かめる', () => {
+  // 巻き戻しは正本と退避先の二つを持つ要求になる
+  const rb = panel.validateUtility('utility_artifact_lifecycle_op', { action: 'rollback', canonical_dir: '/p', backup_dir: '/b' });
+  assert.deepStrictEqual(rb.req, { action: 'rollback', canonical_dir: '/p', backup_dir: '/b' });
+  const rbMissing = panel.validateUtility('utility_artifact_lifecycle_op', { action: 'rollback', canonical_dir: '/p', backup_dir: '' });
+  assert.strictEqual(rbMissing.ok, false);
+  assert.ok(rbMissing.errors.backup_dir);
+  // 整理の計画は一覧と件数、保護の一覧（空なら要求に入れない）を持つ
+  const gc = panel.validateUtility('utility_artifact_lifecycle_op', { action: 'gc_plan', artifact_dirs: '["/a", "/b"]', keep_count: '2', protected: '' });
+  assert.deepStrictEqual(gc.req, { action: 'gc_plan', artifact_dirs: ['/a', '/b'], keep_count: 2 });
+  // 整理の実行は計画（オブジェクト）と削除を許すフォルダを持つ。計画が無いと誤り
+  const apply = panel.validateUtility('utility_artifact_lifecycle_op', { action: 'gc_apply', plan: '{"keep": [], "delete": []}', root: '/data' });
+  assert.deepStrictEqual(apply.req, { action: 'gc_apply', plan: { keep: [], delete: [] }, root: '/data' });
+  const applyBad = panel.validateUtility('utility_artifact_lifecycle_op', { action: 'gc_apply', plan: '', root: '' });
+  assert.strictEqual(applyBad.ok, false);
+  assert.ok(applyBad.errors.plan);
+  assert.ok(applyBad.errors.root);
+});
+
+// Dataset Mapping（U851）: 検査・推薦・列の対応の要求を作り、欠けた欄や型の誤りを errors に入れる
+test('(dm) Dataset Mapping: 三つの操作の要求を作り、誤りを画面の文言で返す', () => {
+  const val = panel.validateUtility('utility_dataset_mapping', { action: 'validate', task_name: '分類', input_kind: 'text', output_kind: 'label' });
+  assert.deepStrictEqual(val.req, { action: 'validate', task: { name: '分類', input_kind: 'text', output_kind: 'label' } });
+  const mapOk = panel.validateUtility('utility_dataset_mapping', {
+    action: 'map',
+    rows: '[{"q": "hi", "a": "yes"}]',
+    mapping: '{"q": "inputs.text", "a": "targets.label"}',
+    contract: '{"inputs": {"text": {"type": "string"}}, "targets": {"label": {"type": "string"}}}',
+  });
+  assert.strictEqual(mapOk.ok, true);
+  assert.deepStrictEqual(mapOk.req.mapping, { q: 'inputs.text', a: 'targets.label' });
+  assert.deepStrictEqual(mapOk.req.rows, [{ q: 'hi', a: 'yes' }]);
+  // 未知の操作は action の誤り、種類の選択外は欄の誤り、行が空の map は rows の誤り
+  const unknown = panel.validateUtility('utility_dataset_mapping', { action: 'delete', task_name: 'x', input_kind: 'text', output_kind: 'label' });
+  assert.ok(unknown.errors.action);
+  const badKind = panel.validateUtility('utility_dataset_mapping', { action: 'recommend', task_name: 'x', input_kind: 'video', output_kind: 'label' });
+  assert.ok(badKind.errors.input_kind);
+  assert.deepStrictEqual(badKind.req, {});
+  const noRows = panel.validateUtility('utility_dataset_mapping', { action: 'map', rows: '[]', mapping: '{"q": "inputs.text"}', contract: '{}' });
+  assert.strictEqual(noRows.ok, false);
+  assert.ok(noRows.errors.rows);
+  const noMapping = panel.validateUtility('utility_dataset_mapping', { action: 'map', rows: '[{"q": "hi"}]', mapping: '[1]', contract: '{}' });
+  assert.ok(noMapping.errors.mapping);
 });
 
 // 文字と選択の op（N303）: 方言から標準語・割り勘・タグの対応の検査は、文字と数の欄から要求を作る
