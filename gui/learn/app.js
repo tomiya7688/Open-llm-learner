@@ -755,6 +755,60 @@
     box.hidden = false;
   }
 
+  // {"責務":"頻出の誤り組（一組）に合う入力の記録を、誤りの例の部品（topErrorExamples）で取り出す（Z212）","処理":["誤りの例の部品が無ければ空の配列を返す","records と [gold, pred] の一組を topErrorExamples に渡す","一致した記録（既定で最大 5 件・元の順序）を返す"],"引数":{"records":"検証の欄の records（{input, pred, gold} の配列）","pair":"top_error_pairs の一つ {gold, pred, count}"},"戻り値":"{input, pred, gold} の配列（一致が無ければ空の配列）","副作用":"なし","エラー":"records の形が不正な時は topErrorExamples が Error を投げる（呼び出し側で受ける）"}
+  function errorExamplesForPair(records, pair) {
+    if (!window.OllErrorExamples) { return []; }
+    return window.OllErrorExamples.topErrorExamples(records, [[pair.gold, pair.pred]]);
+  }
+
+  // {"責務":"誤りの例の箱（error-example-box）に、選んだ組の入力の記録を一件ずつ出す（Z212）","処理":["箱を空にして表示する","errorExamplesForPair で一致した記録を求める","記録ごとに「入力・予測・正解」の一行を作って一覧に入れる","一致が無ければ「該当する記録はありません」を出す","形が不正な時は理由を箱に出す"],"引数":{"pair":"押された top_error_pairs の一つ","records":"検証の欄の records"},"戻り値":"なし","副作用":"error-example-box の中身と表示を変える","エラー":"例外は投げず、理由を箱に出す"}
+  function showErrorExamples(pair, records) {
+    var exBox = document.getElementById("error-example-box");
+    exBox.textContent = "";
+    var examples;
+    try {
+      examples = errorExamplesForPair(records, pair);
+    } catch (e) {
+      exBox.textContent = "誤りの例を出せませんでした: " + String(e.message || e);
+      exBox.hidden = false;
+      return;
+    }
+    if (examples.length === 0) {
+      exBox.textContent = "該当する記録はありません";
+    } else {
+      var ul = document.createElement("ul");
+      examples.forEach(function (ex) {
+        var li = document.createElement("li");
+        li.textContent = "入力: " + String(ex.input) + " ／ 予測: " + String(ex.pred) + " ／ 正解: " + String(ex.gold);
+        ul.appendChild(li);
+      });
+      exBox.appendChild(ul);
+    }
+    exBox.hidden = false;
+  }
+
+  // {"責務":"検証の報告の頻出の誤り組を、ボタンの一覧（error-pairs）に出す。ボタンを押すと誤りの例を出す（Z212）","処理":["一覧と誤りの例の箱を空にして隠す","top_error_pairs が無い・空なら何も出さず終える","各組を「「正解」→「予測」: 件数 件」のボタンにして一覧に入れる","ボタンの押下で showErrorExamples を呼ぶ"],"引数":{"report":"検証の報告（top_error_pairs を読む）","records":"検証の欄の records（押した時の照合に使う）"},"戻り値":"なし","副作用":"error-pairs と error-example-box の中身と表示を変える","エラー":"例外は投げない（形が違う組は飛ばす）"}
+  function renderErrorPairs(report, records) {
+    var list = document.getElementById("error-pairs");
+    var exBox = document.getElementById("error-example-box");
+    list.textContent = "";
+    exBox.textContent = "";
+    exBox.hidden = true;
+    var pairs = report && Array.isArray(report.top_error_pairs) ? report.top_error_pairs : [];
+    list.hidden = pairs.length === 0;
+    if (pairs.length === 0 || !window.OllErrorExamples) { return; }
+    pairs.forEach(function (pair) {
+      if (!pair || typeof pair !== "object") { return; }
+      var li = document.createElement("li");
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = "「" + String(pair.gold) + "」→「" + String(pair.pred) + "」: " + String(pair.count) + " 件";
+      btn.addEventListener("click", function () { showErrorExamples(pair, records); });
+      li.appendChild(btn);
+      list.appendChild(li);
+    });
+  }
+
   // {"責務":"詳細設定（U554）の項目に誤りがあれば、折りたたみを開いて誤りの欄が見えるようにする","引数":{"errors":"{項目名: 理由}"},"副作用":"details の open を変える"}
   function openAdvancedOnError(errors) {
     if (ADV_KEYS.some(function (k) { return errors[k]; })) { document.getElementById("lora-adv").open = true; }
@@ -2318,6 +2372,9 @@
     document.getElementById("util-check-table").textContent = "";
     document.getElementById("util-pair-table").textContent = "";
     document.getElementById("util-rule-table").textContent = "";
+    document.getElementById("error-pairs").textContent = ""; // 前の検証の報告の誤り組の一覧を消す（Z212）
+    document.getElementById("error-example-box").textContent = "";
+    document.getElementById("error-example-box").hidden = true;
     document.getElementById("util-out").hidden = false;
   }
 
@@ -2417,6 +2474,12 @@
         statusEl.textContent = UP.translationCheckSummary(payload);
         return;
       }
+      if (op === "utility_validation_report_op") { // 検証の報告は学習の結果の欄（Z207）と頻出の誤り組の一覧（Z212）に出す。JSON は従来どおり util-out に残る
+        renderValidationReport(payload);
+        renderErrorPairs(payload, chk.req.records); // 押された組の照合には、要求に送った records（JSON を読んだもの）を使う
+        statusEl.textContent = "検証の報告を表示しました";
+        return;
+      }
       statusEl.textContent = "結果を表示しました";
     }).catch(function (e) {
       statusEl.textContent = "失敗しました: " + String(e.message || e);
@@ -2438,7 +2501,7 @@
     renderUtilityFields();
   })();
 
-  window.LearnApp = { renderValidationReport: renderValidationReport, progressCountLine: progressCountLine, renderResourceWindow: renderResourceWindow, validateCkptStatus: validateCkptStatus,ckptStatusText: ckptStatusText, capRemovedLine: capRemovedLine, refreshCkptStatus: refreshCkptStatus, envSummary: envSummary, idleLabel: idleLabel, validateTrain: validateTrain, validateEval: validateEval, eventLine: eventLine, formatBytes: formatBytes, describeSummary: describeSummary, instructionSummary: instructionSummary, validateTrial: validateTrial, validateFilesList: validateFilesList, validateFilesDelete: validateFilesDelete, validateCheckpointDelete: validateCheckpointDelete, validateEnvSetup: validateEnvSetup, localityWarning: localityWarning, renderLocality: renderLocality, gatePauseText: gatePauseText, isOutsideWindowPause: isOutsideWindowPause };
+  window.LearnApp = { renderValidationReport: renderValidationReport, errorExamplesForPair: errorExamplesForPair, renderErrorPairs: renderErrorPairs,progressCountLine: progressCountLine, renderResourceWindow: renderResourceWindow, validateCkptStatus: validateCkptStatus,ckptStatusText: ckptStatusText, capRemovedLine: capRemovedLine, refreshCkptStatus: refreshCkptStatus, envSummary: envSummary, idleLabel: idleLabel, validateTrain: validateTrain, validateEval: validateEval, eventLine: eventLine, formatBytes: formatBytes, describeSummary: describeSummary, instructionSummary: instructionSummary, validateTrial: validateTrial, validateFilesList: validateFilesList, validateFilesDelete: validateFilesDelete, validateCheckpointDelete: validateCheckpointDelete, validateEnvSetup: validateEnvSetup, localityWarning: localityWarning, renderLocality: renderLocality, gatePauseText: gatePauseText, isOutsideWindowPause: isOutsideWindowPause };
   renderArtifacts();
 })();
 

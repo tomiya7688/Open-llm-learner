@@ -187,6 +187,8 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     </div>
     <p id="train-status" class="status" role="status" aria-live="polite"></p>
     <ul id="learn-validation" class="status" aria-label="深い検証の報告" hidden></ul>
+    <ul id="error-pairs" class="status" aria-label="頻出の誤り組の一覧" hidden></ul>
+    <div id="error-example-box" class="result-text" aria-label="誤りの例" hidden></div>
     <p id="train-state" class="status" aria-live="polite" hidden></p>
     <p id="train-hint" class="hint" role="status" aria-live="polite" hidden></p>
     <p id="locality-note" class="hint" role="status" aria-live="polite" hidden></p>
@@ -751,6 +753,7 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
 <script src="/learn/static/neo_text.js"></script>
 <script src="/learn/static/fetch_plan_text.js"></script>
 <script src="/learn/static/validation_report_view.js"></script>
+<script src="/learn/static/error_examples.js"></script>
 <script src="/learn/static/tune_compare_view.js"></script>
 <script src="/learn/static/resource_window_view.js"></script>
 <script src="/learn/static/resource_limit_text.js"></script>
