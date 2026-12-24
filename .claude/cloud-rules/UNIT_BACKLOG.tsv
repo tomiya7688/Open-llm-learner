@@ -4,7 +4,6 @@ A101	1009	120	配線: エージェント設定からの実行（agent_config_run
 S1008	1008	80	画面: 保護者の同意（utility_consent_op）の判定を学習画面に出す（op と LEARN_OPS は配線済み）	docs/design/user-utilities-2.md
 N204	813	600	ノードの組み合わせ G3: 画面でノードをつないで DSL を編集	docs/design/node-graph-composition.md
 N301	830	240	学習・評価・比較・取得の長い処理に停止と進捗を付ける（拡散・Task・評価と比較・元モデル取得）	docs/design/learn-screen-usability.md
-N302	831	120	補助機能の結果を文章で要約する（op ごとの要約関数）	docs/design/learn-screen-usability.md
 N303	832	200	画面の無い補助 op（約20件）の入力欄と実行の口を補助機能に出す	docs/design/learn-screen-usability.md
 N304	833	60	Neo の学習操作（neo_call）の入口を画面に出す	docs/design/learn-screen-usability.md
 N305	834	50	元モデル取得の前に計画（容量・取得元）を見られるようにする	docs/design/learn-screen-usability.md
