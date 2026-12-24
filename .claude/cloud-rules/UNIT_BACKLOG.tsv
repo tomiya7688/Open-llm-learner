@@ -17,3 +17,7 @@ N302	831	120	補助機能の結果を文章で要約する（op ごとの要約�
 N303	832	200	画面の無い補助 op（約20件）の入力欄と実行の口を補助機能に出す	docs/design/learn-screen-usability.md
 N304	833	60	Neo の学習操作（neo_call）の入口を画面に出す	docs/design/learn-screen-usability.md
 N305	834	50	元モデル取得の前に計画（容量・取得元）を見られるようにする	docs/design/learn-screen-usability.md
+N306	840	300	停止の仕組みを拡散の学習と Task の学習に登録し、学習ループで停止の印を見る（trainer.request_stop の対象に入れる）	docs/design/learn-screen-usability.md
+N307	841	200	評価と元モデル取得の処理にも停止の印を見る経路を足し、サーバー側で止まるようにする	docs/design/learn-screen-usability.md
+N308	842	150	停止ボタンを拡散・Task の画面に出し、止まった時の表示を出す（N306 の後）	docs/design/learn-screen-usability.md
+N309	843	400	GUI の見た目を整える（配色・余白・文字・ボタンの統一・暗い背景の対応）。設計は learn-screen-usability.md の節 5	docs/design/learn-screen-usability.md
