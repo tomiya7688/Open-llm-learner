@@ -694,6 +694,7 @@
     }
     if (op === "train" && spillOn) { chk.req.spill_dir = spillOn.spill_dir; chk.req.spill_limit_bytes = spillOn.spill_limit_bytes; } // 利用者が「はい」を選んだ退避の設定だけを足す（U949）
     if (op === "train") { Object.assign(chk.req, ruleKeyFromForm(envState.rules)); } // 学習規則の欄の値を rule の鍵で足す。欄が空・一覧に無い時は何も足さない（U1410）
+    if (op === "train" && graphDraft && graphDraft.nodes && graphDraft.nodes.length > 0) { chk.req.graph = GE.toDsl(graphDraft); } // グラフエディタに節が一つ以上あれば、DSL を graph の鍵で足す。無ければ何も足さない（N204）
     runningOut = op === "train" ? chk.req.out_dir : null;
     var out = runningOut; // 切れた時に止める宛先（この実行の中で固定する）
     stopSentFor = null; // 新しい実行は、まだ停止を送っていない（U489）
