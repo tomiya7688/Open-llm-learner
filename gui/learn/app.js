@@ -2195,3 +2195,116 @@
   window.LearnApp = { validateCkptStatus: validateCkptStatus, ckptStatusText: ckptStatusText, capRemovedLine: capRemovedLine, refreshCkptStatus: refreshCkptStatus, envSummary: envSummary, idleLabel: idleLabel, validateTrain: validateTrain, validateEval: validateEval, eventLine: eventLine, formatBytes: formatBytes, describeSummary: describeSummary, instructionSummary: instructionSummary, validateTrial: validateTrial, validateFilesList: validateFilesList, validateFilesDelete: validateFilesDelete, validateCheckpointDelete: validateCheckpointDelete, validateEnvSetup: validateEnvSetup, localityWarning: localityWarning, renderLocality: renderLocality, gatePauseText: gatePauseText, isOutsideWindowPause: isOutsideWindowPause };
   renderArtifacts();
 })();
+
+// ノードグラフ編集の画面部分（G3）。graph_editor.js の純粋な関数を呼び、節と接続の一覧と DSL の欄を更新する。通信はしない。
+(function initGraphEditor() {
+  "use strict";
+  var GE = window.graphEditor;
+  // 画面で編集中の DSL の辞書（節と接続だけを持つ。操作のたびに新しい辞書に置き換える）
+  var graphDraft = { format: "text-eater.graph", version: 1, nodes: [], edges: [] };
+
+  // {"責務":{"graphLines":"graph の節と接続を、一覧に出す行の文字列の配列にする"},
+  //  "処理":["節は「節: id（種類）」の行にする","接続は「接続: 元 → 先」の行にする","節も接続も無い時は案内の一行を入れる"],
+  //  "引数":{"graph":"DSL の辞書（nodes・edges を持つ）"},
+  //  "戻り値":"表示する行の文字列の配列",
+  //  "副作用":"なし",
+  //  "エラー":"例外は投げない"}
+  function graphLines(graph) {
+    var lines = [];
+    graph.nodes.forEach(function (node) {
+      lines.push("節: " + node.id + "（" + node.type + "）");
+    });
+    graph.edges.forEach(function (edge) {
+      lines.push("接続: " + edge[0] + " → " + edge[1]);
+    });
+    if (lines.length === 0) { lines.push("節がまだありません。ノードを追加してください。"); }
+    return lines;
+  }
+
+  // {"責務":{"graphRenderList":"エラーがあれば先頭に出し、続けて graph の一覧を graph-list に表示する"},
+  //  "処理":["graph-list の中身を空にする","errorText があれば error の段落を先頭に加える","graphLines の各行を段落にして加える"],
+  //  "引数":{"graph":"表示する DSL の辞書","errorText":"直前の操作の日本語のエラー。無い時は null"},
+  //  "戻り値":"なし",
+  //  "副作用":"graph-list の子要素を書き換える",
+  //  "エラー":"例外は投げない"}
+  function graphRenderList(graph, errorText) {
+    var box = document.getElementById("graph-list");
+    box.textContent = "";
+    if (errorText) {
+      var err = document.createElement("p");
+      err.className = "status error";
+      err.textContent = errorText;
+      box.appendChild(err);
+    }
+    graphLines(graph).forEach(function (line) {
+      var p = document.createElement("p");
+      p.textContent = line;
+      box.appendChild(p);
+    });
+  }
+
+  // {"責務":{"graphAddNode":"選んだ種類の節を graphDraft に加え、一覧を更新する"},
+  //  "処理":["select の値を種類として GE.addNode を呼ぶ","成功なら graphDraft を新しい辞書に置き換えて一覧を出す","失敗なら例外の文言を一覧の先頭に出す"],
+  //  "引数":{},
+  //  "戻り値":"なし",
+  //  "副作用":"graphDraft を置き換え、graph-list を書き換える",
+  //  "エラー":"GE.addNode の Error は外へ出さず、graph-list にその文言を出す"}
+  function graphAddNode() {
+    var kind = document.getElementById("graph-kind").value;
+    try {
+      graphDraft = GE.addNode(graphDraft, kind);
+      graphRenderList(graphDraft, null);
+    } catch (e) {
+      graphRenderList(graphDraft, String(e.message || e));
+    }
+  }
+
+  // {"責務":{"graphConnectNodes":"from と to の欄の id をつなぎ、接続を graphDraft に加えて一覧を更新する"},
+  //  "処理":["from と to の欄の値の前後の空白を除く","GE.connect で接続を作る","成功なら graphDraft を置き換えて一覧を出す","失敗ならエラーの文言を一覧の先頭に出す"],
+  //  "引数":{},
+  //  "戻り値":"なし",
+  //  "副作用":"graphDraft を置き換え、graph-list を書き換える",
+  //  "エラー":"未知の id・循環は GE.connect の Error の文言を graph-list に出す（外へは投げない）"}
+  function graphConnectNodes() {
+    var fromId = document.getElementById("graph-from").value.trim();
+    var toId = document.getElementById("graph-to").value.trim();
+    try {
+      graphDraft = GE.connect(graphDraft, fromId, toId);
+      graphRenderList(graphDraft, null);
+    } catch (e) {
+      graphRenderList(graphDraft, String(e.message || e));
+    }
+  }
+
+  // {"責務":{"graphShowDsl":"graphDraft を DSL の JSON にして graph-dsl の欄に表示する"},
+  //  "処理":["GE.toDsl で DSL の辞書を作る","JSON.stringify で整形した文字列にする","graph-dsl の値に入れる"],
+  //  "引数":{},
+  //  "戻り値":"なし",
+  //  "副作用":"graph-dsl の値を書き換える。サーバーへは送らない",
+  //  "エラー":"例外は投げない（循環などは追加と接続の時点で拒否済み）"}
+  function graphShowDsl() {
+    document.getElementById("graph-dsl").value = JSON.stringify(GE.toDsl(graphDraft), null, 2);
+  }
+
+  // {"責務":{"initGraphControls":"種類の選択肢を作り、ボタンに操作を結び、空の一覧を表示する"},
+  //  "処理":["select に GE.KINDS の各値を選択肢として入れる","ボタンの click に各操作を結ぶ","一覧を空の状態で表示する"],
+  //  "引数":{},
+  //  "戻り値":"なし",
+  //  "副作用":"select の選択肢と各ボタンの click 登録を行う",
+  //  "エラー":"要素が無い時は null 参照の例外になる（index.html の id と対応させる）"}
+  function initGraphControls() {
+    var sel = document.getElementById("graph-kind");
+    GE.KINDS.forEach(function (kind) {
+      var opt = document.createElement("option");
+      opt.value = kind;
+      opt.textContent = kind;
+      sel.appendChild(opt);
+    });
+    document.getElementById("graph-add").addEventListener("click", graphAddNode);
+    document.getElementById("graph-connect").addEventListener("click", graphConnectNodes);
+    document.getElementById("graph-show").addEventListener("click", graphShowDsl);
+    graphRenderList(graphDraft, null);
+  }
+
+  initGraphControls();
+})();

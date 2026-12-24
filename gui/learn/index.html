@@ -629,6 +629,30 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
       <p id="gguf-status" class="status" role="status" aria-live="polite"></p>
     </div>
   </section>
+  <section id="graph-editor-section" aria-labelledby="graph-h">
+    <h2 id="graph-h">ノードグラフを組み立てる（文字とリストで編集）</h2>
+    <p class="status">節を追加し、id を指定して接続します。循環や未知の id は拒否されます。送信はまだ行いません。</p>
+    <div class="grid" role="group" aria-label="ノードグラフの編集">
+      <label for="graph-kind">節の種類</label>
+      <select id="graph-kind"></select>
+      <div class="toolbar">
+        <button id="graph-add" type="button" class="secondary">ノードを追加</button>
+      </div>
+      <label for="graph-from">つなぐ元の id（from）</label>
+      <input id="graph-from" type="text" placeholder="例: embed1" autocomplete="off">
+      <label for="graph-to">つなぐ先の id（to）</label>
+      <input id="graph-to" type="text" placeholder="例: block1" autocomplete="off">
+      <div class="toolbar">
+        <button id="graph-connect" type="button" class="secondary">つなぐ</button>
+      </div>
+      <div id="graph-list" role="status" aria-live="polite" aria-label="現在の節と接続"></div>
+      <div class="toolbar">
+        <button id="graph-show" type="button" class="secondary">DSL を見る</button>
+      </div>
+      <label for="graph-dsl">DSL（JSON）</label>
+      <textarea id="graph-dsl" rows="10" autocomplete="off"></textarea>
+    </div>
+  </section>
 </main>
 <script src="/learn/static/operations.js"></script>
 <script src="/learn/static/gguf_failure_text.js"></script>
@@ -651,6 +675,7 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
 <script src="/learn/static/op_summary_view.js"></script>
 <script src="/learn/static/retention_view.js"></script>
 <script src="/learn/static/progress_view.js"></script>
+<script src="/learn/static/graph_editor.js"></script>
 <script src="/learn/static/app.js"></script>
 <script src="/learn/static/tasks.js"></script>
 </body>
