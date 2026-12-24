@@ -618,6 +618,64 @@
     sel.appendChild(opt);
   }
   addNightPresetOption();
+  // {"責務":"止められる実行（拡散の学習・取得）の停止ボタンを状態の欄の直後に一つだけ作る（あれば使い回す）","引数":{"statusId":"状態の欄の id"},"戻り値":"停止ボタンの要素","処理":["<statusId>-stop の id の要素を探す","無ければ danger の「止める」ボタンを作り、状態の欄の直後に入れて隠す"],"副作用":"DOM に要素を一つ足す（最初の一度だけ）","エラー":"状態の欄が無い時はボタンを足さない（要素は返す）"}
+  function stopButtonFor(statusId) {
+    var id = statusId + "-stop";
+    var btn = document.getElementById(id);
+    if (btn) { return btn; }
+    btn = document.createElement("button");
+    btn.id = id;
+    btn.type = "button";
+    btn.className = "danger small";
+    btn.textContent = "止める";
+    btn.hidden = true;
+    var statusEl = document.getElementById(statusId);
+    if (statusEl && statusEl.parentNode) { statusEl.parentNode.insertBefore(btn, statusEl.nextSibling); }
+    return btn;
+  }
+
+  // {"責務":"止められる実行（拡散の学習・取得）の保存先（out_dir）を開始の要求から決める。取得は、サーバーの既定の保存先（fetched/<組織__名前>）と同じ式で作る","引数":{"op":"op の名前","req":"送った要求"},"戻り値":"保存先の文字列。止められない op は null","副作用":"なし"}
+  function stopTargetOf(op, req) {
+    if (op === "diffusion_train") { return req.out_dir; }
+    if (op === "model_fetch") { return "fetched/" + String(req.repo).replace(/\//g, "__"); }
+    return null;
+  }
+
+  // {"責務":"止められる実行が始まった時、「止める」ボタンを出し、押すと同じ保存先へ停止を送る（POST /ops/stop）","引数":{"statusId":"状態の欄の id","out":"開始の時の保存先（out_dir）"},"戻り値":"なし","処理":["ボタンを出して押せるようにする","押したら sendStop(out) を呼び、受け付けの有無を状態の欄に出す"],"副作用":"ボタンの表示と押下の登録。押すと通信","エラー":"送れない・拒否は状態の欄に理由を出し、ボタンを押せるに戻す"}
+  function showRunStop(statusId, out) {
+    var btn = stopButtonFor(statusId);
+    btn.hidden = false;
+    btn.disabled = false;
+    btn.onclick = function () {
+      var statusEl = document.getElementById(statusId);
+      btn.disabled = true;
+      sendStop(out).then(function (doc) {
+        if (!busy) { return; } // 応答より先に実行が終わっていたら、終了の表示を上書きしない
+        statusEl.textContent = doc.accepted ? "停止を要求しました。次の区切りで止まります…" : "実行中の処理が見つかりません";
+        statusEl.className = "status";
+      }).catch(function (e) {
+        statusEl.textContent = String(e.message || e);
+        statusEl.className = "status error";
+        btn.disabled = false;
+      });
+    };
+  }
+
+  // {"責務":"止められる実行が終わった時、「止める」ボタンを隠す（ボタンが無い画面では何もしない）","引数":{"statusId":"状態の欄の id"},"戻り値":"なし","副作用":"ボタンを隠して押せない状態にする"}
+  function hideRunStop(statusId) {
+    var btn = document.getElementById(statusId + "-stop");
+    if (btn) { btn.hidden = true; btn.disabled = true; }
+  }
+
+  // {"責務":"停止で終わった実行の文を作る。取得は途中のファイルを消したことを、学習は成果物が残ることを伝える","引数":{"op":"op の名前","res":"応答（result を含む形でも、{result, events} の形でも可）"},"戻り値":"停止の文。停止で終わっていなければ空文字","処理":["result.stopped、または events の stopped の有無を見る","取得なら取得の文、それ以外は学習の文を返す"],"副作用":"なし","エラー":"形が違えば空文字（例外は投げない）"}
+  function stoppedNoticeOf(op, res) {
+    var r = res && res.result ? res.result : res;
+    var events = res && Array.isArray(res.events) ? res.events : [];
+    var hit = !!(r && r.stopped) || events.some(function (ev) { return !!ev && ev.name === "stopped"; });
+    if (!hit) { return ""; }
+    return op === "model_fetch" ? "途中で止めました。途中のファイルは消しました。" : "途中で止めました。ここまでの成果物は保存されています。";
+  }
+
   var ADV_KEYS = ["lora_rank", "lora_target", "checkpoint_every", "checkpoint_keep_last", "keep_checkpoints", "checkpoint_max_bytes"]; // 詳細設定（U554）の項目。自動調整には送らない
   var EVAL_MAP = { model_dir: "e-model", dataset: "e-dataset", device: "e-device" };
 
@@ -646,8 +704,12 @@
     else { endCancellable(); }
     setBusy(true);
     statusEl.textContent = "実行中です…";
+    var stopTarget = stopTargetOf(op, chk.req); // 止められる実行（拡散の学習・取得）の保存先。それ以外は null
+    if (stopTarget !== null) { showRunStop(statusId, stopTarget); }
     callOp(op, chk.req, onEvent).then(function (res) {
       statusEl.textContent = done(res, chk.req);
+      var stopNote = stoppedNoticeOf(op, res); // 停止で終わったら、停止の文に置き換える
+      if (stopNote !== "") { statusEl.textContent = stopNote; }
       statusEl.className = "status";
       if ((op === "train" || op === "diffusion_train") && !(res && res.result && res.result.stopped)) { markCompleted(statusEl.textContent); } // 学習が完了した時だけ印を付ける（停止は除く。U1503）
     }).catch(function (e) {
@@ -657,7 +719,7 @@
       showHint(hintEl, e && e.hint);
       if (op === "train" && e && e.code === "OUT_OF_MEMORY") { showSpillOffer(chk.req); } // メモリ不足の時だけ退避を提案する。自動では行わない（U949）
       if (e && e.disconnected && out !== null) { stopAfterDisconnect(out, statusEl); } // 学習の途中で切れた時だけ止める（U489）
-    }).then(function () { endCancellable(); runningOut = null; setBusy(false); });
+    }).then(function () { endCancellable(); runningOut = null; setBusy(false); hideRunStop(statusId); });
   }
 
   // {"責務":"詳細設定（U554）の項目に誤りがあれば、折りたたみを開いて誤りの欄が見えるようにする","引数":{"errors":"{項目名: 理由}"},"副作用":"details の open を変える"}
