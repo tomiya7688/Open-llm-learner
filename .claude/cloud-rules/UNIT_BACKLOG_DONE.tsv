@@ -3154,3 +3154,5 @@ Z208	170	300	学習画面: Z202 の候補比較を自動調整の結果欄に出
 Z209	180	250	学習画面: Z205 の時間帯の一行を資源の欄に出す	docs/design/user-utilities-2.md	b5ffb80
 Z214	500	400	チャットの会話の書き出し: 会話をテキストとして保存・読込できるようにする（画像は参照名で残す）	docs/design/gui-chat.md	31005c8
 Z215	510	350	学習の資源の上限の画面: CPU の使用の割合・時間帯・VRAM の上限を、学習の画面の一欄で設定し、保存する（既存の資源の設定を使う）	docs/design/user-utilities-2.md	31005c8
+Z207	160	350	学習画面: Z201 の検証結果（誤りの分布・長さ別の成績・ずれ）を学習の結果欄に出す	docs/design/learn-screen-usability.md	5441eed
+Z212	210	250	学習画面: Z201 の誤り例の上位を一覧で見られるようにし、誤りの組を選ぶと該当の入力を出す	docs/design/learn-screen-usability.md	5441eed
