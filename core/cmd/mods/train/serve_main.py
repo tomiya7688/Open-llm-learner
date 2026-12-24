@@ -52,6 +52,7 @@ LEARN_OPS = LEARN_OPS + ("diffusion_generate",)  # 学習画面の拡散の生�
 LEARN_OPS = LEARN_OPS + ("model_fetch",)  # 学習画面のモデルの取得（W21。gui/learn/app.js）
 LEARN_OPS = LEARN_OPS + ("spill_offer",)  # 退避先の提案（W21。gui/learn/app.js が callOp で呼ぶ）
 LEARN_OPS = LEARN_OPS + ("spill_choice",)  # 退避先の利用者の選択（W21。gui/learn/app.js が callOp で呼ぶ）
+LEARN_OPS = LEARN_OPS + ("preflight",)  # 学習データの事前検査（N205。gui/learn/app.js が callOp("preflight", {dataset}) で呼ぶ）
 LEARN_OPS = LEARN_OPS + ("bm25_build",)  # 学習画面の課題欄（gui/learn/tasks.js の task.op）の BM25 の作成（W21）
 LEARN_OPS = LEARN_OPS + ("utility_artifact_lifecycle_op",)  # 成果物の昇格・巻き戻し・整理の計画と実行（設計書 8〜10。assist_ops_lifecycle が trainer.OPS に登録する。画面は未実装）
 LEARN_OPS = LEARN_OPS + ("wait_estimate_op",)  # 学習画面の順番待ちの見積もり（推定。gui/learn/app.js が callOp で呼ぶ。assist_ops_wait が登録する）

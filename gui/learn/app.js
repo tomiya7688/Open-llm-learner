@@ -1737,7 +1737,26 @@
     callOp(view.OP_NAME, chk.req).then(function (res) {
       showDatasetCheckLines(view.summarizeDatasetCheck(res));
       showDatasetCheckState("検査が終わりました（学習はしていません）", false);
+      runPreflight(document.getElementById("dc-path").value.trim());
     }).catch(function (e) { showDatasetCheckState("検査できません: " + String(e.message || e), true); });
+  }
+
+  // {"責務":"ラベル付きテキストの事前検査（preflight op）を呼び、報告を日本語の行にして検査の結果の一覧の末尾に足す。ラベル付き以外の種類では呼ばない","処理":["データの種類が labelled でなければ何もしない","callOp(\"preflight\", {dataset: path}) を呼ぶ（dataset 以外の req は送らない）","報告（res.result、無ければ res）を preflightView.preflightText で行にし、dcheck-result の末尾に足す","失敗は行の末尾に失敗の文を足す。preflightView が読まれていない時は何もしない"],"引数":{"path":"検査するデータのパス（dc-path の値）"},"副作用":"通信・dcheck-result への追記"}
+  function runPreflight(path) {
+    if (document.getElementById("dc-kind").value !== "labelled" || !path || !window.preflightView) { return; }
+    var list = document.getElementById("dcheck-result");
+    callOp("preflight", { dataset: path }).then(function (res) {
+      var report = res && res.result ? res.result : res;
+      window.preflightView.preflightText(report).forEach(function (line) {
+        var li = document.createElement("li");
+        li.textContent = "事前検査: " + line;
+        list.appendChild(li);
+      });
+    }).catch(function (e) {
+      var li = document.createElement("li");
+      li.textContent = "事前検査できません: " + String(e.message || e);
+      list.appendChild(li);
+    });
   }
 
   document.getElementById("dcheck-form").addEventListener("submit", function (ev) { ev.preventDefault(); runDatasetCheck(); });
