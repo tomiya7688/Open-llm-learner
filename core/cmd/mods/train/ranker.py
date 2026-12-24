@@ -174,6 +174,9 @@ def ranker_evaluate(req):
     total = 0
     hit = 0
     for q, items in groups.items():
+        if run_stop.stop_requested():  # 停止要求は一問ごとに見る。そこまでの数で止める（N307）
+            run_stop.emit_stopped({"queries": total, "kind": "ranker_eval"})
+            return {"queries": total, "top1_accuracy": hit / total if total else None, "stopped": True}
         if not any(y for _, y in items):
             continue
         total += 1

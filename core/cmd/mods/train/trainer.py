@@ -1751,6 +1751,7 @@ def load_initial_weights(model, model_dir, cfg, device):
     model.load_state_dict(state)
 
 
+import run_stop  # 評価の op を停止の登録で包む（N307）
 from run_stop import STOP_LOCK, ACTIVE_RUNS  # 停止要求の登録簿と錠は run_stop と共有する（U482・N306）
 
 
@@ -3889,6 +3890,22 @@ def audit_view_op(req):
     return {"records": records, "reason": None}
 
 
+# {"責務":{"_stoppable_eval":"評価の op を、停止の登録（run_registered）の中で呼ぶ包みを作る（N307）"},
+#  "処理":["要求の model_dir を実行中の宛先として登録する","登録の中で op を呼び、結果をそのまま返す","終わったら（失敗でも）登録を外す（run_registered が行う）"],
+#  "引数":{"fn":"包む評価の op（要求を一つ受け取る関数）"},
+#  "戻り値":{"包み":"要求を受け取り、登録の中で fn を呼ぶ関数"},
+#  "副作用":{"メモリ":"実行中は登録簿に model_dir を載せる"},
+#  "エラー":{"ValueError":"同じ model_dir が学習か評価で実行中の時（run_registered が出す）"},
+#  "補足":"評価は out_dir を受け取らないので、評価の対象の成果物の場所（model_dir）を停止の宛先にする。POST /ops/stop の out_dir と同じ値で止まる"}
+def _stoppable_eval(fn):
+    # 包みは要求の model_dir を登録の宛先にして fn を呼ぶ
+    def run(req):
+        model_dir = req.get("model_dir") if isinstance(req, dict) else None
+        with run_stop.run_registered(model_dir):
+            return fn(req)
+    return run
+
+
 OPS = {
     "benchmark_history_read": benchmark_history_read_op,
     "idle_start": idle_start_op,
@@ -3988,7 +4005,7 @@ OPS = {
     "judgment_image_report": judgment_image_report_op,
     "img2txt_train": img2txt_train_op,
     "model_fetch": model_fetch.model_fetch_op,
-    "img2txt_evaluate": img2txt_evaluate_op,
+    "img2txt_evaluate": _stoppable_eval(img2txt_evaluate_op),
     "vit_features": vit_features_op,
     "img2txt_generate": img2txt_generate_op,
     "txt2img_request": txt2img_request,
@@ -4012,7 +4029,7 @@ OPS = {
     "embed_search": embed_search.embed_search,
     "ranker_train": ranker.ranker_train,
     "ranker_rank": ranker.ranker_rank,
-    "ranker_evaluate": ranker.ranker_evaluate,
+    "ranker_evaluate": _stoppable_eval(ranker.ranker_evaluate),
     "ngram_generate": ngram.ngram_generate,
     "ngram_evaluate": ngram.ngram_evaluate,
     "txt2img_train": txt2img.txt2img_train,
@@ -4021,7 +4038,7 @@ OPS = {
     "ngram_report": ngram.ngram_report,
     "linear_train": linear_text.linear_train,
     "linear_predict": linear_text.linear_predict,
-    "linear_evaluate": linear_text.linear_evaluate,
+    "linear_evaluate": _stoppable_eval(linear_text.linear_evaluate),
     "linear_report": linear_text.linear_report,
     "text_cnn_train": text_cnn.text_cnn_train,
     "text_cnn_predict": text_cnn.text_cnn_predict,
@@ -4029,7 +4046,7 @@ OPS = {
     "text_cnn_report": text_cnn.text_cnn_report,
     "crf_train": crf.crf_train,
     "crf_predict": crf.crf_predict,
-    "crf_evaluate": crf.crf_evaluate,
+    "crf_evaluate": _stoppable_eval(crf.crf_evaluate),
     "crf_report": crf.crf_report,
     "ssm_train": ssm.ssm_train,
     "ssm_generate": ssm.ssm_generate,

@@ -251,8 +251,13 @@ def img2txt_evaluate(req):
     if not isinstance(rows, list) or not rows:
         raise ValueError("dataset は {pixels, text} の配列にしてください")
     total, count = 0.0, 0
+    done = 0
     with torch.no_grad():
         for r in rows:
+            if run_stop.stop_requested():  # 停止要求は一行ごとに見る。そこまでの数で止める（N307）
+                run_stop.emit_stopped({"examples": done, "kind": "img2txt_eval"})
+                nll = total / count if count else None
+                return {"examples": done, "nll_per_byte": nll, "perplexity": math.exp(nll) if nll is not None else None, "stopped": True}
             if not isinstance(r, dict) or not isinstance(r.get("text"), str) or not r["text"]:
                 raise ValueError("各行には空でない text が必要です")
             ids = list(r["text"].encode("utf-8"))
@@ -262,5 +267,6 @@ def img2txt_evaluate(req):
             logits = model(patches, x)
             total += float(F.cross_entropy(logits.reshape(-1, 256), y.reshape(-1), reduction="sum"))
             count += len(ids)
+            done += 1
     nll = total / count
     return {"examples": len(rows), "nll_per_byte": nll, "perplexity": math.exp(nll)}

@@ -14,7 +14,9 @@ from unittest import mock
 import crf
 import linear_text
 import model_fetch
+import ranker
 import run_stop
+import trainer
 
 
 # {"責務":{"TestRunStopEval":"評価の停止要求（crf・linear）と、取得の停止（model_fetch）を、停止が見えた・見えない・登録が消えた・取得が止まった、の四つの場面で確かめる"},
@@ -121,6 +123,52 @@ class TestRunStopEval(unittest.TestCase):
                 model_fetch.download("https://example.invalid", "repo", "main", "w.bin", out_dir, retries=0)
         self.assertIn("停止要求", str(cm.exception))
         self.assertFalse(os.path.exists(os.path.join(out_dir, "w.bin")))
+        self.assertNotIn(key, run_stop.ACTIVE_RUNS)
+
+    # {"責務":{"test_dispatch_crf_eval_stops":"POST /ops の宛先（trainer.OPS）から呼んだ crf の評価が、実行中に立った停止の印で止まり、停止の結果を返す（N307）"},
+    #  "処理":["読み込みの差し替えの中で、登録された宛先の印を立てる（評価の実行中に要求が来た状況）","trainer.OPS の crf_evaluate を呼ぶ","停止の結果（stopped・文字数 0）と EVENT の行を確かめ、登録が残らないことを確かめる"],
+    #  "引数":{},"戻り値":{"なし":"試験の判定だけ"}}
+    def test_dispatch_crf_eval_stops(self):
+        model_dir = os.path.join(self.root, "crf_dispatch")
+        key = run_stop.run_key(model_dir)
+
+        # {"責務":{"_read":"評価の読み込みを模す。登録の後に呼ばれるので、ここで停止の印を立てる"},"引数":{"path":"データのパス"},"戻り値":{"系列":"文字と正解の列"}}
+        def _read(path):
+            run_stop.ACTIVE_RUNS[key].set()
+            return [[("x", "A"), ("y", "A")]]
+
+        out = io.StringIO()
+        with mock.patch.object(crf, "load", return_value=(["A", "B"],)), \
+                mock.patch.object(crf, "read_sequences", side_effect=_read), \
+                mock.patch.object(crf, "decode", side_effect=lambda model, chars: [0] * len(chars)), \
+                contextlib.redirect_stdout(out):
+            result = trainer.OPS["crf_evaluate"]({"model_dir": model_dir, "dataset": "unused"})
+        self.assertTrue(result.get("stopped"))
+        self.assertEqual(result["chars"], 0)
+        self.assertIn('"kind": "crf_eval"', out.getvalue())
+        self.assertNotIn(key, run_stop.ACTIVE_RUNS)
+
+    # {"責務":{"test_dispatch_ranker_eval_stops":"POST /ops の宛先（trainer.OPS）から呼んだ順位付けの評価が、実行中に立った停止の印で一問目の前に止まる（N307）"},
+    #  "処理":["データの読み込みの差し替えの中で、登録された宛先の印を立てる","trainer.OPS の ranker_evaluate を呼ぶ","問いの数 0 と top1 の None、停止の印を確かめる"],
+    #  "引数":{},"戻り値":{"なし":"試験の判定だけ"}}
+    def test_dispatch_ranker_eval_stops(self):
+        model_dir = os.path.join(self.root, "ranker_dispatch")
+        key = run_stop.run_key(model_dir)
+
+        # {"責務":{"_read_pairs":"評価の読み込みを模す。登録の後に呼ばれるので、ここで停止の印を立てる"},"引数":{"path":"データのパス"},"戻り値":{"組":"問い・候補・正解の列"}}
+        def _read_pairs(path):
+            run_stop.ACTIVE_RUNS[key].set()
+            return [("q1", "c1", 1), ("q1", "c2", 0)]
+
+        out = io.StringIO()
+        with mock.patch.object(ranker, "_load", return_value={"weights": {}, "bias": 0.0}), \
+                mock.patch.object(ranker, "_read_pairs", side_effect=_read_pairs), \
+                contextlib.redirect_stdout(out):
+            result = trainer.OPS["ranker_evaluate"]({"model_dir": model_dir, "dataset": "unused"})
+        self.assertTrue(result.get("stopped"))
+        self.assertEqual(result["queries"], 0)
+        self.assertIsNone(result["top1_accuracy"])
+        self.assertIn('"kind": "ranker_eval"', out.getvalue())
         self.assertNotIn(key, run_stop.ACTIVE_RUNS)
 
 
