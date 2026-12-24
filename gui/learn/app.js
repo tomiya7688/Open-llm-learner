@@ -1825,6 +1825,7 @@
   document.getElementById("eval-pick-compare").addEventListener("click", comparePicked);
   document.getElementById("ckpt-refresh").addEventListener("click", refreshCkptStatus); // チェックポイントの欄（Z116）は利用者が押した時だけ読む（入力のたびに送らない）
   document.getElementById("ckpt-retention").addEventListener("click", showRetentionSummary); // 保持の結果は利用者が押した時だけ読む（N314）
+  document.getElementById("layer-list-btn").addEventListener("click", showLayerList); // 層の大きさは利用者が押した時だけ読む（Z216）
 
   // {"責務":"チェックポイントの欄（Z116）の入力を確かめ、checkpoint_status へ送る要求を作る。上限の欄が空なら上限なし（0）","処理":["保存先は前後の空白を除いて空でないこと","件数の上限と容量の上限は、空（0 と同じ）か 1 以上の整数であること"],"引数":{"v":"{out_dir, max_count, max_bytes} の文字列"},"戻り値":"{ok, req, errors}。errors は {項目名: 理由}。ok が偽なら req は空"}
   function validateCkptStatus(v) {
@@ -1884,12 +1885,55 @@
     statusEl.className = "status";
     return callOp("checkpoint_status", chk.req).then(function (res) {
       if (seq !== ckptSeq) { return; } // 古い応答は捨てる
-      statusEl.textContent = ckptStatusText((res && res.result) || {});
+      var r = (res && res.result) || {};
+      statusEl.textContent = ckptStatusText(r);
       statusEl.className = "status";
+      showResumeStatus(r); // 再開の状態（Z217）も同じ応答から出す
     }).catch(function (e) {
       if (seq !== ckptSeq) { return; }
       statusEl.textContent = "チェックポイントを取れません: " + String(e.message || e);
       statusEl.className = "status error";
+      var box = document.getElementById("resume-status-box");
+      if (box) { box.textContent = ""; } // 古い再開の状態を残さない
+    });
+  }
+
+  // {"責務":"チェックポイントの応答から再開の状態の一行（Z217）を作り、resume-status-box に出す","処理":["OllResumeStatusText.resumeStatusText に応答の値（has_checkpoint・step）を渡して一行にする","部品が無い時や形が違う時は理由の文を出す"],"引数":{"r":"checkpoint_status の result（has_checkpoint・step を含む）"},"戻り値":"なし","副作用":"resume-status-box の文字を書き換える。通信はしない","エラー":"形が違う時は「再開の状態を読めません」の文を出し、例外は投げない"}
+  function showResumeStatus(r) {
+    var box = document.getElementById("resume-status-box");
+    if (!box) { return; }
+    var helper = window.OllResumeStatusText;
+    if (!helper || typeof helper.resumeStatusText !== "function") {
+      box.textContent = "再開の状態の表示を読み込めません。";
+      return;
+    }
+    try {
+      box.textContent = helper.resumeStatusText(r);
+    } catch (e) {
+      box.textContent = "再開の状態を読めません: " + String(e.message || e);
+    }
+  }
+
+  // {"責務":"保存先の層の大きさを layer_sizes_op で調べ、層の一覧の文を layer-list-box に出す（Z216）。保存先が空なら通信しない","処理":["t-out の値を前後の空白を除いて読む","空なら「出力先を入力してください」を出し、通信しない","callOp で layer_sizes_op を呼ぶ（model_dir に保存先）","応答の layers を OllLayerListText.layerListText で文にして出す"],"引数":{},"戻り値":"Promise（表示の終わりで解決する）","副作用":"POST /ops/layer_sizes_op を呼び、layer-list-box の文字を書き換える。ファイルには触れない（読むだけの op）","エラー":"通信の失敗や応答の形の違いは箱に理由を出し、例外は投げない"}
+  function showLayerList() {
+    var outEl = document.getElementById("layer-list-box");
+    if (!outEl) { return Promise.resolve(); }
+    var dir = document.getElementById("t-out").value.trim();
+    if (dir === "") {
+      outEl.textContent = "出力先を入力してください";
+      return Promise.resolve();
+    }
+    var helper = window.OllLayerListText;
+    if (!helper || typeof helper.layerListText !== "function") {
+      outEl.textContent = "層の一覧の表示を読み込めません。";
+      return Promise.resolve();
+    }
+    outEl.textContent = "層の大きさを調べています…";
+    return callOp("layer_sizes_op", { model_dir: dir }).then(function (res) {
+      var r = (res && res.result) || {};
+      outEl.textContent = helper.layerListText(r.layers || []);
+    }).catch(function (e) {
+      outEl.textContent = "層の大きさを取れません: " + String(e.message || e);
     });
   }
 

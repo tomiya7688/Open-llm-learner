@@ -178,6 +178,9 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     <button id="ckpt-refresh" type="button" class="secondary">チェックポイントを数える</button>
     <button id="ckpt-retention" type="button" class="secondary">保持の結果を見る</button>
     <pre id="retention-summary-result" class="status" aria-live="polite"></pre>
+    <p id="resume-status-box" class="status" aria-live="polite"></p>
+    <button id="layer-list-btn" type="button" class="secondary">層の大きさを見る</button>
+    <pre id="layer-list-box" class="status" aria-live="polite"></pre>
     <div class="toolbar">
       <button id="train-start" type="submit" form="train-form" class="primary">学習を開始</button>
       <button id="train-stop" type="button" class="danger" disabled>学習を停止</button>
@@ -751,6 +754,8 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
 <script src="/learn/static/tune_compare_view.js"></script>
 <script src="/learn/static/resource_window_view.js"></script>
 <script src="/learn/static/resource_limit_text.js"></script>
+<script src="/learn/static/layer_list_text.js"></script>
+<script src="/learn/static/resume_status_text.js"></script>
 <script src="/learn/static/app.js"></script>
 <script src="/learn/static/tasks.js"></script>
 <script src="/learn/static/lifecycle_wire.js"></script>
