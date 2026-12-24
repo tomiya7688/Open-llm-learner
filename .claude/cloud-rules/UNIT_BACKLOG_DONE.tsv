@@ -3144,3 +3144,6 @@ Z205	140	350	資源の時間帯の表示: 時間帯の指定と現在の資源�
 Z211	200	300	学習画面の初めての案内: 「環境の確認」「入力データの確認」「学習の開始」の三手順を、初めての利用者向けに上に一行ずつ出す	docs/design/learn-screen-usability.md	e41dab9
 Z213	220	200	狭い画面の試験: Z204 の CSS が幅 390px で横にはみ出さないことを、ブラウザの試験で確かめる	docs/design/learn-screen-usability.md	5ec88a5
 Z219	560	300	候補比較の表示の符号: 自動調整の検証欄が損失の符号を反転して出している。損失をそのまま（小さいほど良い）表示し、見出しを「損失」に直す（Z208 の修正）	docs/design/user-utilities-13.md	22beeec
+Z221	600	300	資源の欄に VRAM の上限の入力を足す（学習の資源の設定に vram_gb を保存し、resourceLimitText に渡す。Z215 の前提）	docs/design/user-utilities-2.md	054706e
+Z222	610	250	checkpoint_status に has_checkpoint と step を足す（保存点の有無と最後の step を返し、Z217 の前提）	docs/design/learn-screen-usability.md	054706e
+Z223	620	300	層ごとのバイト数を返す op（layer_sizes_op）を足す（保存先のモデルの層を大きさとともに返し、Z216 の前提）	docs/design/model-artifact-lifecycle.md	054706e
