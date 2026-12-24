@@ -10,6 +10,7 @@ import math
 import os
 import random
 import datasets
+import run_stop  # 評価の停止要求を一行ごとに確かめる（N307）
 import import_capacity  # 取り込み前の容量確認（U1303・配線は U1313）
 import char_split  # 文字単位の分割（U1310・取り込みの設定 chars で使う・U1315）
 
@@ -213,13 +214,22 @@ def linear_predict(req):
     return {"label": label, "probability": prob}
 
 
-# {"責務":{"linear_evaluate":"ラベル付きデータの正解率を返す（op: linear_evaluate）"},
+# {"責務":{"linear_evaluate":"ラベル付きデータの正解率を返す（op: linear_evaluate）。停止要求が来たら、そこまでの結果に停止の印を付けて返す（N307）"},
+#  "処理":["成果物と評価データを読む","行ごとに停止要求を確かめ、来ていれば止める","予測と正解を比べて数える"],
 #  "引数":{"req":"model_dir・dataset（ラベル<TAB>文）"},
-#  "戻り値":{"accuracy":"正解率","rows":"評価した行数"}}
+#  "戻り値":{"accuracy":"正解率（行が 0 なら None）","rows":"数えた行数","stopped":"停止で止まった時だけ真"},
+#  "副作用":{"標準出力":"停止で止まった時だけ stopped の EVENT を一行出す"},
+#  "補足":"停止の印は run_stop.run_registered の中でだけ立つ。登録が無い時は止まらない"}
 def linear_evaluate(req):
     model = load(req.get("model_dir"))
     rows = read_rows(req.get("dataset"))
-    correct = sum(1 for label, text in rows if predict_one(model, text)[0] == label)
+    correct = done = 0
+    for label, text in rows:
+        if run_stop.stop_requested():  # 停止要求は一行ごとに見る。そこまでの数で止める
+            run_stop.emit_stopped({"rows": done, "kind": "linear_eval"})
+            return {"accuracy": correct / done if done else None, "rows": done, "stopped": True}
+        correct += predict_one(model, text)[0] == label
+        done += 1
     return {"accuracy": correct / len(rows), "rows": len(rows)}
 
 

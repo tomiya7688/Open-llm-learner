@@ -7,6 +7,7 @@ import math
 import os
 import random
 import datasets
+import run_stop  # 評価の停止要求を一系列ごとに確かめる（N307）
 
 FORMAT = "open-llm-learner.crf"  # 成果物の形式名（crf.json の format）
 FORMAT_VERSION = "1"
@@ -223,14 +224,21 @@ def crf_predict(req):
     return {"labels": [labels[c] for c in decode(model, list(text))]}
 
 
-# {"責務":{"crf_evaluate":"データの文字単位の正解率を返す（op: crf_evaluate）"},
-#  "引数":{"req":"model_dir・dataset（文字TAB ラベル、空行で文を区切る）"},"戻り値":{"accuracy":"正解率","chars":"評価した文字数"}}
+# {"責務":{"crf_evaluate":"データの文字単位の正解率を返す（op: crf_evaluate）。停止要求が来たら、そこまでの結果に停止の印を付けて返す（N307）"},
+#  "処理":["成果物と評価データを読む","系列ごとに停止要求を確かめ、来ていれば止める","文字ごとに正解と比べて数える"],
+#  "引数":{"req":"model_dir・dataset（文字TAB ラベル、空行で文を区切る）"},
+#  "戻り値":{"accuracy":"正解率（文字数が 0 なら None）","chars":"評価した文字数","stopped":"停止で止まった時だけ真"},
+#  "副作用":{"標準出力":"停止で止まった時だけ stopped の EVENT を一行出す"},
+#  "補足":"停止の印は run_stop.run_registered の中でだけ立つ。登録が無い時は止まらない"}
 def crf_evaluate(req):
     model = load(req.get("model_dir"))
     seqs = read_sequences(req.get("dataset"))
     labels = model[0]
     correct = total = 0
     for seq in seqs:
+        if run_stop.stop_requested():  # 停止要求は一系列ごとに見る。そこまでの数で止める
+            run_stop.emit_stopped({"chars": total, "kind": "crf_eval"})
+            return {"accuracy": correct / total if total else None, "chars": total, "stopped": True}
         pred = [labels[c] for c in decode(model, [c for c, _ in seq])]
         for (_, lab), p in zip(seq, pred):
             total += 1

@@ -21,6 +21,8 @@
   // 画面に出す道具（既定は TOOL_CHOICES。agent_tools の一覧が取れたら、その名前で作り直す）
   var shownTools = TOOL_CHOICES;
   var token = null; // メモリだけ。保存しない
+  // {"責務":"エージェント画面のトークンを読むための取得口（読むだけ。agent_config_form.js が使う）","戻り値":{"型":"string または null","内容":"メモリのトークン"},"副作用":"なし","エラー":"なし"}
+  window.OllAgentToken = { get: function () { return token; } };
   var busy = false;
   var lastResult = null; // 画面に出している最後の結果（保存ボタンが使う）
   var controller = null; // 実行中の agent_run の要求を中断する AbortController（停止ボタンが使う）

@@ -67,3 +67,33 @@ test('トークンが無ければ Authorization を付けない', () => {
 test('OP_NAME は wire_agent_config_check の名前と同じ', () => {
   assert.strictEqual(api.OP_NAME, 'utility_agent_config_op');
 });
+
+test('currentToken は window.OllAgentToken.get の値を読み、Authorization に入れる（取れなければ付けない）', () => {
+  const saved = global.window;
+  try {
+    global.window = { OllAgentToken: { get: () => 'tok-fake' } };
+    assert.strictEqual(api.currentToken(), 'tok-fake');
+    assert.strictEqual(api.authHeaders(api.currentToken()).Authorization, 'Bearer tok-fake');
+    global.window = { OllAgentToken: { get: () => null } };
+    assert.strictEqual(api.currentToken(), null);
+    assert.strictEqual(Object.prototype.hasOwnProperty.call(api.authHeaders(api.currentToken()), 'Authorization'), false);
+  } finally {
+    if (saved === undefined) { delete global.window; } else { global.window = saved; }
+  }
+});
+
+test('runRequestOf は config を、空でなければ log も入れた実行の要求を作る', () => {
+  assert.deepStrictEqual(api.runRequestOf({ config: '/cfg/a.json' }), { config: '/cfg/a.json' });
+  assert.deepStrictEqual(
+    api.runRequestOf({ config: '/cfg/a.json', log: '/cfg/logs/a.log' }),
+    { config: '/cfg/a.json', log: '/cfg/logs/a.log' }
+  );
+});
+
+test('runRequestOf は空の log を落とし、config が無い結果は null にする。実行の op 名は agent_config_run', () => {
+  assert.deepStrictEqual(api.runRequestOf({ config: '/cfg/a.json', log: '' }), { config: '/cfg/a.json' });
+  for (const bad of [null, undefined, 'x', {}, { config: '' }, { config: 3 }]) {
+    assert.strictEqual(api.runRequestOf(bad), null);
+  }
+  assert.strictEqual(api.RUN_OP_NAME, 'agent_config_run');
+});
