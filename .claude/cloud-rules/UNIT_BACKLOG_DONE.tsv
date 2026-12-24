@@ -3136,3 +3136,8 @@ N312	902	400	エージェント画面: 設定ファイルの読込（agent_confi
 N313	903	350	GPU 退避の記録（vram_eviction）を読む op を登録し、資源の画面に表示する	docs/design/learn-screen-usability.md	既存の画面と試験で配線済みと確認
 N315	905	350	チャットの画像添付の大きさ検査（chat_image_attach_check）を、添付の時点で画面に出す	docs/design/gui-chat.md	既存のチャット画面に配線済みと確認
 N314	904	350	チェックポイントの保持（checkpoint_retention）の結果を、学習画面の保存欄に要約表示する	docs/design/learn-screen-usability.md	d23430e
+Z201	100	450	学習の分厚い検証: 予測の精度に加え、誤りの分布・入力の長さ別の成績・ずれの検出を検証結果として出す（既存の評価の後に呼ぶ純粋関数と試験）	docs/design/user-utilities-12.md	f4dc31c
+Z202	110	350	自動調整の検証結果を画面で比べる: 試した候補ごとの検証値を並べ、良い候補を選べるようにする（U3905 の配線）	docs/design/user-utilities-13.md	3401d8e
+Z203	120	300	進捗の数値: 評価・比較・取得の op が進捗（完了数・総数）を返すようにし、画面の進捗行に出す（N301 の残り）	docs/design/learn-screen-usability.md	f4dc31c
+Z204	130	400	見た目の仕上げ: 学習画面の主要ボタンの並びと見出しの余白を整え、狭い画面でも崩れないようにする（N309 の残り）	docs/design/learn-screen-usability.md	f4dc31c
+Z205	140	350	資源の時間帯の表示: 時間帯の指定と現在の資源の使用を一画面で確かめられるようにする	docs/design/user-utilities-2.md	3401d8e
