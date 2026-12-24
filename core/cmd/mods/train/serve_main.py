@@ -53,6 +53,7 @@ LEARN_OPS = LEARN_OPS + ("model_fetch",)  # 学習画面のモデルの取得（
 LEARN_OPS = LEARN_OPS + ("spill_offer",)  # 退避先の提案（W21。gui/learn/app.js が callOp で呼ぶ）
 LEARN_OPS = LEARN_OPS + ("spill_choice",)  # 退避先の利用者の選択（W21。gui/learn/app.js が callOp で呼ぶ）
 LEARN_OPS = LEARN_OPS + ("bm25_build",)  # 学習画面の課題欄（gui/learn/tasks.js の task.op）の BM25 の作成（W21）
+LEARN_OPS = LEARN_OPS + ("utility_artifact_lifecycle_op",)  # 成果物の昇格・巻き戻し・整理の計画と実行（設計書 8〜10。assist_ops_lifecycle が trainer.OPS に登録する。画面は未実装）
 LEARN_OPS = LEARN_OPS + ("wait_estimate_op",)  # 学習画面の順番待ちの見積もり（推定。gui/learn/app.js が callOp で呼ぶ。assist_ops_wait が登録する）
 LEARN_OPS = LEARN_OPS + ("judgment_train",)  # 学習画面の課題欄の判断（judgment）の学習（W21）
 LEARN_OPS = LEARN_OPS + ("utility_sign_gloss_op",)  # 学習画面の補助機能の手話の語順（U2106。gui/learn/utility_panel.js から callOp で呼ぶ）
@@ -915,6 +916,9 @@ def with_ops(base):
             import assist_ops_wait
             for assist_wait_name, assist_wait_func in assist_ops_wait.OPS.items():  # 順番待ちの見積もり時間（推定 1 件: wait_estimate_op）
                 trainer.OPS.setdefault(assist_wait_name, assist_wait_func)
+            import assist_ops_lifecycle
+            for assist_lifecycle_name, assist_lifecycle_func in assist_ops_lifecycle.OPS.items():  # 成果物の昇格・巻き戻し・整理の計画と実行（1 件: utility_artifact_lifecycle_op）
+                trainer.OPS.setdefault(assist_lifecycle_name, assist_lifecycle_func)
             import assist_ops_profiles
             for assist_profiles_name, assist_profiles_func in assist_ops_profiles.OPS.items():  # 利用者の保存先（U2102）と保存データの暗号化（U2107）の配信 op（2 件）
                 trainer.OPS.setdefault(assist_profiles_name, assist_profiles_func)
