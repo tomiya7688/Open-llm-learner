@@ -3108,3 +3108,5 @@ U2106	1006	100	配線: 手話の語順と語彙の文字表示を op と画面�
 U2107	1007	150	配線: 保存データの暗号化を op と画面につなぐ	docs/design/user-utilities-2.md
 U2001	1008	200	配線: ふりがな・字幕 SRT・BibTeX・保護者の同意を op と画面につなぐ（U2001・U2003・U2004・U2008）	docs/design/user-utilities-2.md
 E101	801	600	配線: 既存の img2txt_generate（学習済み model_dir と画素が必要）を、学習済みモデルの選択と画像の入力つきの補助 op として配線する。placeholder は作らない	docs/design/user-utilities-12.md	7bbc41f
+W36	9	100	試験の拡充: W28〜W35 の全 op を一括で呼ぶ統合試験（test_assist_ops11_all.py。誤り入力の一覧と OPS の登録数を確かめる）	docs/design/user-utilities-22.md	9852c35
+X307	507	90	試験拡充: assist_ops41・42 の全 op が trainer.OPS に載ることを確かめる試験を足す	docs/design/user-utilities-39.md	9852c35
