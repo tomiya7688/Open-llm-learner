@@ -12,6 +12,7 @@ import unittest
 from unittest import mock
 
 import crf
+import img2txt
 import linear_text
 import model_fetch
 import ranker
@@ -170,6 +171,34 @@ class TestRunStopEval(unittest.TestCase):
         self.assertIsNone(result["top1_accuracy"])
         self.assertIn('"kind": "ranker_eval"', out.getvalue())
         self.assertNotIn(key, run_stop.ACTIVE_RUNS)
+
+    # {"責務":{"test_dispatch_img2txt_eval_stops":"POST /ops の宛先（trainer.OPS）から呼んだ img2txt の評価が、実行中に立った停止の印で一行目の前に止まり、停止の結果を返し、登録が残らない（N307）"},
+    #  "処理":["成果物の読み込み（img2txt._load）を差し替え、読み込みの中で登録された宛先の印を立てる","データは一行だけの一時ファイルにする","trainer.OPS の img2txt_evaluate を呼ぶ","停止の結果（stopped・examples 0）と EVENT の行、登録が残らないことを確かめる"],
+    #  "引数":{},"戻り値":{"なし":"試験の判定だけ"},
+    #  "補足":"成果物を実際に読むと学習済みの重みが要るため、読み込みだけを最小の仮の値（何もしないモデル）に差し替える。停止は行の前に見るので、モデルも画像の処理も呼ばれない"}
+    def test_dispatch_img2txt_eval_stops(self):
+        model_dir = os.path.join(self.root, "img2txt_dispatch")
+        key = run_stop.run_key(model_dir)
+        dataset = os.path.join(self.root, "img2txt_eval.json")
+        with open(dataset, "w", encoding="utf-8") as f:
+            f.write('[{"pixels": [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], "text": "a"}]')
+
+        # {"責務":{"_load_stub":"img2txt の成果物の読み込みを模す。登録の後に呼ばれるので、ここで停止の印を立て、仮のモデルを返す"},"引数":{"model_dir":"成果物のフォルダ"},"戻り値":{"model":"呼ばれない仮のモデル・channels・vit_dir"}}
+        def _load_stub(model_dir_arg):
+            run_stop.ACTIVE_RUNS[key].set()
+            return None, 1, None
+
+        out = io.StringIO()
+        with mock.patch.object(img2txt, "_load", side_effect=_load_stub), \
+                contextlib.redirect_stdout(out):
+            result = trainer.OPS["img2txt_evaluate"]({"model_dir": model_dir, "dataset": dataset})
+        self.assertTrue(result.get("stopped"))
+        self.assertEqual(result["examples"], 0)
+        self.assertIsNone(result["nll_per_byte"])
+        self.assertIsNone(result["perplexity"])
+        self.assertIn('"kind": "img2txt_eval"', out.getvalue())
+        self.assertNotIn(key, run_stop.ACTIVE_RUNS)
+        self.assertFalse(run_stop.stop_requested())
 
 
 if __name__ == "__main__":
