@@ -1,50 +1,152 @@
-/* gui/chat と同じトークン（色・余白・文字）。文字色と背景色の組は WCAG AA 以上。 */
+/* 学習画面の見た目（N309）。docs/design/learn-screen-usability.md の 5 節に従う。
+   配色は役割の変数で持ち、暗い表示は文書ルートの class "dark"（画面の「暗い表示」の設定、U1501）だけで切り替える。OS の設定には従わない。
+   既存の class 名・id は変えない（app.js と index.html が使う）。文字色と背景色の組は WCAG AA 以上。 */
+
+/* 明るい表示の色・余白・角・影・文字 */
 :root {
-  --color-bg: #f4f6fa; --color-surface: #ffffff; --color-text: #1b2230; --color-muted: #4a5568;
-  --color-line: #c5ccd8; --color-accent: #1d4ed8; --color-accent-text: #ffffff; --color-focus: #b45309;
-  --color-error: #9b1c1c;
-  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
-  --radius: 8px; --radius-sm: 6px;
+  --bg: #f7f7f5; --surface: #ffffff; --text: #1f2328; --muted: #57606a;
+  --accent: #2f6fdd; --accent-text: #ffffff; --accent-soft: #eef4ff;
+  --danger: #cf222e; --danger-text: #ffffff;
+  --border: #d0d7de; --warn: #9a6700; --focus: #2f6fdd; --error: #cf222e;
+  --radius: 8px; --radius-sm: 8px;
+  --shadow: 0 1px 2px rgba(31, 35, 40, 0.08);
+  --space-1: 8px; --space-2: 16px; --space-3: 24px;
   --font-body: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
-  --font-size: calc(16px * var(--text-scale, 1)); --font-size-sm: calc(14px * var(--text-scale, 1)); --font-size-title: calc(20px * var(--text-scale, 1)); --line-height: 1.6;
+  --font-size: calc(14px * var(--text-scale, 1));
+  --font-size-sm: calc(12px * var(--text-scale, 1));
+  --font-size-title: calc(18px * var(--text-scale, 1));
+  --line-height: 1.6;
+  /* 既存の名前（index.html の inline style と旧コード）を新しい役割に合わせる */
+  --color-bg: var(--bg); --color-surface: var(--surface); --color-text: var(--text); --color-muted: var(--muted);
+  --color-line: var(--border); --color-accent: var(--accent); --color-accent-text: var(--accent-text);
+  --color-focus: var(--warn); --color-error: var(--error);
 }
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--color-bg); color: var(--color-text); font-family: var(--font-body); font-size: var(--font-size); line-height: var(--line-height); }
-.learn { max-width: 720px; margin: 0 auto; padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-3); }
-h1 { margin: 0; font-size: var(--font-size-title); line-height: 1.3; }
-h2 { margin: 0 0 var(--space-2); font-size: 18px; }
-section { background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius); padding: var(--space-3); }
-label { font-size: var(--font-size-sm); color: var(--color-muted); }
-.grid { display: grid; grid-template-columns: minmax(8em, 14em) 1fr; gap: var(--space-2) var(--space-3); align-items: center; margin-bottom: var(--space-3); }
-@media (max-width: 480px) { .grid { grid-template-columns: 1fr; } }
-input[type=text], input[type=password], select { padding: var(--space-2); border: 1px solid var(--color-line); border-radius: var(--radius-sm); font-size: var(--font-size); font-family: inherit; background: var(--color-surface); color: var(--color-text); min-width: 0; }
-input[aria-invalid=true] { border-color: var(--color-error); }
-button { padding: var(--space-2) var(--space-4); background: var(--color-accent); color: var(--color-accent-text); border: 0; border-radius: var(--radius-sm); font-size: var(--font-size); font-family: inherit; cursor: pointer; }
-button.secondary { background: var(--color-surface); color: var(--color-accent); border: 1px solid var(--color-accent); }
-button.small { padding: var(--space-1) var(--space-2); font-size: var(--font-size-sm); }
-button:disabled { opacity: .55; cursor: default; }
-:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
-.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.status { margin: 0; min-height: 1.4em; font-size: var(--font-size-sm); color: var(--color-muted); overflow-wrap: anywhere; }
-.status.error { color: var(--color-error); }
-.artifacts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
-.artifacts li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); border: 1px solid var(--color-line); border-radius: var(--radius-sm); padding: var(--space-2); }
-.artifacts .path { flex: 1 1 12em; overflow-wrap: anywhere; font-size: var(--font-size-sm); }
-[hidden] { display: none !important; }
-/* 暗い表示（U1501）。文書のルートに class "dark" が付いた時だけ、既存の色の変数を上書きする。文字色と背景色の組は WCAG AA 以上。 */
+
+/* 暗い表示。OS の設定が暗い時と、画面の「暗い表示」が on の時（class "dark"）に、同じ役割の色を使う */
 :root.dark {
   color-scheme: dark;
-  --color-bg: #111827; --color-surface: #1f2937; --color-text: #e5e7eb; --color-muted: #b6c0cc;
-  --color-line: #4b5563; --color-accent: #60a5fa; --color-accent-text: #0b1220; --color-focus: #fbbf24;
-  --color-error: #fca5a5;
+  --bg: #0d1117; --surface: #161b22; --text: #e6edf3; --muted: #9198a1;
+  --accent: #4493f8; --accent-text: #0d1117; --accent-soft: #14233b;
+  --danger: #f85149; --danger-text: #0d1117;
+  --border: #30363d; --warn: #d29922; --focus: #4493f8; --error: #ff7b72;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
 }
+
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font-family: var(--font-body); font-size: var(--font-size); line-height: var(--line-height);
+}
+.learn {
+  max-width: 720px; margin: 0 auto; padding: var(--space-2);
+  display: flex; flex-direction: column; gap: var(--space-2);
+}
+h1 { margin: 0; font-size: var(--font-size-title); line-height: 1.3; font-weight: 600; }
+h2 { margin: 0 0 var(--space-1); font-size: 18px; font-weight: 600; }
+h3 { margin: var(--space-2) 0 var(--space-1); font-size: 16px; font-weight: 600; }
+p { margin: 0 0 var(--space-1); }
+
+/* セクションは一つの面にまとめ、角丸と薄い影だけで区切る */
+section {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: var(--space-2);
+}
+label { font-size: var(--font-size-sm); color: var(--muted); }
+.grid {
+  display: grid; grid-template-columns: minmax(8em, 14em) 1fr;
+  gap: var(--space-1) var(--space-2); align-items: center; margin-bottom: var(--space-2);
+}
+@media (max-width: 480px) { .grid { grid-template-columns: 1fr; } }
+
+/* 入力欄。枠は罫線の色、フォーカス時は枠線の下に太いリングを出す */
+input[type=text], input[type=password], input[type=number], input[type=search], select, textarea {
+  padding: var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  font-size: var(--font-size); font-family: inherit; background: var(--surface); color: var(--text);
+  min-width: 0; max-width: 100%;
+}
+textarea { min-height: 6em; resize: vertical; line-height: var(--line-height); }
+input[aria-invalid=true] { border-color: var(--error); }
+input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
+
+/* ボタン: 主（既定・.primary）、副（.secondary）、危険（.danger）の三種。無効時は薄く表示する */
+button {
+  padding: var(--space-1) var(--space-2); border: 1px solid var(--accent);
+  background: var(--accent); color: var(--accent-text);
+  border-radius: var(--radius-sm); font-size: var(--font-size); font-family: inherit; font-weight: 500;
+  cursor: pointer; line-height: 1.4;
+}
+button:hover:not(:disabled) { filter: brightness(1.06); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+button.secondary { background: var(--surface); color: var(--accent); border: 1px solid var(--accent); }
+button.secondary:hover:not(:disabled) { background: var(--accent-soft); filter: none; }
+button.danger { background: var(--danger); border-color: var(--danger); color: var(--danger-text); }
+button.small { padding: 4px var(--space-1); font-size: var(--font-size-sm); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* フォーカスの枠は必ず見せる（キーボード操作）。色はアクセントを使い、白と暗い背景の両方で見える */
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible {
+  outline: 3px solid var(--focus); outline-offset: 2px;
+}
+
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+
+/* 進み具合や状態の文字（小さく、本文より控えめな色） */
+.status {
+  margin: 0; min-height: 1.4em; font-size: var(--font-size-sm); color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.status.error { color: var(--error); }
+.progress { margin: 0; font-size: var(--font-size-sm); color: var(--muted); font-variant-numeric: tabular-nums; }
+progress { width: 100%; accent-color: var(--accent); }
+
+/* 成果物の一覧 */
+.artifacts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.artifacts li {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1);
+  border: 1px solid var(--border); border-radius: var(--radius-sm); padding: var(--space-1);
+  background: var(--surface);
+}
+.artifacts .path { flex: 1 1 12em; overflow-wrap: anywhere; font-size: var(--font-size-sm); }
+.badge {
+  display: inline-block; padding: 4px var(--space-1); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); font-size: var(--font-size-sm); color: var(--text);
+}
+
+/* 出力の箱（コード・ログ・結果の文） */
+pre, .output, .result-text {
+  margin: 0; padding: var(--space-1); background: var(--bg); color: var(--text);
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Noto Sans Mono", monospace;
+  font-size: var(--font-size-sm); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.result-text { font-family: var(--font-body); font-size: var(--font-size); white-space: normal; }
+
+/* 表：見出し行を薄い面で区切り、罫線は共通の色 */
+table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--font-size-sm); }
+th, td { padding: var(--space-1); border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; background: var(--bg); }
+
+/* 補足の注意（左の太い線で目立たせる） */
+.hint {
+  margin: var(--space-1) 0; padding: var(--space-1) var(--space-2);
+  border-left: 4px solid var(--warn); background: var(--accent-soft); color: var(--text);
+  border-radius: var(--radius-sm); font-size: var(--font-size-sm);
+}
+fieldset { border: 0; margin: 0; padding: 0; }
+details { margin-bottom: var(--space-2); }
+summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--muted); margin-bottom: var(--space-1); }
+
+[hidden] { display: none !important; }
+
 /* 縦書き（U1703）。文書のルートに class "vertical" が付いた時だけ、学習の結果の文とチャットの発言を縦に並べる。既定は横書き。 */
 :root.vertical .result-text, :root.vertical .msg { writing-mode: vertical-rl; }
+
 /* 印刷（U1502）。学習の結果を紙に出す。操作ボタン・入力欄・ナビゲーション・詳細設定は印刷に出さない。画面の見た目は変えない。 */
 @media print {
   .no-print, button, input, select, textarea, label, nav, form, details, .view-opts, #token-box { display: none !important; }
   body { background: #fff; color: #000; }
-  section { border: 0; padding: 0; break-inside: avoid; }
+  section { border: 0; padding: 0; box-shadow: none; break-inside: avoid; }
   .learn { max-width: none; padding: 0; }
   .status, .hint { color: #000; }
 }

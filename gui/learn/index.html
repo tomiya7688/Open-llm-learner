@@ -154,8 +154,8 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     <p id="ckpt-status" class="status" aria-live="polite">チェックポイント: 「チェックポイントを数える」を押すと、件数・合計容量・上限を表示します。</p>
     <button id="ckpt-refresh" type="button" class="secondary">チェックポイントを数える</button>
     <div class="toolbar">
-      <button id="train-start" type="submit" form="train-form">学習を開始</button>
-      <button id="train-stop" type="button" class="secondary" disabled>学習を停止</button>
+      <button id="train-start" type="submit" form="train-form" class="primary">学習を開始</button>
+      <button id="train-stop" type="button" class="danger" disabled>学習を停止</button>
     </div>
     <p id="train-status" class="status" role="status" aria-live="polite"></p>
     <p id="train-state" class="status" aria-live="polite" hidden></p>
@@ -245,7 +245,7 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
         <input id="d-lr" type="text" inputmode="decimal" value="0.01">
       </form>
       <div class="toolbar">
-        <button id="diff-train-start" type="submit" form="diff-train-form">拡散の学習を開始</button>
+        <button id="diff-train-start" type="submit" form="diff-train-form" class="primary">拡散の学習を開始</button>
       </div>
       <p id="diff-train-status" class="status" role="status" aria-live="polite"></p>
     <p class="hint">この拡散の学習は途中で止められません。学習の仕組みに停止と進捗の出力がまだ無いためです（通常の学習の停止とは別の仕組みが必要です）。</p>
@@ -263,7 +263,7 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
         <input id="d-gvocab" type="text" inputmode="numeric" placeholder="成果物と同じ値">
       </form>
       <div class="toolbar">
-        <button id="diff-gen-start" type="submit" form="diff-gen-form">拡散で生成</button>
+        <button id="diff-gen-start" type="submit" form="diff-gen-form" class="primary">拡散で生成</button>
       </div>
       <p id="diff-gen-status" class="status" role="status" aria-live="polite"></p>
       <p id="diff-gen-hint" class="hint" role="status" aria-live="polite" hidden></p>
@@ -283,7 +283,7 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
       <div id="task-fields" class="grid"></div>
     </form>
     <div class="toolbar">
-      <button id="task-start" type="submit" form="task-form">この Task で学習</button>
+      <button id="task-start" type="submit" form="task-form" class="primary">この Task で学習</button>
     </div>
     <p id="task-status" class="status" role="status" aria-live="polite"></p>
     <p id="task-progress" class="status" aria-live="off" hidden></p>
@@ -296,8 +296,8 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     <h2 id="idle-h">待機中だけ学習する常駐監視</h2>
     <p class="status">パソコンを使っていない間だけ学習してよいかを見張ります。既定は停止で、開始した時だけ動きます。入力が 300 秒ない・他の処理の CPU 使用率が 20% 以下の時に「動作中」になります。</p>
     <div class="toolbar">
-      <button id="idle-start" type="button">監視を開始</button>
-      <button id="idle-stop" type="button" class="secondary" disabled>監視を停止</button>
+      <button id="idle-start" type="button" class="primary">監視を開始</button>
+      <button id="idle-stop" type="button" class="danger" disabled>監視を停止</button>
       <span id="idle-state" class="badge" role="status" aria-live="polite">停止中</span>
     </div>
     <p id="idle-detail" class="status"></p>
@@ -318,7 +318,7 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
       <input id="dc-path" type="text" placeholder="例: ./data/train.txt" autocomplete="off">
     </form>
     <div class="toolbar">
-      <button id="dcheck-run" type="submit" form="dcheck-form">検査する</button>
+      <button id="dcheck-run" type="submit" form="dcheck-form" class="primary">検査する</button>
     </div>
     <p id="dcheck-status" class="status" role="status" aria-live="polite"></p>
     <ul id="dcheck-result" class="status" aria-label="検査の結果"></ul>
@@ -335,8 +335,8 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
       <select id="e-device"><option>auto</option><option>cpu</option><option>cuda</option></select>
     </form>
     <div class="toolbar">
-      <button id="eval-start" type="submit" form="eval-form">評価を実行</button>
-      <button id="eval-cancel" type="button" class="secondary small" disabled>評価を取り消す</button>
+      <button id="eval-start" type="submit" form="eval-form" class="primary">評価を実行</button>
+      <button id="eval-cancel" type="button" class="danger small" disabled>評価を取り消す</button>
     </div>
     <p id="eval-status" class="status" role="status" aria-live="polite"></p>
     <p id="eval-progress" class="status" aria-live="off" hidden></p>
@@ -386,8 +386,8 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
       <select id="c-device"><option>auto</option><option>cpu</option><option>cuda</option></select>
     </form>
     <div class="toolbar">
-      <button id="compare-start" type="submit" form="compare-form">比較を実行</button>
-      <button id="compare-cancel" type="button" class="secondary small" disabled>比較を取り消す</button>
+      <button id="compare-start" type="submit" form="compare-form" class="primary">比較を実行</button>
+      <button id="compare-cancel" type="button" class="danger small" disabled>比較を取り消す</button>
     </div>
     <p id="compare-status" class="status" role="status" aria-live="polite"></p>
     <p id="compare-progress" class="status" aria-live="off" hidden></p>
@@ -412,9 +412,9 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
       <input id="f-dest-dir" type="text" placeholder="例: 保存先のフォルダ" autocomplete="off" spellcheck="false">
     </form>
     <div class="toolbar">
-      <button id="fetch-start" type="submit" form="fetch-form">取得を実行</button>
+      <button id="fetch-start" type="submit" form="fetch-form" class="primary">取得を実行</button>
       <button id="fetch-plan" type="button" class="secondary small">取得の計画を見る</button>
-      <button id="fetch-cancel" type="button" class="secondary small" disabled>取得を取り消す</button>
+      <button id="fetch-cancel" type="button" class="danger small" disabled>取得を取り消す</button>
     </div>
     <p id="fetch-status" class="status" role="status" aria-live="polite"></p>
     <p id="fetch-progress" class="status" aria-live="off" hidden></p>
@@ -432,7 +432,7 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
       <input id="neo-call-args" type="text" autocomplete="off" spellcheck="false" placeholder='例: [1, "a"]'>
     </form>
     <div class="toolbar">
-      <button id="neo-call-run" type="submit" form="neo-call-form">実行</button>
+      <button id="neo-call-run" type="submit" form="neo-call-form" class="primary">実行</button>
     </div>
     <pre id="neo-call-result" class="status" role="status" aria-live="polite"></pre>
   </section>
@@ -450,7 +450,7 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
       <input id="trial-max" type="text" inputmode="numeric" value="16">
     </form>
     <div class="toolbar">
-      <button id="trial-start" type="submit" form="trial-form">試し打ち</button>
+      <button id="trial-start" type="submit" form="trial-form" class="primary">試し打ち</button>
     </div>
     <p id="trial-status" class="status" role="status" aria-live="polite"></p>
     <pre id="trial-out" class="result-text" aria-label="試し打ちの結果" style="white-space:pre-wrap"></pre>
@@ -539,7 +539,7 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     </div>
     <div class="toolbar">
       <label><input id="envsetup-confirm" type="checkbox"> 計画を確かめました。導入を実行します</label>
-      <button id="envsetup-run" type="button">導入を実行</button>
+      <button id="envsetup-run" type="button" class="primary">導入を実行</button>
     </div>
     <p id="envsetup-status" class="status" role="status" aria-live="polite"></p>
     <pre id="envsetup-out" aria-label="導入の出力" style="white-space:pre-wrap"></pre>
@@ -554,7 +554,7 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     </div>
     <div id="util-fields" class="grid"></div>
     <div class="toolbar">
-      <button id="util-run" type="button">実行</button>
+      <button id="util-run" type="button" class="primary">実行</button>
     </div>
     <p id="util-status" class="status" role="status" aria-live="polite"></p>
     <pre id="util-out" class="result-text" aria-label="補助機能の結果" style="white-space:pre-wrap"></pre>
