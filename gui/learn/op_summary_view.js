@@ -190,6 +190,64 @@
     return lines.join("\n");
   }
 
+  // {"責務":{"userPresetLines":"利用者の Preset の操作（utility_user_preset_op）を、操作の種類と件数・名前の行にする"},
+  //  "処理":["action が list・save・load のどれでもなければ null を返す","list なら names が配列の時「保存済みの Preset: N 件」の行を作る","save なら path が文字列の時「保存先: path」の行を足す","load なら name が文字列の時「Preset 名: name」の行を足す","行を改行で繋いで返す"],
+  //  "引数":{"result":"操作の結果（包みの有無のどちらも可）"},"戻り値":"改行で区切った文字列、または null","エラー":"例外は投げない","副作用":"なし",
+  //  "補足":"config の中身は表示しない（JSON で確かめてもらう）。鍵が無い行は省き、推測で埋めない"}
+  function userPresetLines(result) {
+    var action = pick(result, "action");
+    var lines;
+    if (action === "list") {
+      lines = ["操作: 一覧"];
+      var names = pick(result, "names");
+      if (Array.isArray(names)) { lines.push("保存済みの Preset: " + names.length + " 件"); }
+    } else if (action === "save") {
+      lines = ["操作: 保存"];
+      var path = pick(result, "path");
+      if (typeof path === "string") { lines.push("保存先: " + path); }
+    } else if (action === "load") {
+      lines = ["操作: 読込"];
+      var presetName = pick(result, "name");
+      if (typeof presetName === "string") { lines.push("Preset 名: " + presetName); }
+    } else {
+      return null;
+    }
+    return lines.join("\n");
+  }
+
+  // {"責務":{"configResolveLines":"設定の解決（utility_config_resolve_op）を、既定値から変えた項目の件数と名前の行にする"},
+  //  "処理":["changed_keys が配列でなければ null を返す","「変えた項目: N 件」の行を作る","文字列の項目が一つ以上あれば「項目: a、b」の行を足す","行を改行で繋いで返す"],
+  //  "引数":{"result":"操作の結果（包みの有無のどちらも可）"},"戻り値":"改行で区切った文字列、または null","エラー":"例外は投げない","副作用":"なし",
+  //  "補足":"解決後の値（resolved）は表示しない。件数は changed_keys の長さをそのまま使う"}
+  function configResolveLines(result) {
+    var changed = pick(result, "changed_keys");
+    if (!Array.isArray(changed)) { return null; }
+    var keys = changed.filter(function (k) { return typeof k === "string"; });
+    var lines = ["変えた項目: " + changed.length + " 件"];
+    if (keys.length > 0) { lines.push("項目: " + keys.join("、")); }
+    return lines.join("\n");
+  }
+
+  // {"責務":{"vramRecordLines":"VRAM の退避記録（utility_vram_record_op）を、確認（summarize）なら件数の行、記録（plan）なら追加の行にする"},
+  //  "処理":["action が summarize なら、count と shortage_count が数の時「記録の件数」「足りなかった件数」の行を作る","action が plan なら「操作: 退避の計画を記録」の行を作り、record がオブジェクトなら「記録: 追加しました」を足す","どちらでもなければ null を返す"],
+  //  "引数":{"result":"操作の結果（包みの有無のどちらも可）"},"戻り値":"改行で区切った文字列、または null","エラー":"例外は投げない","副作用":"なし",
+  //  "補足":"末尾の記録（last）の中身は表示しない。足りなかった件数が 0 でも、その行は 0 件として出す"}
+  function vramRecordLines(result) {
+    var action = pick(result, "action");
+    if (action === "summarize") {
+      var count = pick(result, "count");
+      var shortage = pick(result, "shortage_count");
+      if (typeof count !== "number" || typeof shortage !== "number") { return null; }
+      return ["操作: 記録の確認", "記録の件数: " + count + " 件", "足りなかった件数: " + shortage + " 件"].join("\n");
+    }
+    if (action === "plan") {
+      var lines = ["操作: 退避の計画を記録"];
+      if (isObject(pick(result, "record"))) { lines.push("記録: 追加しました"); }
+      return lines.join("\n");
+    }
+    return null;
+  }
+
   // {"責務":{"SUMMARIES":"op の名前から、その結果を一行か数行にする関数の対応表"},
   //  "補足":"ここに無い op は FALLBACK_LINE を出す。各関数は対応できない形なら null を返す"}
   var SUMMARIES = {
@@ -201,7 +259,10 @@
     utility_bracket_balance_op: bracketLines,
     utility_hf_fetch_plan_op: hfFetchPlanLines,
     utility_artifact_lifecycle_op: artifactLifecycleLines,
-    utility_dataset_mapping: datasetMappingLines
+    utility_dataset_mapping: datasetMappingLines,
+    utility_user_preset_op: userPresetLines,
+    utility_config_resolve_op: configResolveLines,
+    utility_vram_record_op: vramRecordLines
   };
 
   // {"責務":{"opSummaryText":"補助機能の結果を、何が分かったかの日本語の行にする"},

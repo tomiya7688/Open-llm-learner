@@ -117,6 +117,59 @@ const cases = [
     assert.strictEqual(summary('utility_dataset_mapping', { unknown: 1 }), FALLBACK);
     assert.strictEqual(summary('utility_dataset_mapping', null), FALLBACK);
   }],
+  ['Preset の一覧は件数の行にする（{"result": …} の包みも読む）', () => {
+    assert.strictEqual(summary('utility_user_preset_op', { ok: true, action: 'list', names: ['a', 'b'] }), '操作: 一覧\n保存済みの Preset: 2 件');
+    assert.strictEqual(summary('utility_user_preset_op', { result: { ok: true, action: 'list', names: [] } }), '操作: 一覧\n保存済みの Preset: 0 件');
+  }],
+  ['Preset の保存は保存先、読込は Preset 名の行を足す（config の中身は出さない）', () => {
+    assert.strictEqual(
+      summary('utility_user_preset_op', { ok: true, action: 'save', path: '/presets/mine.json' }),
+      '操作: 保存\n保存先: /presets/mine.json'
+    );
+    assert.strictEqual(
+      summary('utility_user_preset_op', { result: { ok: true, action: 'load', name: 'mine', config: { lr: 0.1 } } }),
+      '操作: 読込\nPreset 名: mine'
+    );
+  }],
+  ['Preset で鍵が欠けたら、種類の行だけ出す。未知の action は案内の一行にする', () => {
+    assert.strictEqual(summary('utility_user_preset_op', { action: 'list' }), '操作: 一覧');
+    assert.strictEqual(summary('utility_user_preset_op', { action: 'delete', names: [] }), FALLBACK);
+    assert.strictEqual(summary('utility_user_preset_op', null), FALLBACK);
+  }],
+  ['設定の解決は変えた項目の件数と名前の行にする（{"result": …} の包みも読む）', () => {
+    assert.strictEqual(
+      summary('utility_config_resolve_op', { result: { resolved: { lr: 0.1, epochs: 3 }, changed_keys: ['lr', 'epochs'] } }),
+      '変えた項目: 2 件\n項目: lr、epochs'
+    );
+  }],
+  ['設定の解決で変えた項目が無ければ 0 件の一行にする', () => {
+    assert.strictEqual(summary('utility_config_resolve_op', { resolved: {}, changed_keys: [] }), '変えた項目: 0 件');
+  }],
+  ['設定の解決で changed_keys が無ければ案内の一行にする', () => {
+    assert.strictEqual(summary('utility_config_resolve_op', { resolved: {} }), FALLBACK);
+    assert.strictEqual(summary('utility_config_resolve_op', [1]), FALLBACK);
+  }],
+  ['VRAM の記録の確認は件数と足りなかった件数の行にする（{"result": …} の包みも読む）', () => {
+    assert.strictEqual(
+      summary('utility_vram_record_op', { action: 'summarize', count: 3, shortage_count: 1, last: { enough: false } }),
+      '操作: 記録の確認\n記録の件数: 3 件\n足りなかった件数: 1 件'
+    );
+    assert.strictEqual(
+      summary('utility_vram_record_op', { result: { action: 'summarize', count: 0, shortage_count: 0, last: null } }),
+      '操作: 記録の確認\n記録の件数: 0 件\n足りなかった件数: 0 件'
+    );
+  }],
+  ['VRAM の退避の計画は記録の追加を一行にする', () => {
+    assert.strictEqual(
+      summary('utility_vram_record_op', { action: 'plan', record: { requester: 'a', enough: true } }),
+      '操作: 退避の計画を記録\n記録: 追加しました'
+    );
+    assert.strictEqual(summary('utility_vram_record_op', { action: 'plan' }), '操作: 退避の計画を記録');
+  }],
+  ['VRAM の記録で件数が数でない・action が不明なら案内の一行にする', () => {
+    assert.strictEqual(summary('utility_vram_record_op', { action: 'summarize' }), FALLBACK);
+    assert.strictEqual(summary('utility_vram_record_op', { action: 'other', count: 1, shortage_count: 0 }), FALLBACK);
+  }],
   ['未知の op は、新しく対応を足した後も案内の一行にする', () => {
     assert.strictEqual(summary('utility_dataset_mapping_v2', { presets: [] }), FALLBACK);
     assert.strictEqual(summary('utility_artifact_lifecycle', { promoted: [] }), FALLBACK);
