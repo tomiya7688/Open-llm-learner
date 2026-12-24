@@ -3121,3 +3121,6 @@ N317	907	350	学習画面: 退避記録の欄（gui/learn/vram_text.js を資源
 N318	908	350	学習画面: 利用者の Preset の保存・読込・一覧の欄（utility_user_preset_op を画面に配線する）	docs/design/presets-and-templates.md	a056026
 N207	820	250	成果物の昇格・巻き戻し・整理の画面（op は LEARN_OPS 登録済み、GUI 未接続）	docs/design/model-artifact-lifecycle.md	a3807bc
 N302	831	120	補助機能の結果を文章で要約する（op ごとの要約関数）	docs/design/learn-screen-usability.md	6ad98c1
+N303	832	200	画面の無い補助 op（約20件）の入力欄と実行の口を補助機能に出す	docs/design/learn-screen-usability.md	b36d6e5
+N305	834	50	元モデル取得の前に計画（容量・取得元）を見られるようにする	docs/design/learn-screen-usability.md	262eecd
+N320	910	400	画面の無い LEARN_OPS の op（22件、tools/cloud/classify_learn_ops.py で確認）を入力欄の表に載せる（引数の形が分かるものから）	docs/design/learn-screen-usability.md	14c1dcf
