@@ -3130,3 +3130,5 @@ N319	909	300	エージェント画面: 設定フォームの呼出しに認証�
 N308	842	150	停止ボタンを拡散・Task の画面に出し、止まった時の表示を出す（N306 の後）	docs/design/learn-screen-usability.md	55b83c3
 N304	0	0	Neo の入口は既存のフォーム（名前と配列の引数）で足りると確認。試験 test_neo_call_entry.py	docs/design/learn-screen-usability.md	commit
 N307	841	200	評価と元モデル取得の処理にも停止の印を見る経路を足し、サーバー側で止まるようにする	docs/design/learn-screen-usability.md	ef1bb7b
+N310	900	400	学習画面: 保存済みの設定（User Preset）を保存・読込・一覧する欄（user_preset.py を呼ぶ op と配線）	docs/design/presets-and-templates.md	既存の画面と op と試験で配線済みと確認
+N311	901	350	学習画面: 設定の解決（config_resolve.py）の結果を、保存前に確かめて表示する欄（op と配線）	docs/design/config-resolution.md	既存の画面と op と試験で配線済みと確認
