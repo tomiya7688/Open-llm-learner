@@ -2,6 +2,7 @@
 // 確かめること: 空のグラフの案内、循環の表示、入力が繋がっていない節の表示、節の id 変更（renameNode）が要約に出ること、要約が入力を変えないこと。
 // 実行: node tools/gui/test_graph_panel.js  成功時は「OK <件数>件」を出す。失敗時は内容を出して終了コード 1。
 'use strict';
+const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
 
@@ -74,6 +75,17 @@ const cases = [
       assert.ok(!lines.some((l) => l.includes('block1')), '古い id が残っている');
       assert.ok(lines.includes('循環はありません'));
       assert.ok(lines.includes('入力の不足はありません'));
+    },
+  },
+  {
+    name: '画面のグラフ節は graph-editor-section の一つだけで、重複する「グラフの編集」欄（gp-）は無い',
+    run() {
+      // 画面の HTML を文字列として読み、節の id を確かめる（DOM は作らない）
+      // {"責務":{"graphSectionIds":"index.html に graph-editor-section が一つだけあり、gp- と graph-edit-section が無いことを確かめる"},"処理":["index.html を読む","graph-editor-section の出現が 1 回であることを確かめる","graph-edit-section と id=\"gp-\" が無いことを確かめる"],"引数":{},"戻り値":"なし","副作用":"なし","エラー":"違えば assert が例外を上げる"}
+      const html = fs.readFileSync(path.join(__dirname, '..', '..', 'gui', 'learn', 'index.html'), 'utf8');
+      assert.strictEqual(html.split('id="graph-editor-section"').length - 1, 1);
+      assert.strictEqual(html.indexOf('graph-edit-section'), -1, '重複する節が残っている');
+      assert.strictEqual(html.indexOf('id="gp-'), -1, '重複する欄（gp-）が残っている');
     },
   },
   {

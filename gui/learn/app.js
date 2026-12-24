@@ -696,7 +696,7 @@
     }
     if (op === "train" && spillOn) { chk.req.spill_dir = spillOn.spill_dir; chk.req.spill_limit_bytes = spillOn.spill_limit_bytes; } // 利用者が「はい」を選んだ退避の設定だけを足す（U949）
     if (op === "train") { Object.assign(chk.req, ruleKeyFromForm(envState.rules)); } // 学習規則の欄の値を rule の鍵で足す。欄が空・一覧に無い時は何も足さない（U1410）
-    if (op === "train" && graphDraft && graphDraft.nodes && graphDraft.nodes.length > 0) { chk.req.graph = GE.toDsl(graphDraft); } // グラフエディタに節が一つ以上あれば、DSL を graph の鍵で足す。無ければ何も足さない（N204）
+    if (op === "train" && window.LearnGraph && window.LearnGraph.draft().nodes.length > 0) { chk.req.graph = window.graphEditor.toDsl(window.LearnGraph.draft()); } // グラフエディタに節が一つ以上あれば、DSL を graph の鍵で足す。無ければ何も足さない（N204）
     runningOut = op === "train" ? chk.req.out_dir : null;
     var out = runningOut; // 切れた時に止める宛先（この実行の中で固定する）
     stopSentFor = null; // 新しい実行は、まだ停止を送っていない（U489）
@@ -2001,7 +2001,7 @@
       exportDir: document.getElementById("trainall-export-dir").value
     });
     if (!chk.ok) { showTrainAllState(chk.error, true, []); return; }
-    if (graphDraft && graphDraft.nodes && graphDraft.nodes.length > 0) { chk.req.graph = GE.toDsl(graphDraft); } // 一括実行でもグラフエディタの節が一つ以上あれば、DSL を graph の鍵で足す（N204）
+    if (window.LearnGraph && window.LearnGraph.draft().nodes.length > 0) { chk.req.graph = window.graphEditor.toDsl(window.LearnGraph.draft()); } // 一括実行でもグラフエディタの節が一つ以上あれば、DSL を graph の鍵で足す（N204）
     showTrainAllState("train-all を実行しています…（学習の時間がかかります）", false, []);
     callOp(chk.op, chk.req).then(function (doc) {
       var res = (doc && doc.result) || doc || {};
@@ -2280,26 +2280,15 @@
   // 画面で編集中の DSL の辞書（節と接続だけを持つ。操作のたびに新しい辞書に置き換える）
   var graphDraft = { format: "text-eater.graph", version: 1, nodes: [], edges: [] };
 
-  // {"責務":{"graphLines":"graph の節と接続を、一覧に出す行の文字列の配列にする"},
-  //  "処理":["節は「節: id（種類）」の行にする","接続は「接続: 元 → 先」の行にする","節も接続も無い時は案内の一行を入れる"],
-  //  "引数":{"graph":"DSL の辞書（nodes・edges を持つ）"},
-  //  "戻り値":"表示する行の文字列の配列",
-  //  "副作用":"なし",
-  //  "エラー":"例外は投げない"}
-  function graphLines(graph) {
-    var lines = [];
-    graph.nodes.forEach(function (node) {
-      lines.push("節: " + node.id + "（" + node.type + "）");
-    });
-    graph.edges.forEach(function (edge) {
-      lines.push("接続: " + edge[0] + " → " + edge[1]);
-    });
-    if (lines.length === 0) { lines.push("節がまだありません。ノードを追加してください。"); }
-    return lines;
+  // 編集中の DSL の辞書を、他の画面の処理（学習・一括実行）が読むための口。操作のたびに置き換わるので、呼ぶたびに最新を返す
+  // {"責務":{"graphDraftNow":"今の編集中の DSL の辞書を返す"},"処理":["graphDraft をそのまま返す"],"引数":{},"戻り値":"DSL の辞書（nodes・edges を持つ）","副作用":"なし（返した辞書を変えても graphDraft は変わらない前提で読む）","エラー":"例外は投げない"}
+  function graphDraftNow() {
+    return graphDraft;
   }
+  window.LearnGraph = { draft: graphDraftNow };
 
-  // {"責務":{"graphRenderList":"エラーがあれば先頭に出し、続けて graph の一覧を graph-list に表示する"},
-  //  "処理":["graph-list の中身を空にする","errorText があれば error の段落を先頭に加える","graphLines の各行を段落にして加える"],
+  // {"責務":{"graphRenderList":"エラーがあれば先頭に出し、続けて graphPanelText の要約（節の数・循環・入力の不足・節の一覧）を graph-list に表示する"},
+  //  "処理":["graph-list の中身を空にする","errorText があれば error の段落を先頭に加える","graphPanelText の各行を段落にして加える（graph_panel.js が無ければ要約は出さない）"],
   //  "引数":{"graph":"表示する DSL の辞書","errorText":"直前の操作の日本語のエラー。無い時は null"},
   //  "戻り値":"なし",
   //  "副作用":"graph-list の子要素を書き換える",
@@ -2313,7 +2302,8 @@
       err.textContent = errorText;
       box.appendChild(err);
     }
-    graphLines(graph).forEach(function (line) {
+    var summary = window.graphPanel ? window.graphPanel.graphPanelText(graph) : [];
+    summary.forEach(function (line) {
       var p = document.createElement("p");
       p.textContent = line;
       box.appendChild(p);
@@ -2384,8 +2374,6 @@
   }
 
   initGraphControls();
-  // グラフの編集欄（graph_panel.js）を一度だけ結ぶ。欄が無ければ何もしない
-  if (window.graphPanel) { window.graphPanel.mount(document); }
 
   // ---- 設定の確認・GPU の退避の記録・利用者の設定の保存（N316・N317・N318）----
 
