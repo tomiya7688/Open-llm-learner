@@ -12,5 +12,4 @@ Z215	510	350	学習の資源の上限の画面: CPU の使用の割合・時間�
 Z216	520	350	層ごとの保存の一覧: 保存先のモデルの層の一覧を、大きさとともに表示する（model-artifact-lifecycle の層の分割の一覧）	docs/design/model-artifact-lifecycle.md
 Z217	530	300	停止後の再開の表示: 停止した学習の保存点から再開できるかを、画面で一行で示す	docs/design/learn-screen-usability.md
 Z218	540	300	画像生成の指示文の欄: 既存の「画像を生成」に、画像用の指示文の欄を足す（別のボタンは作らない。op は既存の image_generate を使う）	docs/design/gui-chat.md
-Z219	560	300	候補比較の表示の符号: 自動調整の検証欄が損失の符号を反転して出している。損失をそのまま（小さいほど良い）表示し、見出しを「損失」に直す（Z208 の修正）	docs/design/user-utilities-13.md
 Z220	570	300	進捗と検証結果の op: 評価の進捗（done・total）と検証報告（build_validation_report）を返す op を登録し、Z207・Z210 の表示が画面で実際に出るようにする	docs/design/learn-screen-usability.md
