@@ -1,6 +1,5 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 
-X303	503	90	既存改良: wire 試験の共通ヘルパーを作り、各 test_wire_*.py の重複を減らす（挙動は変えない）	docs/design/user-utilities-39.md
 A101	1009	120	配線: エージェント設定からの実行（agent_config_run）を op と画面につなぐ	docs/design/agent-runner.md
 S1008	1008	80	画面: 保護者の同意（utility_consent_op）の判定を学習画面に出す（op と LEARN_OPS は配線済み）	docs/design/user-utilities-2.md
 N204	813	600	ノードの組み合わせ G3: 画面でノードをつないで DSL を編集	docs/design/node-graph-composition.md
@@ -20,7 +19,4 @@ N312	902	400	エージェント画面: 設定ファイルの読込（agent_confi
 N313	903	350	GPU 退避の記録（vram_eviction）を読む op を登録し、資源の画面に表示する	docs/design/learn-screen-usability.md
 N314	904	350	チェックポイントの保持（checkpoint_retention）の結果を、学習画面の保存欄に要約表示する	docs/design/learn-screen-usability.md
 N315	905	350	チャットの画像添付の大きさ検査（chat_image_attach_check）を、添付の時点で画面に出す	docs/design/gui-chat.md
-N316	906	350	学習画面: 設定の解決の結果を表示する欄（gui/learn/resolve_panel.js を index.html と app.js に配線し、学習の前に出す）	docs/design/config-resolution.md
-N317	907	350	学習画面: 退避記録の欄（gui/learn/vram_text.js を資源の表示に配線する）	docs/design/learn-screen-usability.md
-N318	908	350	学習画面: 利用者の Preset の保存・読込・一覧の欄（utility_user_preset_op を画面に配線する）	docs/design/presets-and-templates.md
 N319	909	300	エージェント画面: 設定フォームの呼出しに認証のトークンを付ける（401 の時だけでなく、既定で付ける）	docs/design/agent-runner.md

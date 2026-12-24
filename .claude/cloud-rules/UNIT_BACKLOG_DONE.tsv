@@ -3115,3 +3115,7 @@ N205	814	300	学習データの事前検査（preflight 系）の学習画面表
 N201	810	400	設定の解決（Resolved Config・User Override・未知の項目の扱い）の純粋関数	docs/design/config-resolution.md	8b5c487
 N202	811	250	User Preset（利用者が調整後の設定を自分の Preset として保存）の純粋関数	docs/design/presets-and-templates.md	8b5c487
 N206	815	200	Dataset Mapping の op 登録と GUI 接続（U851 の module を配線）	docs/design/model-builder-flow.md	f141010
+X303	503	90	既存改良: wire 試験の共通ヘルパーを作り、各 test_wire_*.py の重複を減らす（挙動は変えない）	docs/design/user-utilities-39.md	a056026
+N316	906	350	学習画面: 設定の解決の結果を表示する欄（gui/learn/resolve_panel.js を index.html と app.js に配線し、学習の前に出す）	docs/design/config-resolution.md	a056026
+N317	907	350	学習画面: 退避記録の欄（gui/learn/vram_text.js を資源の表示に配線する）	docs/design/learn-screen-usability.md	a056026
+N318	908	350	学習画面: 利用者の Preset の保存・読込・一覧の欄（utility_user_preset_op を画面に配線する）	docs/design/presets-and-templates.md	a056026
