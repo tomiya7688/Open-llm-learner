@@ -406,14 +406,21 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
       <label for="f-token">token（公開モデルは不要です）</label>
       <input id="f-token" type="password" autocomplete="off" spellcheck="false" aria-describedby="f-token-note">
       <p id="f-token-note" class="status">入力した token は保存されません。取得が終わるまでの間だけ使われます</p>
+      <label for="f-filename">保存するファイル名（例: model.safetensors）</label>
+      <input id="f-filename" type="text" placeholder="例: model.safetensors" autocomplete="off" spellcheck="false">
+      <label for="f-dest-dir">保存先のフォルダ（dest_dir）</label>
+      <input id="f-dest-dir" type="text" placeholder="例: 保存先のフォルダ" autocomplete="off" spellcheck="false">
     </form>
     <div class="toolbar">
       <button id="fetch-start" type="submit" form="fetch-form">取得を実行</button>
+      <button id="fetch-plan" type="button" class="secondary small">取得の計画を見る</button>
       <button id="fetch-cancel" type="button" class="secondary small" disabled>取得を取り消す</button>
     </div>
     <p id="fetch-status" class="status" role="status" aria-live="polite"></p>
     <p id="fetch-progress" class="status" aria-live="off" hidden></p>
     <p id="fetch-hint" class="hint" role="status" aria-live="polite" hidden></p>
+    <label for="fetch-plan-result">取得の計画の結果</label>
+    <textarea id="fetch-plan-result" rows="6" readonly spellcheck="false"></textarea>
   </section>
 
   <section aria-labelledby="neo-call-h">

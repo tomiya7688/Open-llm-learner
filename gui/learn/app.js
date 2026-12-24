@@ -1265,6 +1265,24 @@
     el.value = "";
   });
 
+  // {"責務":"取得の計画の入力（repo・filename・保存先）を読み、utility_hf_fetch_plan_op を呼んで結果を欄に出す","処理":["repo・filename・保存先の値を読み、前後の空白を除く","callOp(\"utility_hf_fetch_plan_op\", {repo, filename, dest_dir}) を呼ぶ","結果の要点（opSummaryText）と JSON を結果の欄に出す"],"引数":{"ev":"ボタンの押下の出来事"},"戻り値":"なし","副作用":"通信（/ops/utility_hf_fetch_plan_op）と結果の欄の文字の書き換え。取得そのものは行わない","エラー":"通信の失敗は結果の欄に理由を出す"}
+  function fetchPlanClick(ev) {
+    var out = document.getElementById("fetch-plan-result");
+    var req = {
+      repo: document.getElementById("f-repo").value.trim(),
+      filename: document.getElementById("f-filename").value.trim(),
+      dest_dir: document.getElementById("f-dest-dir").value.trim()
+    };
+    out.value = "確認しています…";
+    callOp("utility_hf_fetch_plan_op", req).then(function (res) {
+      var payload = res && res.result !== undefined ? res.result : res;
+      out.value = window.opSummaryView.opSummaryText("utility_hf_fetch_plan_op", payload) + "\n\n" + JSON.stringify(payload, null, 2);
+    }).catch(function (err) {
+      out.value = "失敗しました: " + (err && err.message ? err.message : err);
+    });
+  }
+  document.getElementById("fetch-plan").addEventListener("click", fetchPlanClick);
+
   document.getElementById("token-box").addEventListener("submit", function (ev) {
     ev.preventDefault();
     var el = document.getElementById("token-input");
