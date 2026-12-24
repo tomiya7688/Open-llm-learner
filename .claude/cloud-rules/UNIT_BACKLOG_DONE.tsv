@@ -3128,3 +3128,4 @@ N306	840	300	停止の仕組みを拡散の学習と Task の学習に登録し�
 A101	1009	120	配線: エージェント設定からの実行（agent_config_run）を op と画面につなぐ	docs/design/agent-runner.md	2c6e089
 N319	909	300	エージェント画面: 設定フォームの呼出しに認証のトークンを付ける（401 の時だけでなく、既定で付ける）	docs/design/agent-runner.md	2c6e089
 N308	842	150	停止ボタンを拡散・Task の画面に出し、止まった時の表示を出す（N306 の後）	docs/design/learn-screen-usability.md	55b83c3
+N304	0	0	Neo の入口は既存のフォーム（名前と配列の引数）で足りると確認。試験 test_neo_call_entry.py	docs/design/learn-screen-usability.md	commit

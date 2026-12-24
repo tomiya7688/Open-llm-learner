@@ -1,7 +1,6 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
 N204	813	600	ノードの組み合わせ G3: 画面でノードをつないで DSL を編集	docs/design/node-graph-composition.md
 N301	830	240	学習・評価・比較・取得の長い処理に停止と進捗を付ける（拡散・Task・評価と比較・元モデル取得）	docs/design/learn-screen-usability.md
-N304	833	60	Neo の学習操作（neo_call）の入口を画面に出す。未完: neo_call は name が必須で、呼ぶ名前（例: neo_run_status_text）を決めてから配線する	docs/design/learn-screen-usability.md
 N307	841	200	評価と元モデル取得の処理にも停止の印を見る経路を足し、サーバー側で止まるようにする	docs/design/learn-screen-usability.md
 N309	843	400	GUI の見た目を整える（配色・余白・文字・ボタンの統一・暗い背景の対応）。設計は learn-screen-usability.md の節 5	docs/design/learn-screen-usability.md
 N310	900	400	学習画面: 保存済みの設定（User Preset）を保存・読込・一覧する欄（user_preset.py を呼ぶ op と配線）	docs/design/presets-and-templates.md
