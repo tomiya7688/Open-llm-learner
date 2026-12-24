@@ -14,3 +14,4 @@ Z214	500	400	チャットの会話の書き出し: 会話をテキストとし�
 Z215	510	350	学習の資源の上限の画面: CPU の使用の割合・時間帯・VRAM の上限を、学習の画面の一欄で設定し、保存する（既存の資源の設定を使う）	docs/design/user-utilities-2.md
 Z216	520	350	層ごとの保存の一覧: 保存先のモデルの層の一覧を、大きさとともに表示する（model-artifact-lifecycle の層の分割の一覧）	docs/design/model-artifact-lifecycle.md
 Z217	530	300	停止後の再開の表示: 停止した学習の保存点から再開できるかを、画面で一行で示す	docs/design/learn-screen-usability.md
+Z218	540	300	画像生成の指示文の欄: 既存の「画像を生成」に、画像用の指示文の欄を足す（別のボタンは作らない。op は既存の image_generate を使う）	docs/design/gui-chat.md
