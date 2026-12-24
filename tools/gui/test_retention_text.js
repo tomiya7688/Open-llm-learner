@@ -60,12 +60,13 @@ const cases = [
     const textAt = html.indexOf('/learn/static/retention_text.js');
     assert.ok(viewAt >= 0 && textAt > viewAt, 'retention_text.js の読み込みが retention_view.js の後に無い');
   }],
-  ['学習画面の配線: app.js がボタンと checkpoint_status と文の関数をつなぐ', function () {
+  ['学習画面の配線: app.js がボタンと checkpoint_retention_op と文の関数をつなぐ', function () {
     const fs = require('fs');
     const js = fs.readFileSync(path.join(__dirname, '..', '..', 'gui', 'learn', 'app.js'), 'utf8');
     assert.ok(js.includes('getElementById("ckpt-retention").addEventListener("click", showRetentionSummary)'), 'クリックの登録が無い');
-    assert.ok(js.includes('callOp("checkpoint_status", chk.req)'), '読むだけの op の呼び出しが無い');
-    assert.ok(js.includes('helper.retentionSummaryText(retentionPlanFromStatus('), '文の関数の呼び出しが無い');
+    assert.ok(js.includes('callOp("checkpoint_retention_op", chk.req)'), '読むだけの op の呼び出しが無い');
+    assert.ok(!js.includes('retentionPlanFromStatus'), '使われなくなった変換が残っている');
+    assert.ok(js.includes('helper.retentionSummaryText((res && res.result) || {})'), '文の関数の呼び出しが無い');
   }],
 ];
 

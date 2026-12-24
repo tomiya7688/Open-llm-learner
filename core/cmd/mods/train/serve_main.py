@@ -71,6 +71,7 @@ LEARN_OPS = LEARN_OPS + ("img2txt_train",)  # 学習画面の課題欄の画像�
 LEARN_OPS = LEARN_OPS + ("train_all",)  # 学習画面の「train-all を実行」から呼ぶ op（W25）。cli_pipeline.train_all_op を trainer.OPS に登録する
 LEARN_OPS = LEARN_OPS + ("txt2img_train",)  # 学習画面の課題欄の画像生成（txt2img）の学習（W21）
 LEARN_OPS = LEARN_OPS + ("checkpoint_status",)  # 学習画面のチェックポイントの件数・容量・上限の欄（Z116）。読むだけの op
+LEARN_OPS = LEARN_OPS + ("checkpoint_retention_op",)  # 学習画面の保持の結果（retention summary）の計画。読むだけ（checkpoint_retention_op.py が trainer.OPS に登録する）
 LEARN_OPS = LEARN_OPS + ("neo_call",)  # 学習画面から呼ぶ Neo の学習操作 neo_call（Z141）。許可リストの neo_*_text 関数だけを名前と引数で呼ぶ
 LEARN_OPS = LEARN_OPS + ("resume_state_check",)  # 学習画面の再開ボタン（G14）が呼ぶ再開状態の検査。resume_state_op が trainer.OPS に登録する
 LEARN_OPS = LEARN_OPS + ("utility_glossary_check", "utility_proofread_diff")  # 用語集の検査（glossary_check）と校正の差分（proofread_diff）の二つ（W05。assist_ops8 が trainer.OPS に登録する）
@@ -665,6 +666,8 @@ def with_ops(base):
                 trainer.OPS.setdefault(assist6_name, assist6_func)
             import checkpoint_status  # チェックポイントの件数・容量・上限の op（Z116）
             trainer.OPS.setdefault("checkpoint_status", checkpoint_status.checkpoint_status_op)
+            import checkpoint_retention_op  # 保持の結果の op（学習画面の保持の結果の欄から呼ぶ。読むだけ）
+            trainer.OPS.setdefault("checkpoint_retention_op", checkpoint_retention_op.checkpoint_retention_op)
             import assist_ops7
             for assist7_name, assist7_func in assist_ops7.OPS.items():  # 書式のひな形と記録の表の三つの op（U4111・U4112）。学習の状態には触れない
                 trainer.OPS.setdefault(assist7_name, assist7_func)
