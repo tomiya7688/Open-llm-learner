@@ -46,12 +46,45 @@
     return { startDisabled: !!running, cancelDisabled: !(running && cancellable) };
   }
 
+  // {"責務":"完了数と総数から「進捗: 3/10 件」の一行を作る。総数が 0 か null の時は総数が不明と添える","処理":["done と total が 0 以上の数かを確かめ、違えば日本語の Error を投げる","total が null か 0 なら「進捗: N 件（総数が不明）」の形にする","それ以外は「進捗: done/total 単位」の形にする"],"引数":{"done":"完了した数（0 以上の数）","total":"総数（0 以上の数。不明は null か 0）","unit":"単位（例: 件。省略可）"},"戻り値":"表示する一行","副作用":"なし","エラー":"done または total が 0 以上の有限の数でなければ Error を投げる"}
+  function progressLine(done, total, unit) {
+    if (!isNonNegativeNumber(done)) { throw new Error("完了数は 0 以上の数で指定してください"); }
+    if (total !== null && !isNonNegativeNumber(total)) { throw new Error("総数は 0 以上の数か null で指定してください"); }
+    var u = typeof unit === "string" && unit !== "" ? " " + unit : "";
+    if (total === null || total === 0) {
+      return "進捗: " + done + u + "（総数が不明）";
+    }
+    return "進捗: " + done + "/" + total + u;
+  }
+
+  // {"責務":"経過時間と進み具合から「残り約 N 分」の見積もりの一行を作る。進みが無い時は見積もれない","処理":["elapsedSec・done・total を確かめ、違えば Error を投げる","done が 0 か total が不明（null・0）なら「見積もり中」を返す","1 件あたりの時間から残りの秒を出し、分に切り上げて「残り約 N 分」にする","残りが負なら 0 分とする"],"引数":{"elapsedSec":"ここまでの経過秒（0 以上の数）","done":"完了した数（0 以上の数）","total":"総数（0 以上の数。不明は null か 0）"},"戻り値":"見積もりの一行","副作用":"なし","エラー":"引数が 0 以上の有限の数（total は null も可）でなければ Error を投げる"}
+  function etaText(elapsedSec, done, total) {
+    if (!isNonNegativeNumber(elapsedSec)) { throw new Error("経過秒は 0 以上の数で指定してください"); }
+    if (!isNonNegativeNumber(done)) { throw new Error("完了数は 0 以上の数で指定してください"); }
+    if (total !== null && !isNonNegativeNumber(total)) { throw new Error("総数は 0 以上の数か null で指定してください"); }
+    if (done === 0 || total === null || total === 0) { return "見積もり中"; }
+    var remainSec = elapsedSec * (total - done) / done;
+    if (remainSec < 0) { remainSec = 0; }
+    return "残り約 " + Math.ceil(remainSec / 60) + " 分";
+  }
+
+  // {"責務":"実行の状態を、画面に出す停止の文にする","処理":["state が running・stopping・stopped のどれかを確かめる","running は「実行中」、stopping は「停止を要求しました」、stopped は「停止しました」を返す","それ以外は Error を投げる"],"引数":{"state":"実行の状態（running・stopping・stopped のどれか）"},"戻り値":"表示する一行","副作用":"なし","エラー":"state が三つのどれでもなければ Error を投げる"}
+  function stopStatusText(state) {
+    if (state === "running") { return "実行中"; }
+    if (state === "stopping") { return "停止を要求しました"; }
+    if (state === "stopped") { return "停止しました"; }
+    throw new Error("実行の状態は running・stopping・stopped のどれかで指定してください");
+  }
+
   var api = {
     progressLineText: progressLineText,
     lastProgressText: lastProgressText,
     elapsedText: elapsedText,
     cancelledText: cancelledText,
-    controlState: controlState
+    controlState: controlState,
+    progressLine: progressLine,
+    etaText: etaText,
+    stopStatusText: stopStatusText
   };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; }
   if (root) { root.OllProgressView = api; }
