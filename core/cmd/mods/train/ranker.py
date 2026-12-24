@@ -12,6 +12,7 @@ import zlib
 
 import bm25
 import progress_counts  # 評価の進み具合を作る（ranker_evaluate の progress 用）
+import progress_status  # job_id 付きの評価の進み具合を保存する（ranker_evaluate が使う）
 import run_stop  # 停止要求の登録と確認（N306）
 
 FORMAT = "open-llm-learner.ranker"  # 成果物の形式名（ranker.json の format）
@@ -163,11 +164,11 @@ def ranker_rank(req):
 
 
 # {"責務":{"ranker_evaluate":"データの問いごとに、得点の一番の候補が正解かを数え、上位 1 件の正解率を返す"},
-#  "処理":["データを読み、問いごとにまとめる","正解の候補を持つ問いだけを数える","得点の一番の候補が正解なら 1 件として数える"],
+#  "処理":["データを読み、問いごとにまとめる","job_id があれば進みの記録を始める","正解の候補を持つ問いだけを数える","得点の一番の候補が正解なら 1 件として数える"],
 #  "引数":{"req":"dataset と model_dir を持つ辞書","progress":"省略可。1 問ごとに progress_counts.progress_snapshot の辞書を受け取る関数（省略時は呼ばない）"},
 #  "戻り値":{"queries":"評価した問いの数","top1_accuracy":"上位 1 件の正解率"},
 #  "エラー":"データや成果物の誤りは ValueError",
-#  "副作用":"progress を渡した時だけ、1 問ごとに progress を呼ぶ"}
+#  "副作用":"progress を渡した時だけ、1 問ごとに progress を呼ぶ。req に job_id がある時は progress_status に進みを保存する"}
 def ranker_evaluate(req, progress=None):
     doc = _load(req.get("model_dir", ""))
     groups = {}
@@ -176,6 +177,11 @@ def ranker_evaluate(req, progress=None):
     total = 0
     hit = 0
     n_groups = len(groups)
+    # req に job_id がある時だけ、進み具合を progress_status に保存する（無ければ従来どおり何も書かない）
+    status_job = req.get("job_id")
+    if progress is None and status_job:
+        progress_status.start(status_job, n_groups)
+        progress = lambda snap: progress_status.update(status_job, snap["done"])
     for done, (q, items) in enumerate(groups.items(), 1):
         if run_stop.stop_requested():  # 停止要求は一問ごとに見る。そこまでの数で止める（N307）
             run_stop.emit_stopped({"queries": total, "kind": "ranker_eval"})
