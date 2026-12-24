@@ -504,6 +504,7 @@
     sendStop(runningOut).then(function (doc) {
       if (!busy) { return; } // 応答より先に学習が終わっていたら、終了の表示を上書きしない
       statusEl.textContent = doc.accepted ? "停止を要求しました。次の反復の終わりに止まります…" : "実行中の学習がありません";
+      if (doc.accepted) { addProgress(OllProgressView.stopStatusText("stopping")); } // 進捗の欄にも停止の状態を一行出す（progress_view.js）
       statusEl.className = "status";
     }).catch(function (e) { statusEl.textContent = String(e.message || e); statusEl.className = "status error"; });
   }
@@ -1231,12 +1232,18 @@
       // 残り時間は一つだけ出す（W43）。サーバーの eta_seconds があればそれを優先し、無い時だけ推定（W38）を出す
       var serverEta = typeof last.eta_seconds === "number" ? "残り約 " + OllLearnOps.formatElapsed(last.eta_seconds) : "";
       if (typeof OllEtaEstimate !== "undefined") {
-        parts.push(OllEtaEstimate.chooseRemainingText(serverEta, last.elapsed_seconds, last.step, last.steps));
+        var remainText = OllEtaEstimate.chooseRemainingText(serverEta, last.elapsed_seconds, last.step, last.steps);
+        // 既存の残り時間が空の時だけ、進捗の ETA 文（progress_view.js の etaText）で補う。残りは一つだけ出す（W43）
+        if (!remainText && typeof last.step === "number" && typeof last.steps === "number" && typeof last.elapsed_seconds === "number") {
+          remainText = OllProgressView.etaText(last.elapsed_seconds, last.step, last.steps);
+        }
+        if (remainText) { parts.push(remainText); }
       } else if (serverEta) {
         parts.push(serverEta);
       }
       if (typeof last.loss === "number") { parts.push("損失 " + fmt(last.loss)); }
-      if (typeof last.step === "number" && typeof last.steps === "number") { parts.push("step " + last.step + " / " + last.steps); }
+      // 進捗の一行（progress_view.js の progressLine）。総数が無い時は「総数が不明」と出る
+      if (typeof last.step === "number" && typeof last.steps === "number") { parts.push(OllProgressView.progressLine(last.step, last.steps, "step")); }
       // 損失の傾き（U3306）。既に画面にある損失の列だけから作る。読み込まれていない時は従来の行のまま
       if (typeof LossTrendLabel !== "undefined") { parts.push(LossTrendLabel.trendText(trainEvents)); }
       if (evalText) { parts.push(evalText); }
@@ -1312,6 +1319,7 @@
   }
   document.getElementById("neo-call-form").addEventListener("submit", neoCallSubmit);
 
+
   document.getElementById("fetch-form").addEventListener("submit", function (ev) {
     ev.preventDefault();
     var el = document.getElementById("f-token");
@@ -1340,6 +1348,8 @@
     callOp("utility_hf_fetch_plan_op", req).then(function (res) {
       var payload = res && res.result !== undefined ? res.result : res;
       out.value = window.opSummaryView.opSummaryText("utility_hf_fetch_plan_op", payload) + "\n\n" + JSON.stringify(payload, null, 2);
+      // 取得計画の要点（容量と空き容量の比較）を、既存の結果の下に足す（fetch_plan_text.js）
+      try { out.value += "\n\n" + window.fetchPlanText.fetchPlanText(payload); } catch (err) { out.value += "\n\n取得計画の要点を出せません: " + err.message; }
     }).catch(function (err) {
       out.value = "失敗しました: " + (err && err.message ? err.message : err);
     });
