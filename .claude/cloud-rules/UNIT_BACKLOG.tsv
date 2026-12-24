@@ -6,3 +6,9 @@ X307	507	90	試験拡充: assist_ops41・42 の全 op が trainer.OPS に載る�
 E101	801	600	配線: 既存の img2txt_generate（学習済み model_dir と画素が必要）を、学習済みモデルの選択と画像の入力つきの補助 op として配線する。placeholder は作らない	docs/design/user-utilities-12.md
 A101	1009	120	配線: エージェント設定からの実行（agent_config_run）を op と画面につなぐ	docs/design/agent-runner.md
 S1008	1008	80	画面: 保護者の同意（utility_consent_op）の判定を学習画面に出す（op と LEARN_OPS は配線済み）	docs/design/user-utilities-2.md
+N201	810	400	設定の解決（Resolved Config・User Override・未知の項目の扱い）の純粋関数	docs/design/config-resolution.md
+N202	811	250	User Preset（利用者が調整後の設定を自分の Preset として保存）の純粋関数	docs/design/presets-and-templates.md
+N203	812	150	ノードの組み合わせ G2: compile_graph を学習入口（trainer）に配線	docs/design/node-graph-composition.md
+N204	813	600	ノードの組み合わせ G3: 画面でノードをつないで DSL を編集	docs/design/node-graph-composition.md
+N205	814	300	学習データの事前検査（preflight 系）の学習画面表示	docs/design/dataset-contracts.md
+N206	815	200	Dataset Mapping の op 登録と GUI 接続（U851 の module を配線）	docs/design/model-builder-flow.md

@@ -49,7 +49,6 @@
     "utility_braille_op", "utility_dialect_op", "utility_sign_gloss_op",
     "utility_reminder_op", "utility_ics_export_op",
     "utility_local_profiles_op", "utility_secure_store_op",
-    "utility_consent_op",
     "utility_img2txt_op"
   ];
 
@@ -99,7 +98,6 @@
     utility_rule_table_check: "規則表の検査（規則の種類・対象・内容が揃っているか）",
     utility_moving_boxes_op: "段ボール一覧（箱順・部屋順）", utility_rental_due_op: "返却期限切れの貸し出し品",
     utility_ruby_op: "ふりがな（ルビ）の HTML", utility_srt_out_op: "字幕の書き出し（SRT）", utility_bibtex_out_op: "文献の引用形式（BibTeX）",
-    utility_consent_op: "保護者の同意の記録（役割・範囲・日時）",
     utility_img2txt_op: "画像から説明文（学習済みモデル・画素・最大の長さ）",
     utility_batch_fit_op: "バッチ幅の見積もり（空きの量から）",
     utility_bracket_balance_op: "括弧の釣り合いの検査",
@@ -405,12 +403,6 @@
     // 規則表の検査（W17）。各行は規則の種類・対象・内容の三つの文字列を持つ JSON のオブジェクトの列
     utility_rule_table_check: [
       field("rows", "規則表の行（JSON の列。各件は {\"rule_kind\", \"target\", \"content\"}）", "json", { placeholder: "例: [{\"rule_kind\": \"語\", \"target\": \"猫\", \"content\": \"cat\"}]" })
-    ],
-    // 保護者の同意の記録（U2008）。役割の語（guardian）・範囲（scope）・日時（at・秒まで）の三つを入れる
-    utility_consent_op: [
-      field("guardian", "役割の語（例: 保護者。氏名や連絡先は入れない）", "text", { placeholder: "例: 保護者" }),
-      field("scope", "範囲の名前（例: 学習データの利用）", "text", { placeholder: "例: 学習データの利用" }),
-      field("at", "同意の日時（YYYY-MM-DDTHH:MM:SS）", "text", { placeholder: "例: 2026-12-14T09:30:00" })
     ],
     // 画像から説明文（img2txt）。学習済みモデルのフォルダ・濃淡の画素（二次元の JSON）・最大の長さ（token 数）を入れる
     utility_img2txt_op: [
@@ -1319,13 +1311,6 @@
       var rows = needJsonArray("utility_rule_table_check", v, "rows", e);
       if (rows && !objectRows(rows)) { e.rows = "各行は { } で囲んだオブジェクトで入力してください"; }
       return { rows: rows };
-    },
-    // {"責務":"保護者の同意の記録（U2008）の要求を作る（役割・範囲・日時の三つを空でない文字列として受ける。形式の検査は op の側に任せる）","処理":["guardian・scope・at を文字列として読む","空の欄は errors に入れる"],"引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書（guardian・scope・at）"}
-    utility_consent_op: function (v, e) {
-      var guardian = needText("utility_consent_op", v, "guardian", e);
-      var scope = needText("utility_consent_op", v, "scope", e);
-      var at = needText("utility_consent_op", v, "at", e);
-      return { guardian: guardian, scope: scope, at: at };
     },
     // {"責務":"画像から説明文（img2txt）の要求を作る（model_dir は空でない文字列、pixels は濃淡の二次元配列の JSON、max_new_tokens は 1 以上の整数）","処理":["model_dir を空でない文字列として読む","pixels を JSON の一覧として読み、濃淡の画素の形を確かめる","max_new_tokens を整数として読み、1 以上かを確かめる"],"引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書（model_dir・pixels・max_new_tokens）","副作用":"なし","エラー":"誤りは e に入る"}
     utility_img2txt_op: function (v, e) {

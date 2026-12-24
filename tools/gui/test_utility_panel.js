@@ -23,15 +23,13 @@ const GB_OPS = ['utility_garbage_schedule_op', 'utility_bill_due_op'];
 const RW_OPS = ['utility_reminder_op', 'utility_ics_export_op'];
 // 利用者の保存先（U2102）と保存データの暗号化（U2107）は下の (p) の試験で確かめる
 const PF_OPS = ['utility_local_profiles_op', 'utility_secure_store_op'];
-// 保護者の同意の記録（U2008）は下の (q) の試験で確かめる
-const CS_OPS = ['utility_consent_op'];
 // 画像から説明文（img2txt）は下の (img2txt) の試験で確かめる（学習済みモデルを要するので、正常系の表には入れない）
 const IMG_OPS = ['utility_img2txt_op'];
 // 文字の補助（点字 U2103・方言 U2105・手話の語順 U2106）は下の (m) の試験で確かめる
 const TX_OPS = ['utility_braille_op', 'utility_dialect_op', 'utility_sign_gloss_op'];
 // ふりがな・字幕の書き出し（SRT）・文献の引用形式（BibTeX）は下の (n) の試験で確かめる
 const WR_OPS = ['utility_ruby_op', 'utility_srt_out_op', 'utility_bibtex_out_op'];
-const baseOps = ops.filter((n) => WR_OPS.indexOf(n) < 0 && TX_OPS.indexOf(n) < 0&& R14_OPS.indexOf(n) < 0 &&G12_OPS.indexOf(n) < 0 && H06_OPS.indexOf(n) < 0 && W17_OPS.indexOf(n) < 0 && MR_OPS.indexOf(n) < 0 && GB_OPS.indexOf(n) < 0 && RW_OPS.indexOf(n) < 0 && PF_OPS.indexOf(n) < 0 && IMG_OPS.indexOf(n) < 0 &&CS_OPS.indexOf(n) < 0);
+const baseOps = ops.filter((n) => WR_OPS.indexOf(n) < 0 && TX_OPS.indexOf(n) < 0&& R14_OPS.indexOf(n) < 0 &&G12_OPS.indexOf(n) < 0 && H06_OPS.indexOf(n) < 0 && W17_OPS.indexOf(n) < 0 && MR_OPS.indexOf(n) < 0 && GB_OPS.indexOf(n) < 0 && RW_OPS.indexOf(n) < 0 && PF_OPS.indexOf(n) < 0 && IMG_OPS.indexOf(n) < 0);
 
 
 // 12 個の op の正常系の入力（欄の値は画面と同じく文字列）と、期待する要求の形
@@ -665,28 +663,6 @@ test('(img2txt) 画像から説明文: 正常系の要求の形、画素・上�
   assert.deepStrictEqual(keys, ['model_dir', 'pixels', 'max_new_tokens']);
   assert.ok(ops.indexOf('utility_img2txt_op') >= 0);
   assert.ok(typeof panel.UTILITY_TITLES.utility_img2txt_op === 'string' && panel.UTILITY_TITLES.utility_img2txt_op.length > 0);
-});
-
-test('(q) 保護者の同意の記録: 正常系の要求の形、空の欄の拒否、欄の定義との一致', () => {
-  // 全欄が空の入力は拒否され、要求は作られず、文言が入る
-  const empty = panel.validateUtility('utility_consent_op', EMPTY);
-  assert.strictEqual(empty.ok, false);
-  assert.deepStrictEqual(empty.req, {});
-  assert.ok(Object.keys(empty.errors).length > 0);
-  // 正常系: 役割の語・範囲・日時がそのまま要求に入る（形式の検査は op の側）
-  const good = panel.validateUtility('utility_consent_op', { guardian: '保護者', scope: '学習データの利用', at: '2026-12-14T09:30:00' });
-  assert.strictEqual(good.ok, true, JSON.stringify(good.errors));
-  assert.deepStrictEqual(good.req, { guardian: '保護者', scope: '学習データの利用', at: '2026-12-14T09:30:00' });
-  // 日時が空の時は errors.at に入り、要求は作られない
-  const noAt = panel.validateUtility('utility_consent_op', { guardian: '保護者', scope: '学習データの利用', at: '' });
-  assert.strictEqual(noAt.ok, false);
-  assert.ok(noAt.errors.at);
-  assert.deepStrictEqual(noAt.req, {});
-  // 欄の定義は wire の必須の三つ（guardian・scope・at）と一致し、op の一覧と文言がある
-  const keys = (panel.UTILITY_FIELDS.utility_consent_op || []).map((f) => f.key);
-  assert.deepStrictEqual(keys, ['guardian', 'scope', 'at']);
-  assert.ok(ops.indexOf('utility_consent_op') >= 0);
-  assert.ok(typeof panel.UTILITY_TITLES.utility_consent_op === 'string' && panel.UTILITY_TITLES.utility_consent_op.length > 0);
 });
 
 test('(p) 利用者の保存先と保存データの暗号化: 正常系の要求の形、欠落・未対応の拒否、文言', () => {
