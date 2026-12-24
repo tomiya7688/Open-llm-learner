@@ -10,6 +10,7 @@ import re
 import sys
 
 from run_dir import resolve_run_dir  # 学習の保存先の解決（Z146）。torch を使わない純粋な関数
+from graph_entry import apply_graph_to_request  # 学習の要求の graph を構造の設定へ写す入口（N203）。torch を使わない純粋な関数
 
 PIPE_CMD = "train-all"  # 最初の引数がこれの時だけ、このコマンドとして扱う
 TRAIN_OP = "ngram_train"  # 学習の op。CPU で軽く終わる n-gram を既定にする（重い学習は別に実行する）
@@ -335,6 +336,7 @@ def _record_cap_deletions(record):
 def train_all_op(req):
     if not isinstance(req, dict):
         raise ValueError("train_all の要求は辞書で渡してください")
+    req = apply_graph_to_request(req)  # 学習画面の graph を通常の学習と同じく構造の設定へ写す（N203）。graph が無ければ従来どおり
     names = ("dataset", "out_dir", "package_dir")
     for key in names:
         if not isinstance(req.get(key), str) or not req.get(key).strip():
