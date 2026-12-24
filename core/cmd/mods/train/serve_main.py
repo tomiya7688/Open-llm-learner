@@ -55,7 +55,8 @@ LEARN_OPS = LEARN_OPS + ("spill_choice",)  # 退避先の利用者の選択（W2
 LEARN_OPS = LEARN_OPS + ("preflight",)  # 学習データの事前検査（N205。gui/learn/app.js が callOp("preflight", {dataset}) で呼ぶ）
 LEARN_OPS = LEARN_OPS + ("bm25_build",)  # 学習画面の課題欄（gui/learn/tasks.js の task.op）の BM25 の作成（W21）
 LEARN_OPS = LEARN_OPS + ("utility_artifact_lifecycle_op",)  # 成果物の昇格・巻き戻し・整理の計画と実行（設計書 8〜10。assist_ops_lifecycle が trainer.OPS に登録する。画面は未実装）
-LEARN_OPS = LEARN_OPS + ("wait_estimate_op",)  # 学習画面の順番待ちの見積もり（推定。gui/learn/app.js が callOp で呼ぶ。assist_ops_wait が登録する）
+LEARN_OPS = LEARN_OPS + ("wait_estimate_op",)
+LEARN_OPS = LEARN_OPS + ("utility_validation_report_op",)  # 学習の分厚い検証の報告（records と reference_inputs から検証の報告を返す。学習画面の結果欄に出す）  # 学習画面の順番待ちの見積もり（推定。gui/learn/app.js が callOp で呼ぶ。assist_ops_wait が登録する）
 LEARN_OPS = LEARN_OPS + ("utility_dataset_mapping",)  # Task 定義・Dataset Mapping・プリセット推薦（U851。validate・recommend・map。assist_ops_task が trainer.OPS に登録する）
 LEARN_OPS = LEARN_OPS + ("judgment_train",)  # 学習画面の課題欄の判断（judgment）の学習（W21）
 LEARN_OPS = LEARN_OPS + ("utility_sign_gloss_op",)  # 学習画面の補助機能の手話の語順（U2106。gui/learn/utility_panel.js から callOp で呼ぶ）
@@ -926,6 +927,9 @@ def with_ops(base):
             import assist_ops_vram
             for assist_vram_name, assist_vram_func in assist_ops_vram.OPS.items():  # GPU の退避記録（summarize と plan。1 件: utility_vram_record_op）
                 trainer.OPS.setdefault(assist_vram_name, assist_vram_func)
+            import assist_ops_validation
+            for assist_validation_name, assist_validation_func in assist_ops_validation.OPS.items():  # 学習の分厚い検証の報告（utility_validation_report_op）
+                trainer.OPS.setdefault(assist_validation_name, assist_validation_func)
             import assist_ops_wait
             for assist_wait_name, assist_wait_func in assist_ops_wait.OPS.items():  # 順番待ちの見積もり時間（推定 1 件: wait_estimate_op）
                 trainer.OPS.setdefault(assist_wait_name, assist_wait_func)
