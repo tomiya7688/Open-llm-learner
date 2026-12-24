@@ -653,6 +653,7 @@
       sendStop(out).then(function (doc) {
         if (!busy) { return; } // 応答より先に実行が終わっていたら、終了の表示を上書きしない
         statusEl.textContent = doc.accepted ? "停止を要求しました。次の区切りで止まります…" : "実行中の処理が見つかりません";
+        if (doc.accepted) { addProgress(OllProgressView.stopStatusText("stopping")); } // 進捗の欄にも停止の状態を一行出す（N301。取得の停止）
         statusEl.className = "status";
       }).catch(function (e) {
         statusEl.textContent = String(e.message || e);
@@ -708,6 +709,7 @@
     statusEl.textContent = "実行中です…";
     var stopTarget = stopTargetOf(op, chk.req); // 止められる実行（拡散の学習・取得）の保存先。それ以外は null
     if (stopTarget !== null) { showRunStop(statusId, stopTarget); }
+    // 評価・取得の応答には進捗の数値（step・総数）が無いため、progressLine は出さない（progress values are unavailable）。止めた時の一行は showRunStop が出す（N301）
     callOp(op, chk.req, onEvent).then(function (res) {
       statusEl.textContent = done(res, chk.req);
       var stopNote = stoppedNoticeOf(op, res); // 停止で終わったら、停止の文に置き換える
@@ -1160,6 +1162,7 @@
     statusEl.textContent = "実行中です…";
     statusEl.className = "status";
     var results = [];
+    // 比較の応答には進捗の数値（step・総数）が無いため、progressLine は出さない（progress values are unavailable）。取り消しは画面の待ちをやめるだけ（N301）
     chk.reqs.reduce(function (p, req) {
       return p.then(function () {
         return callOp(OllLearnOps.COMPARE_OP, req).then(function (res) { results.push(res.result || {}); });
