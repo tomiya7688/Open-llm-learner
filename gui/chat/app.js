@@ -1150,6 +1150,7 @@
     var file = fileInput.files && fileInput.files[0];
     fileInput.value = "";
     if (!file || busy) { return; }
+    document.getElementById("image-size-note").textContent = window.OLLAttachCheck ? window.OLLAttachCheck.attachCheckText(file.size, 5000000) : ""; // 添付サイズの上限内か即時に表示（N1・上限は image_attach.py の 5,000,000 バイト）
     // 送る前に添付の検査を行う（U3723）。拒否された時は送らず、理由を表示する
     var att = window.OLLImageAttach ? window.OLLImageAttach.checkImageAttach(file.name, file.size, file.type) : { ok: false, reason: "画像の検査を読み込めませんでした。" };
     // 理由は画像の操作欄（添付の近く）と状態欄の両方に出す。送信はしない
