@@ -2381,6 +2381,8 @@
   }
 
   initGraphControls();
+  // グラフの編集欄（graph_panel.js）を一度だけ結ぶ。欄が無ければ何もしない
+  if (window.graphPanel) { window.graphPanel.mount(document); }
 
   // ---- 設定の確認・GPU の退避の記録・利用者の設定の保存（N316・N317・N318）----
 

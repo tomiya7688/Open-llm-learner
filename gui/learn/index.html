@@ -678,6 +678,28 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
       <textarea id="graph-dsl" rows="10" autocomplete="off"></textarea>
     </div>
   </section>
+  <section id="graph-edit-section" aria-labelledby="gp-h">
+    <h2 id="gp-h">グラフの編集</h2>
+    <p class="status">節の一覧と要約を表示します。下の DSL（JSON）は読み取り専用で、選んで複製できます。送信はしません。</p>
+    <div class="grid" role="group" aria-label="グラフの編集">
+      <label for="gp-kind">追加する節の種類</label>
+      <select id="gp-kind"></select>
+      <div class="toolbar">
+        <button id="gp-add" type="button" class="secondary">節を追加</button>
+      </div>
+      <label for="gp-from">つなぐ元の id（from）</label>
+      <input id="gp-from" type="text" placeholder="例: embed1" autocomplete="off">
+      <label for="gp-to">つなぐ先の id（to）</label>
+      <input id="gp-to" type="text" placeholder="例: block1" autocomplete="off">
+      <div class="toolbar">
+        <button id="gp-connect" type="button" class="secondary">つなぐ</button>
+      </div>
+      <p id="gp-error" class="status error" role="alert"></p>
+      <ul id="gp-list" class="status" aria-label="節と接続の要約"></ul>
+      <label for="gp-dsl">DSL（JSON・読み取り専用）</label>
+      <textarea id="gp-dsl" rows="10" readonly spellcheck="false"></textarea>
+    </div>
+  </section>
   <section id="lifecycle-section" aria-labelledby="lifecycle-h">
     <h2 id="lifecycle-h">成果物の段階（昇格・巻き戻し・整理の計画）</h2>
     <p class="status">昇格と巻き戻しは正本を置き換えます。整理は削除の候補を表示するだけで、消しません。</p>
@@ -723,6 +745,7 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
 <script src="/learn/static/retention_view.js"></script>
 <script src="/learn/static/progress_view.js"></script>
 <script src="/learn/static/graph_editor.js"></script>
+<script src="/learn/static/graph_panel.js"></script>
 <script src="/learn/static/lifecycle_view.js"></script>
 <script src="/learn/static/lifecycle_panel.js"></script>
 <script src="/learn/static/resolve_panel.js"></script>
