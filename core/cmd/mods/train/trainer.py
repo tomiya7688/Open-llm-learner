@@ -24,6 +24,7 @@ import ranker
 import agent
 import preflight
 import hardware
+import vram_limit_gate  # 要求の vram_gb（上限）を学習の前に確かめる（Z224）
 import atomic_io
 import resources
 import headroom  # 余力判定（U572・U661）
@@ -2099,6 +2100,9 @@ def run_recycle_cycle(opts, step, out_dir, model, meta, tok_bytes, device):
 def _train_body(req, stop_event):
     started = time.monotonic()
     cfg = settings(req)
+    # 要求に vram_gb（上限）がある時だけ見積もりを作り、上限を超えるなら学習を始めず ValueError で止める（Z224）
+    vram_estimate = vram_limit_gate.estimate_vram_gb(cfg) if isinstance(req, dict) and req.get("vram_gb") is not None else None
+    vram_limit_gate.check_vram_limit(req, vram_estimate)
     hopts = headroom_options(req, cfg)  # 余力判定（U661）。無効（既定）なら None で、従来と同じ動き
     wopts = window_options(req, cfg)  # 時間枠（U930）。time_window が無ければ None で、従来と同じ動き
     ropts = recycle_options(req, cfg)  # 再配分の周期（U920）。明示した時だけ。不正は学習の開始前に InputError
