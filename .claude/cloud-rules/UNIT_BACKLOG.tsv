@@ -12,3 +12,4 @@ N203	812	150	ノードの組み合わせ G2: compile_graph を学習入口（tra
 N204	813	600	ノードの組み合わせ G3: 画面でノードをつないで DSL を編集	docs/design/node-graph-composition.md
 N205	814	300	学習データの事前検査（preflight 系）の学習画面表示	docs/design/dataset-contracts.md
 N206	815	200	Dataset Mapping の op 登録と GUI 接続（U851 の module を配線）	docs/design/model-builder-flow.md
+N207	820	250	成果物の昇格・巻き戻し・整理の画面（op は LEARN_OPS 登録済み、GUI 未接続）	docs/design/model-artifact-lifecycle.md
