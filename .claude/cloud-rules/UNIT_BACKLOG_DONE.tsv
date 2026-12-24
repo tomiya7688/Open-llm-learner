@@ -3125,3 +3125,5 @@ N303	832	200	画面の無い補助 op（約20件）の入力欄と実行の口�
 N305	834	50	元モデル取得の前に計画（容量・取得元）を見られるようにする	docs/design/learn-screen-usability.md	262eecd
 N320	910	400	画面の無い LEARN_OPS の op（22件、tools/cloud/classify_learn_ops.py で確認）を入力欄の表に載せる（引数の形が分かるものから）	docs/design/learn-screen-usability.md	14c1dcf
 N306	840	300	停止の仕組みを拡散の学習と Task の学習に登録し、学習ループで停止の印を見る（trainer.request_stop の対象に入れる）	docs/design/learn-screen-usability.md	diffusion_text と学習の停止の登録を確認
+A101	1009	120	配線: エージェント設定からの実行（agent_config_run）を op と画面につなぐ	docs/design/agent-runner.md	2c6e089
+N319	909	300	エージェント画面: 設定フォームの呼出しに認証のトークンを付ける（401 の時だけでなく、既定で付ける）	docs/design/agent-runner.md	2c6e089

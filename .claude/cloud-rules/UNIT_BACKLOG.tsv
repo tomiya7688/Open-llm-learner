@@ -1,5 +1,4 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-A101	1009	120	配線: エージェント設定からの実行（agent_config_run）を op と画面につなぐ	docs/design/agent-runner.md
 N204	813	600	ノードの組み合わせ G3: 画面でノードをつないで DSL を編集	docs/design/node-graph-composition.md
 N301	830	240	学習・評価・比較・取得の長い処理に停止と進捗を付ける（拡散・Task・評価と比較・元モデル取得）	docs/design/learn-screen-usability.md
 N304	833	60	Neo の学習操作（neo_call）の入口を画面に出す。未完: neo_call は name が必須で、呼ぶ名前（例: neo_run_status_text）を決めてから配線する	docs/design/learn-screen-usability.md
@@ -12,4 +11,3 @@ N312	902	400	エージェント画面: 設定ファイルの読込（agent_confi
 N313	903	350	GPU 退避の記録（vram_eviction）を読む op を登録し、資源の画面に表示する	docs/design/learn-screen-usability.md
 N314	904	350	チェックポイントの保持（checkpoint_retention）の結果を、学習画面の保存欄に要約表示する	docs/design/learn-screen-usability.md
 N315	905	350	チャットの画像添付の大きさ検査（chat_image_attach_check）を、添付の時点で画面に出す	docs/design/gui-chat.md
-N319	909	300	エージェント画面: 設定フォームの呼出しに認証のトークンを付ける（401 の時だけでなく、既定で付ける）	docs/design/agent-runner.md
