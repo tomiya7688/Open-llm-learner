@@ -3148,3 +3148,5 @@ Z221	600	300	資源の欄に VRAM の上限の入力を足す（学習の資源�
 Z222	610	250	checkpoint_status に has_checkpoint と step を足す（保存点の有無と最後の step を返し、Z217 の前提）	docs/design/learn-screen-usability.md	054706e
 Z223	620	300	層ごとのバイト数を返す op（layer_sizes_op）を足す（保存先のモデルの層を大きさとともに返し、Z216 の前提）	docs/design/model-artifact-lifecycle.md	054706e
 Z224	700	300	core: vram_gb の上限を読み、学習の資源の判定に使う（上限を超える時は止める。現状は要求に入るが train(req) が読まないため効かない）	docs/design/user-utilities-2.md	8dae5a1
+Z216	520	350	層ごとの保存の一覧: 保存先のモデルの層の一覧を、大きさとともに表示する（model-artifact-lifecycle の層の分割の一覧）	docs/design/model-artifact-lifecycle.md	fb3cac6
+Z217	530	300	停止後の再開の表示: 停止した学習の保存点から再開できるかを、画面で一行で示す	docs/design/learn-screen-usability.md	fb3cac6
