@@ -277,6 +277,25 @@
 
 > 根拠: U3717 で作った添付の検査を、チャット画面の送信処理に組み込む。拒否された画像は理由を表示する。
 
+## E101 画像から説明文（img2txt）の配線（`utility_img2txt_op`）
+
+> 根拠: 既存の `img2txt_generate(req)`（学習済みの `model_dir` と画素が必要）を、学習画面から呼べる補助 op にする。偽の文を返す placeholder は作らない。
+
+- op 名: `utility_img2txt_op`。検査は `core/cmd/mods/train/wire_img2txt_check.py` の `run(params)` が行い、既存の関数 `img2txt.img2txt_generate` を呼ぶ。
+- 登録: `core/cmd/mods/train/assist_ops_image.py`（検査の誤りを `InputError` に変える）。`serve_main.py` の一つの import・登録ブロックと、`LEARN_OPS` の一行。
+- 入力（`req` の辞書）:
+
+| 向き | キー | 型 | 必須・省略可 | 内容 |
+| --- | --- | --- | --- | --- |
+| 入力 | model_dir | 空でない文字列 | 必須 | 学習済みの img2txt の成果物のフォルダ |
+| 入力 | pixels | 0〜255 の整数の二次元配列 | 必須 | 濃淡の画像。縦横は 4 の倍数（パッチの大きさ）。行の長さはそろえる |
+| 入力 | max_new_tokens | 1 以上の整数 | 必須 | 生成する byte 数（上限 512 は `img2txt_generate` が検査する） |
+| 出力 | text | 文字列 | — | 生成した説明文 |
+
+- 学習画面: `gui/learn/utility_panel.js` の `UTILITY_OPS`・`UTILITY_TITLES`・`UTILITY_FIELDS`・`BUILDERS` に登録する。画素は JSON の二次元配列の文字として入力する（ファイルは使わない）。
+- 試験: `core/cmd/mods/train/test_wire_img2txt_check.py` は偽のモジュールで `img2txt_generate` を差し替え、学習済みモデルも通信も使わない。`tools/gui/test_utility_panel.js` の `(img2txt)` は入力欄と要求の形を確かめる。
+- 状態: 配線済み。学習済みモデルが無い時は `img2txt_generate` の `ValueError` が理由として返る。
+
 ## U3724 Hugging Face 取得の CLI（利用者のトークン入力）
 
 > 根拠: U3718 の関数を、コマンドラインから呼べるようにする。トークンは環境変数か対話入力のみで読み、表示や保存をしない。

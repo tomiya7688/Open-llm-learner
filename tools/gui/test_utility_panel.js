@@ -25,11 +25,13 @@ const RW_OPS = ['utility_reminder_op', 'utility_ics_export_op'];
 const PF_OPS = ['utility_local_profiles_op', 'utility_secure_store_op'];
 // 保護者の同意の記録（U2008）は下の (q) の試験で確かめる
 const CS_OPS = ['utility_consent_op'];
+// 画像から説明文（img2txt）は下の (img2txt) の試験で確かめる（学習済みモデルを要するので、正常系の表には入れない）
+const IMG_OPS = ['utility_img2txt_op'];
 // 文字の補助（点字 U2103・方言 U2105・手話の語順 U2106）は下の (m) の試験で確かめる
 const TX_OPS = ['utility_braille_op', 'utility_dialect_op', 'utility_sign_gloss_op'];
 // ふりがな・字幕の書き出し（SRT）・文献の引用形式（BibTeX）は下の (n) の試験で確かめる
 const WR_OPS = ['utility_ruby_op', 'utility_srt_out_op', 'utility_bibtex_out_op'];
-const baseOps = ops.filter((n) => WR_OPS.indexOf(n) < 0 && TX_OPS.indexOf(n) < 0&& R14_OPS.indexOf(n) < 0 &&G12_OPS.indexOf(n) < 0 && H06_OPS.indexOf(n) < 0 && W17_OPS.indexOf(n) < 0 && MR_OPS.indexOf(n) < 0 && GB_OPS.indexOf(n) < 0 && RW_OPS.indexOf(n) < 0 && PF_OPS.indexOf(n) < 0 && CS_OPS.indexOf(n) < 0);
+const baseOps = ops.filter((n) => WR_OPS.indexOf(n) < 0 && TX_OPS.indexOf(n) < 0&& R14_OPS.indexOf(n) < 0 &&G12_OPS.indexOf(n) < 0 && H06_OPS.indexOf(n) < 0 && W17_OPS.indexOf(n) < 0 && MR_OPS.indexOf(n) < 0 && GB_OPS.indexOf(n) < 0 && RW_OPS.indexOf(n) < 0 && PF_OPS.indexOf(n) < 0 && IMG_OPS.indexOf(n) < 0 &&CS_OPS.indexOf(n) < 0);
 
 
 // 12 個の op の正常系の入力（欄の値は画面と同じく文字列）と、期待する要求の形
@@ -629,6 +631,42 @@ test('(m) 文字の補助（点字・方言・手話の語順）: 一覧・欄�
 });
 
 // 利用者の保存先（U2102）と保存データの暗号化（U2107）: 正常系の要求の形、欠落・型違い・未対応の操作の拒否、文言（パスワードを文言に含めない）
+test('(img2txt) 画像から説明文: 正常系の要求の形、画素・上限・空の欄の拒否、欄の定義との一致', () => {
+  const grid = [[0, 0, 0, 0], [0, 255, 255, 0], [0, 255, 255, 0], [0, 0, 0, 0]];
+  // 正常系: モデルのフォルダ・画素の二次元配列・最大の長さが要求に入る（呼び出しは wire 側の検査と関数に任せる）
+  const good = panel.validateUtility('utility_img2txt_op', { model_dir: ' /models/img2txt ', pixels: JSON.stringify(grid), max_new_tokens: '40' });
+  assert.strictEqual(good.ok, true, JSON.stringify(good.errors));
+  assert.deepStrictEqual(good.req, { model_dir: '/models/img2txt', pixels: grid, max_new_tokens: 40 });
+  // 空の入力は三つとも拒否され、要求は作られない
+  const empty = panel.validateUtility('utility_img2txt_op', EMPTY);
+  assert.strictEqual(empty.ok, false);
+  assert.deepStrictEqual(empty.req, {});
+  assert.ok(empty.errors.model_dir && empty.errors.pixels && empty.errors.max_new_tokens);
+  // 画素の範囲外・行の長さの違い・4 の倍数でない大きさは pixels に入る
+  const outRange = panel.validateUtility('utility_img2txt_op', { model_dir: '/m', pixels: '[[256,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]]', max_new_tokens: '4' });
+  assert.ok(outRange.errors.pixels);
+  const ragged = panel.validateUtility('utility_img2txt_op', { model_dir: '/m', pixels: '[[0,0,0,0],[0,0,0]]', max_new_tokens: '4' });
+  assert.ok(ragged.errors.pixels);
+  const odd = panel.validateUtility('utility_img2txt_op', { model_dir: '/m', pixels: '[[0,0,0],[0,0,0],[0,0,0]]', max_new_tokens: '4' });
+  assert.ok(odd.errors.pixels);
+  // 文字の画素や一覧でない JSON は拒否する
+  const text = panel.validateUtility('utility_img2txt_op', { model_dir: '/m', pixels: '"abc"', max_new_tokens: '4' });
+  assert.ok(text.errors.pixels);
+  // 上限は 1 以上の整数。0・小数・空は拒否する
+  const zero = panel.validateUtility('utility_img2txt_op', { model_dir: '/m', pixels: JSON.stringify(grid), max_new_tokens: '0' });
+  assert.ok(zero.errors.max_new_tokens);
+  const frac = panel.validateUtility('utility_img2txt_op', { model_dir: '/m', pixels: JSON.stringify(grid), max_new_tokens: '1.5' });
+  assert.ok(frac.errors.max_new_tokens);
+  // 空白だけのモデルのフォルダは拒否する
+  const blank = panel.validateUtility('utility_img2txt_op', { model_dir: '   ', pixels: JSON.stringify(grid), max_new_tokens: '4' });
+  assert.ok(blank.errors.model_dir);
+  // 欄の定義は model_dir・pixels・max_new_tokens の順で、一覧と文言がある
+  const keys = (panel.UTILITY_FIELDS.utility_img2txt_op || []).map((f) => f.key);
+  assert.deepStrictEqual(keys, ['model_dir', 'pixels', 'max_new_tokens']);
+  assert.ok(ops.indexOf('utility_img2txt_op') >= 0);
+  assert.ok(typeof panel.UTILITY_TITLES.utility_img2txt_op === 'string' && panel.UTILITY_TITLES.utility_img2txt_op.length > 0);
+});
+
 test('(q) 保護者の同意の記録: 正常系の要求の形、空の欄の拒否、欄の定義との一致', () => {
   // 全欄が空の入力は拒否され、要求は作られず、文言が入る
   const empty = panel.validateUtility('utility_consent_op', EMPTY);

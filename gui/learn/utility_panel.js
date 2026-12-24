@@ -49,7 +49,8 @@
     "utility_braille_op", "utility_dialect_op", "utility_sign_gloss_op",
     "utility_reminder_op", "utility_ics_export_op",
     "utility_local_profiles_op", "utility_secure_store_op",
-    "utility_consent_op"
+    "utility_consent_op",
+    "utility_img2txt_op"
   ];
 
   // ひな形の名前の選択肢（templates.list_names() と同じ並び。試験で一致を確かめる）
@@ -99,6 +100,7 @@
     utility_moving_boxes_op: "段ボール一覧（箱順・部屋順）", utility_rental_due_op: "返却期限切れの貸し出し品",
     utility_ruby_op: "ふりがな（ルビ）の HTML", utility_srt_out_op: "字幕の書き出し（SRT）", utility_bibtex_out_op: "文献の引用形式（BibTeX）",
     utility_consent_op: "保護者の同意の記録（役割・範囲・日時）",
+    utility_img2txt_op: "画像から説明文（学習済みモデル・画素・最大の長さ）",
     utility_batch_fit_op: "バッチ幅の見積もり（空きの量から）",
     utility_bracket_balance_op: "括弧の釣り合いの検査",
     utility_char_split_op: "文字の分割と回数の一覧",
@@ -410,6 +412,12 @@
       field("scope", "範囲の名前（例: 学習データの利用）", "text", { placeholder: "例: 学習データの利用" }),
       field("at", "同意の日時（YYYY-MM-DDTHH:MM:SS）", "text", { placeholder: "例: 2026-12-14T09:30:00" })
     ],
+    // 画像から説明文（img2txt）。学習済みモデルのフォルダ・濃淡の画素（二次元の JSON）・最大の長さ（token 数）を入れる
+    utility_img2txt_op: [
+      field("model_dir", "学習済みモデルのフォルダ（img2txt の成果物）", "text", { placeholder: "例: /models/img2txt" }),
+      field("pixels", "画素（JSON。0〜255 の整数の二次元配列。縦横は 4 の倍数）", "json", { placeholder: "例: [[0,0,0,0],[0,255,255,0],[0,255,255,0],[0,0,0,0]]" }),
+      field("max_new_tokens", "最大の長さ（token 数。1 以上の整数）", "number", { placeholder: "例: 40" })
+    ],
     // ふりがな（U2001）。「漢字(かな)」の形を <ruby> の HTML にする
     utility_ruby_op: [
       field("text", "本文（漢字の直後の括弧に読みを書く。例: 漢字(かんじ)）", "textarea", { placeholder: "例: 漢字(かんじ)を読む" })
@@ -653,6 +661,19 @@
     var s = strOf(v, key);
     if (choices.indexOf(s) < 0) { e[key] = labelOf(op, key) + "は一覧から選んでください"; return ""; }
     return s;
+  }
+
+  // 31 個の op ごとの要求の作り方。誤りは e に入れ、要求は返す（誤りが無い時だけ使う）
+  // {"責務":"画素の一覧が濃淡の二次元配列（0〜255 の整数・行の長さがそろう・縦横が 4 の倍数）かを確かめる","処理":["一覧が空でなく list の行だけか確かめる","各行の長さが先頭行と同じかを確かめる","各画素が 0〜255 の整数かを確かめる","縦横が 4 の倍数かを確かめる"],"引数":{"pixels":"JSON から読んだ一覧"},"戻り値":"問題が無い時 true、誤りが一つでもあれば false","副作用":"なし","エラー":"なし"}
+  function grayPixelsOk(pixels) {
+    if (!Array.isArray(pixels) || pixels.length === 0 || !Array.isArray(pixels[0]) || pixels[0].length === 0) { return false; }
+    var width = pixels[0].length;
+    var rowsOk = pixels.every(function (row) {
+      return Array.isArray(row) && row.length === width && row.every(function (px) {
+        return typeof px === "number" && Number.isInteger(px) && px >= 0 && px <= 255;
+      });
+    });
+    return rowsOk && pixels.length % 4 === 0 && width % 4 === 0;
   }
 
   // 31 個の op ごとの要求の作り方。誤りは e に入れ、要求は返す（誤りが無い時だけ使う）
@@ -1305,6 +1326,17 @@
       var scope = needText("utility_consent_op", v, "scope", e);
       var at = needText("utility_consent_op", v, "at", e);
       return { guardian: guardian, scope: scope, at: at };
+    },
+    // {"責務":"画像から説明文（img2txt）の要求を作る（model_dir は空でない文字列、pixels は濃淡の二次元配列の JSON、max_new_tokens は 1 以上の整数）","処理":["model_dir を空でない文字列として読む","pixels を JSON の一覧として読み、濃淡の画素の形を確かめる","max_new_tokens を整数として読み、1 以上かを確かめる"],"引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書（model_dir・pixels・max_new_tokens）","副作用":"なし","エラー":"誤りは e に入る"}
+    utility_img2txt_op: function (v, e) {
+      var modelDir = needText("utility_img2txt_op", v, "model_dir", e).trim();
+      var pixels = needJsonList("utility_img2txt_op", v, "pixels", e);
+      if (pixels && !grayPixelsOk(pixels)) {
+        e.pixels = "画素は 0〜255 の整数の二次元配列（縦横は 4 の倍数、行の長さはそろえる）で入力してください";
+      }
+      var maxTokens = needInteger("utility_img2txt_op", v, "max_new_tokens", e);
+      if (maxTokens !== null && maxTokens < 1) { e.max_new_tokens = "1 以上の整数で入力してください"; }
+      return { model_dir: modelDir, pixels: pixels, max_new_tokens: maxTokens };
     },
     // ふりがな（U2001）の要求を作る（本文は空でない文字列として受ける）
     utility_ruby_op: function (v, e) {
