@@ -248,6 +248,7 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
         <button id="diff-train-start" type="submit" form="diff-train-form">拡散の学習を開始</button>
       </div>
       <p id="diff-train-status" class="status" role="status" aria-live="polite"></p>
+    <p class="hint">この拡散の学習は途中で止められません。学習の仕組みに停止と進捗の出力がまだ無いためです（通常の学習の停止とは別の仕組みが必要です）。</p>
       <p id="diff-train-hint" class="hint" role="status" aria-live="polite" hidden></p>
 
       <h3 id="diff-gen-h">生成（diffusion_generate）</h3>
@@ -285,6 +286,8 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
       <button id="task-start" type="submit" form="task-form">この Task で学習</button>
     </div>
     <p id="task-status" class="status" role="status" aria-live="polite"></p>
+    <p id="task-progress" class="status" aria-live="off" hidden></p>
+    <p class="hint">Task の学習は途中で止められません。停止の仕組みは通常の学習にだけあるためです。</p>
     <p id="task-hint" class="hint" role="status" aria-live="polite" hidden></p>
     <ul id="task-result" class="status" aria-label="Task の結果"></ul>
   </section>
@@ -333,8 +336,10 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     </form>
     <div class="toolbar">
       <button id="eval-start" type="submit" form="eval-form">評価を実行</button>
+      <button id="eval-cancel" type="button" class="secondary small" disabled>評価を取り消す</button>
     </div>
     <p id="eval-status" class="status" role="status" aria-live="polite"></p>
+    <p id="eval-progress" class="status" aria-live="off" hidden></p>
     <p id="eval-hint" class="hint" role="status" aria-live="polite" hidden></p>
     <div class="toolbar no-print">
       <button id="print-eval" type="button" class="secondary small">評価の結果を印刷</button>
@@ -382,8 +387,10 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     </form>
     <div class="toolbar">
       <button id="compare-start" type="submit" form="compare-form">比較を実行</button>
+      <button id="compare-cancel" type="button" class="secondary small" disabled>比較を取り消す</button>
     </div>
     <p id="compare-status" class="status" role="status" aria-live="polite"></p>
+    <p id="compare-progress" class="status" aria-live="off" hidden></p>
     <table id="compare-out" aria-label="比較の結果">
       <thead><tr><th scope="col">成果物</th><th scope="col">loss</th><th scope="col">perplexity</th><th scope="col">tokens</th></tr></thead>
       <tbody></tbody>
@@ -402,9 +409,25 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     </form>
     <div class="toolbar">
       <button id="fetch-start" type="submit" form="fetch-form">取得を実行</button>
+      <button id="fetch-cancel" type="button" class="secondary small" disabled>取得を取り消す</button>
     </div>
     <p id="fetch-status" class="status" role="status" aria-live="polite"></p>
+    <p id="fetch-progress" class="status" aria-live="off" hidden></p>
     <p id="fetch-hint" class="hint" role="status" aria-live="polite" hidden></p>
+  </section>
+
+  <section aria-labelledby="neo-call-h">
+    <h2 id="neo-call-h">Neo の学習操作（neo_call）</h2>
+    <form id="neo-call-form" class="grid" novalidate>
+      <label for="neo-call-name">名前（許可された関数の名前）</label>
+      <input id="neo-call-name" type="text" autocomplete="off" spellcheck="false" placeholder="例: neo_xxx_text">
+      <label for="neo-call-args">引数（JSON の配列。省略時は []）</label>
+      <input id="neo-call-args" type="text" autocomplete="off" spellcheck="false" placeholder='例: [1, "a"]'>
+    </form>
+    <div class="toolbar">
+      <button id="neo-call-run" type="submit" form="neo-call-form">実行</button>
+    </div>
+    <pre id="neo-call-result" class="status" role="status" aria-live="polite"></pre>
   </section>
 
   <section aria-labelledby="trial-h">
@@ -618,7 +641,9 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
 <script src="/learn/static/resume_button.js"></script>
 <script src="/learn/static/fetch_stage.js"></script>
 <script src="/learn/static/op_result_view.js"></script>
+<script src="/learn/static/op_summary_view.js"></script>
 <script src="/learn/static/retention_view.js"></script>
+<script src="/learn/static/progress_view.js"></script>
 <script src="/learn/static/app.js"></script>
 <script src="/learn/static/tasks.js"></script>
 </body>

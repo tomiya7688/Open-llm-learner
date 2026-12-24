@@ -13,6 +13,10 @@
   var runningOut = null; // 実行中の学習の保存先（停止ボタンが宛先に使う。U482）
   var stopSentFor = null; // 今の学習で停止を送った保存先。同じ学習に二度送らないため（U489）
   var trainEvents = []; // 今の学習の EVENT 行の列。経過時間と損失の推移の表示に使う（U1202）
+  var cancelCtl = null; // 取り消せる処理（評価・比較・取得）の AbortController。学習には使わない（N301）
+  var cancelLabel = ""; // 取り消しの文に出す処理の名前
+  var progressId = null; // 取り消せる処理の経過を出す欄の id（無ければ null）
+  var progressTimer = null; // 経過を一秒ごとに書き換える時計
   var lastEval = null; // 直近の評価の結果（evaluate の result）。学習の損失と並べて出す（W4）
   var continueBase = null; // 続きを学習する元の成果物の保存先（一覧の「続きを学習の元にする」で選ぶ。U1202）
 
@@ -203,7 +207,8 @@
     var headers = { "Content-Type": "application/json" };
     if (token) { headers.Authorization = "Bearer " + token; }
     var body = onEvent ? Object.assign({ stream: true }, req) : req;
-    return fetch("/ops/" + name, { method: "POST", headers: headers, body: JSON.stringify(body) }).then(function (r) {
+    var sig = cancelCtl ? cancelCtl.signal : undefined; // 取り消せる処理だけ中断の信号を付ける（N301）
+    return fetch("/ops/" + name, { method: "POST", headers: headers, body: JSON.stringify(body), signal: sig }).then(function (r) {
       var ctype = r.headers.get("Content-Type") || "";
       if (r.ok && onEvent && ctype.indexOf("application/x-ndjson") === 0 && r.body && r.body.getReader) {
         return readStream(r.body.getReader(), onEvent);
@@ -213,10 +218,65 @@
         if (!r.ok) { throw failError(doc, "失敗しました（" + r.status + "）"); }
         return doc;
       });
-    }, function () { throw disconnectError("接続が切れました"); }); // 送信の段階での通信の失敗（U489）
+    }, function (err) { throw cancelErrorOf(err) || disconnectError("接続が切れました"); }); // 送信の段階での通信の失敗（U489）。取り消しは別の文（N301）
   }
 
-  window.OllLearnCallOp = function (name, req) { return callOp(name, req); }; // Task 選択の欄（tasks.js。U713）が、トークンの扱いを共有して op を呼ぶための入口
+  // {"責務":"取り消せる処理を一つ始める。以後の通信はこの取り消しの信号を使い、経過の欄を動かす","引数":{"label":"処理の名前（取り消しの文に使う）","id":"経過を出す欄の id"},"副作用":"cancelCtl を作り、経過の時計を動かす（AbortController が無い環境では取り消しは出さない）"}
+  function beginCancellable(label, id) {
+    cancelCtl = typeof AbortController === "function" ? new AbortController() : null;
+    cancelLabel = label;
+    if (cancelCtl) { startProgress(id, label); }
+  }
+
+  // {"責務":"取り消せる処理の印と経過の時計を外し、経過の欄を隠す","副作用":"cancelCtl を null にし、タイマーを止め、経過の欄を隠す"}
+  function endCancellable() {
+    cancelCtl = null;
+    stopProgress();
+  }
+
+  // {"責務":"実行中の取り消せる処理を取り消す（画面の待ちをやめる。サーバー側は止まらない場合がある）","処理":["cancelCtl が無ければ何もしない","abort して通信を中断する"],"副作用":"通信を中断する"}
+  function cancelRunning() {
+    if (cancelCtl) { cancelCtl.abort(); }
+  }
+
+  // {"責務":"通信の中断の失敗を、取り消しの文の例外に変える","引数":{"err":"catch した例外"},"戻り値":"取り消しなら cancelled の印を付けた Error。そうでなければ null","副作用":"なし"}
+  function cancelErrorOf(err) {
+    if (!err || err.name !== "AbortError") { return null; }
+    var c = new Error(OllProgressView.cancelledText(cancelLabel));
+    c.cancelled = true; // 切れた時の停止の判定（disconnected）とは区別する
+    return c;
+  }
+
+  // {"責務":"取り消せる処理の経過時間を、指定の欄へ一秒ごとに出す","引数":{"id":"経過を出す欄の id（無ければ何もしない）","label":"処理の名前"},"副作用":"タイマーを一つ動かし、欄の文字と hidden を変える"}
+  function startProgress(id, label) {
+    stopProgress();
+    var el = id ? document.getElementById(id) : null;
+    if (!el) { return; }
+    var start = Date.now();
+    progressId = id;
+    el.textContent = OllProgressView.elapsedText(label, start, start);
+    el.hidden = false;
+    progressTimer = setInterval(function () { el.textContent = OllProgressView.elapsedText(label, start, Date.now()); }, 1000);
+  }
+
+  // {"責務":"経過時間の時計を止め、経過の欄を空にして隠す","副作用":"タイマーを止め、経過の欄の文字と hidden を変える"}
+  function stopProgress() {
+    if (progressTimer !== null) { clearInterval(progressTimer); progressTimer = null; }
+    var el = progressId ? document.getElementById(progressId) : null;
+    if (el) { el.textContent = ""; el.hidden = true; }
+    progressId = null;
+  }
+
+  // {"責務":"取り消しの押せる状態を、実行中かどうかに合わせて書き換える（取り消せる処理の実行中だけ押せる）","引数":{"on":"実行中なら真"},"副作用":"評価・比較・取得の取り消しボタンの disabled を変える"}
+  function setCancelState(on) {
+    var s = OllProgressView.controlState(on, cancelCtl !== null);
+    ["eval-cancel", "compare-cancel", "fetch-cancel"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) { el.disabled = s.cancelDisabled; }
+    });
+  }
+
+  window.OllLearnCallOp = function (name, req, onEvent) { return callOp(name, req, onEvent); }; // Task 選択の欄（tasks.js。U713）が、トークンの扱いを共有して op を呼ぶための入口。onEvent は省略可（Task の進捗の一行に使う。N301）
 
   // {"責務":"サーバーの失敗の応答から例外を作る。符号（code）と対処文（hint）があれば持たせる（U542）","引数":{"doc":"応答の辞書（error・code・hint）","fallback":"error が無い時の文字列"},"戻り値":"Error。code と hint は文字列の時だけ付く"}
   function failError(doc, fallback) {
@@ -259,7 +319,7 @@
         buf = parts.pop();
         parts.forEach(handle);
         return pump();
-      }, function () { throw disconnectError("学習の接続が切れました"); }); // 読みの途中で通信が切れた（U489）
+      }, function (err) { throw cancelErrorOf(err) || disconnectError("学習の接続が切れました"); }); // 読みの途中で通信が切れた（U489）。取り消しは別の文（N301）
     }
     return pump();
   }
@@ -424,6 +484,7 @@
     document.getElementById("compare-start").disabled = on;
     document.getElementById("continue-start").disabled = on || continueBase === null; // 元の成果物を選ぶまでは押せない（U1202）
     document.getElementById("train-stop").disabled = !on || runningOut === null;
+    setCancelState(on); // 取り消せる処理の実行中だけ取り消しを押せる（N301）
   }
 
   // {"責務":"学習の状態の文字（停止中・停止済み・再開中・完了）を出す。空文字なら欄を隠す（W23）","引数":{"text":"状態の文字。空なら隠す"},"副作用":"train-state 欄の文字と hidden を変える"}
@@ -580,6 +641,9 @@
     stopSentFor = null; // 新しい実行は、まだ停止を送っていない（U489）
     restoreTitle(); // 新しい実行の前に、前の完了の印を外す（U1503）
     if (op === "train") { setTrainState(chk.req.resume === true ? "再開中" : ""); } // 再開を指定した学習は「再開中」、それ以外は状態を消す（W23）
+    if (op === "evaluate") { beginCancellable("評価", "eval-progress"); } // 評価と取得は取り消せる（N301）
+    else if (op === "model_fetch") { beginCancellable("取得", "fetch-progress"); }
+    else { endCancellable(); }
     setBusy(true);
     statusEl.textContent = "実行中です…";
     callOp(op, chk.req, onEvent).then(function (res) {
@@ -593,7 +657,7 @@
       showHint(hintEl, e && e.hint);
       if (op === "train" && e && e.code === "OUT_OF_MEMORY") { showSpillOffer(chk.req); } // メモリ不足の時だけ退避を提案する。自動では行わない（U949）
       if (e && e.disconnected && out !== null) { stopAfterDisconnect(out, statusEl); } // 学習の途中で切れた時だけ止める（U489）
-    }).then(function () { runningOut = null; setBusy(false); });
+    }).then(function () { endCancellable(); runningOut = null; setBusy(false); });
   }
 
   // {"責務":"詳細設定（U554）の項目に誤りがあれば、折りたたみを開いて誤りの欄が見えるようにする","引数":{"errors":"{項目名: 理由}"},"副作用":"details の open を変える"}
@@ -922,6 +986,9 @@
     });
   });
   document.getElementById("train-stop").addEventListener("click", requestStop);
+  ["eval-cancel", "compare-cancel", "fetch-cancel"].forEach(function (id) { // 取り消しの入口は一つ（N301）
+    document.getElementById(id).addEventListener("click", cancelRunning);
+  });
   document.getElementById("eval-form").addEventListener("submit", function (ev) {
     ev.preventDefault();
     run("evaluate", validateEval, EVAL_MAP, "eval-status", function (res) {
@@ -1024,6 +1091,7 @@
     var chk = OllLearnOps.validateCompare(readForm(CMP_MAP));
     showErrors(CMP_MAP, chk.errors, statusEl);
     if (!chk.ok) { return; }
+    beginCancellable("比較", "compare-progress"); // 比較は取り消せる（N301）
     setBusy(true);
     statusEl.textContent = "実行中です…";
     statusEl.className = "status";
@@ -1038,7 +1106,7 @@
     }).catch(function (e) {
       statusEl.textContent = String(e.message || e);
       statusEl.className = "status error";
-    }).then(function () { setBusy(false); });
+    }).then(function () { endCancellable(); setBusy(false); });
   }
 
   // {"責務":"比較の結果を表（成果物・loss・perplexity・tokens）と判定の一行にする（文字は textContent で入れる）","引数":{"labels":"[A の名前, B の名前]","results":"[A の評価の結果, B の評価の結果]"},"副作用":"表とまとめの欄を書き換える"}
@@ -1159,6 +1227,27 @@
     if (tok) { req.token = tok; } // 空の時は token のキーを送らない（公開モデルは token 無しで取得できる）
     return Object.keys(errors).length ? { ok: false, req: {}, errors: errors } : { ok: true, req: req, errors: {} };
   }
+
+  // {"責務":"neo_call の欄（名前と JSON の引数）を読み、callOp で /ops/neo_call を呼んで結果を箱に出す","処理":["名前の空を確かめる","引数の文字列を JSON として読む（空は []）","引数が配列かを確かめる","callOp(\"neo_call\", {name, args}) を呼び、結果の JSON を箱に出す"],"引数":{"ev":"送信の出来事"},"戻り値":"なし","副作用":"通信（/ops/neo_call）と結果の箱の文字の書き換え。誤りの時は通信しない","エラー":"引数が JSON でない・配列でない・名前が空の時は箱に文言を出す。通信の失敗は箱に出す"}
+  function neoCallSubmit(ev) {
+    ev.preventDefault();
+    var box = document.getElementById("neo-call-result");
+    var name = document.getElementById("neo-call-name").value.trim();
+    var argsText = document.getElementById("neo-call-args").value.trim();
+    // 名前は空なら通信せずに知らせる
+    if (name === "") { box.textContent = "名前を入力してください"; return; }
+    var args;
+    // 引数は空なら空の配列、それ以外は JSON として読む
+    try { args = argsText === "" ? [] : JSON.parse(argsText); } catch (err) { box.textContent = "引数の JSON の形が正しくありません: " + err.message; return; }
+    if (!Array.isArray(args)) { box.textContent = "引数は JSON の配列（例: [1, \"a\"]）で入力してください"; return; }
+    box.textContent = "実行中です…";
+    callOp("neo_call", { name: name, args: args }).then(function (doc) {
+      box.textContent = JSON.stringify(doc, null, 2);
+    }).catch(function (err) {
+      box.textContent = "失敗しました: " + (err && err.message ? err.message : err);
+    });
+  }
+  document.getElementById("neo-call-form").addEventListener("submit", neoCallSubmit);
 
   document.getElementById("fetch-form").addEventListener("submit", function (ev) {
     ev.preventDefault();
@@ -2043,7 +2132,8 @@
       if (rows !== null) {
         showUtilityTable(rows);
       } else {
-        outEl.textContent = JSON.stringify(payload, null, 2);
+        // 結果の要点（op_summary_view）を先頭の行に出し、JSON は従来どおり続けて出す
+        outEl.textContent = window.opSummaryView.opSummaryText(op, payload) + "\n\n" + JSON.stringify(payload, null, 2);
       }
       if (op === "utility_lr_pick") { // 学習率の比較は JSON の下に小さな表も出す（U3905）
         UP.renderResultTable(document, document.getElementById("util-lr-table"), UP.lrResultRows(payload));

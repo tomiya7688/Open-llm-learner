@@ -31,7 +31,9 @@ const TX_OPS = ['utility_braille_op', 'utility_dialect_op', 'utility_sign_gloss_
 const WR_OPS = ['utility_ruby_op', 'utility_srt_out_op', 'utility_bibtex_out_op'];
 // 成果物の段階の操作（設計書 8〜10）は tools/gui/test_lifecycle_view.js の試験と、下の (lc) の試験で確かめる（正常系の表には入れない）
 const LC_OPS = ['utility_artifact_lifecycle_op'];
-const baseOps = ops.filter((n) => WR_OPS.indexOf(n) < 0 && TX_OPS.indexOf(n) < 0&& R14_OPS.indexOf(n) < 0 &&G12_OPS.indexOf(n) < 0 && H06_OPS.indexOf(n) < 0 && W17_OPS.indexOf(n) < 0 && MR_OPS.indexOf(n) < 0 && GB_OPS.indexOf(n) < 0 && RW_OPS.indexOf(n) < 0 && PF_OPS.indexOf(n) < 0 && IMG_OPS.indexOf(n) < 0 && LC_OPS.indexOf(n) < 0);
+// 文字・数・選択だけの六件（N303）は末尾の (n303-a)〜(n303-c) の試験で確かめる
+const N303_OPS = ['utility_to_standard_op', 'utility_split_bill_op', 'utility_budget_check_op', 'utility_xml_tag_balance_op', 'utility_markdown_check_op', 'utility_vocab_size_check_op'];
+const baseOps = ops.filter((n) => WR_OPS.indexOf(n) < 0 && TX_OPS.indexOf(n) < 0&& R14_OPS.indexOf(n) < 0 &&G12_OPS.indexOf(n) < 0 && H06_OPS.indexOf(n) < 0 && W17_OPS.indexOf(n) < 0 && MR_OPS.indexOf(n) < 0 && GB_OPS.indexOf(n) < 0 && RW_OPS.indexOf(n) < 0 && PF_OPS.indexOf(n) < 0 && IMG_OPS.indexOf(n) < 0 && LC_OPS.indexOf(n) < 0 && N303_OPS.indexOf(n) < 0);
 
 
 // 12 個の op の正常系の入力（欄の値は画面と同じく文字列）と、期待する要求の形
@@ -733,4 +735,50 @@ test('(lc) 成果物の段階の操作: 昇格の要求を作り、操作ごと�
   const plan = panel.validateUtility('utility_artifact_lifecycle_op', { action: 'gc_plan', artifact_dirs: '["/a"]', keep_count: 'x' });
   assert.strictEqual(plan.ok, false);
   assert.ok(plan.errors.keep_count);
+});
+
+// 文字と選択の op（N303）: 方言から標準語・割り勘・タグの対応の検査は、文字と数の欄から要求を作る
+test('(n303-a) 文字と数の op: 方言・割り勘の要求を作り、誤りを errors に入れる', () => {
+  const std = panel.validateUtility('utility_to_standard_op', { text: 'ええ天気や', region: 'kansai' });
+  assert.strictEqual(std.ok, true);
+  assert.deepStrictEqual(std.req, { text: 'ええ天気や', region: 'kansai' });
+  const badRegion = panel.validateUtility('utility_to_standard_op', { text: 'x', region: 'kyushu' });
+  assert.strictEqual(badRegion.ok, false);
+  assert.ok(badRegion.errors.region);
+  const bill = panel.validateUtility('utility_split_bill_op', { total: '1000', people: '3', mode: '四捨五入', unit: '1' });
+  assert.strictEqual(bill.ok, true);
+  assert.deepStrictEqual(bill.req, { total: 1000, people: 3, mode: '四捨五入', unit: 1 });
+  const noPeople = panel.validateUtility('utility_split_bill_op', { total: '1000', people: '0', mode: '四捨五入', unit: '1' });
+  assert.strictEqual(noPeople.ok, false);
+  assert.ok(noPeople.errors.people);
+  const noUnit = panel.validateUtility('utility_split_bill_op', { total: '1000', people: '3', mode: '四捨五入', unit: '0' });
+  assert.ok(noUnit.errors.unit);
+  const tags = panel.validateUtility('utility_xml_tag_balance_op', { text: '<a></a>' });
+  assert.deepStrictEqual(tags.req, { text: '<a></a>' });
+  const emptyTags = panel.validateUtility('utility_xml_tag_balance_op', { text: '  ' });
+  assert.strictEqual(emptyTags.ok, false);
+});
+
+// 整数の op（N303）: 予算内か否かと語彙の大きさは整数の欄だけから要求を作る
+test('(n303-b) 整数の op: 予算と語彙の大きさの要求を作り、範囲外を errors に入れる', () => {
+  const ok = panel.validateUtility('utility_budget_check_op', { used: '80', budget: '100' });
+  assert.strictEqual(ok.ok, true);
+  assert.deepStrictEqual(ok.req, { used: 80, budget: 100 });
+  const negUsed = panel.validateUtility('utility_budget_check_op', { used: '-1', budget: '100' });
+  assert.ok(negUsed.errors.used);
+  const zeroBudget = panel.validateUtility('utility_budget_check_op', { used: '0', budget: '0' });
+  assert.ok(zeroBudget.errors.budget);
+  const vocab = panel.validateUtility('utility_vocab_size_check_op', { size: '32000' });
+  assert.deepStrictEqual(vocab.req, { size: 32000 });
+  const badVocab = panel.validateUtility('utility_vocab_size_check_op', { size: '3.5' });
+  assert.strictEqual(badVocab.ok, false);
+});
+
+// 文字の op（N303）: Markdown の検査は空でない文字の欄から要求を作る
+test('(n303-c) 文字の op: Markdown の検査の要求を作り、空の文を errors に入れる', () => {
+  const ok = panel.validateUtility('utility_markdown_check_op', { text: '# 見出し' });
+  assert.deepStrictEqual(ok.req, { text: '# 見出し' });
+  const empty = panel.validateUtility('utility_markdown_check_op', { text: '' });
+  assert.strictEqual(empty.ok, false);
+  assert.ok(empty.errors.text);
 });

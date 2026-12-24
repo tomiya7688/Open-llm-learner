@@ -50,7 +50,9 @@
     "utility_reminder_op", "utility_ics_export_op",
     "utility_local_profiles_op", "utility_secure_store_op",
     "utility_img2txt_op",
-    "utility_artifact_lifecycle_op"
+    "utility_artifact_lifecycle_op",
+    "utility_to_standard_op", "utility_split_bill_op", "utility_budget_check_op",
+    "utility_xml_tag_balance_op", "utility_markdown_check_op", "utility_vocab_size_check_op"
   ];
 
   // ひな形の名前の選択肢（templates.list_names() と同じ並び。試験で一致を確かめる）
@@ -121,7 +123,13 @@
     utility_ics_export_op: "予定の ICS 書き出し",
     utility_local_profiles_op: "利用者ごとの保存先（この機器の中だけの名前）",
     utility_secure_store_op: "保存データの暗号化（パスワードで保存・読み出し）",
-    utility_artifact_lifecycle_op: "成果物の昇格・巻き戻し・整理（計画と実行）"
+    utility_artifact_lifecycle_op: "成果物の昇格・巻き戻し・整理（計画と実行）",
+    utility_to_standard_op: "方言から標準語へ",
+    utility_split_bill_op: "割り勘の計算",
+    utility_budget_check_op: "予算内か否かの判定",
+    utility_xml_tag_balance_op: "XML・HTML のタグの対応の検査",
+    utility_markdown_check_op: "Markdown の検査",
+    utility_vocab_size_check_op: "語彙の大きさの検査"
   };
 
   // 入力欄の定義。画面はこの一覧から入力欄を作り、検査（validateUtility）は同じ key と label を使う
@@ -529,6 +537,35 @@
     utility_ics_export_op: [
       field("items", "予定（JSON の一覧。at と text を持つ）", "json", { placeholder: "例: [{\"at\": \"2026-12-24T09:00:00\", \"text\": \"資源ごみ\"}]" }),
       field("now", "今の時刻（YYYY-MM-DDTHH:MM:SS）", "text", { placeholder: "例: 2026-12-24T09:30:00" })
+    ],
+    // 方言から標準語（文と地方）。文は空でない文字列、地方は選択肢
+    utility_to_standard_op: [
+      field("text", "方言の文", "text", { placeholder: "例: ほんまにええ天気やなあ" }),
+      field("region", "地方", "select", { options: [["kansai", "関西"], ["tohoku", "東北"]] })
+    ],
+    // 割り勘（合計と単位は数、人数は整数、端数の扱いは文字列）
+    utility_split_bill_op: [
+      field("total", "合計金額（円。0 以上の数）", "number", { placeholder: "例: 1000" }),
+      field("people", "人数（整数。1 以上）", "integer", { placeholder: "例: 3" }),
+      field("mode", "端数の扱い", "text", { placeholder: "例: 四捨五入" }),
+      field("unit", "丸める単位（円。0 より大きい数）", "number", { placeholder: "例: 1" })
+    ],
+    // 予算内か否か（使った量と予算は整数）
+    utility_budget_check_op: [
+      field("used", "使った量（整数。0 以上）", "integer", { placeholder: "例: 80" }),
+      field("budget", "予算（整数。1 以上）", "integer", { placeholder: "例: 100" })
+    ],
+    // XML・HTML のタグの対応（文字の欄だけ）
+    utility_xml_tag_balance_op: [
+      field("text", "XML・HTML の文", "text", { placeholder: "例: <a><b></b></a>" })
+    ],
+    // Markdown の検査（文字の欄だけ）
+    utility_markdown_check_op: [
+      field("text", "Markdown の文", "text", { placeholder: "例: # 見出し" })
+    ],
+    // 語彙の大きさ（整数の欄だけ）
+    utility_vocab_size_check_op: [
+      field("size", "語彙の大きさ（整数）", "integer", { placeholder: "例: 32000" })
     ],
     // 利用者ごとの保存先（U2102）。操作の種類と保存ファイル、名前（list 以外）、保存先（add のみ）
     utility_local_profiles_op: [
@@ -1516,6 +1553,52 @@
       return req;
     },
     // {"責務":"予定の ICS 書き出しの要求を作る（予定は at と text を持つ一覧、今の時刻は YYYY-MM-DDTHH:MM:SS）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    // {"責務":"方言から標準語の要求を作る（文は空でない文字列、地方は kansai か tohoku）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書。誤りが一つでもあれば空の辞書"}
+    utility_to_standard_op: function (v, e) {
+      var text = needText("utility_to_standard_op", v, "text", e);
+      var region = needChoice("utility_to_standard_op", v, "region", ["kansai", "tohoku"], e);
+      if (Object.keys(e).length > 0) { return {}; }
+      return { text: text, region: region };
+    },
+    // {"責務":"割り勘の要求を作る（合計は 0 以上、人数は 1 以上の整数、単位は 0 より大きい数）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書。誤りが一つでもあれば空の辞書"}
+    utility_split_bill_op: function (v, e) {
+      var total = needNumber("utility_split_bill_op", v, "total", e);
+      var people = needInteger("utility_split_bill_op", v, "people", e);
+      var mode = needText("utility_split_bill_op", v, "mode", e);
+      var unit = needNumber("utility_split_bill_op", v, "unit", e);
+      if (total !== null && total < 0) { e.total = labelOf("utility_split_bill_op", "total") + "は 0 以上で入力してください"; }
+      if (people !== null && people < 1) { e.people = labelOf("utility_split_bill_op", "people") + "は 1 以上で入力してください"; }
+      if (unit !== null && unit <= 0) { e.unit = labelOf("utility_split_bill_op", "unit") + "は 0 より大きい数で入力してください"; }
+      if (Object.keys(e).length > 0) { return {}; }
+      return { total: total, people: people, mode: mode, unit: unit };
+    },
+    // {"責務":"予算内か否かの要求を作る（使った量は 0 以上、予算は 1 以上の整数）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書。誤りが一つでもあれば空の辞書"}
+    utility_budget_check_op: function (v, e) {
+      var used = needInteger("utility_budget_check_op", v, "used", e);
+      var budget = needInteger("utility_budget_check_op", v, "budget", e);
+      if (used !== null && used < 0) { e.used = labelOf("utility_budget_check_op", "used") + "は 0 以上で入力してください"; }
+      if (budget !== null && budget < 1) { e.budget = labelOf("utility_budget_check_op", "budget") + "は 1 以上で入力してください"; }
+      if (Object.keys(e).length > 0) { return {}; }
+      return { used: used, budget: budget };
+    },
+    // {"責務":"XML・HTML のタグの対応の要求を作る（文は空でない文字列）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書。誤りが一つでもあれば空の辞書"}
+    utility_xml_tag_balance_op: function (v, e) {
+      var text = needText("utility_xml_tag_balance_op", v, "text", e);
+      if (Object.keys(e).length > 0) { return {}; }
+      return { text: text };
+    },
+    // {"責務":"Markdown の検査の要求を作る（文は空でない文字列）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書。誤りが一つでもあれば空の辞書"}
+    utility_markdown_check_op: function (v, e) {
+      var text = needText("utility_markdown_check_op", v, "text", e);
+      if (Object.keys(e).length > 0) { return {}; }
+      return { text: text };
+    },
+    // {"責務":"語彙の大きさの要求を作る（整数）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書。誤りが一つでもあれば空の辞書"}
+    utility_vocab_size_check_op: function (v, e) {
+      var size = needInteger("utility_vocab_size_check_op", v, "size", e);
+      if (Object.keys(e).length > 0) { return {}; }
+      return { size: size };
+    },
     utility_ics_export_op: function (v, e) {
       var items = needJsonList("utility_ics_export_op", v, "items", e);
       if (items && !items.every(function (it) {

@@ -181,14 +181,19 @@
       var btn = document.getElementById("task-start");
       btn.disabled = true;
       statusEl.textContent = "実行中です…"; statusEl.className = "status";
-      root.OllLearnCallOp(chk.op, chk.req).then(function (res) {
+      var prog = document.getElementById("task-progress"); // 進捗の一行（N301）。実行中だけ出す
+      prog.textContent = ""; prog.hidden = true;
+      root.OllLearnCallOp(chk.op, chk.req, function (ev) { // 進捗の EVENT を一行に出す（届かなければ何も出ない）
+        var line = root.OllProgressView ? root.OllProgressView.progressLineText(ev) : "";
+        if (line !== "") { prog.textContent = line; prog.hidden = false; }
+      }).then(function (res) {
         statusEl.textContent = task.name + " が完了しました。";
         resultLines(res && res.result).forEach(function (l) { var li = document.createElement("li"); li.textContent = l; list.appendChild(li); });
       }).catch(function (e) {
         statusEl.textContent = String((e && e.message) || e);
         statusEl.className = "status error";
         if (e && typeof e.hint === "string" && e.hint) { hintEl.textContent = e.hint; hintEl.hidden = false; } // 既存の対処文の欄（U542）
-      }).then(function () { btn.disabled = false; });
+      }).then(function () { btn.disabled = false; prog.textContent = ""; prog.hidden = true; });
     });
   }
   init();
