@@ -4,7 +4,6 @@ X303	503	90	既存改良: wire 試験の共通ヘルパーを作り、各 test_w
 A101	1009	120	配線: エージェント設定からの実行（agent_config_run）を op と画面につなぐ	docs/design/agent-runner.md
 S1008	1008	80	画面: 保護者の同意（utility_consent_op）の判定を学習画面に出す（op と LEARN_OPS は配線済み）	docs/design/user-utilities-2.md
 N204	813	600	ノードの組み合わせ G3: 画面でノードをつないで DSL を編集	docs/design/node-graph-composition.md
-N206	815	200	Dataset Mapping の op 登録と GUI 接続（U851 の module を配線）	docs/design/model-builder-flow.md
 N207	820	250	成果物の昇格・巻き戻し・整理の画面（op は LEARN_OPS 登録済み、GUI 未接続）	docs/design/model-artifact-lifecycle.md
 N301	830	240	学習・評価・比較・取得の長い処理に停止と進捗を付ける（拡散・Task・評価と比較・元モデル取得）	docs/design/learn-screen-usability.md
 N302	831	120	補助機能の結果を文章で要約する（op ごとの要約関数）	docs/design/learn-screen-usability.md

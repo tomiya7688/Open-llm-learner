@@ -3114,3 +3114,4 @@ N203	812	150	ノードの組み合わせ G2: compile_graph を学習入口（tra
 N205	814	300	学習データの事前検査（preflight 系）の学習画面表示	docs/design/dataset-contracts.md	7a80d2e
 N201	810	400	設定の解決（Resolved Config・User Override・未知の項目の扱い）の純粋関数	docs/design/config-resolution.md	8b5c487
 N202	811	250	User Preset（利用者が調整後の設定を自分の Preset として保存）の純粋関数	docs/design/presets-and-templates.md	8b5c487
+N206	815	200	Dataset Mapping の op 登録と GUI 接続（U851 の module を配線）	docs/design/model-builder-flow.md	f141010
