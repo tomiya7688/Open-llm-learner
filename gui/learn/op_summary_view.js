@@ -133,6 +133,63 @@
     return lines.length === 0 ? null : lines.join("\n");
   }
 
+  // {"責務":{"lifecycleActionName":"成果物の段階の結果の鍵から、操作の種類（昇格・巻き戻し・整理の計画・整理の実行）を決める"},
+  //  "処理":["promoted が配列なら「昇格」を返す","restored が配列なら「巻き戻し」を返す","keep と delete が配列なら「整理の計画」を返す","deleted が配列なら「整理の実行」を返す","どれにも当たらなければ null を返す"],
+  //  "引数":{"result":"操作の結果（包みの有無のどちらも可）"},"戻り値":"操作の種類の文字列、または null","エラー":"例外は投げない","副作用":"なし",
+  //  "補足":"結果には操作の名前が入らないため、戻り値の鍵で推定する。鍵が無ければ推測せず null にする"}
+  function lifecycleActionName(result) {
+    if (Array.isArray(pick(result, "promoted"))) { return "昇格"; }
+    if (Array.isArray(pick(result, "restored"))) { return "巻き戻し"; }
+    if (Array.isArray(pick(result, "keep")) && Array.isArray(pick(result, "delete"))) { return "整理の計画"; }
+    if (Array.isArray(pick(result, "deleted"))) { return "整理の実行"; }
+    return null;
+  }
+
+  // {"責務":{"artifactLifecycleLines":"成果物の段階の操作（utility_artifact_lifecycle_op）を、操作の種類と件数の行にする"},
+  //  "処理":["lifecycleActionName で操作の種類を決め、無ければ null を返す","「操作: 種類」の行を作る","件数の鍵（promoted・backed_up・restored・keep・delete・deleted）のうち、配列のものだけ「件数: N 件」の行を足す","行を改行で繋いで返す"],
+  //  "引数":{"result":"操作の結果"},"戻り値":"改行で区切った文字列、または null","エラー":"例外は投げない","副作用":"なし",
+  //  "補足":"件数の無い鍵は省く。protected などは表示しない"}
+  function artifactLifecycleLines(result) {
+    var action = lifecycleActionName(result);
+    if (action === null) { return null; }
+    var lines = ["操作: " + action];
+    var counts = [
+      ["promoted", "昇格した件数"],
+      ["backed_up", "退避した件数"],
+      ["restored", "復元した件数"],
+      ["keep", "残す件数"],
+      ["delete", "削除候補の件数"],
+      ["deleted", "削除した件数"]
+    ];
+    for (var i = 0; i < counts.length; i++) {
+      var v = pick(result, counts[i][0]);
+      if (Array.isArray(v)) { lines.push(counts[i][1] + ": " + v.length + " 件"); }
+    }
+    return lines.join("\n");
+  }
+
+  // {"責務":{"datasetMappingLines":"Dataset Mapping の操作（utility_dataset_mapping）を、操作の種類と最初の誤りの行にする"},
+  //  "処理":["鍵の形から操作の種類（検証・推薦・対応付け）を決め、どれにも当たらなければ null を返す","「操作: 種類」の行を作る","check.errors の最初の項目が文字列なら「最初の誤り: 文字列」の行を足す","行を改行で繋いで返す"],
+  //  "引数":{"result":"操作の結果"},"戻り値":"改行で区切った文字列、または null","エラー":"例外は投げない","副作用":"なし",
+  //  "補足":"検証は name と input_kind、推薦は presets、対応付けは missing か check で判定する。誤りが無ければ誤りの行は出さない"}
+  function datasetMappingLines(result) {
+    var action = null;
+    if (typeof pick(result, "name") === "string" && pick(result, "input_kind") !== undefined) {
+      action = "検証";
+    } else if (Array.isArray(pick(result, "presets"))) {
+      action = "推薦";
+    } else if (Array.isArray(pick(result, "missing")) || isObject(pick(result, "check"))) {
+      action = "対応付け";
+    }
+    if (action === null) { return null; }
+    var lines = ["操作: " + action];
+    var check = pick(result, "check");
+    if (isObject(check) && Array.isArray(check.errors) && typeof check.errors[0] === "string") {
+      lines.push("最初の誤り: " + check.errors[0]);
+    }
+    return lines.join("\n");
+  }
+
   // {"責務":{"SUMMARIES":"op の名前から、その結果を一行か数行にする関数の対応表"},
   //  "補足":"ここに無い op は FALLBACK_LINE を出す。各関数は対応できない形なら null を返す"}
   var SUMMARIES = {
@@ -142,7 +199,9 @@
     utility_bill_due_op: billDueLines,
     utility_csv_column_consistency_op: csvLines,
     utility_bracket_balance_op: bracketLines,
-    utility_hf_fetch_plan_op: hfFetchPlanLines
+    utility_hf_fetch_plan_op: hfFetchPlanLines,
+    utility_artifact_lifecycle_op: artifactLifecycleLines,
+    utility_dataset_mapping: datasetMappingLines
   };
 
   // {"責務":{"opSummaryText":"補助機能の結果を、何が分かったかの日本語の行にする"},

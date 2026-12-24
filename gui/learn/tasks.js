@@ -151,6 +151,65 @@
     });
   }
 
+  var TASK_STOP_NOTE = "途中で止めました。ここまでの成果物は保存されています。"; // 停止で終わった Task 学習の表示
+  var taskStopBtn = null; // 「止める」ボタン（一つだけ作って使い回す）
+  var taskRunning = false; // Task の学習が今走っているか（遅れて届いた応答の上書きを防ぐ）
+
+  // {"責務":"Task の学習のうち、POST /ops/stop で止められる op かを判定する（ranker・seq2seq・img2txt の学習）","引数":{"op":"op の名前"},"戻り値":"止められるなら true","副作用":"なし"}
+  function stoppableOp(op) { return op === "ranker_train" || op === "seq2seq_train" || op === "img2txt_train"; }
+
+  // {"責務":"実行中の Task 学習の保存先へ POST /ops/stop を送る（app.js の sendStop と同じ宛先・形。その関数は窓口に出ていないため、ここで送る）","処理":["out_dir を JSON で送る","401 は認証が必要と返す","拒否・失敗は理由の例外にする"],"引数":{"out":"学習の保存先（out_dir）"},"戻り値":"Promise<応答の辞書>。送れない・拒否は例外","副作用":"通信","エラー":"401・拒否・通信失敗は例外として返す"}
+  function sendTaskStop(out) {
+    return fetch("/ops/stop", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ out_dir: out }) }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (doc) {
+        if (r.status === 401) { throw new Error("認証が必要です。学習の画面でトークンを入力してから止めてください"); }
+        if (!r.ok) { throw new Error(doc.error || ("停止に失敗しました（" + r.status + "）")); }
+        return doc;
+      });
+    });
+  }
+
+  // {"責務":"「止める」ボタン（danger）を一つだけ作り、進捗の欄の直後に入れる（あれば使い回す）","戻り値":"ボタンの要素","副作用":"DOM に要素を一つ足す（最初の一度だけ）"}
+  function taskStopButton() {
+    if (taskStopBtn) { return taskStopBtn; }
+    taskStopBtn = document.createElement("button");
+    taskStopBtn.type = "button";
+    taskStopBtn.className = "danger";
+    taskStopBtn.textContent = "止める";
+    taskStopBtn.hidden = true;
+    var prog = document.getElementById("task-progress");
+    prog.parentNode.insertBefore(taskStopBtn, prog.nextSibling);
+    return taskStopBtn;
+  }
+
+  // {"責務":"Task の学習が走り始めた時、「止める」ボタンを出し、押すと同じ保存先へ停止を送る","引数":{"out":"学習の保存先（out_dir）"},"戻り値":"なし","処理":["ボタンを出して押せるようにする","押したら sendTaskStop(out) を呼び、受け付けの有無を状態の欄に出す"],"副作用":"ボタンの表示と押下の登録。押すと通信","エラー":"送れない・拒否は状態の欄に理由を出し、ボタンを押せるに戻す"}
+  function showTaskStop(out) {
+    var btn = taskStopButton();
+    taskRunning = true;
+    btn.hidden = false;
+    btn.disabled = false;
+    btn.onclick = function () {
+      var statusEl = document.getElementById("task-status");
+      btn.disabled = true;
+      sendTaskStop(out).then(function (doc) {
+        if (!taskRunning) { return; } // 応答より先に学習が終わっていたら、終了の表示を上書きしない
+        statusEl.textContent = doc.accepted ? "停止を要求しました。次の区切りで止まります…" : "実行中の処理が見つかりません";
+        statusEl.className = "status";
+      }).catch(function (e) {
+        if (!taskRunning) { return; }
+        statusEl.textContent = String((e && e.message) || e);
+        statusEl.className = "status error";
+        btn.disabled = false;
+      });
+    };
+  }
+
+  // {"責務":"Task の学習が終わった時、「止める」ボタンを隠して押せない状態にする","戻り値":"なし","副作用":"ボタンを隠し、押下の登録を外す"}
+  function hideTaskStop() {
+    taskRunning = false;
+    if (taskStopBtn) { taskStopBtn.hidden = true; taskStopBtn.disabled = true; taskStopBtn.onclick = null; }
+  }
+
   // {"責務":"Task の選択欄を作り、送信を既存の op へつなぐ","副作用":"DOM の構築・イベントの登録・POST /ops/<op>"}
   function init() {
     var sel = document.getElementById("task-select");
@@ -183,17 +242,22 @@
       statusEl.textContent = "実行中です…"; statusEl.className = "status";
       var prog = document.getElementById("task-progress"); // 進捗の一行（N301）。実行中だけ出す
       prog.textContent = ""; prog.hidden = true;
+      var stopped = false; // 途中で止めた学習か（stopped の EVENT か、結果の stopped で判定）
+      var stopOut = stoppableOp(chk.op) ? chk.req.out_dir : null; // 止められる学習（ranker・seq2seq・img2txt）の保存先
+      if (stopOut !== null) { showTaskStop(stopOut); }
       root.OllLearnCallOp(chk.op, chk.req, function (ev) { // 進捗の EVENT を一行に出す（届かなければ何も出ない）
+        if (ev && ev.name === "stopped") { stopped = true; statusEl.textContent = TASK_STOP_NOTE; statusEl.className = "status"; }
         var line = root.OllProgressView ? root.OllProgressView.progressLineText(ev) : "";
         if (line !== "") { prog.textContent = line; prog.hidden = false; }
       }).then(function (res) {
-        statusEl.textContent = task.name + " が完了しました。";
+        var isStopped = stopped || !!(res && res.result && res.result.stopped);
+        statusEl.textContent = isStopped ? TASK_STOP_NOTE : task.name + " が完了しました。";
         resultLines(res && res.result).forEach(function (l) { var li = document.createElement("li"); li.textContent = l; list.appendChild(li); });
       }).catch(function (e) {
         statusEl.textContent = String((e && e.message) || e);
         statusEl.className = "status error";
         if (e && typeof e.hint === "string" && e.hint) { hintEl.textContent = e.hint; hintEl.hidden = false; } // 既存の対処文の欄（U542）
-      }).then(function () { btn.disabled = false; prog.textContent = ""; prog.hidden = true; });
+      }).then(function () { btn.disabled = false; prog.textContent = ""; prog.hidden = true; hideTaskStop(); });
     });
   }
   init();

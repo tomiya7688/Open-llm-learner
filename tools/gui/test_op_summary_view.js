@@ -68,6 +68,59 @@ const cases = [
     assert.strictEqual(summary('utility_eta_op', [1, 2]), FALLBACK);
     assert.strictEqual(summary('utility_csv_column_consistency_op', 'x'), FALLBACK);
   }],
+  ['成果物の昇格は操作の種類と件数の行にする（{"result": …} の包みも読む）', () => {
+    assert.strictEqual(
+      summary('utility_artifact_lifecycle_op', { result: { promoted: ['a.bin', 'b.bin'], backed_up: ['old.bin'] } }),
+      '操作: 昇格\n昇格した件数: 2 件\n退避した件数: 1 件'
+    );
+  }],
+  ['成果物の整理の計画は残す件数と削除候補の件数を出す', () => {
+    assert.strictEqual(
+      summary('utility_artifact_lifecycle_op', { keep: ['r3', 'r4'], delete: ['r1'], protected: [] }),
+      '操作: 整理の計画\n残す件数: 2 件\n削除候補の件数: 1 件'
+    );
+  }],
+  ['成果物の整理の実行と巻き戻しは、その種類と件数を出す', () => {
+    assert.strictEqual(summary('utility_artifact_lifecycle_op', { deleted: ['r1'] }), '操作: 整理の実行\n削除した件数: 1 件');
+    assert.strictEqual(summary('utility_artifact_lifecycle_op', { result: { restored: [] } }), '操作: 巻き戻し\n復元した件数: 0 件');
+  }],
+  ['成果物の操作で件数の鍵が欠けたら、種類の行だけ出す', () => {
+    assert.strictEqual(summary('utility_artifact_lifecycle_op', { promoted: ['a.bin'] }), '操作: 昇格\n昇格した件数: 1 件');
+    assert.strictEqual(summary('utility_artifact_lifecycle_op', { promoted: 'x' }), FALLBACK);
+  }],
+  ['成果物の操作で種類を決める鍵が無い・結果が null なら案内の一行にする', () => {
+    assert.strictEqual(summary('utility_artifact_lifecycle_op', { other: 1 }), FALLBACK);
+    assert.strictEqual(summary('utility_artifact_lifecycle_op', null), FALLBACK);
+  }],
+  ['Dataset Mapping の検証は操作の種類の行にする（{"result": …} の包みも読む）', () => {
+    assert.strictEqual(
+      summary('utility_dataset_mapping', { result: { name: 'qa', input_kind: 'text', output_kind: 'text' } }),
+      '操作: 検証'
+    );
+  }],
+  ['Dataset Mapping の推薦は操作の種類の行にする', () => {
+    assert.strictEqual(summary('utility_dataset_mapping', { presets: ['proofread-fast'] }), '操作: 推薦');
+  }],
+  ['Dataset Mapping の対応付けは最初の誤りの文を出す', () => {
+    assert.strictEqual(
+      summary('utility_dataset_mapping', { result: { rows: [{ a: 1 }], missing: [], bad_types: [2], check: { ok: false, rows: 1, valid: 0, errors: ['2 行目: 列「b」がありません', '3 行目: 列「c」がありません'] } } }),
+      '操作: 対応付け\n最初の誤り: 2 行目: 列「b」がありません'
+    );
+  }],
+  ['Dataset Mapping の対応付けで誤りが無ければ、誤りの行は省く', () => {
+    assert.strictEqual(
+      summary('utility_dataset_mapping', { rows: [], missing: [], bad_types: [], check: { ok: true, rows: 0, valid: 0, errors: [] } }),
+      '操作: 対応付け'
+    );
+  }],
+  ['Dataset Mapping で形が合わない結果は案内の一行にする', () => {
+    assert.strictEqual(summary('utility_dataset_mapping', { unknown: 1 }), FALLBACK);
+    assert.strictEqual(summary('utility_dataset_mapping', null), FALLBACK);
+  }],
+  ['未知の op は、新しく対応を足した後も案内の一行にする', () => {
+    assert.strictEqual(summary('utility_dataset_mapping_v2', { presets: [] }), FALLBACK);
+    assert.strictEqual(summary('utility_artifact_lifecycle', { promoted: [] }), FALLBACK);
+  }],
 ];
 
 let pass = 0;
