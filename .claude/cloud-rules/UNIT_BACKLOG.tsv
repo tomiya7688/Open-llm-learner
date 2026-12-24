@@ -6,7 +6,6 @@ S1008	1008	80	画面: 保護者の同意（utility_consent_op）の判定を学�
 N201	810	400	設定の解決（Resolved Config・User Override・未知の項目の扱い）の純粋関数	docs/design/config-resolution.md
 N202	811	250	User Preset（利用者が調整後の設定を自分の Preset として保存）の純粋関数	docs/design/presets-and-templates.md
 N204	813	600	ノードの組み合わせ G3: 画面でノードをつないで DSL を編集	docs/design/node-graph-composition.md
-N205	814	300	学習データの事前検査（preflight 系）の学習画面表示	docs/design/dataset-contracts.md
 N206	815	200	Dataset Mapping の op 登録と GUI 接続（U851 の module を配線）	docs/design/model-builder-flow.md
 N207	820	250	成果物の昇格・巻き戻し・整理の画面（op は LEARN_OPS 登録済み、GUI 未接続）	docs/design/model-artifact-lifecycle.md
 N301	830	240	学習・評価・比較・取得の長い処理に停止と進捗を付ける（拡散・Task・評価と比較・元モデル取得）	docs/design/learn-screen-usability.md

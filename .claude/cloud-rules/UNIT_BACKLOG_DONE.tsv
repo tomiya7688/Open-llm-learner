@@ -3111,3 +3111,4 @@ E101	801	600	配線: 既存の img2txt_generate（学習済み model_dir と画�
 W36	9	100	試験の拡充: W28〜W35 の全 op を一括で呼ぶ統合試験（test_assist_ops11_all.py。誤り入力の一覧と OPS の登録数を確かめる）	docs/design/user-utilities-22.md	9852c35
 X307	507	90	試験拡充: assist_ops41・42 の全 op が trainer.OPS に載ることを確かめる試験を足す	docs/design/user-utilities-39.md	9852c35
 N203	812	150	ノードの組み合わせ G2: compile_graph を学習入口（trainer）に配線	docs/design/node-graph-composition.md	175a392
+N205	814	300	学習データの事前検査（preflight 系）の学習画面表示	docs/design/dataset-contracts.md	7a80d2e
