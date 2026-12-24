@@ -144,6 +144,123 @@ const cases = [
       assert.strictEqual(g.edges.length, 2);
     },
   },
+  {
+    name: '節の改名で id と接続の端点が新しい id に付け替わる',
+    run() {
+      const g = G.renameNode(chainGraph(), 'block1', 'mid');
+      assert.deepStrictEqual(g.nodes.map((n) => n.id), ['embed1', 'mid', 'head1']);
+      assert.deepStrictEqual(g.edges, [['embed1', 'mid'], ['mid', 'head1']]);
+    },
+  },
+  {
+    name: '節の改名で、同じ id への改名は変えずに返す',
+    run() {
+      const g = chainGraph();
+      assert.deepStrictEqual(G.renameNode(g, 'block1', 'block1'), g);
+    },
+  },
+  {
+    name: '節の改名は重複する id を日本語で拒否する',
+    run() {
+      assert.throws(() => G.renameNode(chainGraph(), 'block1', 'head1'), /節の id が重複しています: head1/);
+    },
+  },
+  {
+    name: '節の改名は空の id と未知の節を日本語で拒否する',
+    run() {
+      assert.throws(() => G.renameNode(chainGraph(), 'block1', '  '), /節の id は空にできません/);
+      assert.throws(() => G.renameNode(chainGraph(), 'zzz', 'new'), /節が見つかりません: zzz/);
+    },
+  },
+  {
+    name: '改名の前後で入力の graph は変わらない',
+    run() {
+      const g = chainGraph();
+      const before = snapshot(g);
+      G.renameNode(g, 'embed1', 'src');
+      assert.strictEqual(snapshot(g), before);
+    },
+  },
+  {
+    name: 'パラメータの変更で、その節の値だけが書き換わる',
+    run() {
+      const g = G.setNodeParam(chainGraph(), 'block1', 'dim', 128);
+      assert.strictEqual(g.nodes[1].params.dim, 128);
+      assert.strictEqual(g.nodes[1].params.arch, 'transformer');
+      assert.strictEqual(g.nodes[0].params.dim, 64);
+    },
+  },
+  {
+    name: 'パラメータの変更は未知の節を日本語で拒否する',
+    run() {
+      assert.throws(() => G.setNodeParam(chainGraph(), 'zzz', 'dim', 1), /節が見つかりません: zzz/);
+    },
+  },
+  {
+    name: 'パラメータの変更は空の鍵を日本語で拒否する',
+    run() {
+      assert.throws(() => G.setNodeParam(chainGraph(), 'block1', '', 1), /パラメータ名は空にできません/);
+    },
+  },
+  {
+    name: 'パラメータの変更は入力の graph を変えず、値を共有しない',
+    run() {
+      const g = chainGraph();
+      const before = snapshot(g);
+      const next = G.setNodeParam(g, 'block1', 'opts', { a: 1 });
+      assert.strictEqual(snapshot(g), before);
+      next.nodes[1].params.opts.a = 2;
+      assert.strictEqual(next.nodes[1].params.opts.a, 2);
+    },
+  },
+  {
+    name: '直列の鎖には循環が無いので空の配列を返す',
+    run() {
+      assert.deepStrictEqual(G.findCycle(chainGraph()), []);
+      assert.deepStrictEqual(G.findCycle(emptyGraph()), []);
+    },
+  },
+  {
+    name: '循環を含む辺の並びから、循環の節の id を返す',
+    run() {
+      const g = {
+        format: 'text-eater.graph',
+        version: 1,
+        nodes: [
+          { id: 'a', type: 'block', params: {} },
+          { id: 'b', type: 'block', params: {} },
+          { id: 'c', type: 'block', params: {} },
+        ],
+        edges: [['a', 'b'], ['b', 'c'], ['c', 'b']],
+      };
+      assert.deepStrictEqual(G.findCycle(g), ['b', 'c']);
+    },
+  },
+  {
+    name: '自分自身への辺は長さ 1 の循環として返す',
+    run() {
+      const g = { format: 'text-eater.graph', version: 1, nodes: [{ id: 'a', type: 'block', params: {} }], edges: [['a', 'a']] };
+      assert.deepStrictEqual(G.findCycle(g), ['a']);
+    },
+  },
+  {
+    name: '入力の不足は必須の入力を持つ節（block・head）だけ返す',
+    run() {
+      const g = G.addNode(G.addNode(G.addNode(emptyGraph(), 'embed'), 'block'), 'head');
+      assert.deepStrictEqual(G.unconnectedInputs(g), ['block1', 'head1']);
+      assert.deepStrictEqual(G.unconnectedInputs(chainGraph()), []);
+    },
+  },
+  {
+    name: '入力の不足は一部だけ繋がった時、繋がっていない節の id を返す',
+    run() {
+      let g = G.addNode(emptyGraph(), 'embed');
+      g = G.addNode(g, 'block');
+      g = G.addNode(g, 'head');
+      g = G.connect(g, 'embed1', 'block1');
+      assert.deepStrictEqual(G.unconnectedInputs(g), ['head1']);
+    },
+  },
 ];
 
 let passed = 0;

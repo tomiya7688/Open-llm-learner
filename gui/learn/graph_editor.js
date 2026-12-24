@@ -192,10 +192,124 @@
     };
   }
 
+  // {"責務":{"renameNode":"節の id を変えた新しい graph を返す。接続の端点も新しい id に付け替える"},
+  //  "処理":["oldId の節が有るか確かめる","newId が空でないか確かめる","newId が別の節の id と重ならないか確かめる","nodes の id と edges の端点を newId に置き換えた複製を返す"],
+  //  "引数":{"graph":"DSL の辞書（nodes・edges を持つ）","oldId":"変える節の現在の id","newId":"新しい id の文字列"},
+  //  "戻り値":"id を変えた新しい DSL の辞書（入力は変わらない）",
+  //  "副作用":"なし（入力の graph は変更しない）",
+  //  "エラー":"oldId が無い時は「節が見つかりません」、newId が空の時は「節の id は空にできません」、重複の時は「節の id が重複しています」を含む Error を投げる",
+  //  "補足":"newId が oldId と同じ時は、変えずに複製を返す"}
+  function renameNode(graph, oldId, newId) {
+    requireNode(graph, oldId);
+    if (typeof newId !== "string" || newId.trim() === "") {
+      throw new Error("節の id は空にできません");
+    }
+    if (newId !== oldId && hasNode(graph, newId)) {
+      throw new Error("節の id が重複しています: " + newId);
+    }
+    var next = cloneJson(graph);
+    next.nodes.forEach(function (node) {
+      if (node.id === oldId) { node.id = newId; }
+    });
+    next.edges.forEach(function (edge) {
+      if (edge[0] === oldId) { edge[0] = newId; }
+      if (edge[1] === oldId) { edge[1] = newId; }
+    });
+    return next;
+  }
+
+  // {"責務":{"setNodeParam":"節の params の一つの値を書き換えた新しい graph を返す"},
+  //  "処理":["id の節が有るか確かめる","複製の節の params に key を value で設定する","params が無い節には空の辞書を作ってから設定する"],
+  //  "引数":{"graph":"DSL の辞書","id":"値を変える節の id","key":"params の鍵の名前","value":"JSON として表せる新しい値"},
+  //  "戻り値":"パラメータを変えた新しい DSL の辞書（入力は変わらない）",
+  //  "副作用":"なし（入力の graph は変更しない）",
+  //  "エラー":"id の節が無い時は「節が見つかりません」を含む Error を投げる。key が空の時は「パラメータ名は空にできません」を投げる"}
+  function setNodeParam(graph, id, key, value) {
+    requireNode(graph, id);
+    if (typeof key !== "string" || key === "") {
+      throw new Error("パラメータ名は空にできません");
+    }
+    var next = cloneJson(graph);
+    next.nodes.forEach(function (node) {
+      if (node.id !== id) { return; }
+      if (node.params === undefined || node.params === null) { node.params = {}; }
+      node.params[key] = cloneJson(value);
+    });
+    return next;
+  }
+
+  // {"責務":{"findCycle":"接続をたどって循環を一つ見つけ、その節の id の並びを返す"},
+  //  "処理":["節を順に起点として深さ優先で進む","今の経路上に戻ってきた節があれば、その節から先頭までを循環として返す","循環が無ければ空の配列を返す"],
+  //  "引数":{"graph":"DSL の辞書（nodes・edges を持つ）"},
+  //  "戻り値":"循環に含まれる節の id の配列（循環の順）。循環が無い時は []",
+  //  "副作用":"なし（入力の graph は変更しない）",
+  //  "エラー":"例外は投げない",
+  //  "補足":"閉じる節は並びに重ねない（a → b → a の循環は [\"a\", \"b\"]）。自分自身への接続は [\"a\"]"}
+  function findCycle(graph) {
+    var adjacency = {};
+    graph.nodes.forEach(function (node) { adjacency[node.id] = []; });
+    graph.edges.forEach(function (edge) {
+      if (!adjacency[edge[0]]) { adjacency[edge[0]] = []; }
+      adjacency[edge[0]].push(edge[1]);
+    });
+    var done = {};
+    var path = [];
+    var onPath = {};
+
+    // {"責務":{"visit":"一つの節から深さ優先で進み、循環を見つけたら返す"},"処理":["経路に節を積み、先の節を順にたどる","経路上の節に戻れば、その節から経路の末尾までを返す","行き止まりの節は done にして経路から外す"],"引数":{"id":"今いる節の id"},"戻り値":"循環の id の配列、無ければ null","副作用":"path・onPath・done を更新する","エラー":"例外は投げない"}
+    function visit(id) {
+      if (onPath[id]) {
+        return path.slice(path.indexOf(id));
+      }
+      if (done[id]) { return null; }
+      onPath[id] = true;
+      path.push(id);
+      var targets = adjacency[id] || [];
+      for (var i = 0; i < targets.length; i += 1) {
+        var found = visit(targets[i]);
+        if (found) { return found; }
+      }
+      path.pop();
+      onPath[id] = false;
+      done[id] = true;
+      return null;
+    }
+
+    for (var j = 0; j < graph.nodes.length; j += 1) {
+      var cycle = visit(graph.nodes[j].id);
+      if (cycle) { return cycle; }
+    }
+    return [];
+  }
+
+  // 入力の種類ごとに、必須の入力（接続の先になる節）があるかを表す。embed は入力を持たない。
+  var REQUIRED_INPUT = { embed: false, block: true, head: true };
+
+  // {"責務":{"unconnectedInputs":"必須の入力があるのに、どの接続も先になっていない節の id を集める"},
+  //  "処理":["nodes を順に見て、種類が必須の入力を持つかを REQUIRED_INPUT で調べる","edges の先（2 番目）に id があるかを調べる","必須で先の接続が無い節の id を nodes の順に返す"],
+  //  "引数":{"graph":"DSL の辞書（nodes・edges を持つ）"},
+  //  "戻り値":"入力が繋がっていない節の id の配列（nodes の順）。全て繋がっていれば []",
+  //  "副作用":"なし（入力の graph は変更しない）",
+  //  "エラー":"例外は投げない",
+  //  "補足":"DSL の接続は [from, to] のみで端子の名前を持たないため、入力の有無は節の種類だけで決める"}
+  function unconnectedInputs(graph) {
+    var fed = {};
+    graph.edges.forEach(function (edge) { fed[edge[1]] = true; });
+    return graph.nodes
+      .filter(function (node) {
+        return REQUIRED_INPUT[node.type] === true && !fed[node.id];
+      })
+      .map(function (node) { return node.id; });
+  }
+
   var api = {
     addNode: addNode,
     connect: connect,
     removeNode: removeNode,
+    renameNode: renameNode,
+    setNodeParam: setNodeParam,
+    findCycle: findCycle,
+    unconnectedInputs: unconnectedInputs,
     toDsl: toDsl,
     fromDsl: fromDsl,
     KINDS: KINDS.slice()
