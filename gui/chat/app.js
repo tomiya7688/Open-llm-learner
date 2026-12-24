@@ -642,6 +642,65 @@
   }
   document.getElementById("chat-text-export").addEventListener("click", exportConversationText);
 
+  // {"責務":"現在の会話を JSON（version 1・画像は参照だけ）のファイルとして端末に書き出す（Z214）。通信はしない","処理":["history を role（bot は assistant）・text・image_ref の列に写す（画像のバイトは持たない）","ConversationIO.exportConversation で JSON の文字列にする","Blob を作り、object URL を a 要素の href にして click する（download は conversation.json）","object URL を後で解放する"],"引数":{},"戻り値":"なし","副作用":{"画面":"status の文を更新する","ファイル":"利用者の端末へ JSON を保存する"},"エラー":"書き出しの失敗は status に日本語の文言を出す"}
+  function exportConversationJson() {
+    var text;
+    try {
+      var list = history.map(function (m) {
+        return { role: m.role === "bot" ? "assistant" : "user", text: m.text, image_ref: typeof m.image_ref === "string" ? m.image_ref : null };
+      });
+      text = window.ConversationIO.exportConversation(list);
+    } catch (e) { status.textContent = "書き出せませんでした: " + e.message; return; }
+    var blob = new Blob([text], { type: "application/json;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "conversation.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    status.textContent = "会話を書き出しました（JSON）。";
+  }
+  document.getElementById("chat-json-export").addEventListener("click", exportConversationJson);
+
+  // {"責務":"JSON の文字列を検査し、読めた会話で画面の履歴を置き換える（Z214）。不正な内容は読み込まない","処理":["送信中は読み込まない","ConversationIO.importConversation で検査し、不正なら理由を status に出して止まる","assistant と system は bot、user は user に写す","現在の会話が有る時は、置き換えてよいかを確かめる（取り消せば何もしない）","history を置き換えて保存し、画面を作り直す"],"引数":{"text":"読み込んだファイルの文字列"},"戻り値":"なし","副作用":"履歴の保存・画面の作り直し・status の文を変える","エラー":"検査の失敗は status に理由（日本語）を出し、履歴は変えない"}
+  function importConversationJson(text) {
+    if (busy) { status.textContent = "送信中は読み込めません。"; return; }
+    var data;
+    try {
+      data = window.ConversationIO.importConversation(text);
+    } catch (e) { status.textContent = "読み込めませんでした: " + e.message; return; }
+    if (history.length && !window.confirm("現在の会話を読み込んだ内容で置き換えます。よろしいですか")) { return; }
+    history = data.messages.map(function (m) {
+      return { role: m.role === "user" ? "user" : "bot", text: m.text };
+    });
+    saveHistory();
+    renderAll();
+    status.textContent = "会話を読み込みました（" + data.messages.length + " 件）。";
+  }
+
+  // {"責務":"読み込むファイルを選ぶ欄を開き、選ばれたファイルの文字列を importConversationJson に渡す（Z214）","処理":["読み込みボタンでファイル欄を開く（送信中は開かない）","選ばれたファイルを text() で文字列にする","読めない時は status に日本語の文言を出す","欄の値は空に戻し、同じファイルを再び選べるようにする"],"引数":{},"戻り値":"なし","副作用":"ファイル欄の値を空に戻す。履歴の置き換えは importConversationJson に任せる","エラー":"読み取りの失敗は status に日本語の文言を出す"}
+  function pickConversationFile() {
+    var fileEl = document.getElementById("chat-json-file");
+    if (busy) { status.textContent = "送信中は読み込めません。"; return; }
+    fileEl.click();
+  }
+
+  // {"責務":"読み込むファイルが選ばれた時に文字列を取り出して取り込む（Z214）","処理":["選ばれたファイルが無ければ何もしない","file.text() で文字列を読む","importConversationJson に渡す","読み取りの失敗は status に出す"],"引数":{"file":"選ばれた File"},"戻り値":"なし","副作用":"履歴と画面の更新（importConversationJson 経由）"}
+  function readConversationFile(file) {
+    if (!file) { return; }
+    file.text().then(function (t) { importConversationJson(t); }).catch(function () { status.textContent = "ファイルを読めませんでした。"; });
+  }
+
+  var jsonFileInput = document.getElementById("chat-json-file");
+  document.getElementById("chat-json-import").addEventListener("click", pickConversationFile);
+  jsonFileInput.addEventListener("change", function () {
+    var file = jsonFileInput.files && jsonFileInput.files[0];
+    jsonFileInput.value = "";
+    readConversationFile(file);
+  });
+
   // ---- 会話の名前の変更（W34）。名前は履歴（oll.chat.history.v1）とは別のキー oll.chat.title.v1 に置く（履歴の形を変えないため） ----
   var TITLE_KEY = "oll.chat.title.v1";
   var TITLE_MAX = 60; // 名前の上限（文字）
@@ -1170,7 +1229,7 @@
   genBtn.addEventListener("click", function () {
     var text = input.value.trim();
     if (busy) { return; }
-    if (!text) { status.textContent = "作りたい画像の内容を入力欄に書いてください。"; input.focus(); return; }
+    if (!text) { status.textContent = "画像の指示文を入力してください"; input.focus(); return; } // 入力欄の文を指示文にする（空なら送らない）
     input.value = "";
     saveDraft(""); // 送った文は下書きから消す（U2006）
     exchange({ kind: "image_generate", text: text }, text, "gen", true, showGenerated);

@@ -45,6 +45,9 @@
   </details>
   <button id="chat-save" type="button" class="secondary small">会話を保存</button>
   <button id="chat-text-export" type="button" class="secondary small">会話を書き出す</button>
+  <button id="chat-json-export" type="button" class="secondary small">会話を書き出す（JSON）</button>
+  <button id="chat-json-import" type="button" class="secondary small">会話を読み込む</button>
+  <input id="chat-json-file" type="file" accept=".json,application/json" class="sr-only" tabindex="-1" aria-label="読み込む会話のファイル（JSON）">
   <form id="chat-title-box" class="toolbar">
     <label for="chat-title-input">会話の名前</label>
     <input id="chat-title-input" type="text" autocomplete="off" placeholder="無題の会話">
@@ -202,6 +205,7 @@
 <script src="/static/attach_check.js"></script>
 <script src="/static/history_search.js"></script>
 <script src="/static/chat_save.js"></script>
+<script src="/static/conversation_io.js"></script>
 <script src="/static/copy_text.js"></script>
 <script src="/static/app.js"></script>
 </body>
