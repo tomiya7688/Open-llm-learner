@@ -2,7 +2,6 @@
 N204	813	600	ノードの組み合わせ G3: 画面でノードをつないで DSL を編集	docs/design/node-graph-composition.md
 N301	830	240	学習・評価・比較・取得の長い処理に停止と進捗を付ける（拡散・Task・評価と比較・元モデル取得）	docs/design/learn-screen-usability.md
 N309	843	400	GUI の見た目を整える（配色・余白・文字・ボタンの統一・暗い背景の対応）。設計は learn-screen-usability.md の節 5	docs/design/learn-screen-usability.md
-Z206	150	450	チャットの画像生成の入口: 画像生成の op を添付欄の隣に出し、生成結果を会話に載せる（既存の画像生成の op を使う）	docs/design/gui-chat.md
 Z207	160	350	学習画面: Z201 の検証結果（誤りの分布・長さ別の成績・ずれ）を学習の結果欄に出す	docs/design/learn-screen-usability.md
 Z208	170	300	学習画面: Z202 の候補比較を自動調整の結果欄に出す	docs/design/user-utilities-13.md
 Z209	180	250	学習画面: Z205 の時間帯の一行を資源の欄に出す	docs/design/user-utilities-2.md
