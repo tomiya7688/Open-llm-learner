@@ -3158,3 +3158,5 @@ Z207	160	350	学習画面: Z201 の検証結果（誤りの分布・長さ別の
 Z212	210	250	学習画面: Z201 の誤り例の上位を一覧で見られるようにし、誤りの組を選ぶと該当の入力を出す	docs/design/learn-screen-usability.md	5441eed
 Z218	540	300	画像生成の指示文の欄: 既存の「画像を生成」に、画像用の指示文の欄を足す（別のボタンは作らない。op は既存の image_generate を使う）	docs/design/gui-chat.md	73bc945
 N204	813	600	ノードの組み合わせ G3: 画面でノードをつないで DSL を編集	docs/design/node-graph-composition.md	8f94493
+Z210	190	250	学習画面: Z203 の進捗の数値を進捗行に出す（評価・比較・取得）	docs/design/learn-screen-usability.md	e13a0db
+Z220	570	300	進捗と検証結果の op: 評価の進捗（done・total）と検証報告（build_validation_report）を返す op を登録し、Z207・Z210 の表示が画面で実際に出るようにする	docs/design/learn-screen-usability.md	e13a0db
