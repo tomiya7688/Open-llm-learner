@@ -55,3 +55,14 @@
 ## 7. G2 の実装結果
 
 直列の DSL から学習の cfg への変換は `core/cmd/mods/train/node_graph_compile.py` の `compile_graph` として実装した。まず `check_graph` で検査し、問題や形式の違い（入口が embed でない、出口が head でない、block の arch の混在、arch の未知、dim の欠落）は ValueError にする。出力は arch・d_model（block の dim）・n_layer（block の数）を必ず持ち、block の n_head が指定されていれば n_head も持つ。head の vocab は学習の tokenizer で決まるので cfg に写さない。試験は `core/cmd/mods/train/test_node_graph_compile.py` の 9 件で、`python3 -m unittest test_node_graph_compile test_node_graph_check -q` で 22 件が通っている。trainer.py と serve_main.py には未接続（配線は別の作業で行う）。
+
+## 画面での DSL 編集
+
+画面（G3）では、節と接続の一覧に加えて、DSL の文字を直接編集して適用できます。
+
+- 表示: 「DSL を見る」で、編集中の graph を `graph_editor.js` の `toDsl` の結果（JSON）として欄に出します。
+- 適用: 「DSL を適用」で、欄の文字を `graph_panel.js` の `applyDslText` に渡します。読み取りには `graph_editor.js` の `fromDsl` を使い、節の id の重複、接続の端点の欠落、循環を順に確かめます。
+- 失敗: どの検査でも失敗したら、編集中の graph は変わりません。理由（日本語）は一覧の先頭に出します。
+- 節の追加: 「節の種類」の一覧（`KINDS`）から選んで「ノードを追加」します。未知の種類は `addNode` が拒否します。
+
+新しい DSL の形は作っていません。通信はせず、学習の送信に使うのは従来どおり `LearnGraph.draft()` の値だけです。試験は `tools/gui/test_graph_dsl_screen.js` で、適用の成功、適用の失敗（graph が変わらないこと）、節の追加を確かめます。

@@ -38,7 +38,44 @@
     return lines;
   }
 
-  var api = { graphPanelText: graphPanelText };
+  // {"責務":{"applyDslText":"画面の DSL の文字列を読み、適用できる時だけ新しい graph を返す。失敗時は現在の graph を変えずに日本語の理由を返す"},
+  //  "処理":["GE.fromDsl で JSON を読み、形式の違いを拒否する","節の id の重複を確かめる","接続の端点が節に無い時は拒否する","GE.findCycle で循環を確かめる","すべて通れば {ok: true, graph} を返す"],
+  //  "引数":{"current":"今の編集中の DSL の辞書（失敗時にそのまま返す）","text":"画面の DSL の欄の JSON 文字列"},
+  //  "戻り値":"成功は {ok: true, graph: 新しい DSL の辞書, error: null}、失敗は {ok: false, graph: current, error: 日本語の理由}",
+  //  "副作用":"なし（current と text は変更しない）",
+  //  "エラー":"例外は投げず、失敗は戻り値の error に入れる",
+  //  "補足":"接続の端点の検査は findCycle より前に行う（findCycle は未知の端点を扱えないため）"}
+  function applyDslText(current, text) {
+    var GE = globalThis.graphEditor;
+    var fail = function (message) { return { ok: false, graph: current, error: message }; };
+    var next;
+    try {
+      next = GE.fromDsl(String(text));
+    } catch (e) {
+      return fail(String(e.message || e));
+    }
+    var ids = {};
+    for (var i = 0; i < next.nodes.length; i++) {
+      var id = next.nodes[i] && next.nodes[i].id;
+      if (typeof id !== "string" || id === "") { return fail("節の id は空でない文字列である必要があります"); }
+      if (ids[id]) { return fail("節の id が重複しています: " + id); }
+      ids[id] = true;
+    }
+    for (var j = 0; j < next.edges.length; j++) {
+      var edge = next.edges[j];
+      if (!Array.isArray(edge) || edge.length !== 2) { return fail("接続は [元の id, 先の id] の形である必要があります"); }
+      if (!ids[edge[0]] || !ids[edge[1]]) {
+        return fail("接続の端点が節にありません: " + edge[0] + " → " + edge[1]);
+      }
+    }
+    var cycle = GE.findCycle(next);
+    if (cycle.length > 0) {
+      return fail("循環があるため適用できません: " + cycle.concat([cycle[0]]).join(" → "));
+    }
+    return { ok: true, graph: next, error: null };
+  }
+
+  var api = { graphPanelText: graphPanelText, applyDslText: applyDslText };
   root.graphPanel = api;
   if (typeof module !== "undefined" && module.exports) { module.exports = api; }
 })(typeof globalThis !== "undefined" ? globalThis : this);

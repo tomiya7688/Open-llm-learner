@@ -17,6 +17,9 @@
   var cancelLabel = ""; // 取り消しの文に出す処理の名前
   var progressId = null; // 取り消せる処理の経過を出す欄の id（無ければ null）
   var progressTimer = null; // 経過を一秒ごとに書き換える時計
+  var progressExtra = ""; // 評価の進み具合の一行（progress_status_op の応答から作る。経過の欄に足す）
+  var pollTimer = null; // 評価の進み具合を 2 秒ごとに読む時計（job_id が分かっている評価の間だけ動く）
+  var pollBusy = false; // 進み具合の読み取りが返るまで次を呼ばない印
   var lastEval = null; // 直近の評価の結果（evaluate の result）。学習の損失と並べて出す（W4）
   var continueBase = null; // 続きを学習する元の成果物の保存先（一覧の「続きを学習の元にする」で選ぶ。U1202）
 
@@ -263,12 +266,43 @@
     progressId = id;
     el.textContent = OllProgressView.elapsedText(label, start, start);
     el.hidden = false;
-    progressTimer = setInterval(function () { el.textContent = OllProgressView.elapsedText(label, start, Date.now()); }, 1000);
+    progressTimer = setInterval(function () { el.textContent = OllProgressView.elapsedText(label, start, Date.now()) + (progressExtra ? "　" + progressExtra : ""); }, 1000);
+  }
+
+  // {"責務":"取り消せる処理の経過の欄へ、progress_view の進みの一行を足す（次の一秒の書き換えで反映される）","引数":{"text":"進みの一行（空なら足さない）"},"副作用":"progressExtra を書き換え、経過の欄を今すぐ更新する"}
+  function setProgressExtra(text) {
+    progressExtra = text;
+    var el = progressId ? document.getElementById(progressId) : null;
+    if (el && text) { el.textContent = el.textContent.split("　")[0] + "　" + text; }
+  }
+
+  // {"責務":"評価の進み具合を 2 秒ごとに progress_status_op で読み、進みの一行を経過の欄に出す","処理":["実行中の印（pollBusy）が立っていれば何もしない","progress_status_op を job_id で呼ぶ","応答に done と total が数で有れば progress_view の progressLine の一行にする","読めなければ黙って次へ（進みは補助の表示なので評価を止めない）"],"引数":{"jobId":"評価の job_id"},"副作用":"タイマーを張り、経過の欄の進みの一行を書き換える"}
+  function startEvalPoll(jobId) {
+    stopEvalPoll();
+    var mine = jobId;
+    pollTimer = setInterval(function () {
+      if (pollBusy || pollTimer === null) { return; }
+      pollBusy = true;
+      callOp("progress_status_op", { job_id: mine }).then(function (res) {
+        if (pollTimer === null) { return; } // 評価が終わった後に返った応答は捨てる
+        if (res && typeof res.done === "number" && typeof res.total === "number") {
+          setProgressExtra(OllProgressView.progressLine(res.done, res.total, "件"));
+        }
+      }, function () { /* 進みの読み取りの失敗は表示しない */ }).then(function () { pollBusy = false; });
+    }, 2000);
+  }
+
+  // {"責務":"評価の進み具合の読み取りを止め、進みの一行を消す","副作用":"pollTimer を止め、pollBusy と progressExtra を初期化する"}
+  function stopEvalPoll() {
+    if (pollTimer !== null) { clearInterval(pollTimer); pollTimer = null; }
+    pollBusy = false;
+    progressExtra = "";
   }
 
   // {"責務":"経過時間の時計を止め、経過の欄を空にして隠す","副作用":"タイマーを止め、経過の欄の文字と hidden を変える"}
   function stopProgress() {
     if (progressTimer !== null) { clearInterval(progressTimer); progressTimer = null; }
+    progressExtra = "";
     var el = progressId ? document.getElementById(progressId) : null;
     if (el) { el.textContent = ""; el.hidden = true; }
     progressId = null;
@@ -712,6 +746,8 @@
     if (op === "evaluate") { beginCancellable("評価", "eval-progress"); } // 評価と取得は取り消せる（N301）
     else if (op === "model_fetch") { beginCancellable("取得", "fetch-progress"); }
     else { endCancellable(); }
+    // job_id が分かっている評価だけ、進み具合を 2 秒ごとに読む（Z220・Z210）
+    if (op === "evaluate" && typeof chk.req.job_id === "string" && chk.req.job_id !== "") { startEvalPoll(chk.req.job_id); }
     setBusy(true);
     statusEl.textContent = "実行中です…";
     var stopTarget = stopTargetOf(op, chk.req); // 止められる実行（拡散の学習・取得）の保存先。それ以外は null
@@ -732,7 +768,7 @@
       showHint(hintEl, e && e.hint);
       if (op === "train" && e && e.code === "OUT_OF_MEMORY") { showSpillOffer(chk.req); } // メモリ不足の時だけ退避を提案する。自動では行わない（U949）
       if (e && e.disconnected && out !== null) { stopAfterDisconnect(out, statusEl); } // 学習の途中で切れた時だけ止める（U489）
-    }).then(function () { endCancellable(); runningOut = null; setBusy(false); hideRunStop(statusId); });
+    }).then(function () { stopEvalPoll(); endCancellable(); runningOut = null; setBusy(false); hideRunStop(statusId); });
   }
 
   // {"責務":"応答に完了件数（done）と総数（total）が有る時、「完了 N / 総数 M」の一行を作る（Z210）","処理":["応答の直下、無ければ result の中に done と total が整数であるかを見る","両方の整数が有れば「完了 N / 総数 M」を返す","どちらも無ければ空文字を返す（従来どおり何も足さない）"],"引数":{"res":"callOp の応答（{result} の形。done・total は直下か result の中）"},"戻り値":"表示する一行。無ければ空文字","副作用":"なし","エラー":"例外は投げない（形が違えば空文字）"}
@@ -2585,6 +2621,23 @@
     document.getElementById("graph-dsl").value = JSON.stringify(GE.toDsl(graphDraft), null, 2);
   }
 
+  // {"責務":{"graphApplyDsl":"DSL の欄の文字を読み、正しければ graphDraft をその内容に置き換えて一覧を更新する。誤りなら graphDraft は変えず、理由を一覧に出す"},
+  //  "処理":["graph-dsl の値を graph_panel.js の applyDslText に渡す","ok なら graphDraft を結果の graph に置き換えて一覧を出す","ok でなければ graphDraft はそのままにし、error の文言を一覧の先頭に出す"],
+  //  "引数":{},
+  //  "戻り値":"なし",
+  //  "副作用":"成功時は graphDraft を置き換え、graph-list を書き換える。通信はしない",
+  //  "エラー":"読めない・形式が違う・端点が無い・循環の時は、日本語の理由を graph-list に出し、外へは投げない"}
+  function graphApplyDsl() {
+    var text = document.getElementById("graph-dsl").value;
+    var res = window.graphPanel.applyDslText(graphDraft, text);
+    if (!res.ok) {
+      graphRenderList(graphDraft, res.error);
+      return;
+    }
+    graphDraft = res.graph;
+    graphRenderList(graphDraft, null);
+  }
+
   // {"責務":{"initGraphControls":"種類の選択肢を作り、ボタンに操作を結び、空の一覧を表示する"},
   //  "処理":["select に GE.KINDS の各値を選択肢として入れる","ボタンの click に各操作を結ぶ","一覧を空の状態で表示する"],
   //  "引数":{},
@@ -2602,6 +2655,7 @@
     document.getElementById("graph-add").addEventListener("click", graphAddNode);
     document.getElementById("graph-connect").addEventListener("click", graphConnectNodes);
     document.getElementById("graph-show").addEventListener("click", graphShowDsl);
+    document.getElementById("graph-apply").addEventListener("click", graphApplyDsl);
     graphRenderList(graphDraft, null);
   }
 
