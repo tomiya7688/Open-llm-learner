@@ -1074,7 +1074,7 @@
     var trials = table.map(function (row) {
       var lr = row && typeof row.lr === "number" ? row.lr : null;
       var loss = row && typeof row.valid_loss === "number" && isFinite(row.valid_loss) ? row.valid_loss : null;
-      return { candidate: lr === null ? "候補" : "学習率 " + String(lr), lr: lr, val: loss === null ? null : -loss, error: null };
+      return { candidate: lr === null ? "候補" : "学習率 " + String(lr), lr: lr, val: loss === null ? null : -loss, shown: loss, error: null };
     });
     window.OllTuneCompareView.tuneCompareText(trials).forEach(function (line) {
       var li = document.createElement("li");

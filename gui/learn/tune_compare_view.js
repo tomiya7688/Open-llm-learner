@@ -16,7 +16,8 @@
     }
     var lr = t && typeof t.lr === "number" && isFinite(t.lr) ? String(t.lr) : "-";
     if (t && hasVal(t.val)) {
-      return name + "　学習率 " + lr + "　検証 " + t.val.toFixed(4);
+      var shown = typeof t.shown === "number" ? t.shown : t.val;
+      return name + "　" + (typeof t.shown === "number" ? "損失 " : "検証 ") + shown.toFixed(4);
     }
     return name + "　学習率 " + lr + "　検証なし";
   }
