@@ -166,6 +166,19 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--muted); 
 /* 縦書き（U1703）。文書のルートに class "vertical" が付いた時だけ、学習の結果の文とチャットの発言を縦に並べる。既定は横書き。 */
 :root.vertical .result-text, :root.vertical .msg { writing-mode: vertical-rl; }
 
+/* 狭い画面（携帯の幅・640px 以下）。カードは全幅にし、ツールバーとボタンは縦に並べて間隔を取る。
+   入力の組（見出しと入力欄）は縦に積み、出力の箱（pre）は横に読み取れるよう横スクロールにする。画面の見た目の色は変えない。 */
+@media (max-width: 640px) {
+  .learn { padding: var(--space-1); }
+  section { max-width: none; padding: var(--space-2); border-radius: var(--radius-sm); }
+  .grid { grid-template-columns: 1fr; gap: var(--space-xs) 0; }
+  .toolbar { flex-direction: column; align-items: stretch; gap: var(--space-1); }
+  .toolbar button, .toolbar input, .toolbar select { width: 100%; max-width: 100%; }
+  button { min-height: 44px; }
+  input[type=text], input[type=password], input[type=number], input[type=search], select, textarea { width: 100%; }
+  pre, .output { overflow-x: auto; white-space: pre; overflow-wrap: normal; }
+}
+
 /* 印刷（U1502）。学習の結果を紙に出す。操作ボタン・入力欄・ナビゲーション・詳細設定は印刷に出さない。画面の見た目は変えない。 */
 @media print {
   .no-print, button, input, select, textarea, label, nav, form, details, .view-opts, #token-box { display: none !important; }

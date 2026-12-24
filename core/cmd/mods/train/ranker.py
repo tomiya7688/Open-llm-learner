@@ -11,6 +11,7 @@ import random
 import zlib
 
 import bm25
+import progress_counts  # 評価の進み具合を作る（ranker_evaluate の progress 用）
 import run_stop  # 停止要求の登録と確認（N306）
 
 FORMAT = "open-llm-learner.ranker"  # 成果物の形式名（ranker.json の format）
@@ -163,25 +164,29 @@ def ranker_rank(req):
 
 # {"責務":{"ranker_evaluate":"データの問いごとに、得点の一番の候補が正解かを数え、上位 1 件の正解率を返す"},
 #  "処理":["データを読み、問いごとにまとめる","正解の候補を持つ問いだけを数える","得点の一番の候補が正解なら 1 件として数える"],
-#  "引数":{"req":"dataset と model_dir を持つ辞書"},
+#  "引数":{"req":"dataset と model_dir を持つ辞書","progress":"省略可。1 問ごとに progress_counts.progress_snapshot の辞書を受け取る関数（省略時は呼ばない）"},
 #  "戻り値":{"queries":"評価した問いの数","top1_accuracy":"上位 1 件の正解率"},
-#  "エラー":"データや成果物の誤りは ValueError"}
-def ranker_evaluate(req):
+#  "エラー":"データや成果物の誤りは ValueError",
+#  "副作用":"progress を渡した時だけ、1 問ごとに progress を呼ぶ"}
+def ranker_evaluate(req, progress=None):
     doc = _load(req.get("model_dir", ""))
     groups = {}
     for q, c, y in _read_pairs(req.get("dataset")):
         groups.setdefault(q, []).append((c, y))
     total = 0
     hit = 0
-    for q, items in groups.items():
+    n_groups = len(groups)
+    for done, (q, items) in enumerate(groups.items(), 1):
         if run_stop.stop_requested():  # 停止要求は一問ごとに見る。そこまでの数で止める（N307）
             run_stop.emit_stopped({"queries": total, "kind": "ranker_eval"})
             return {"queries": total, "top1_accuracy": hit / total if total else None, "stopped": True}
-        if not any(y for _, y in items):
-            continue
-        total += 1
-        best = max(range(len(items)), key=lambda i: (_score(doc["weights"], doc["bias"], _features(q, items[i][0])), -i))
-        hit += 1 if items[best][1] == 1 else 0
+        if any(y for _, y in items):
+            total += 1
+            best = max(range(len(items)), key=lambda i: (_score(doc["weights"], doc["bias"], _features(q, items[i][0])), -i))
+            hit += 1 if items[best][1] == 1 else 0
+        # 進み具合は一問ごとに知らせる（正解の候補が無い問いも数える）
+        if progress is not None:
+            progress(progress_counts.progress_snapshot(done, n_groups))
     if total == 0:
         raise ValueError("正解の候補を持つ問いが 1 件もありません")
     return {"queries": total, "top1_accuracy": hit / total}
