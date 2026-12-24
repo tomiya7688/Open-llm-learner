@@ -3119,3 +3119,4 @@ X303	503	90	既存改良: wire 試験の共通ヘルパーを作り、各 test_w
 N316	906	350	学習画面: 設定の解決の結果を表示する欄（gui/learn/resolve_panel.js を index.html と app.js に配線し、学習の前に出す）	docs/design/config-resolution.md	a056026
 N317	907	350	学習画面: 退避記録の欄（gui/learn/vram_text.js を資源の表示に配線する）	docs/design/learn-screen-usability.md	a056026
 N318	908	350	学習画面: 利用者の Preset の保存・読込・一覧の欄（utility_user_preset_op を画面に配線する）	docs/design/presets-and-templates.md	a056026
+N207	820	250	成果物の昇格・巻き戻し・整理の画面（op は LEARN_OPS 登録済み、GUI 未接続）	docs/design/model-artifact-lifecycle.md	a3807bc
