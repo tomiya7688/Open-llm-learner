@@ -96,6 +96,7 @@ import torch
 import torch.utils.checkpoint
 import torch.nn as nn
 import torch.nn.functional as F
+from graph_entry import apply_graph_to_request  # 任意の graph を構造の設定へ写す（N203）
 
 VOCAB = 256
 BPE_SAMPLE_BYTES = 200000  # 統合の規則を学習に使う、学習データ先頭のバイト数
@@ -1890,6 +1891,7 @@ def apply_checkpoint_retention(out_dir, cfg, emit):
 #  "引数":{"req":"入力（dataset・out_dir と設定）"},"戻り値":{"result":"学習の結果（検証の損失と複雑さを含む）。停止した時は stopped: true"},
 #  "エラー":{"InputError":"dataset_manifest が指定され、入力が一致しない時（U558）。rule が未知の時（U1411）"}}
 def train(req):
+    req = apply_graph_to_request(req)  # 任意の graph（ノードグラフ）を構造の設定へ写す（N203）。graph が無ければ従来どおり
     req = expand_night_preset(req)  # 夜間コードレビューの組（U980）。preset が無ければ要求はそのまま
     req = apply_rule(req)  # 学習規則（rule）を recipe にする（U1411）。rule が無ければ従来どおり
     check_dataset_manifest(req)  # 学習の前に manifest を検証する（U558）。不一致なら登録も学習もしない
