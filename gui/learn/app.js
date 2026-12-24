@@ -2371,4 +2371,72 @@
   }
 
   initGraphControls();
+
+  // ---- 設定の確認・GPU の退避の記録・利用者の設定の保存（N316・N317・N318）----
+
+  // {"責務":"学習の欄の現在の値を、TRAIN_MAP の鍵ごとに集める（空の欄と欄の無い鍵は入れない）","処理":["TRAIN_MAP の各鍵について、対応する入力欄の値を読む","値が空、または欄が無ければ飛ばす"],"戻り値":"{鍵: 値} の dict","副作用":"なし","エラー":"例外は投げない"}
+  function trainFormSnapshot() {
+    var out = {};
+    Object.keys(TRAIN_MAP).forEach(function (key) {
+      var el = document.getElementById(TRAIN_MAP[key]);
+      if (el && el.value !== "") { out[key] = el.value; }
+    });
+    return out;
+  }
+
+  // {"責務":"学習の前に設定の解決を確かめる。学習の欄の値を既定値にして utility_config_resolve_op を呼び、結果の文を欄に出す（N316）","処理":["学習の欄の値を defaults にし、override は空の dict にする","callOp で utility_config_resolve_op を呼ぶ","結果を OllResolvePanel.previewText で文にして resolve-out に出す"],"引数":{},"戻り値":"なし","副作用":"通信（/ops/utility_config_resolve_op）と resolve-out の文字の書き換え。学習は始めない","エラー":"通信の失敗は resolve-out に理由を出す"}
+  function resolveCheckClick() {
+    var out = document.getElementById("resolve-out");
+    out.value = "確かめています…";
+    callOp("utility_config_resolve_op", { defaults: trainFormSnapshot(), override: {} }).then(function (res) {
+      var payload = res && res.result !== undefined ? res.result : res;
+      out.value = window.OllResolvePanel.previewText(payload);
+    }).catch(function (err) {
+      out.value = "失敗しました: " + (err && err.message ? err.message : err);
+    });
+  }
+
+  // {"責務":"GPU の退避の記録の要約を資源の欄に出す（N317）。読むだけで記録は変えない","処理":["callOp で utility_vram_record_op を action summarize・state_path vram_records.json で呼ぶ","結果を VramText.vramRecordText で行の配列にし、改行でつないで vram-out に出す"],"戻り値":"なし","副作用":"通信（/ops/utility_vram_record_op）と vram-out の文字の書き換え","エラー":"通信の失敗は vram-out に理由を出す"}
+  function vramCheckClick() {
+    var out = document.getElementById("vram-out");
+    out.textContent = "確かめています…";
+    callOp("utility_vram_record_op", { action: "summarize", state_path: "vram_records.json" }).then(function (res) {
+      var payload = res && res.result !== undefined ? res.result : res;
+      out.textContent = window.VramText.vramRecordText(payload).join("\n");
+    }).catch(function (err) {
+      out.textContent = "失敗しました: " + (err && err.message ? err.message : err);
+    });
+  }
+
+  // {"責務":"利用者の設定の保存・読込・一覧を utility_user_preset_op で行い、結果の一行を up-out に出す（N318）","処理":["名前は save と load で必須にする（空なら通信せず案内する）","save は学習の欄の値を config に入れる","結果を文にして up-out に出す"],"引数":{"action":"save・load・list のどれか"},"戻り値":"なし","副作用":"通信（/ops/utility_user_preset_op）と保存先 presets への書き込み（save の時だけ）、up-out の文字の書き換え","エラー":"名前の空や通信の失敗は up-out に理由を出す"}
+  function userPresetClick(action) {
+    var out = document.getElementById("up-out");
+    var name = document.getElementById("up-name").value.trim();
+    var req = { action: action, store_dir: "presets" };
+    if (action !== "list") {
+      if (name === "") { out.textContent = "設定の名前を入力してください"; return; }
+      req.name = name;
+    }
+    if (action === "save") { req.config = trainFormSnapshot(); }
+    out.textContent = "実行しています…";
+    callOp("utility_user_preset_op", req).then(function (res) {
+      var payload = res && res.result !== undefined ? res.result : res;
+      if (action === "list") {
+        var names = payload && Array.isArray(payload.names) ? payload.names : [];
+        out.textContent = names.length > 0 ? "保存済みの設定: " + names.join("、") : "保存済みの設定はありません";
+      } else if (action === "save") {
+        out.textContent = "保存しました: " + name;
+      } else {
+        out.textContent = "読み込みました: " + name + "（" + JSON.stringify(payload && payload.config !== undefined ? payload.config : {}) + "）";
+      }
+    }).catch(function (err) {
+      out.textContent = "失敗しました: " + (err && err.message ? err.message : err);
+    });
+  }
+
+  document.getElementById("resolve-check").addEventListener("click", resolveCheckClick);
+  document.getElementById("vram-check").addEventListener("click", vramCheckClick);
+  document.getElementById("up-save").addEventListener("click", function () { userPresetClick("save"); });
+  document.getElementById("up-load").addEventListener("click", function () { userPresetClick("load"); });
+  document.getElementById("up-list").addEventListener("click", function () { userPresetClick("list"); });
 })();

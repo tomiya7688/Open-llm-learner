@@ -35,6 +35,19 @@
     return { config_root: root, rel_path: rel };
   }
 
+  // {"責務":"トークンがあれば Authorization: Bearer の要求ヘッダーを作る（learn 画面と同じ形）","処理":["JSON の Content-Type を入れる","トークンが空でない文字列なら Authorization を足す","ヘッダーの辞書を返す"],"引数":{"token":"メモリに持つトークン。無ければ null か空の文字列"},"戻り値":{"型":"object","内容":"{Content-Type, Authorization（任意）}"},"副作用":"なし","エラー":"なし"}
+  function authHeaders(token) {
+    var h = { "Content-Type": "application/json" };
+    if (typeof token === "string" && token !== "") { h.Authorization = "Bearer " + token; }
+    return h;
+  }
+
+  // {"責務":"現在のトークンを返す。この欄からは見えないため、取れなければ null（401 の時に欄を出す従来の経路を使う）","処理":["トークンの取得口を確かめる（未接続のため今は null）"],"引数":{},"戻り値":{"型":"string または null","内容":"トークン、または無し"},"副作用":"なし","エラー":"なし"}
+  function currentToken() {
+    // 補足: agent 画面のトークンは gui/agent/app.js の閉包にあり、この file からは読めない。接続は別作業で行う
+    return null;
+  }
+
   // {"責務":"結果の行を、表示欄の子要素として並べ直す","処理":["欄の中身を空にする","行ごとに p 要素を作って足す"],"引数":{"box":"表示欄の要素","lines":"行の配列"},"戻り値":{"型":"なし","内容":"なし"},"副作用":"DOM の中身を書き換える","エラー":"なし"}
   function renderLines(box, lines) {
     box.textContent = "";
@@ -79,7 +92,7 @@
       status.textContent = "確かめています…";
       fetch("/ops/" + OP_NAME, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: authHeaders(currentToken()),
         body: JSON.stringify(req)
       }).then(function (r) {
         return r.json().catch(function () { return {}; }).then(function (doc) {
@@ -101,7 +114,7 @@
     });
   }
 
-  var api = { configRequestText: configRequestText, buildRequest: buildRequest, OP_NAME: OP_NAME };
+  var api = { configRequestText: configRequestText, buildRequest: buildRequest, authHeaders: authHeaders, OP_NAME: OP_NAME };
   if (typeof document !== "undefined" && document.querySelector) {
     if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", mountForm);

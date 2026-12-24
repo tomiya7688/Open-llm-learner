@@ -50,6 +50,20 @@ test('buildRequest は空の欄があれば null を返す', () => {
   assert.strictEqual(api.buildRequest(undefined, 'a.json'), null);
 });
 
+test('トークンがあれば Authorization: Bearer を付ける（learn 画面と同じ形）', () => {
+  const h = api.authHeaders('tok-123');
+  assert.strictEqual(h.Authorization, 'Bearer tok-123');
+  assert.strictEqual(h['Content-Type'], 'application/json');
+});
+
+test('トークンが無ければ Authorization を付けない', () => {
+  for (const none of [null, undefined, '']) {
+    const h = api.authHeaders(none);
+    assert.strictEqual(Object.prototype.hasOwnProperty.call(h, 'Authorization'), false);
+    assert.strictEqual(h['Content-Type'], 'application/json');
+  }
+});
+
 test('OP_NAME は wire_agent_config_check の名前と同じ', () => {
   assert.strictEqual(api.OP_NAME, 'utility_agent_config_op');
 });

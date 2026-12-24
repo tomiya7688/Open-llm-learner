@@ -49,12 +49,22 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
       <p id="env-summary" class="status" role="status" aria-live="polite">確認しています…</p>
       <button id="env-refresh" type="button" class="secondary small">もう一度確認</button>
     </div>
+    <div class="toolbar">
+      <button id="vram-check" type="button" class="secondary small">GPU の退避の記録を見る</button>
+    </div>
+    <pre id="vram-out" class="result-text" aria-label="GPU の退避の記録" style="white-space:pre-wrap"></pre>
     <p class="status">初めての導入は、docs/guides/install-general-users.md の手順に従ってください（Windows・macOS・Linux ごと）。</p>
 
     <h3 id="preset-h">2. 用途を選ぶ</h3>
     <fieldset id="preset-list" class="presets" aria-labelledby="preset-h">
       <p id="preset-empty" class="status">用途の一覧を取得できませんでした。下の詳細設定で直接指定できます。</p>
     </fieldset>
+
+    <div class="toolbar">
+      <button id="resolve-check" type="button" class="secondary small">設定を確かめる</button>
+    </div>
+    <label for="resolve-out">開始の前に確かめた設定の結果</label>
+    <textarea id="resolve-out" rows="6" readonly spellcheck="false"></textarea>
 
     <h3 id="go-h">3. 学習データを指定して開始</h3>
     <form id="train-form" novalidate>
@@ -545,6 +555,21 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     <pre id="envsetup-out" aria-label="導入の出力" style="white-space:pre-wrap"></pre>
   </section>
 
+  <section aria-labelledby="up-h">
+    <h2 id="up-h">利用者の設定の保存</h2>
+    <p class="status">学習の欄の値を名前を付けて保存し、読み込みと一覧を確かめられます（保存先は presets フォルダ）。</p>
+    <div class="grid">
+      <label for="up-name">設定の名前</label>
+      <input id="up-name" type="text" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="toolbar">
+      <button id="up-save" type="button" class="secondary small">保存</button>
+      <button id="up-load" type="button" class="secondary small">読込</button>
+      <button id="up-list" type="button" class="secondary small">一覧</button>
+    </div>
+    <p id="up-out" class="status" role="status" aria-live="polite"></p>
+  </section>
+
   <section aria-labelledby="util-h">
     <h2 id="util-h">補助機能</h2>
     <p class="status">単位換算・和暦・表記の検査・伏せ字・差分・写真の位置の削除・年表・GeoJSON と STL の要約・発言の区間・片手の操作・注釈の配置を呼べます。加えて、買い物リスト・単語帳・締め切り・目次・読みやすさ・表の検査・長文の分割・JSONL の検査・説明文・損失の傾き・反復練習の間隔・プリセットの提案・文献の検索と書式・番号の検査を呼べます。入力は送る前に検査します。結果は読むだけで、学習の状態は変わりません。</p>
@@ -700,6 +725,8 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
 <script src="/learn/static/graph_editor.js"></script>
 <script src="/learn/static/lifecycle_view.js"></script>
 <script src="/learn/static/lifecycle_panel.js"></script>
+<script src="/learn/static/resolve_panel.js"></script>
+<script src="/learn/static/vram_text.js"></script>
 <script src="/learn/static/app.js"></script>
 <script src="/learn/static/tasks.js"></script>
 <script src="/learn/static/lifecycle_wire.js"></script>
