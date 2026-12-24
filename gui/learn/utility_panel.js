@@ -49,7 +49,8 @@
     "utility_braille_op", "utility_dialect_op", "utility_sign_gloss_op",
     "utility_reminder_op", "utility_ics_export_op",
     "utility_local_profiles_op", "utility_secure_store_op",
-    "utility_img2txt_op"
+    "utility_img2txt_op",
+    "utility_artifact_lifecycle_op"
   ];
 
   // ひな形の名前の選択肢（templates.list_names() と同じ並び。試験で一致を確かめる）
@@ -119,7 +120,8 @@
     utility_reminder_op: "予定の知らせ（追加・時刻の判定・一覧）",
     utility_ics_export_op: "予定の ICS 書き出し",
     utility_local_profiles_op: "利用者ごとの保存先（この機器の中だけの名前）",
-    utility_secure_store_op: "保存データの暗号化（パスワードで保存・読み出し）"
+    utility_secure_store_op: "保存データの暗号化（パスワードで保存・読み出し）",
+    utility_artifact_lifecycle_op: "成果物の昇格・巻き戻し・整理（計画と実行）"
   };
 
   // 入力欄の定義。画面はこの一覧から入力欄を作り、検査（validateUtility）は同じ key と label を使う
@@ -510,6 +512,18 @@
       field("at", "日時（YYYY-MM-DDTHH:MM:SS。add のみ）", "text", { placeholder: "例: 2026-12-24T09:00:00" }),
       field("text", "知らせる文言（add のみ）", "text", { placeholder: "例: 資源ごみを出す" }),
       field("now", "今の時刻（YYYY-MM-DDTHH:MM:SS。due のみ）", "text", { placeholder: "例: 2026-12-24T09:30:00" })
+    ],
+    // 成果物の段階の操作（設計書 8〜10）。操作（promote・rollback・gc_plan・gc_apply）ごとに使う欄が違う（使わない欄は空のままでよい）
+    utility_artifact_lifecycle_op: [
+      field("action", "操作（promote=昇格、rollback=巻き戻し、gc_plan=整理の計画、gc_apply=整理の実行）", "text", { placeholder: "例: gc_plan" }),
+      field("candidate_dir", "候補のフォルダ（promote のみ）", "text", { placeholder: "例: /data/candidate" }),
+      field("canonical_dir", "正本のフォルダ（promote・rollback）", "text", { placeholder: "例: /data/canonical" }),
+      field("backup_dir", "退避先のフォルダ（rollback は必須、promote は任意）", "text", { placeholder: "例: /data/backup" }),
+      field("artifact_dirs", "成果物のフォルダ（JSON の文字列の一覧。gc_plan のみ）", "json", { placeholder: "例: [\"/data/run1\", \"/data/run2\"]" }),
+      field("keep_count", "残す件数（整数。gc_plan のみ）", "text", { placeholder: "例: 3" }),
+      field("protected", "必ず残すパス（JSON の文字列の一覧。gc_plan のみ・任意）", "json", { placeholder: "例: [\"/data/run1\"]" }),
+      field("plan", "整理の計画（JSON のオブジェクト。gc_apply のみ）", "json", { placeholder: "例: {\"keep\": [], \"delete\": []}" }),
+      field("root", "削除を許すフォルダ（gc_apply のみ）", "text", { placeholder: "例: /data" })
     ],
     // 予定の ICS 書き出し（U2104）。at と text を持つ予定の一覧と、DTSTAMP に使う今の時刻
     utility_ics_export_op: [
@@ -1531,6 +1545,37 @@
     utility_sign_gloss_op: function (v, e) {
       var text = needText("utility_sign_gloss_op", v, "text", e);
       return { text: text };
+    },
+    // 成果物の段階の操作（設計書 8〜10）の要求を作る（操作ごとに必要な欄を検査し、使わない欄は要求に入れない）
+    utility_artifact_lifecycle_op: function (v, e) {
+      var op = "utility_artifact_lifecycle_op";
+      var action = strOf(v, "action");
+      if (["promote", "rollback", "gc_plan", "gc_apply"].indexOf(action) < 0) {
+        e.action = "操作は promote・rollback・gc_plan・gc_apply のどれかを入力してください";
+        return {};
+      }
+      var req = { action: action };
+      if (action === "promote") {
+        req.candidate_dir = needText(op, v, "candidate_dir", e).trim();
+        req.canonical_dir = needText(op, v, "canonical_dir", e).trim();
+        var promoteBackup = strOf(v, "backup_dir");
+        if (promoteBackup !== "") { req.backup_dir = promoteBackup; }
+      } else if (action === "rollback") {
+        req.canonical_dir = needText(op, v, "canonical_dir", e).trim();
+        req.backup_dir = needText(op, v, "backup_dir", e).trim();
+      } else if (action === "gc_plan") {
+        var dirs = needJsonList(op, v, "artifact_dirs", e);
+        req.artifact_dirs = dirs;
+        req.keep_count = needInteger(op, v, "keep_count", e);
+        var protectedList = needJsonArray(op, v, "protected", e);
+        if (protectedList && protectedList.length > 0) { req.protected = protectedList; }
+      } else {
+        var plan = needJsonObject(op, v, "plan", e);
+        req.plan = plan;
+        req.root = needText(op, v, "root", e).trim();
+      }
+      if (Object.keys(e).length > 0) { return {}; }
+      return req;
     }
   };
 

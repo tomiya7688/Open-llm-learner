@@ -29,7 +29,9 @@ const IMG_OPS = ['utility_img2txt_op'];
 const TX_OPS = ['utility_braille_op', 'utility_dialect_op', 'utility_sign_gloss_op'];
 // ふりがな・字幕の書き出し（SRT）・文献の引用形式（BibTeX）は下の (n) の試験で確かめる
 const WR_OPS = ['utility_ruby_op', 'utility_srt_out_op', 'utility_bibtex_out_op'];
-const baseOps = ops.filter((n) => WR_OPS.indexOf(n) < 0 && TX_OPS.indexOf(n) < 0&& R14_OPS.indexOf(n) < 0 &&G12_OPS.indexOf(n) < 0 && H06_OPS.indexOf(n) < 0 && W17_OPS.indexOf(n) < 0 && MR_OPS.indexOf(n) < 0 && GB_OPS.indexOf(n) < 0 && RW_OPS.indexOf(n) < 0 && PF_OPS.indexOf(n) < 0 && IMG_OPS.indexOf(n) < 0);
+// 成果物の段階の操作（設計書 8〜10）は tools/gui/test_lifecycle_view.js の試験と、下の (lc) の試験で確かめる（正常系の表には入れない）
+const LC_OPS = ['utility_artifact_lifecycle_op'];
+const baseOps = ops.filter((n) => WR_OPS.indexOf(n) < 0 && TX_OPS.indexOf(n) < 0&& R14_OPS.indexOf(n) < 0 &&G12_OPS.indexOf(n) < 0 && H06_OPS.indexOf(n) < 0 && W17_OPS.indexOf(n) < 0 && MR_OPS.indexOf(n) < 0 && GB_OPS.indexOf(n) < 0 && RW_OPS.indexOf(n) < 0 && PF_OPS.indexOf(n) < 0 && IMG_OPS.indexOf(n) < 0 && LC_OPS.indexOf(n) < 0);
 
 
 // 12 個の op の正常系の入力（欄の値は画面と同じく文字列）と、期待する要求の形
@@ -716,4 +718,19 @@ test('(p) 利用者の保存先と保存データの暗号化: 正常系の要�
     const keys = panel.UTILITY_FIELDS[name].map((f) => f.key);
     assert.ok(keys.indexOf('action') >= 0, `${name} に操作の欄がある`);
   }
+});
+
+test('(lc) 成果物の段階の操作: 昇格の要求を作り、操作ごとの必須欄の誤りを errors に入れる', () => {
+  // 正常系: promote は候補と正本を持つ要求になる（使わない欄は入らない）
+  const ok = panel.validateUtility('utility_artifact_lifecycle_op', { action: 'promote', candidate_dir: '/c', canonical_dir: '/p', backup_dir: '' });
+  assert.strictEqual(ok.ok, true);
+  assert.deepStrictEqual(ok.req, { action: 'promote', candidate_dir: '/c', canonical_dir: '/p' });
+  // 誤り: 未知の操作と、gc_plan の件数の型違いは errors に入り、要求は作られない
+  const bad = panel.validateUtility('utility_artifact_lifecycle_op', { action: 'delete_all', artifact_dirs: '["/a"]', keep_count: 'x' });
+  assert.strictEqual(bad.ok, false);
+  assert.ok(bad.errors.action);
+  assert.deepStrictEqual(bad.req, {});
+  const plan = panel.validateUtility('utility_artifact_lifecycle_op', { action: 'gc_plan', artifact_dirs: '["/a"]', keep_count: 'x' });
+  assert.strictEqual(plan.ok, false);
+  assert.ok(plan.errors.keep_count);
 });
