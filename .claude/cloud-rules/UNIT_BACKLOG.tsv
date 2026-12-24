@@ -3,7 +3,6 @@ A101	1009	120	配線: エージェント設定からの実行（agent_config_run
 N204	813	600	ノードの組み合わせ G3: 画面でノードをつないで DSL を編集	docs/design/node-graph-composition.md
 N301	830	240	学習・評価・比較・取得の長い処理に停止と進捗を付ける（拡散・Task・評価と比較・元モデル取得）	docs/design/learn-screen-usability.md
 N304	833	60	Neo の学習操作（neo_call）の入口を画面に出す。未完: neo_call は name が必須で、呼ぶ名前（例: neo_run_status_text）を決めてから配線する	docs/design/learn-screen-usability.md
-N306	840	300	停止の仕組みを拡散の学習と Task の学習に登録し、学習ループで停止の印を見る（trainer.request_stop の対象に入れる）	docs/design/learn-screen-usability.md
 N307	841	200	評価と元モデル取得の処理にも停止の印を見る経路を足し、サーバー側で止まるようにする	docs/design/learn-screen-usability.md
 N308	842	150	停止ボタンを拡散・Task の画面に出し、止まった時の表示を出す（N306 の後）	docs/design/learn-screen-usability.md
 N309	843	400	GUI の見た目を整える（配色・余白・文字・ボタンの統一・暗い背景の対応）。設計は learn-screen-usability.md の節 5	docs/design/learn-screen-usability.md
