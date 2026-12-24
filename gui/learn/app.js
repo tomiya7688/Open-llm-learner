@@ -714,6 +714,8 @@
       statusEl.textContent = done(res, chk.req);
       var stopNote = stoppedNoticeOf(op, res); // 停止で終わったら、停止の文に置き換える
       if (stopNote !== "") { statusEl.textContent = stopNote; }
+      var countLine = progressCountLine(res); // 完了・総数を返した応答だけ、件数の一行を足す（Z210）
+      if (countLine !== "") { statusEl.textContent += " " + countLine; }
       statusEl.className = "status";
       if ((op === "train" || op === "diffusion_train") && !(res && res.result && res.result.stopped)) { markCompleted(statusEl.textContent); } // 学習が完了した時だけ印を付ける（停止は除く。U1503）
     }).catch(function (e) {
@@ -724,6 +726,26 @@
       if (op === "train" && e && e.code === "OUT_OF_MEMORY") { showSpillOffer(chk.req); } // メモリ不足の時だけ退避を提案する。自動では行わない（U949）
       if (e && e.disconnected && out !== null) { stopAfterDisconnect(out, statusEl); } // 学習の途中で切れた時だけ止める（U489）
     }).then(function () { endCancellable(); runningOut = null; setBusy(false); hideRunStop(statusId); });
+  }
+
+  // {"責務":"応答に完了件数（done）と総数（total）が有る時、「完了 N / 総数 M」の一行を作る（Z210）","処理":["応答の直下、無ければ result の中に done と total が整数であるかを見る","両方の整数が有れば「完了 N / 総数 M」を返す","どちらも無ければ空文字を返す（従来どおり何も足さない）"],"引数":{"res":"callOp の応答（{result} の形。done・total は直下か result の中）"},"戻り値":"表示する一行。無ければ空文字","副作用":"なし","エラー":"例外は投げない（形が違えば空文字）"}
+  function progressCountLine(res) {
+    var src = res && typeof res.done === "number" ? res : (res && res.result && typeof res.result === "object" ? res.result : null);
+    if (!src || !Number.isInteger(src.done) || !Number.isInteger(src.total)) { return ""; }
+    return "完了 " + src.done + " / 総数 " + src.total;
+  }
+
+  // {"責務":"深い検証の報告を、学習の結果の欄（learn-validation）に一行ずつ出す（Z207）。報告の文は validation_report_view の validationReportText で作る","処理":["欄を空にする","validationReportText で行の配列を作る","行ごとに li を作って欄に入れ、欄を表示する"],"引数":{"report":"build_validation_report の結果（辞書）"},"戻り値":"なし","副作用":"learn-validation の中身と表示を変える","エラー":"部品が無い時は何も出さず隠す"}
+  function renderValidationReport(report) {
+    var box = document.getElementById("learn-validation");
+    box.textContent = "";
+    if (!window.OllValidationReportView) { box.hidden = true; return; }
+    window.OllValidationReportView.validationReportText(report).forEach(function (line) {
+      var li = document.createElement("li");
+      li.textContent = line;
+      box.appendChild(li);
+    });
+    box.hidden = false;
   }
 
   // {"責務":"詳細設定（U554）の項目に誤りがあれば、折りたたみを開いて誤りの欄が見えるようにする","引数":{"errors":"{項目名: 理由}"},"副作用":"details の open を変える"}
@@ -1044,10 +1066,29 @@
   document.getElementById("t-rule").addEventListener("change", function () {
     showRuleDesc(this.value);
   });
+  // {"責務":"auto_tune の表（table の行）を、比較の表示行に変えて比較の欄に出す（Z208）。損失は小さいほど良いので、検証値（大きいほど良い）は損失の符号を反転した値にする","処理":["表が配列でなければ比較の欄を隠して終える","各行を {candidate, lr, val: -損失（数でなければ null）, error: null} に変える（tune_compare_view の形）","OllTuneCompareView.tuneCompareText で行を作り、比較の欄に一行ずつ入れる","行が無ければ比較の欄を隠す"],"引数":{"table":"auto_tune の result.table（lr・valid_loss・perplexity・steps_trained・stopped_early）"},"戻り値":"なし","副作用":"auto-compare の一覧の中身と表示を変える","エラー":"例外は投げない（部品が無い時は何も出さない）"}
+  function renderTuneCompare(table) {
+    var box = document.getElementById("auto-compare");
+    box.textContent = "";
+    if (!Array.isArray(table) || table.length === 0 || !window.OllTuneCompareView) { box.hidden = true; return; }
+    var trials = table.map(function (row) {
+      var lr = row && typeof row.lr === "number" ? row.lr : null;
+      var loss = row && typeof row.valid_loss === "number" && isFinite(row.valid_loss) ? row.valid_loss : null;
+      return { candidate: lr === null ? "候補" : "学習率 " + String(lr), lr: lr, val: loss === null ? null : -loss, error: null };
+    });
+    window.OllTuneCompareView.tuneCompareText(trials).forEach(function (line) {
+      var li = document.createElement("li");
+      li.textContent = line;
+      box.appendChild(li);
+    });
+    box.hidden = false;
+  }
+
   document.getElementById("auto-start").addEventListener("click", function () {
     run("auto_tune", validateAuto, AUTO_MAP, "auto-status", function (res) {
       var r = res.result || {};
       if (typeof r.best_lr === "number") { document.getElementById("t-lr").value = String(r.best_lr); } // 値は画面の欄だけに入れ、保存しない
+      renderTuneCompare(r.table); // 試行の比較を出す（Z208）
       return autoSummary(r);
     });
   });
@@ -1429,6 +1470,24 @@
     return fetch("/resources").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
   }
 
+  // {"責務":"学習の時間帯の欄（t-win-start・t-win-end、時の整数）を、資源の時間帯の表示に使う HH:MM の窓に変え、現在時刻との関係を資源の欄（resource-window）に一行出す（Z209）","処理":["両方の欄が 0〜23 の整数で、開始と終了が違う時だけ {start: HH:00, end: HH:00} を作る","作れなければ資源の欄を隠す（時間帯を使わない時は何も出さない）","作れた時は現在時刻の時と分を渡し、OllResourceWindowView.windowStatusText の一行を出す"],"引数":{},"戻り値":"なし","副作用":"resource-window の文字と表示を変える。保存はしない","エラー":"部品が無い・形が不正な時は隠すだけで例外は投げない"}
+  function renderResourceWindow() {
+    var box = document.getElementById("resource-window");
+    var s = document.getElementById("t-win-start").value.trim();
+    var e = document.getElementById("t-win-end").value.trim();
+    var okS = /^\d{1,2}$/.test(s) && Number(s) <= 23;
+    var okE = /^\d{1,2}$/.test(e) && Number(e) <= 23;
+    if (!window.OllResourceWindowView || !okS || !okE || Number(s) === Number(e)) { box.hidden = true; box.textContent = ""; return; }
+    var pad = function (t) { return (Number(t) < 10 ? "0" : "") + String(Number(t)) + ":00"; };
+    var now = new Date();
+    try {
+      box.textContent = window.OllResourceWindowView.windowStatusText({ start: pad(s), end: pad(e) }, { hour: now.getHours(), minute: now.getMinutes() });
+      box.hidden = false;
+    } catch (err) { box.hidden = true; box.textContent = ""; }
+  }
+  document.getElementById("t-win-start").addEventListener("change", renderResourceWindow);
+  document.getElementById("t-win-end").addEventListener("change", renderResourceWindow);
+
   // {"責務":"環境の確認: 資源・類型・用途の一覧を取り、一画面の表示へ反映する（U540）","処理":["三つを並行して取る（どれが失敗しても他は使う）","要約を出し、用途の一覧を描く"],"副作用":"通信・表示"}
   function checkEnv() {
     var summary = document.getElementById("env-summary");
@@ -1446,6 +1505,7 @@
       renderRuleOptions(envState.rules);
       renderPresets(envState.presets, envState.recommended);
       renderIdle(res && res.idle_monitor);
+      renderResourceWindow(); // 資源の時間帯の一行を、現在時刻で出し直す（Z209）
     });
   }
 
@@ -2301,7 +2361,7 @@
     renderUtilityFields();
   })();
 
-  window.LearnApp = { validateCkptStatus: validateCkptStatus, ckptStatusText: ckptStatusText, capRemovedLine: capRemovedLine, refreshCkptStatus: refreshCkptStatus, envSummary: envSummary, idleLabel: idleLabel, validateTrain: validateTrain, validateEval: validateEval, eventLine: eventLine, formatBytes: formatBytes, describeSummary: describeSummary, instructionSummary: instructionSummary, validateTrial: validateTrial, validateFilesList: validateFilesList, validateFilesDelete: validateFilesDelete, validateCheckpointDelete: validateCheckpointDelete, validateEnvSetup: validateEnvSetup, localityWarning: localityWarning, renderLocality: renderLocality, gatePauseText: gatePauseText, isOutsideWindowPause: isOutsideWindowPause };
+  window.LearnApp = { renderValidationReport: renderValidationReport, progressCountLine: progressCountLine, renderResourceWindow: renderResourceWindow, validateCkptStatus: validateCkptStatus,ckptStatusText: ckptStatusText, capRemovedLine: capRemovedLine, refreshCkptStatus: refreshCkptStatus, envSummary: envSummary, idleLabel: idleLabel, validateTrain: validateTrain, validateEval: validateEval, eventLine: eventLine, formatBytes: formatBytes, describeSummary: describeSummary, instructionSummary: instructionSummary, validateTrial: validateTrial, validateFilesList: validateFilesList, validateFilesDelete: validateFilesDelete, validateCheckpointDelete: validateCheckpointDelete, validateEnvSetup: validateEnvSetup, localityWarning: localityWarning, renderLocality: renderLocality, gatePauseText: gatePauseText, isOutsideWindowPause: isOutsideWindowPause };
   renderArtifacts();
 })();
 

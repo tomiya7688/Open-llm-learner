@@ -55,6 +55,7 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     <h3 id="env-h">1. 環境の確認</h3>
     <div class="toolbar">
       <p id="env-summary" class="status" role="status" aria-live="polite">確認しています…</p>
+      <p id="resource-window" class="status" hidden></p>
       <button id="env-refresh" type="button" class="secondary small">もう一度確認</button>
     </div>
     <div class="toolbar">
@@ -109,6 +110,7 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
           <button id="auto-start" type="button" class="secondary">学習率を自動で調べる</button>
         </div>
         <p id="auto-status" class="status" role="status" aria-live="polite"></p>
+        <ul id="auto-compare" class="status" aria-label="学習率の探索の比較" hidden></ul>
         <p id="auto-hint" class="hint" role="status" aria-live="polite" hidden></p>
       </div>
       <details id="advanced">
@@ -178,6 +180,7 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
       <button id="train-stop" type="button" class="danger" disabled>学習を停止</button>
     </div>
     <p id="train-status" class="status" role="status" aria-live="polite"></p>
+    <ul id="learn-validation" class="status" aria-label="深い検証の報告" hidden></ul>
     <p id="train-state" class="status" aria-live="polite" hidden></p>
     <p id="train-hint" class="hint" role="status" aria-live="polite" hidden></p>
     <p id="locality-note" class="hint" role="status" aria-live="polite" hidden></p>
@@ -741,6 +744,9 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
 <script src="/learn/static/vram_text.js"></script>
 <script src="/learn/static/neo_text.js"></script>
 <script src="/learn/static/fetch_plan_text.js"></script>
+<script src="/learn/static/validation_report_view.js"></script>
+<script src="/learn/static/tune_compare_view.js"></script>
+<script src="/learn/static/resource_window_view.js"></script>
 <script src="/learn/static/app.js"></script>
 <script src="/learn/static/tasks.js"></script>
 <script src="/learn/static/lifecycle_wire.js"></script>
