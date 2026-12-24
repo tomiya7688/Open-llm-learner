@@ -113,6 +113,26 @@
     return lines.join("\n");
   }
 
+  // {"責務":{"hfFetchPlanLines":"Hugging Face の取得計画（utility_hf_fetch_plan_op）を、取得先と保存先の二行にする"},
+  //  "処理":["plan が通常のオブジェクトでなければ null を返す","repo と filename が文字列なら「取得: repo / filename」の行を作る","dest_dir が文字列なら「保存先: dest_dir」の行を作る","どちらの行も作れなければ null を返す"],
+  //  "引数":{"result":"操作の結果"},"戻り値":"改行で区切った文字列、または null","エラー":"例外は投げない","副作用":"なし",
+  //  "補足":"結果に許可の項目は無いので、許可の行は出さない。キーが無い部分は省き、推測で埋めない"}
+  function hfFetchPlanLines(result) {
+    var plan = pick(result, "plan");
+    if (!isObject(plan)) { return null; }
+    var lines = [];
+    var repo = plan.repo;
+    var filename = plan.filename;
+    if (typeof repo === "string" || typeof filename === "string") {
+      var parts = [];
+      if (typeof repo === "string") { parts.push(repo); }
+      if (typeof filename === "string") { parts.push(filename); }
+      lines.push("取得: " + parts.join(" / "));
+    }
+    if (typeof plan.dest_dir === "string") { lines.push("保存先: " + plan.dest_dir); }
+    return lines.length === 0 ? null : lines.join("\n");
+  }
+
   // {"責務":{"SUMMARIES":"op の名前から、その結果を一行か数行にする関数の対応表"},
   //  "補足":"ここに無い op は FALLBACK_LINE を出す。各関数は対応できない形なら null を返す"}
   var SUMMARIES = {
@@ -121,7 +141,8 @@
     utility_dms_to_decimal_op: dmsLine,
     utility_bill_due_op: billDueLines,
     utility_csv_column_consistency_op: csvLines,
-    utility_bracket_balance_op: bracketLines
+    utility_bracket_balance_op: bracketLines,
+    utility_hf_fetch_plan_op: hfFetchPlanLines
   };
 
   // {"責務":{"opSummaryText":"補助機能の結果を、何が分かったかの日本語の行にする"},

@@ -40,6 +40,20 @@ const cases = [
       '判定: 不一致\n位置: 5 文字目\n理由: 閉じ括弧に対応する開き括弧がない'
     );
   }],
+  ['取得計画は取得先（repo / filename）と保存先の二行にする（{"result": …} の包みも読む）', () => {
+    const r = { result: { plan: { repo: 'owner/name', filename: 'model.safetensors', dest_dir: '/data/models', revision: 'main' } } };
+    assert.strictEqual(summary('utility_hf_fetch_plan_op', r), '取得: owner/name / model.safetensors\n保存先: /data/models');
+  }],
+  ['取得計画でキーが欠けたら、その部分だけ省く（推測で埋めない）', () => {
+    assert.strictEqual(summary('utility_hf_fetch_plan_op', { plan: { repo: 'owner/name' } }), '取得: owner/name');
+    assert.strictEqual(summary('utility_hf_fetch_plan_op', { plan: { dest_dir: '/data' } }), '保存先: /data');
+    assert.strictEqual(summary('utility_hf_fetch_plan_op', { plan: { revision: 'main' } }), FALLBACK);
+  }],
+  ['取得計画で plan が無い・非オブジェクトなら案内の一行にする', () => {
+    assert.strictEqual(summary('utility_hf_fetch_plan_op', {}), FALLBACK);
+    assert.strictEqual(summary('utility_hf_fetch_plan_op', { plan: 'x' }), FALLBACK);
+    assert.strictEqual(summary('utility_hf_fetch_plan_op', null), FALLBACK);
+  }],
   ['未知の op は案内の一行にする', () => {
     assert.strictEqual(summary('utility_no_such_op', { a: 1 }), FALLBACK);
   }],
