@@ -63,6 +63,7 @@ LEARN_OPS = LEARN_OPS + ("utility_local_profiles_op",)  # 学習画面の補助�
 LEARN_OPS = LEARN_OPS + ("utility_secure_store_op",)  # 学習画面の補助機能の保存データの暗号化（U2107）。秘密の値は結果に出さない
 LEARN_OPS = LEARN_OPS + ("utility_braille_op",)  # 学習画面の補助機能の点字の出力（U2103）
 LEARN_OPS = LEARN_OPS + ("utility_dialect_op",)  # 学習画面の補助機能の方言の変換（U2105）
+LEARN_OPS = LEARN_OPS + ("utility_config_resolve_op",)  # 実行前の設定の解決（N311）。既定値に利用者の指定を重ねた結果と変わった項目を返す（assist_ops_config が trainer.OPS に登録する）
 LEARN_OPS = LEARN_OPS + ("utility_consent_op",)  # 保護者の同意の判定（U2008）。画面の表示は未実装で、op の呼び出しだけ許可する
 LEARN_OPS = LEARN_OPS + ("ranker_train",)  # 学習画面の課題欄の規則・検索（ranker）の学習（W21）
 LEARN_OPS = LEARN_OPS + ("seq2seq_train",)  # 学習画面の課題欄の翻訳・校正・補足（seq2seq）の学習（W21）
@@ -127,6 +128,9 @@ LEARN_OPS = LEARN_OPS + ("utility_moving_boxes_op", "utility_rental_due_op")  # 
 LEARN_OPS = LEARN_OPS + ("utility_ruby_op", "utility_srt_out_op", "utility_bibtex_out_op")  # 文章の書式の既存の純粋関数（ふりがな・字幕 SRT・BibTeX）。assist_ops_writing が trainer.OPS に登録し、学習画面の補助機能から呼ぶ（保護者の同意は画面に出さないので含めない）
 LEARN_OPS = LEARN_OPS + ("utility_img2txt_op",)  # 画像から説明文（img2txt の既存の関数を配線。学習済み model_dir と画素が必要）。assist_ops_image が登録する
 LEARN_OPS = LEARN_OPS + ("utility_reminder_op", "utility_ics_export_op")  # 予定の知らせ（U2101）と ICS 書き出し（U2104）。assist_ops_reminder が trainer.OPS に登録する
+LEARN_OPS = LEARN_OPS + ("utility_vram_record_op",)  # GPU の退避記録（summarize と plan）の配信 op。assist_ops_vram が trainer.OPS に登録する
+LEARN_OPS = LEARN_OPS + ("utility_user_preset_op",)  #利用者の Preset の保存・読込・一覧（N310。assist_ops_preset が trainer.OPS に登録する）
+LEARN_OPS = LEARN_OPS + ("utility_agent_config_op",)  # エージェント設定の要求（A101。assist_ops_agent が trainer.OPS に登録する）
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 
 
@@ -916,6 +920,9 @@ def with_ops(base):
             import assist_ops_writing
             for writing_name, writing_func in assist_ops_writing.OPS.items():  # 文章の書式の既存の純粋関数 4 件（ふりがな・字幕 SRT・BibTeX・保護者の同意）。assist_ops_writing が登録する
                 trainer.OPS.setdefault(writing_name, writing_func)
+            import assist_ops_vram
+            for assist_vram_name, assist_vram_func in assist_ops_vram.OPS.items():  # GPU の退避記録（summarize と plan。1 件: utility_vram_record_op）
+                trainer.OPS.setdefault(assist_vram_name, assist_vram_func)
             import assist_ops_wait
             for assist_wait_name, assist_wait_func in assist_ops_wait.OPS.items():  # 順番待ちの見積もり時間（推定 1 件: wait_estimate_op）
                 trainer.OPS.setdefault(assist_wait_name, assist_wait_func)
@@ -934,9 +941,18 @@ def with_ops(base):
             import assist_ops_text_aids
             for text_aid_name, text_aid_func in assist_ops_text_aids.OPS.items():  # 文字の補助（点字 U2103・方言 U2105・手話の語順 U2106）の配信 op（3 件）
                 trainer.OPS.setdefault(text_aid_name, text_aid_func)
+            import assist_ops_config
+            for config_name, config_func in assist_ops_config.OPS.items():  # 実行前の設定の解決（N311。1 件: utility_config_resolve_op）
+                trainer.OPS.setdefault(config_name, config_func)
+            import assist_ops_agent
+            for agent_config_name, agent_config_func in assist_ops_agent.OPS.items():  # エージェント設定の要求（A101。1 件: utility_agent_config_op）
+                trainer.OPS.setdefault(agent_config_name, agent_config_func)
             import assist_ops_image
             for image_name, image_func in assist_ops_image.OPS.items():  # 画像から説明文（img2txt）の配信 op（1 件: utility_img2txt_op）
                 trainer.OPS.setdefault(image_name, image_func)
+            import assist_ops_preset
+            for preset_user_name, preset_user_func in assist_ops_preset.OPS.items():  # 利用者の Preset の保存・読込・一覧（N310。1 件: utility_user_preset_op）
+                trainer.OPS.setdefault(preset_user_name, preset_user_func)
             import eviction_read_op
             for eviction_name, eviction_func in eviction_read_op.OPS.items():  # GPU 退避の計画の記録の読取り（W13）。読むだけで書き込まない
                 trainer.OPS.setdefault(eviction_name, eviction_func)
