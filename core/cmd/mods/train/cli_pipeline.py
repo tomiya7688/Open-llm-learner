@@ -37,6 +37,8 @@ def build_parser():
     p.add_argument("--package-dir", required=True, help="パッケージのフォルダ（package.json を書く）")
     p.add_argument("--arch", choices=tuple(ARCH_TRAIN_OPS), default="ngram", help="学習の種類（既定は n-gram。gru は神経モデル）")
     p.add_argument("--order", type=int, default=3, help="n-gram の次数（2〜8）")
+    p.add_argument("--d-model", type=int, default=None, help="神経モデル（gru）の幅（省略時は学習の既定値）")
+    p.add_argument("--n-layer", type=int, default=None, help="神経モデル（gru）の層の数（省略時は学習の既定値）")
     p.add_argument("--export-target", choices=EXPORT_TARGETS, help="配信の書き出し先（省略時は配信をしない）")
     p.add_argument("--export-dir", help="配信の書き出しフォルダ（--export-target と一緒に指定する）")
     return p
@@ -48,12 +50,18 @@ def is_pipeline_argv(argv):
 
 
 # {"責務":{"build_spec":"学習・パッケージ化・配信（任意）の手順の辞書を作る"},
-#  "処理":["--arch が gru なら神経モデルの学習（train）、それ以外は n-gram の学習（ngram_train）を手順の先頭にする","学習の手順の成果物を、パッケージの会話モデルとして渡す","配信は書き出し先が指定された時だけ手順に足す"],
+#  "処理":["--arch が gru なら神経モデルの学習（train）、それ以外は n-gram の学習（ngram_train）を手順の先頭にする","神経モデルの学習には、--d-model・--n-layer が指定された時だけ d_model・n_layer を入れる（省略時は学習の既定値のまま）","学習の手順の成果物を、パッケージの会話モデルとして渡す","配信は書き出し先が指定された時だけ手順に足す"],
 #  "引数":{"args":"解析済みの引数"},"戻り値":{"steps":"手順の一覧を持つ辞書（pipeline の spec）"},
 #  "副作用":{"ファイル":"なし"}}
 def build_spec(args):
     if args.arch == "gru":
-        train_step = {"op": NEURAL_TRAIN_OP, "args": {"dataset": args.dataset, "out_dir": args.out_dir, "arch": "gru"}}
+        neural_args = {"dataset": args.dataset, "out_dir": args.out_dir, "arch": "gru"}
+        # 構造の設定（幅・層の数）は指定された時だけ渡す。省略時は従来どおり学習の既定値
+        if getattr(args, "d_model", None) is not None:
+            neural_args["d_model"] = args.d_model
+        if getattr(args, "n_layer", None) is not None:
+            neural_args["n_layer"] = args.n_layer
+        train_step = {"op": NEURAL_TRAIN_OP, "args": neural_args}
     else:
         train_step = {"op": TRAIN_OP, "args": {"dataset": args.dataset, "out_dir": args.out_dir, "order": args.order}}
     steps = [
@@ -347,6 +355,10 @@ def train_all_op(req):
     argv = [PIPE_CMD, "--dataset", req["dataset"].strip(), "--out-dir", out_dir, "--package-dir", req["package_dir"].strip()]
     arch = req.get("arch") or "ngram"
     argv += ["--arch", str(arch)]
+    # 構造の設定（d_model・n_layer）は arch と同じく、要求にあった時だけ argv へ直して解析する（graph 由来の値も含む）
+    for key, flag in (("d_model", "--d-model"), ("n_layer", "--n-layer")):
+        if req.get(key) is not None:
+            argv += [flag, str(req[key])]
     export_target = req.get("export_target") or None
     export_dir = (req.get("export_dir") or "").strip() or None
     if export_target:
