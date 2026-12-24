@@ -35,7 +35,9 @@ const LC_OPS = ['utility_artifact_lifecycle_op'];
 const N303_OPS = ['utility_to_standard_op', 'utility_split_bill_op', 'utility_budget_check_op', 'utility_xml_tag_balance_op', 'utility_markdown_check_op', 'utility_vocab_size_check_op'];
 // 登録済みで画面に無かった十個（N304）は末尾の (n304-a)〜(n304-c) の試験で確かめる
 const N304_OPS = ['utility_bad_text', 'utility_checkpoint_keep', 'utility_image_prompt', 'utility_image_size', 'utility_label_check', 'utility_length_histogram', 'utility_paragraph_split', 'utility_proofread_priority', 'utility_search_normalize', 'utility_time_window_check'];
-const baseOps = ops.filter((n) => WR_OPS.indexOf(n) < 0 && TX_OPS.indexOf(n) < 0&& R14_OPS.indexOf(n) < 0 &&G12_OPS.indexOf(n) < 0 && H06_OPS.indexOf(n) < 0 && W17_OPS.indexOf(n) < 0 && MR_OPS.indexOf(n) < 0 && GB_OPS.indexOf(n) < 0 && RW_OPS.indexOf(n) < 0 && PF_OPS.indexOf(n) < 0 && IMG_OPS.indexOf(n) < 0 && LC_OPS.indexOf(n) < 0 && N303_OPS.indexOf(n) < 0 && N304_OPS.indexOf(n) < 0);
+// 画面の無かった学習画面の op（22 個。末尾の (lo-a)〜(lo-f) の試験で確かめる）
+const LO_OPS = ['train', 'evaluate', 'package_describe', 'profile_defaults', 'preset_list', 'package_run', 'auto_tune', 'artifact_list', 'artifact_delete', 'env_setup', 'profile_save', 'profile_load', 'artifact_delete_file', 'bundle_export', 'bundle_import', 'pause', 'resume', 'audit_view', 'benchmark_history_read', 'profile_export', 'profile_import', 'alternatives_text'];
+const baseOps = ops.filter((n) => WR_OPS.indexOf(n) < 0 && TX_OPS.indexOf(n) < 0&& R14_OPS.indexOf(n) < 0 &&G12_OPS.indexOf(n) < 0 && H06_OPS.indexOf(n) < 0 && W17_OPS.indexOf(n) < 0 && MR_OPS.indexOf(n) < 0 && GB_OPS.indexOf(n) < 0 && RW_OPS.indexOf(n) < 0 && PF_OPS.indexOf(n) < 0 && IMG_OPS.indexOf(n) < 0 && LC_OPS.indexOf(n) < 0 && N303_OPS.indexOf(n) < 0 && N304_OPS.indexOf(n) < 0 && LO_OPS.indexOf(n) < 0);
 
 
 // 12 個の op の正常系の入力（欄の値は画面と同じく文字列）と、期待する要求の形
@@ -895,5 +897,128 @@ test('(n304-c) 補助の十個（N304）: 一覧・欄・文言がそろい、�
     const req = panel.validateUtility(name, {}).req;
     assert.deepStrictEqual(Object.keys(req), [], `${name} は誤りの時に空の要求`);
     assert.strictEqual(new Set(fieldKeys).size, fieldKeys.length, `${name} の欄の名前は重複しない`);
+  }
+});
+
+test('(lo-a) 学習画面の op の正常系（22 個）: 欄の値から既存の run() の引数の形で要求を作る', () => {
+  const v = panel.validateUtility;
+  assert.deepStrictEqual(v('train', { dataset: '/d/train.txt', out_dir: '/o', steps: '10', lr: '0.001', batch_size: '' }).req,
+    { dataset: '/d/train.txt', out_dir: '/o', steps: 10, lr: 0.001 }, '省略可の欄が空なら要求に入れない');
+  assert.deepStrictEqual(v('evaluate', { model_dir: '/o', dataset: '/d/v.txt' }).req, { model_dir: '/o', dataset: '/d/v.txt' });
+  assert.deepStrictEqual(v('package_describe', { package_dir: '/p' }).req, { package_dir: '/p' });
+  assert.deepStrictEqual(v('profile_defaults', { intent: 'D', oversize: 'true', profile_types: '["M"]' }).req,
+    { intent: 'D', oversize: true, profile_types: ['M'] });
+  assert.deepStrictEqual(v('profile_defaults', { intent: 'none', oversize: 'false', profile_types: '' }).req,
+    { intent: 'none', oversize: false, profile_types: [] });
+  assert.deepStrictEqual(v('preset_list', {}).req, {}, '入力の無い op は空の要求');
+  assert.deepStrictEqual(v('package_run', { package_dir: '/p', text: '今日は', max_new_tokens: '40', system_prompt: '' }).req,
+    { package_dir: '/p', kind: 'text', text: '今日は', max_new_tokens: 40 });
+  assert.deepStrictEqual(v('auto_tune', { dataset: '/d', out_dir: '/o', steps: '', budget_seconds: '' }).req, { dataset: '/d', out_dir: '/o' });
+  assert.deepStrictEqual(v('auto_tune', { dataset: '/d', out_dir: '/o', steps: '50', budget_seconds: '600' }).req,
+    { dataset: '/d', out_dir: '/o', steps: 50, budget_seconds: 600 });
+  assert.deepStrictEqual(v('artifact_list', { root: '/r' }).req, { root: '/r' });
+  assert.deepStrictEqual(v('artifact_delete', { root: '/r', name: 'run1', confirm: 'yes' }).req, { root: '/r', name: 'run1', confirm: true });
+  assert.deepStrictEqual(v('env_setup', { mode: 'plan', force: 'false', confirm: 'no' }).req, { mode: 'plan', force: false });
+  assert.deepStrictEqual(v('env_setup', { mode: 'run', force: 'true', confirm: 'yes' }).req, { mode: 'run', force: true, confirm: true });
+  assert.deepStrictEqual(v('profile_save', { root: '/r', name: 'run1', profile: '{"threads": 2}' }).req,
+    { root: '/r', name: 'run1', profile: { threads: 2 } });
+  assert.deepStrictEqual(v('profile_load', { root: '/r', name: 'run1' }).req, { root: '/r', name: 'run1' });
+  assert.deepStrictEqual(v('artifact_delete_file', { root: '/r', name: 'run1', path: 'logs/a.txt', confirm: 'yes' }).req,
+    { root: '/r', name: 'run1', path: 'logs/a.txt', confirm: true });
+  assert.deepStrictEqual(v('bundle_export', { root: '/r', name: 'run1', dest: '/x' }).req, { root: '/r', name: 'run1', dest: '/x' });
+  assert.deepStrictEqual(v('bundle_import', { root: '/r', name: 'run1', bundle: '/b' }).req, { root: '/r', name: 'run1', bundle: '/b' });
+  assert.deepStrictEqual(v('pause', { pause_file: '/p.flag' }).req, { pause_file: '/p.flag' });
+  assert.deepStrictEqual(v('resume', { pause_file: '/p.flag' }).req, { pause_file: '/p.flag' });
+  assert.deepStrictEqual(v('audit_view', {}).req, {}, '絞り込みは全て省略可');
+  assert.deepStrictEqual(v('audit_view', { since: '2026-01-01T00:00:00Z', user: 'alice', op: 'train', limit: '50' }).req,
+    { since: '2026-01-01T00:00:00Z', user: 'alice', op: 'train', limit: 50 });
+  assert.deepStrictEqual(v('benchmark_history_read', { model_dir: '/m' }).req, { model_dir: '/m' });
+  assert.deepStrictEqual(v('benchmark_history_read', { model_dir: '/m', limit: '20' }).req, { model_dir: '/m', limit: 20 });
+  assert.deepStrictEqual(v('profile_export', { root: '/r', name: 'run1', dest: '/x' }).req, { root: '/r', name: 'run1', dest: '/x' });
+  assert.deepStrictEqual(v('profile_import', { root: '/r', name: 'run1', source: '/x/profile.json' }).req,
+    { root: '/r', name: 'run1', source: '/x/profile.json' });
+  assert.deepStrictEqual(v('alternatives_text', { package_dir: '/p', text: '今日は', alternatives: '' }).req, { package_dir: '/p', text: '今日は' });
+  assert.deepStrictEqual(v('alternatives_text', { package_dir: '/p', text: '今日は', alternatives: '2' }).req,
+    { package_dir: '/p', text: '今日は', alternatives: 2 });
+});
+
+test('(lo-b) 学習画面の op（22 個）: 必須の欄が空なら拒否し、画面の文言を errors に入れる', () => {
+  // 入力の無い op と、省略可の欄だけの op は空の入力でも通る
+  const optionalOnly = ['preset_list', 'audit_view'];
+  for (const name of LO_OPS) {
+    const r = panel.validateUtility(name, {});
+    if (optionalOnly.indexOf(name) >= 0) {
+      assert.strictEqual(r.ok, true, `${name} は空でも通る`);
+      continue;
+    }
+    assert.strictEqual(r.ok, false, `${name} は空の入力を拒否する`);
+    assert.deepStrictEqual(r.req, {}, `${name} は誤りの時に要求を作らない`);
+    for (const k of Object.keys(r.errors)) {
+      assert.ok(r.errors[k].length > 0, `${name}.${k} の文言が空でない`);
+    }
+  }
+  assert.ok(panel.validateUtility('train', {}).errors.dataset);
+  assert.ok(panel.validateUtility('train', {}).errors.out_dir);
+  assert.ok(panel.validateUtility('pause', {}).errors.pause_file, 'サーバーは空の要求を受けないので印のファイルは必須');
+  assert.ok(panel.validateUtility('profile_save', { root: '/r', name: 'n', profile: '[1]' }).errors.profile);
+});
+
+test('(lo-c) 学習画面の op（22 個）: 型と範囲の違いは errors に入り、要求は作られない', () => {
+  const v = panel.validateUtility;
+  assert.ok(v('train', { dataset: 'a', out_dir: 'b', steps: '0' }).errors.steps);
+  assert.ok(v('train', { dataset: 'a', out_dir: 'b', lr: '-1' }).errors.lr);
+  assert.ok(v('train', { dataset: 'a', out_dir: 'b', batch_size: '1.5' }).errors.batch_size);
+  assert.ok(v('profile_defaults', { intent: 'Z' }).errors.intent);
+  assert.ok(v('profile_defaults', { intent: 'D', profile_types: '["Q"]' }).errors.profile_types);
+  assert.ok(v('profile_defaults', { intent: 'D', profile_types: '["L"]' }).errors.profile_types, '推論のみ（L）と学習の意図は同時に指定できない');
+  assert.ok(v('package_run', { package_dir: '/p', text: 'a', max_new_tokens: '600' }).errors.max_new_tokens);
+  assert.ok(v('auto_tune', { dataset: 'a', out_dir: 'b', steps: '501' }).errors.steps);
+  assert.ok(v('auto_tune', { dataset: 'a', out_dir: 'b', budget_seconds: '5' }).errors.budget_seconds);
+  assert.ok(v('audit_view', { since: '2026-01-01' }).errors.since, '時刻は YYYY-MM-DDTHH:MM:SSZ の形');
+  assert.ok(v('audit_view', { limit: '0' }).errors.limit);
+  assert.ok(v('benchmark_history_read', { model_dir: '/m', limit: '101' }).errors.limit);
+  assert.ok(v('alternatives_text', { package_dir: '/p', text: 'a', alternatives: '4' }).errors.alternatives);
+  for (const name of ['package_run', 'auto_tune', 'audit_view']) {
+    assert.deepStrictEqual(v(name, { package_dir: '/p', text: 'a', max_new_tokens: '600', dataset: 'a', out_dir: 'b', steps: '501', limit: '0' }).req, {}, `${name} は誤りの時に空`);
+  }
+});
+
+test('(lo-d) 学習画面の op（22 個）: 消す・実行する op は確認で「はい」を選んだ時だけ confirm を入れる', () => {
+  const v = panel.validateUtility;
+  const del = v('artifact_delete', { root: '/r', name: 'run1', confirm: 'no' });
+  assert.strictEqual(del.ok, false, '確認が「いいえ」なら消さない');
+  assert.ok(del.errors.confirm);
+  assert.strictEqual(v('artifact_delete_file', { root: '/r', name: 'n', path: 'a', confirm: 'no' }).ok, false);
+  assert.strictEqual(v('env_setup', { mode: 'run', force: 'false', confirm: 'no' }).ok, false, '実行は確認が要る');
+  assert.ok(v('env_setup', { mode: 'run', force: 'false', confirm: 'no' }).errors.confirm);
+  assert.deepStrictEqual(v('env_setup', { mode: 'plan', force: 'false', confirm: 'no' }).req, { mode: 'plan', force: false }, '計画は確認なしで通る');
+  assert.ok(v('env_setup', { mode: 'x' }).errors.mode, '操作は計画か実行のどちらか');
+});
+
+test('(lo-e) 学習画面の op（22 個）: 一覧・選択欄の名前・欄の定義がそろう', () => {
+  for (const name of LO_OPS) {
+    assert.ok(ops.indexOf(name) >= 0, `${name} は UTILITY_OPS に入っている`);
+    assert.ok(typeof panel.UTILITY_TITLES[name] === 'string' && panel.UTILITY_TITLES[name].length > 0, `${name} に選択欄の名前がある`);
+    assert.ok(Array.isArray(panel.UTILITY_FIELDS[name]), `${name} に欄の定義がある`);
+    const keys = panel.UTILITY_FIELDS[name].map((f) => f.key);
+    assert.strictEqual(new Set(keys).size, keys.length, `${name} の欄の名前は重複しない`);
+    for (const f of panel.UTILITY_FIELDS[name]) {
+      assert.ok(['text', 'textarea', 'number', 'integer', 'json', 'select'].indexOf(f.kind) >= 0, `${name}.${f.key} の種類`);
+      if (f.kind === 'select') {
+        assert.ok(Array.isArray(f.options) && f.options.length >= 2, `${name}.${f.key} の選択肢`);
+      }
+    }
+  }
+  assert.strictEqual(panel.UTILITY_FIELDS.preset_list.length, 0, '入力の無い op は欄を持たない');
+});
+
+test('(lo-f) 学習画面の op（22 個）: 選択欄の既定の値（先頭の選択肢）が検査を通る', () => {
+  // 画面は先頭の選択肢を初期値にするため、省略可の欄が空のままで先頭の選択肢なら検査が通ることを確かめる
+  for (const name of ['profile_defaults', 'env_setup']) {
+    const values = {};
+    for (const f of panel.UTILITY_FIELDS[name]) {
+      values[f.key] = f.kind === 'select' ? f.options[0][0] : '';
+    }
+    assert.strictEqual(panel.validateUtility(name, values).ok, true, `${name} の先頭の選択肢は通る`);
   }
 });

@@ -56,7 +56,12 @@
     "utility_dataset_mapping",
     "utility_bad_text", "utility_checkpoint_keep", "utility_image_prompt", "utility_image_size", "utility_label_check",
     "utility_length_histogram", "utility_paragraph_split", "utility_proofread_priority", "utility_search_normalize",
-    "utility_time_window_check"
+    "utility_time_window_check",
+    // 画面の無かった学習画面の op（22 個。LEARN_OPS のうち utility_ 以外の名前。serve_main.py の許可リストに対応する）
+    "train", "evaluate", "package_describe", "profile_defaults", "preset_list", "package_run", "auto_tune",
+    "artifact_list", "artifact_delete", "env_setup", "profile_save", "profile_load", "artifact_delete_file",
+    "bundle_export", "bundle_import", "pause", "resume", "audit_view", "benchmark_history_read",
+    "profile_export", "profile_import", "alternatives_text"
   ];
 
   // ひな形の名前の選択肢（templates.list_names() と同じ並び。試験で一致を確かめる）
@@ -139,7 +144,15 @@
     utility_image_prompt: "画像の指示文の作成", utility_image_size: "画像の大きさの調整",
     utility_label_check: "クラス名の検査", utility_length_histogram: "生成文の長さの分布",
     utility_paragraph_split: "長文の段落分け", utility_proofread_priority: "校正の優先順位",
-    utility_search_normalize: "検索語の正規化", utility_time_window_check: "推論時学習の時間の検査"
+    utility_search_normalize: "検索語の正規化", utility_time_window_check: "推論時学習の時間の検査",
+    // 画面の無かった学習画面の op（22 個）の選択欄の名前
+    train: "言語モデルの学習", evaluate: "言語モデルの評価（損失と複雑さ）", package_describe: "パッケージの内容の確認",
+    profile_defaults: "利用者の既定値（意図と型から）", preset_list: "プリセットの一覧", package_run: "パッケージで文を生成",
+    auto_tune: "学習率の自動調整", artifact_list: "成果物フォルダの一覧", artifact_delete: "成果物フォルダの削除",
+    env_setup: "実行環境の導入（計画と実行）", profile_save: "設定の保存（profile.json）", profile_load: "設定の読込（profile.json）",
+    artifact_delete_file: "成果物の中のファイルの削除", bundle_export: "成果物の持ち運びの書き出し", bundle_import: "成果物の持ち運びの取り込み",
+    pause: "学習の一時停止", resume: "学習の再開", audit_view: "監査記録の閲覧", benchmark_history_read: "評価の履歴の読取り",
+    profile_export: "設定の書き出し（profile.json）", profile_import: "設定の取り込み（profile.json）", alternatives_text: "回答の複数案の作成"
   };
 
   // 入力欄の定義。画面はこの一覧から入力欄を作り、検査（validateUtility）は同じ key と label を使う
@@ -667,6 +680,131 @@
       field("lr", "学習率（数）", "number", { placeholder: "例: 0.001" }),
       field("max_steps", "ステップ数の上限（省略可。整数）", "integer", { placeholder: "例: 64" }),
       field("max_lr", "学習率の上限（省略可。数）", "number", { placeholder: "例: 0.01" })
+    ],
+    // 以下、画面の無かった学習画面の op（22 個）。省略可の欄は空なら要求に入れず、サーバーの既定に任せる
+    // 言語モデルの学習（train）。データと出力先は必須、ほかは省略可（既定は括弧内）
+    train: [
+      field("dataset", "学習データのパス（テキストのファイル）", "text", { placeholder: "例: /data/train.txt" }),
+      field("out_dir", "出力先のフォルダ", "text", { placeholder: "例: /out/run1" }),
+      field("steps", "ステップ数（省略可。整数。既定 200）", "integer", { placeholder: "例: 200" }),
+      field("lr", "学習率（省略可。数。既定 0.003）", "number", { placeholder: "例: 0.003" }),
+      field("batch_size", "バッチの大きさ（省略可。整数。既定 16）", "integer", { placeholder: "例: 16" })
+    ],
+    // 言語モデルの評価（evaluate）。モデルとデータは必須
+    evaluate: [
+      field("model_dir", "モデルのフォルダ", "text", { placeholder: "例: /out/run1" }),
+      field("dataset", "評価データのパス（テキストのファイル）", "text", { placeholder: "例: /data/valid.txt" })
+    ],
+    // パッケージの内容の確認（package_describe）。パッケージのフォルダは必須
+    package_describe: [
+      field("package_dir", "パッケージのフォルダ", "text", { placeholder: "例: /pkg/chat" })
+    ],
+    // 利用者の既定値（profile_defaults）。意図は選択、型は省略可（L・M・N の一覧）
+    profile_defaults: [
+      field("intent", "学習の意図", "select", { options: [["none", "none（学習しない）"], ["D", "D"], ["E", "E"], ["F", "F"], ["G", "G"], ["H", "H"]] }),
+      field("oversize", "大きいモデルを許すか", "select", { options: [["false", "いいえ（既定）"], ["true", "はい"]] }),
+      field("profile_types", "利用者の型（省略可。JSON の一覧。L・M・N）", "json", { placeholder: "例: [\"L\"]" })
+    ],
+    // プリセットの一覧（preset_list）。入力は無い（読むだけ）
+    preset_list: [],
+    // パッケージでの文の生成（package_run）。文の生成（text）だけを扱う。最大の長さは省略可（既定 40）
+    package_run: [
+      field("package_dir", "パッケージのフォルダ", "text", { placeholder: "例: /pkg/chat" }),
+      field("text", "生成の入力の文", "textarea", { placeholder: "例: 今日の天気は" }),
+      field("max_new_tokens", "最大の長さ（省略可。整数。1〜512。既定 40）", "integer", { placeholder: "例: 40" }),
+      field("system_prompt", "SYSTEM の文（省略可）", "textarea", { placeholder: "例: 簡潔に答えてください" })
+    ],
+    // 学習率の自動調整（auto_tune）。データと出力先は必須、ステップ数と時間枠は省略可
+    auto_tune: [
+      field("dataset", "学習データのパス（テキストのファイル）", "text", { placeholder: "例: /data/train.txt" }),
+      field("out_dir", "出力先のフォルダ", "text", { placeholder: "例: /out/tune" }),
+      field("steps", "ステップ数の上限（省略可。整数。1〜500。既定 200）", "integer", { placeholder: "例: 200" }),
+      field("budget_seconds", "時間枠（省略可。秒。10〜86400。既定 600）", "number", { placeholder: "例: 600" })
+    ],
+    // 成果物フォルダの一覧（artifact_list）。置き場のフォルダは必須
+    artifact_list: [
+      field("root", "成果物の置き場のフォルダ", "text", { placeholder: "例: /work/artifacts" })
+    ],
+    // 成果物フォルダの削除（artifact_delete）。消すには確認で「はい」を選ぶ
+    artifact_delete: [
+      field("root", "成果物の置き場のフォルダ", "text", { placeholder: "例: /work/artifacts" }),
+      field("name", "成果物フォルダの名前", "text", { placeholder: "例: run1" }),
+      field("confirm", "確認（消す時だけ「はい」）", "select", { options: [["no", "いいえ（消さない）"], ["yes", "はい（消す）"]] })
+    ],
+    // 実行環境の導入（env_setup）。計画は何も変えず、実行は確認で「はい」を選んだ時だけ
+    env_setup: [
+      field("mode", "操作", "select", { options: [["plan", "計画（何も変えない）"], ["run", "実行（環境を入れる）"]] }),
+      field("force", "既存を上書きするか", "select", { options: [["false", "いいえ（既定）"], ["true", "はい"]] }),
+      field("confirm", "確認（実行の時だけ「はい」）", "select", { options: [["no", "いいえ"], ["yes", "はい"]] })
+    ],
+    // 設定の保存（profile_save）。成果物フォルダの profile.json に、設定の辞書を書く
+    profile_save: [
+      field("root", "成果物の置き場のフォルダ", "text", { placeholder: "例: /work/artifacts" }),
+      field("name", "成果物フォルダの名前", "text", { placeholder: "例: run1" }),
+      field("profile", "設定（JSON のオブジェクト。{ } で囲む）", "json", { placeholder: "例: {\"threads\": 2}" })
+    ],
+    // 設定の読込（profile_load）。成果物フォルダの profile.json を読む
+    profile_load: [
+      field("root", "成果物の置き場のフォルダ", "text", { placeholder: "例: /work/artifacts" }),
+      field("name", "成果物フォルダの名前", "text", { placeholder: "例: run1" })
+    ],
+    // 成果物の中のファイルの削除（artifact_delete_file）。消すには確認で「はい」を選ぶ
+    artifact_delete_file: [
+      field("root", "成果物の置き場のフォルダ", "text", { placeholder: "例: /work/artifacts" }),
+      field("name", "成果物フォルダの名前", "text", { placeholder: "例: run1" }),
+      field("path", "消すファイルの相対パス（/ 区切り）", "text", { placeholder: "例: logs/old.txt" }),
+      field("confirm", "確認（消す時だけ「はい」）", "select", { options: [["no", "いいえ（消さない）"], ["yes", "はい（消す）"]] })
+    ],
+    // 成果物の持ち運びの書き出し（bundle_export）
+    bundle_export: [
+      field("root", "成果物の置き場のフォルダ", "text", { placeholder: "例: /work/artifacts" }),
+      field("name", "成果物フォルダの名前", "text", { placeholder: "例: run1" }),
+      field("dest", "書き出し先のフォルダ（空のフォルダ）", "text", { placeholder: "例: /work/export" })
+    ],
+    // 成果物の持ち運びの取り込み（bundle_import）
+    bundle_import: [
+      field("root", "成果物の置き場のフォルダ", "text", { placeholder: "例: /work/artifacts" }),
+      field("name", "取り込み後の成果物フォルダの名前", "text", { placeholder: "例: run1" }),
+      field("bundle", "持ち運びのフォルダのパス", "text", { placeholder: "例: /work/export" })
+    ],
+    // 学習の一時停止（pause）。印のファイルのパスは必須（空の要求は受けないため）
+    pause: [
+      field("pause_file", "一時停止の印のファイル（パス）", "text", { placeholder: "例: /work/pause.flag" })
+    ],
+    // 学習の再開（resume）。同じ印のファイルを使う
+    resume: [
+      field("pause_file", "一時停止の印のファイル（パス）", "text", { placeholder: "例: /work/pause.flag" })
+    ],
+    // 監査記録の閲覧（audit_view）。絞り込みは全て省略可
+    audit_view: [
+      field("since", "開始の時刻（省略可。例: 2026-01-01T00:00:00Z）", "text", { placeholder: "例: 2026-01-01T00:00:00Z" }),
+      field("until", "終了の時刻（省略可。例: 2026-12-31T23:59:59Z）", "text", { placeholder: "例: 2026-12-31T23:59:59Z" }),
+      field("user", "利用者の名前（省略可）", "text", { placeholder: "例: alice" }),
+      field("op", "op の名前（省略可）", "text", { placeholder: "例: train" }),
+      field("limit", "件数（省略可。整数。1〜1000。既定 100）", "integer", { placeholder: "例: 100" })
+    ],
+    // 評価の履歴の読取り（benchmark_history_read）。モデルのフォルダは必須、件数は省略可（既定 10）
+    benchmark_history_read: [
+      field("model_dir", "モデルのフォルダ", "text", { placeholder: "例: /out/run1" }),
+      field("limit", "件数（省略可。整数。1〜100。既定 10）", "integer", { placeholder: "例: 10" })
+    ],
+    // 設定の書き出し（profile_export）。成果物の置き場と名前、書き出し先は必須
+    profile_export: [
+      field("root", "成果物の置き場のフォルダ", "text", { placeholder: "例: /work/artifacts" }),
+      field("name", "成果物フォルダの名前", "text", { placeholder: "例: run1" }),
+      field("dest", "書き出し先のフォルダ", "text", { placeholder: "例: /work/export" })
+    ],
+    // 設定の取り込み（profile_import）。取り込む profile.json のパスは必須
+    profile_import: [
+      field("root", "成果物の置き場のフォルダ", "text", { placeholder: "例: /work/artifacts" }),
+      field("name", "成果物フォルダの名前", "text", { placeholder: "例: run1" }),
+      field("source", "取り込む profile.json のパス", "text", { placeholder: "例: /work/export/profile.json" })
+    ],
+    // 回答の複数案（alternatives_text）。パッケージと入力の文は必須、案の数は省略可（1〜3。既定 1）
+    alternatives_text: [
+      field("package_dir", "パッケージのフォルダ", "text", { placeholder: "例: /pkg/chat" }),
+      field("text", "生成の入力の文", "textarea", { placeholder: "例: 今日の天気は" }),
+      field("alternatives", "案の数（省略可。整数。1〜3。既定 1）", "integer", { placeholder: "例: 2" })
     ]
   };
 
@@ -1865,8 +2003,200 @@
       if (strOf(v, "max_lr") !== "") { req.max_lr = needNumber(op, v, "max_lr", e); }
       if (Object.keys(e).length > 0) { return {}; }
       return req;
+    },
+    // ---- 画面の無かった学習画面の op（22 個）。要求の形は serve_main.py の許可リストと各 run() の引数に合わせる ----
+    // 言語モデルの学習（train）。データと出力先は必須。ステップ・学習率・バッチは省略でき、省略時はサーバーの既定
+    train: function (v, e) {
+      var req = { dataset: needText("train", v, "dataset", e).trim(), out_dir: needText("train", v, "out_dir", e).trim() };
+      var steps = optInteger("train", v, "steps", e);
+      var lr = optNumber("train", v, "lr", e);
+      var batch = optInteger("train", v, "batch_size", e);
+      if (steps !== null && steps < 1) { e.steps = "1 以上の整数で入力してください"; }
+      if (lr !== null && lr <= 0) { e.lr = "0 より大きい数で入力してください"; }
+      if (batch !== null && batch < 1) { e.batch_size = "1 以上の整数で入力してください"; }
+      if (steps !== null) { req.steps = steps; }
+      if (lr !== null) { req.lr = lr; }
+      if (batch !== null) { req.batch_size = batch; }
+      return req;
+    },
+    // 言語モデルの評価（evaluate）。モデルのフォルダと評価データは必須
+    evaluate: function (v, e) {
+      return { model_dir: needText("evaluate", v, "model_dir", e).trim(), dataset: needText("evaluate", v, "dataset", e).trim() };
+    },
+    // パッケージの内容の確認（package_describe）。パッケージのフォルダは必須
+    package_describe: function (v, e) {
+      return { package_dir: needText("package_describe", v, "package_dir", e).trim() };
+    },
+    // 利用者の既定値（profile_defaults）。意図は選択、大きいモデルの可否は選択、型は省略可（L・M・N の一覧）
+    profile_defaults: function (v, e) {
+      var intent = needChoice("profile_defaults", v, "intent", ["none", "D", "E", "F", "G", "H"], e);
+      var oversize = strOf(v, "oversize") === "true";
+      var types = needJsonArray("profile_defaults", v, "profile_types", e);
+      if (types !== null && types.length > 0) {
+        if (!types.every(function (t) { return ["L", "M", "N"].indexOf(t) >= 0; })) { e.profile_types = "利用者の型は L・M・N から選んでください"; }
+        else if (types.indexOf("L") >= 0 && intent !== "none") { e.profile_types = "推論のみ（L）と学習の意図（D〜H）は同時に指定できません"; }
+      }
+      return { intent: intent, oversize: oversize, profile_types: types || [] };
+    },
+    // プリセットの一覧（preset_list）。入力は無く、読むだけ
+    preset_list: function () { return {}; },
+    // パッケージでの文の生成（package_run）。文の生成（text）だけを扱う。最大の長さと SYSTEM の文は省略可
+    package_run: function (v, e) {
+      var req = { package_dir: needText("package_run", v, "package_dir", e).trim(), kind: "text", text: needText("package_run", v, "text", e) };
+      var tokens = optInteger("package_run", v, "max_new_tokens", e);
+      checkRange(tokens, 1, 512, "max_new_tokens", e);
+      if (tokens !== null) { req.max_new_tokens = tokens; }
+      if (strOf(v, "system_prompt") !== "") { req.system_prompt = v.system_prompt; }
+      return req;
+    },
+    // 学習率の自動調整（auto_tune）。データと出力先は必須。ステップ数と時間枠は省略可（既定は 200 と 600 秒）
+    auto_tune: function (v, e) {
+      var req = { dataset: needText("auto_tune", v, "dataset", e).trim(), out_dir: needText("auto_tune", v, "out_dir", e).trim() };
+      var steps = optInteger("auto_tune", v, "steps", e);
+      var budget = optNumber("auto_tune", v, "budget_seconds", e);
+      checkRange(steps, 1, 500, "steps", e);
+      checkRange(budget, 10, 86400, "budget_seconds", e);
+      if (steps !== null) { req.steps = steps; }
+      if (budget !== null) { req.budget_seconds = budget; }
+      return req;
+    },
+    // 成果物フォルダの一覧（artifact_list）。置き場のフォルダは必須
+    artifact_list: function (v, e) {
+      return { root: needText("artifact_list", v, "root", e).trim() };
+    },
+    // 成果物フォルダの削除（artifact_delete）。確認で「はい」を選んだ時だけ要求に confirm を入れる
+    artifact_delete: function (v, e) {
+      var req = { root: needText("artifact_delete", v, "root", e).trim(), name: needText("artifact_delete", v, "name", e).trim() };
+      if (needConfirmYes("artifact_delete", v, e)) { req.confirm = true; }
+      return req;
+    },
+    // 実行環境の導入（env_setup）。計画は何も変えず、実行は確認で「はい」を選んだ時だけ
+    env_setup: function (v, e) {
+      var mode = needChoice("env_setup", v, "mode", ["plan", "run"], e);
+      var req = { mode: mode, force: strOf(v, "force") === "true" };
+      if (mode === "run" && needConfirmYes("env_setup", v, e)) { req.confirm = true; }
+      return req;
+    },
+    // 設定の保存（profile_save）。成果物フォルダの profile.json に、設定の辞書を書く
+    profile_save: function (v, e) {
+      return {
+        root: needText("profile_save", v, "root", e).trim(),
+        name: needText("profile_save", v, "name", e).trim(),
+        profile: needJsonObject("profile_save", v, "profile", e)
+      };
+    },
+    // 設定の読込（profile_load）。成果物フォルダの profile.json を読む
+    profile_load: function (v, e) {
+      return { root: needText("profile_load", v, "root", e).trim(), name: needText("profile_load", v, "name", e).trim() };
+    },
+    // 成果物の中のファイルの削除（artifact_delete_file）。確認で「はい」を選んだ時だけ confirm を入れる
+    artifact_delete_file: function (v, e) {
+      var req = {
+        root: needText("artifact_delete_file", v, "root", e).trim(),
+        name: needText("artifact_delete_file", v, "name", e).trim(),
+        path: needText("artifact_delete_file", v, "path", e).trim()
+      };
+      if (needConfirmYes("artifact_delete_file", v, e)) { req.confirm = true; }
+      return req;
+    },
+    // 成果物の持ち運びの書き出し（bundle_export）
+    bundle_export: function (v, e) {
+      return {
+        root: needText("bundle_export", v, "root", e).trim(),
+        name: needText("bundle_export", v, "name", e).trim(),
+        dest: needText("bundle_export", v, "dest", e).trim()
+      };
+    },
+    // 成果物の持ち運びの取り込み（bundle_import）
+    bundle_import: function (v, e) {
+      return {
+        root: needText("bundle_import", v, "root", e).trim(),
+        name: needText("bundle_import", v, "name", e).trim(),
+        bundle: needText("bundle_import", v, "bundle", e).trim()
+      };
+    },
+    // 学習の一時停止（pause）。印のファイルのパスは必須（サーバーは空の要求を受けない）
+    pause: function (v, e) {
+      return { pause_file: needText("pause", v, "pause_file", e).trim() };
+    },
+    // 学習の再開（resume）。一時停止と同じ印のファイルを使う
+    resume: function (v, e) {
+      return { pause_file: needText("resume", v, "pause_file", e).trim() };
+    },
+    // 監査記録の閲覧（audit_view）。絞り込みは全て省略可。時刻は YYYY-MM-DDTHH:MM:SSZ の形
+    audit_view: function (v, e) {
+      var req = {};
+      ["since", "until"].forEach(function (k) {
+        var s = strOf(v, k);
+        if (s === "") { return; }
+        if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(s)) { e[k] = labelOf("audit_view", k) + "は YYYY-MM-DDTHH:MM:SSZ の形で入力してください"; }
+        req[k] = s;
+      });
+      ["user", "op"].forEach(function (k) { if (strOf(v, k) !== "") { req[k] = strOf(v, k); } });
+      var limit = optInteger("audit_view", v, "limit", e);
+      checkRange(limit, 1, 1000, "limit", e);
+      if (limit !== null) { req.limit = limit; }
+      return req;
+    },
+    // 評価の履歴の読取り（benchmark_history_read）。モデルのフォルダは必須、件数は省略可（既定 10）
+    benchmark_history_read: function (v, e) {
+      var req = { model_dir: needText("benchmark_history_read", v, "model_dir", e).trim() };
+      var limit = optInteger("benchmark_history_read", v, "limit", e);
+      checkRange(limit, 1, 100, "limit", e);
+      if (limit !== null) { req.limit = limit; }
+      return req;
+    },
+    // 設定の書き出し（profile_export）。成果物の置き場と名前、書き出し先は必須
+    profile_export: function (v, e) {
+      return {
+        root: needText("profile_export", v, "root", e).trim(),
+        name: needText("profile_export", v, "name", e).trim(),
+        dest: needText("profile_export", v, "dest", e).trim()
+      };
+    },
+    // 設定の取り込み（profile_import）。取り込む profile.json のパスは必須
+    profile_import: function (v, e) {
+      return {
+        root: needText("profile_import", v, "root", e).trim(),
+        name: needText("profile_import", v, "name", e).trim(),
+        source: needText("profile_import", v, "source", e).trim()
+      };
+    },
+    // 回答の複数案（alternatives_text）。パッケージと入力の文は必須、案の数は省略可（1〜3。省略時は 1）
+    alternatives_text: function (v, e) {
+      var req = { package_dir: needText("alternatives_text", v, "package_dir", e).trim(), text: needText("alternatives_text", v, "text", e) };
+      var n = optInteger("alternatives_text", v, "alternatives", e);
+      checkRange(n, 1, 3, "alternatives", e);
+      if (n !== null) { req.alternatives = n; }
+      return req;
     }
   };
+
+  // {"責務":"省略可の整数の欄を検査する。空なら null を返す（要求に入れず、サーバーの既定に任せる）","処理":["欄が空なら null を返す","空でなければ needInteger で検査する"],"引数":{"op":"op の名前","v":"入力の値","key":"項目","e":"エラーの辞書"},"戻り値":"整数。空や誤りの時は null（誤りは e に入る）","副作用":"なし","エラー":"なし（誤りは e に入る）"}
+  function optInteger(op, v, key, e) {
+    if (strOf(v, key) === "") { return null; }
+    return needInteger(op, v, key, e);
+  }
+
+  // {"責務":"省略可の数の欄を検査する。空なら null を返す","処理":["欄が空なら null を返す","空でなければ needNumber で検査する"],"引数":{"op":"op の名前","v":"入力の値","key":"項目","e":"エラーの辞書"},"戻り値":"数。空や誤りの時は null（誤りは e に入る）","副作用":"なし","エラー":"なし（誤りは e に入る）"}
+  function optNumber(op, v, key, e) {
+    if (strOf(v, key) === "") { return null; }
+    return needNumber(op, v, key, e);
+  }
+
+  // {"責務":"整数の範囲を確かめ、外れていれば画面の文言を e に入れる","処理":["n が null なら何もしない（省略時と誤りの時）","lo より小さい・hi より大きければ文言を入れる"],"引数":{"n":"検査する数（null 可）","lo":"下限","hi":"上限","key":"項目","e":"エラーの辞書"},"戻り値":"なし","副作用":"e に文言を入れることがある","エラー":"なし"}
+  function checkRange(n, lo, hi, key, e) {
+    if (n === null || n === undefined) { return; }
+    if (n < lo || n > hi) { e[key] = lo + " から " + hi + " までの数で入力してください"; }
+  }
+
+  // {"責務":"削除などの確認の欄を検査する。「はい」を選んだ時だけ真を返し、それ以外は確認の文言を e に入れる","処理":["選択の値を一覧（no・yes）と比べる","yes なら真を返す","yes でなく誤りも入っていなければ、確認の文言を入れる"],"引数":{"op":"op の名前","v":"入力の値","e":"エラーの辞書"},"戻り値":"真偽（yes の時だけ真）","副作用":"e に文言を入れることがある","エラー":"なし（誤りは e に入る）"}
+  function needConfirmYes(op, v, e) {
+    var s = needChoice(op, v, "confirm", ["no", "yes"], e);
+    if (s === "yes") { return true; }
+    if (!e.confirm) { e.confirm = "実行するには確認で「はい」を選んでください"; }
+    return false;
+  }
 
   // {"責務":"補助機能の入力の値を検査し、op の要求を作る。通信や画面には触れない","処理":["op が 12 個のどれかを確かめる（未知の名前は errors.op）","op ごとの作り方で入力を検査し、誤りを errors に画面の文言で入れる","誤りが無ければ ok を真にして要求を返す"],"引数":{"opName":"op の名前","values":"入力欄の値の辞書（文字列。欄の key をキーにする）"},"戻り値":"{ok, req, errors}。ok が真の時だけ req を使う","副作用":"なし","エラー":"誤りは例外にせず errors に入れる"}
   function validateUtility(opName, values) {
