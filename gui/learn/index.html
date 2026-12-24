@@ -142,6 +142,8 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
           <select id="t-precision"><option>fp32</option><option>bf16</option></select>
           <label for="t-cpu-percent">CPU 占有（%。1〜100 の整数。空は指定なし）</label>
           <input id="t-cpu-percent" type="text" inputmode="numeric" placeholder="例: 50" value="">
+          <label for="t-vram-gb">VRAM の上限（GB）</label>
+          <input id="t-vram-gb" type="number" min="1" step="0.5" placeholder="例: 8（空は上限なし）" value="">
           <label for="t-priority">優先度（高は権限が無い時は標準で続けます）</label>
           <select id="t-priority"><option value="">指定しない（既定）</option><option>低</option><option>標準</option><option>高</option></select>
           <label for="t-resume">チェックポイントから再開</label>
@@ -152,6 +154,7 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
           <input id="t-win-end" type="text" inputmode="numeric" placeholder="例: 6" value="">
         </div>
         <p class="hint">開始と終了は 0〜23 の整数（時）で入れます。両方空なら時間帯は使いません。例: 22 と 6 は 22 時から翌 6 時まで。</p>
+        <p id="resource-limit" class="status" hidden></p>
       </details>
       <details id="lora-adv">
         <summary>LoRA・チェックポイントの詳細設定（既定のままで大丈夫です）</summary>
@@ -747,6 +750,7 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
 <script src="/learn/static/validation_report_view.js"></script>
 <script src="/learn/static/tune_compare_view.js"></script>
 <script src="/learn/static/resource_window_view.js"></script>
+<script src="/learn/static/resource_limit_text.js"></script>
 <script src="/learn/static/app.js"></script>
 <script src="/learn/static/tasks.js"></script>
 <script src="/learn/static/lifecycle_wire.js"></script>

@@ -159,6 +159,13 @@
     var limits = window.OllLearnLimitsForm.validateLimitsForm(v);
     Object.keys(limits.errors).forEach(function (k) { errors[k] = limits.errors[k]; });
     Object.keys(limits.req).forEach(function (k) { req[k] = limits.req[k]; });
+    // VRAM の上限（vram_gb）。空は指定なし（要求に入れない）。0 より大きい数だけ cpu_percent と同じ要求に入れる
+    var vramRaw = v.vram_gb === undefined ? "" : String(v.vram_gb).trim();
+    if (vramRaw !== "") {
+      var vramNum = Number(vramRaw);
+      if (!/^\d+(\.\d+)?$/.test(vramRaw) || !isFinite(vramNum) || vramNum <= 0) { errors.vram_gb = "VRAM の上限は 0 より大きい数で入力してください"; }
+      else { req.vram_gb = vramNum; }
+    }
   }
 
   // {"責務":"評価の入力を確かめ、送る要求を作る","引数":{"v":"{model_dir,dataset,device} の文字列"},"戻り値":"{ok, req, errors}"}
@@ -591,7 +598,7 @@
     }).catch(function (e) { st.textContent = String(e.message || e); });
   }
 
-  var TRAIN_MAP = { dataset: "t-dataset", out_dir: "t-out", arch: "t-arch", kind: "t-kind", steps: "t-steps", batch_size: "t-batch", lr: "t-lr", seed: "t-seed", valid_fraction: "t-valid", d_model: "t-dmodel", n_layer: "t-layer", n_head: "t-head", context: "t-context", device: "t-device", precision: "t-precision", resume: "t-resume", lora_rank: "t-lora-rank", lora_target: "t-lora-target", checkpoint_every: "t-ckpt-every", checkpoint_keep_last: "t-ckpt-keep", keep_checkpoints: "t-ckpt-count", checkpoint_max_bytes: "t-ckpt-bytes", cpu_percent: "t-cpu-percent", priority: "t-priority", review_preset: "t-night-preset", run_window_start: "t-win-start", run_window_end: "t-win-end" };
+  var TRAIN_MAP = { dataset: "t-dataset", out_dir: "t-out", arch: "t-arch", kind: "t-kind", steps: "t-steps", batch_size: "t-batch", lr: "t-lr", seed: "t-seed", valid_fraction: "t-valid", d_model: "t-dmodel", n_layer: "t-layer", n_head: "t-head", context: "t-context", device: "t-device", precision: "t-precision", resume: "t-resume", lora_rank: "t-lora-rank", lora_target: "t-lora-target", checkpoint_every: "t-ckpt-every", checkpoint_keep_last: "t-ckpt-keep", keep_checkpoints: "t-ckpt-count", checkpoint_max_bytes: "t-ckpt-bytes", cpu_percent: "t-cpu-percent", vram_gb: "t-vram-gb",priority: "t-priority", review_preset: "t-night-preset", run_window_start: "t-win-start", run_window_end: "t-win-end" };
 
   // {"責務":"学習の時間帯（開始と終了の時）を確かめ、両方が整数で正しい時だけ要求の run_window に入れる。両方空の時は何も入れない（従来どおり）","処理":["両方空なら何もしない（キーを入れない）","片方だけ空なら、空の欄に誤りを出す","0〜23 の整数（時）だけを受け、開始と終了が同じ時は拒否する","誤りは errors に入れ、req には入れない","正しい時だけ {start, end} を req.run_window に入れる"],"引数":{"v":"フォームの値（run_window_start・run_window_end。無い時は未指定）","req":"送る要求（更新する）","errors":"誤りの辞書（更新する）"},"戻り値":"なし"}
   function validateRunWindow(v, req, errors) {
@@ -1487,6 +1494,32 @@
   }
   document.getElementById("t-win-start").addEventListener("change", renderResourceWindow);
   document.getElementById("t-win-end").addEventListener("change", renderResourceWindow);
+
+  // {"責務":"資源の上限（CPU・VRAM・時間帯）の欄の値が全て正しい時だけ、資源の上限の表示文（resource-limit）を出す（Z221）","処理":["CPU は 1〜100 の整数、VRAM は 0 より大きい数、時間帯は両方 0〜23 の整数で開始と終了が違う時を確かめる","全て正しい時は HH:00 の窓にして OllResourceLimitText.resourceLimitText で文を作り表示する","一つでも欠けたり部品が無い時は表示を隠す"],"引数":{},"戻り値":"なし","副作用":"resource-limit の文字と表示を変える。保存はしない","エラー":"部品が無い・検査で外れた時は隠すだけで例外は投げない"}
+  function renderResourceLimit() {
+    var box = document.getElementById("resource-limit");
+    if (!box) { return; }
+    var hide = function () { box.hidden = true; box.textContent = ""; };
+    var cpuRaw = document.getElementById("t-cpu-percent").value.trim();
+    var vramRaw = document.getElementById("t-vram-gb").value.trim();
+    var s = document.getElementById("t-win-start").value.trim();
+    var e = document.getElementById("t-win-end").value.trim();
+    var cpu = Number(cpuRaw);
+    var okCpu = /^\d{1,3}$/.test(cpuRaw) && cpu >= 1 && cpu <= 100;
+    var vram = Number(vramRaw);
+    var okVram = /^\d+(\.\d+)?$/.test(vramRaw) && isFinite(vram) && vram > 0;
+    var okS = /^\d{1,2}$/.test(s) && Number(s) <= 23;
+    var okE = /^\d{1,2}$/.test(e) && Number(e) <= 23;
+    if (!window.OllResourceLimitText || !okCpu || !okVram || !okS || !okE || Number(s) === Number(e)) { hide(); return; }
+    var pad = function (t) { return (Number(t) < 10 ? "0" : "") + String(Number(t)) + ":00"; };
+    try {
+      box.textContent = window.OllResourceLimitText.resourceLimitText({ cpu_percent: cpu, vram_gb: vram, window: { start: pad(s), end: pad(e) } });
+      box.hidden = false;
+    } catch (err) { hide(); }
+  }
+  ["t-cpu-percent", "t-vram-gb", "t-win-start", "t-win-end"].forEach(function (id) {
+    document.getElementById(id).addEventListener("change", renderResourceLimit);
+  });
 
   // {"責務":"環境の確認: 資源・類型・用途の一覧を取り、一画面の表示へ反映する（U540）","処理":["三つを並行して取る（どれが失敗しても他は使う）","要約を出し、用途の一覧を描く"],"副作用":"通信・表示"}
   function checkEnv() {
