@@ -3168,3 +3168,7 @@ N301	830	240	学習・評価・比較・取得の長い処理に停止と進捗�
 N309	843	400	GUI の見た目を整える（配色・余白・文字・ボタンの統一・暗い背景の対応）。設計は learn-screen-usability.md の節 5	docs/design/learn-screen-usability.md	6c5b9d3
 Z305	900	250	配線: 四件の計算（馬の体重の換算・仕訳の貸借・警備の交代・訪問の予定）を補助操作の op として登録する（assist_ops_calc.py と serve_main.py の登録）	docs/design/user-tools-p927.md	1dfc2c7
 Z306	901	250	画面: 補助操作パネル（gui/learn/utility_panel.js）に四件の計算の入力欄を足す（JSON の入力と結果の表示）	docs/design/user-tools-p937.md	05747ae
+I137	9001	400	Issue #137 三値量子化（BitNet 型の重みと学習時の推定勾配）を純粋な関数で作る	docs/design/issue-137-ternary-quant.md	8b43993
+I160	9002	400	Issue #160 論理ゲート網（配線は種で決める。種の総当たりで選ぶ）を純粋な関数で作る	docs/design/issue-160-logic-gate-net.md	8b43993
+I161	9003	400	Issue #161 超次元計算（束ね・結びつけ・順序の符号化）を純粋な関数で作る	docs/design/issue-161-hdc-vsa.md	8b43993
+I162	9004	400	Issue #162 シフト重みと指数の近似の演算を純粋な関数で作る	docs/design/issue-162-shift-weights.md	8b43993
