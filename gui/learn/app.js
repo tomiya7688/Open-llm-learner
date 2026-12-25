@@ -756,7 +756,8 @@
     callOp(op, chk.req, onEvent).then(function (res) {
       statusEl.textContent = done(res, chk.req);
       var stopNote = stoppedNoticeOf(op, res); // 停止で終わったら、停止の文に置き換える
-      if (stopNote !== "") { statusEl.textContent = stopNote; }
+      // 学習は done() が step と保存先つきの停止の文を既に出しているので、汎用の文で上書きしない（U482）
+      if (stopNote !== "" && op !== "train") { statusEl.textContent = stopNote; }
       var countLine = progressCountLine(res); // 完了・総数を返した応答だけ、件数の一行を足す（Z210）
       if (countLine !== "") { statusEl.textContent += " " + countLine; }
       statusEl.className = "status";

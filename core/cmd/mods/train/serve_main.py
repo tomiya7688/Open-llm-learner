@@ -50,6 +50,8 @@ LEARN_OPS = LEARN_OPS + ("runtime_export",)  # 学習画面の「GGUF に書き�
 LEARN_OPS = LEARN_OPS + ("diffusion_train",)  # 学習画面の拡散の学習（W21。gui/learn/app.js が POST /ops/diffusion_train を呼ぶ）
 LEARN_OPS = LEARN_OPS + ("utility_spec_check", "utility_graph_validate", "utility_graph_cir", "utility_relation_apply", "utility_relation_discover", "utility_propagate", "utility_recompute_count", "utility_memory_run", "utility_hit_rate", "utility_combine_scores", "utility_gap_report", "utility_reuse_plan", "utility_reuse_missing",)  # 利用者の補助機能の第十二陣（13 op）。学習画面の選択欄から POST /ops/<name> で呼ぶ
 LEARN_OPS = LEARN_OPS + ("utility_semnet_spread", "utility_semnet_top", "utility_tsn_compare", "utility_tsn_plan", "utility_grid", "utility_combo_top", "utility_ema", "utility_memory_write",)  # 利用者の補助機能の第十三陣（8 op）。学習画面の選択欄から POST /ops/<name> で呼ぶ
+LEARN_OPS = LEARN_OPS + ("utility_rule_conflicts", "utility_weighted_neighbors", "utility_shard_lookup", "utility_shard_size", "utility_estimate_check",)  # 利用者の補助機能の第十四陣（5 op）。学習画面の選択欄から POST /ops/<name> で呼ぶ
+LEARN_OPS = LEARN_OPS + ("utility_stop_compare", "utility_activation_bytes",)  # 利用者の補助機能の第十四陣の追加（2 op）。学習画面の選択欄から POST /ops/<name> で呼ぶ
 LEARN_OPS = LEARN_OPS + ("utility_selective_scan", "utility_delta_update", "utility_weight_share", "utility_early_exit", "utility_apply_rules", "utility_local_next", "utility_strategy", "utility_cache_rate", "utility_pareto", "utility_budget_best", "utility_space_count", "utility_space_mix", "utility_paired_win", "utility_forgetting", "utility_segment", "utility_char_class",)  # 利用者の補助機能の第十一陣（16 op）。学習画面の選択欄から POST /ops/<name> で呼ぶ
 LEARN_OPS = LEARN_OPS + ("utility_causal_check", "utility_hw_profile", "utility_resource_budget", "utility_bench_summary", "utility_iter_budget", "utility_ngram_plan", "utility_op_chain", "utility_preset_hw", "utility_logic_gate", "utility_ternary", "utility_hdc", "utility_shift", "utility_contamination", "utility_dedupe", "utility_distill_mix", "utility_capacity_schedule", "utility_budget_alloc", "utility_entropy", "utility_adaptive_steps",)  # 利用者の補助機能の第十陣（19 op）。学習画面の選択欄から POST /ops/<name> で呼ぶ
 LEARN_OPS = LEARN_OPS + ("diffusion_generate",)  # 学習画面の拡散の生成（W21。gui/learn/app.js）
@@ -1028,6 +1030,18 @@ def with_ops(base):
             import assist_ops_issue_aa
             for assist_issue_aa_name, assist_issue_aa_func in assist_ops_issue_aa.OPS.items():  # 利用者の補助機能の第十三陣（aa組）の op。学習の状態には触れない
                 trainer.OPS.setdefault(assist_issue_aa_name, assist_issue_aa_func)
+            import assist_ops_issue_ab
+            for assist_issue_ab_name, assist_issue_ab_func in assist_ops_issue_ab.OPS.items():  # 利用者の補助機能の第十四陣（ab組）の op。学習の状態には触れない
+                trainer.OPS.setdefault(assist_issue_ab_name, assist_issue_ab_func)
+            import assist_ops_issue_ac
+            for assist_issue_ac_name, assist_issue_ac_func in assist_ops_issue_ac.OPS.items():  # 利用者の補助機能の第十四陣（ac組）の op。学習の状態には触れない
+                trainer.OPS.setdefault(assist_issue_ac_name, assist_issue_ac_func)
+            import assist_ops_issue_ae
+            for assist_issue_ae_name, assist_issue_ae_func in assist_ops_issue_ae.OPS.items():  # 利用者の補助機能の第十四陣（ae組）の op。学習の状態には触れない
+                trainer.OPS.setdefault(assist_issue_ae_name, assist_issue_ae_func)
+            import assist_ops_issue_ad
+            for assist_issue_ad_name, assist_issue_ad_func in assist_ops_issue_ad.OPS.items():  # 利用者の補助機能の第十四陣（ad組）の op。学習の状態には触れない
+                trainer.OPS.setdefault(assist_issue_ad_name, assist_issue_ad_func)
             import assist_ops_progress
             for assist_progress_name, assist_progress_func in assist_ops_progress.OPS.items():  # 長い評価の進み具合（progress_status_op。読むだけ）
                 trainer.OPS.setdefault(assist_progress_name, assist_progress_func)

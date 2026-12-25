@@ -224,3 +224,4 @@ Protocolや保存形式などの機械的な仕様は `docs/` 直下に置きま
 10. **設計上可能と公式QA済みを区別**
     - 未検証構成を保証済みのように扱わない。
 - [Tomiya Language Neo: 手法オーケストレーション](language-neo-orchestrator.md)
+- [見積もりと実測の照合](estimate-measurement-check.md)

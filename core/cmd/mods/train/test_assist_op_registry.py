@@ -43,7 +43,9 @@ class AssistOpRegistryTest(unittest.TestCase):
         # {"責務":{"test_panel_list_is_read_and_not_empty":"画面の op 一覧が読めて空でないことを確かめる"}}
         # 正規表現で配列が読めていることの確認（空なら突き合わせが空振りするため）
         self.assertGreater(len(self.panel_ops), 50)
-        self.assertTrue(all(name.startswith("utility_") for name in self.panel_ops))
+        # utility_ 以外の op は、JS の配列末尾に明記した学習画面の 22 個だけのはず（画面の一覧の作りに合わせる）
+        non_utility = [name for name in self.panel_ops if not name.startswith("utility_")]
+        self.assertEqual(len(non_utility), 22, "utility_ 以外の op は学習画面の 22 個だけのはずです")
 
     def test_panel_ops_have_no_duplicates(self):
         # {"責務":{"test_panel_ops_have_no_duplicates":"画面の op 一覧に同じ名前が二度無いことを確かめる"}}

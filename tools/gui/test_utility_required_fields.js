@@ -60,8 +60,8 @@ function assertRefused(result, keys) {
 test('全 op で、欄がすべて空の時は要求が作られない', () => {
   // 既存の op の一覧すべてについて、欄を空にして拒否されることを確かめる（欄の定義が無い op は失敗にする）
   for (const op of panel.UTILITY_OPS) {
-    // 入力欄の無い op（ひな形の一覧）は、空の入力が正しい入力なので、欄が空の定義と通ることを確かめる
-    if (op === 'utility_template_names') {
+    // 入力欄の無い op（ひな形の一覧・プリセットの一覧）は、空の入力が正しい入力なので、欄が空の定義と通ることを確かめる
+    if (op === 'utility_template_names' || op === 'preset_list') {
       assert.deepStrictEqual(panel.UTILITY_FIELDS[op], [], `${op} は入力欄が無い`);
       const none = panel.validateUtility(op, {});
       assert.strictEqual(none.ok, true, `${op} は入力が無くても通る`);
@@ -70,6 +70,12 @@ test('全 op で、欄がすべて空の時は要求が作られない', () => {
     assert.ok(Array.isArray(panel.UTILITY_FIELDS[op]) && panel.UTILITY_FIELDS[op].length > 0, `${op} に入力欄の定義がある`);
     const empty = {};
     panel.UTILITY_FIELDS[op].forEach((f) => { empty[f.key] = ''; });
+    // 絞り込みが全て省略可の op（監査記録の閲覧）は、空の入力で全件を読む要求になるのが正しい（欄の必須は無い）
+    if (op === 'audit_view') {
+      const all = panel.validateUtility(op, empty);
+      assert.strictEqual(all.ok, true, `${op} は絞り込みが全て省略可`);
+      continue;
+    }
     const r = panel.validateUtility(op, empty);
     assert.strictEqual(r.ok, false, `${op} は空の入力で実行されない`);
     assert.deepStrictEqual(r.req, {}, `${op} は空の入力で要求を作らない`);

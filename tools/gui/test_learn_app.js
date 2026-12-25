@@ -21,7 +21,7 @@ function startLearn(api) {
       req.on('data', (c) => { raw += c; });
       req.on('end', () => {
         const name = req.url.slice(5);
-        if (name === 'profile_defaults' || name === 'preset_list') return sendJson(res, 200, {}); // 画面の読込み時の環境の確認（U540）は、各試験の対象外
+        if (name === 'profile_defaults' || name === 'preset_list' || name === 'utility_external_send_warning_op') return sendJson(res, 200, {}); // 画面の読込み時の環境の確認（U540）と外部送信の警告（U1316）は、各試験の対象外
         api(req, res, name, raw ? JSON.parse(raw) : {});
       });
       return;

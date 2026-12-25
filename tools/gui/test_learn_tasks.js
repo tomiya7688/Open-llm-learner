@@ -31,7 +31,7 @@ function start(seen, ops) {
       req.on('end', () => {
         const name = req.url.slice(5);
         const body = raw ? JSON.parse(raw) : {};
-        if (name !== 'profile_defaults' && name !== 'preset_list') seen.push({ name, body }); // 環境の確認の呼び出しは数えない
+        if (name !== 'profile_defaults' && name !== 'preset_list' && name !== 'utility_external_send_warning_op') seen.push({ name, body }); // 環境の確認と読込み時の外部送信の警告（U1316）の呼び出しは数えない
         if (name === 'preset_list') return json(200, PRESET_LIST); // 用途の選択肢の一覧（W10）。翻訳・校正・補足と、各の -fast・-careful
         if (ops && ops(name, body, json)) return;
         json(200, {});
@@ -116,7 +116,8 @@ test('U713: 送信で既存の op を呼び、成果物の場所を表示する�
       await page.waitForFunction(() => /完了/.test(document.getElementById('task-status').textContent));
       assert.strictEqual(seen.length, 1);
       assert.strictEqual(seen[0].name, 'seq2seq_train');
-      assert.deepStrictEqual(seen[0].body, { dataset: 'p.jsonl', out_dir: 'models/s2s', preset: 'proofread', epochs: 2, batch_size: 8, lr: 0.003, seed: 0 });
+      // 進捗を受ける呼び出しなので stream: true が付く（U478。tasks.js は onEvent 付きで呼ぶ）
+      assert.deepStrictEqual(seen[0].body, { dataset: 'p.jsonl', out_dir: 'models/s2s', preset: 'proofread', epochs: 2, batch_size: 8, lr: 0.003, seed: 0, stream: true });
       const lines = await page.$$eval('#task-result li', (els) => els.map((e) => e.textContent));
       assert.deepStrictEqual(lines, ['成果物の場所: models/s2s', 'pairs: 2', 'final_loss: 0.1235']);
     });
