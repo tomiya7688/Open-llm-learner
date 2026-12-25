@@ -58,6 +58,7 @@
     "utility_length_histogram", "utility_paragraph_split", "utility_proofread_priority", "utility_search_normalize",
     "utility_time_window_check",
     "utility_validation_report_op",
+    "utility_horse_weight", "utility_journal_balance", "utility_guard_shift", "utility_visit_schedule",
     // 画面の無かった学習画面の op（22 個。LEARN_OPS のうち utility_ 以外の名前。serve_main.py の許可リストに対応する）
     "train", "evaluate", "package_describe", "profile_defaults", "preset_list", "package_run", "auto_tune",
     "artifact_list", "artifact_delete", "env_setup", "profile_save", "profile_load", "artifact_delete_file",
@@ -147,6 +148,8 @@
     utility_paragraph_split: "長文の段落分け", utility_proofread_priority: "校正の優先順位",
     utility_search_normalize: "検索語の正規化", utility_time_window_check: "推論時学習の時間の検査",
     utility_validation_report_op: "検証の報告",
+    utility_horse_weight: "馬の体重の換算", utility_journal_balance: "仕訳の貸借の検査",
+    utility_guard_shift: "警備の交代の時刻", utility_visit_schedule: "訪問の予定の整理",
     // 画面の無かった学習画面の op（22 個）の選択欄の名前
     train: "言語モデルの学習", evaluate: "言語モデルの評価（損失と複雑さ）", package_describe: "パッケージの内容の確認",
     profile_defaults: "利用者の既定値（意図と型から）", preset_list: "プリセットの一覧", package_run: "パッケージで文を生成",
@@ -687,6 +690,26 @@
     utility_validation_report_op: [
       field("records", "検証の記録（JSON の列。各件は {\"input\", \"pred\", \"gold\"}）", "json", { placeholder: "例: [{\"input\": \"猫\", \"pred\": \"cat\", \"gold\": \"cat\"}]" }),
       field("reference_inputs", "参照の入力文（JSON の文字列の列）", "json", { placeholder: "例: [\"猫\", \"犬\"]" })
+    ],
+    // 馬の体重の換算（horse_weight）。値は数、単位は kg・kan・lb のどれか（空白は除く）
+    utility_horse_weight: [
+      field("value", "値", "text", { placeholder: "例: 500" }),
+      field("src", "元の単位（kg・kan・lb のどれか）", "text", { placeholder: "例: kan" }),
+      field("dst", "換算後の単位（kg・kan・lb のどれか）", "text", { placeholder: "例: kg" })
+    ],
+    // 仕訳の貸借の検査（journal_balance）。lines は {side, amount} の一覧
+    utility_journal_balance: [
+      field("lines", "仕訳の行（JSON の列。各行は {\"side\", \"amount\"}）", "json", { placeholder: "例: [{\"side\": \"debit\", \"amount\": 1000}, {\"side\": \"credit\", \"amount\": 1000}]" })
+    ],
+    // 警備の交代の時刻（guard_shift）。shifts は {name, start, end}（分）の一覧。mode は lengths か overlaps
+    utility_guard_shift: [
+      field("shifts", "交代の一覧（JSON の列。各件は {\"name\", \"start\", \"end\"}。時刻は分）", "json", { placeholder: "例: [{\"name\": \"A\", \"start\": 540, \"end\": 720}]" }),
+      field("mode", "計算の種類（lengths＝長さ、overlaps＝重なり）", "text", { placeholder: "例: lengths" })
+    ],
+    // 訪問の予定の整理（visit_schedule）。visits は {name, start, end} の一覧。mode は arrange・conflicts・gaps のどれか
+    utility_visit_schedule: [
+      field("visits", "訪問の一覧（JSON の列。各件は {\"name\", \"start\", \"end\"}）", "json", { placeholder: "例: [{\"name\": \"田中宅\", \"start\": 540, \"end\": 600}]" }),
+      field("mode", "整理の種類（arrange・conflicts・gaps のどれか）", "text", { placeholder: "例: arrange" })
     ],
     // 以下、画面の無かった学習画面の op（22 個）。省略可の欄は空なら要求に入れず、サーバーの既定に任せる
     // 言語モデルの学習（train）。データと出力先は必須、ほかは省略可（既定は括弧内）
@@ -2018,6 +2041,37 @@
       var refs = needJsonList(op, v, "reference_inputs", e);
       if (Object.keys(e).length > 0) { return {}; }
       return { records: records, reference_inputs: refs };
+    },
+    // {"責務":"馬の体重の換算の要求を作る（値は数、単位は kg・kan・lb のどれか）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書（誤りが無い時だけ使う）","副作用":"なし","エラー":"誤りは e に入る"}
+    utility_horse_weight: function (v, e) {
+      var op = "utility_horse_weight";
+      var value = needNumber(op, v, "value", e);
+      var src = needChoice(op, v, "src", ["kg", "kan", "lb"], e);
+      var dst = needChoice(op, v, "dst", ["kg", "kan", "lb"], e);
+      if (Object.keys(e).length > 0) { return {}; }
+      return { value: value, src: src, dst: dst };
+    },
+    // {"責務":"仕訳の貸借の検査の要求を作る（lines は JSON の空でない一覧）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書（誤りが無い時だけ使う）","副作用":"なし","エラー":"誤りは e に入る"}
+    utility_journal_balance: function (v, e) {
+      var lines = needJsonList("utility_journal_balance", v, "lines", e);
+      if (Object.keys(e).length > 0) { return {}; }
+      return { lines: lines };
+    },
+    // {"責務":"警備の交代の時刻の要求を作る（shifts は JSON の空でない一覧、mode は lengths か overlaps）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書（誤りが無い時だけ使う）","副作用":"なし","エラー":"誤りは e に入る"}
+    utility_guard_shift: function (v, e) {
+      var op = "utility_guard_shift";
+      var shifts = needJsonList(op, v, "shifts", e);
+      var mode = needChoice(op, v, "mode", ["lengths", "overlaps"], e);
+      if (Object.keys(e).length > 0) { return {}; }
+      return { shifts: shifts, mode: mode };
+    },
+    // {"責務":"訪問の予定の整理の要求を作る（visits は JSON の空でない一覧、mode は arrange・conflicts・gaps のどれか）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書（誤りが無い時だけ使う）","副作用":"なし","エラー":"誤りは e に入る"}
+    utility_visit_schedule: function (v, e) {
+      var op = "utility_visit_schedule";
+      var visits = needJsonList(op, v, "visits", e);
+      var mode = needChoice(op, v, "mode", ["arrange", "conflicts", "gaps"], e);
+      if (Object.keys(e).length > 0) { return {}; }
+      return { visits: visits, mode: mode };
     },
     // ---- 画面の無かった学習画面の op（22 個）。要求の形は serve_main.py の許可リストと各 run() の引数に合わせる ----
     // 言語モデルの学習（train）。データと出力先は必須。ステップ・学習率・バッチは省略でき、省略時はサーバーの既定

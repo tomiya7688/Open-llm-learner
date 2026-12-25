@@ -36,10 +36,12 @@ const N303_OPS = ['utility_to_standard_op', 'utility_split_bill_op', 'utility_bu
 // 登録済みで画面に無かった十個（N304）は末尾の (n304-a)〜(n304-c) の試験で確かめる
 // 学習の分厚い検証の報告（validation_report_op）は学習画面の要求の形で別に確かめるので、正常系の表には入れない
 const VR_OPS = ['utility_validation_report_op'];
+// 馬の体重・仕訳・警備の交代・訪問の予定の四つ（末尾の (um-a)〜(um-d) の試験で確かめる）
+const UM_OPS = ['utility_horse_weight', 'utility_journal_balance', 'utility_guard_shift', 'utility_visit_schedule'];
 const N304_OPS = ['utility_bad_text', 'utility_checkpoint_keep', 'utility_image_prompt', 'utility_image_size', 'utility_label_check', 'utility_length_histogram', 'utility_paragraph_split', 'utility_proofread_priority', 'utility_search_normalize', 'utility_time_window_check'];
 // 画面の無かった学習画面の op（22 個。末尾の (lo-a)〜(lo-f) の試験で確かめる）
 const LO_OPS = ['train', 'evaluate', 'package_describe', 'profile_defaults', 'preset_list', 'package_run', 'auto_tune', 'artifact_list', 'artifact_delete', 'env_setup', 'profile_save', 'profile_load', 'artifact_delete_file', 'bundle_export', 'bundle_import', 'pause', 'resume', 'audit_view', 'benchmark_history_read', 'profile_export', 'profile_import', 'alternatives_text'];
-const baseOps = ops.filter((n) => WR_OPS.indexOf(n) < 0 && TX_OPS.indexOf(n) < 0&& R14_OPS.indexOf(n) < 0 &&G12_OPS.indexOf(n) < 0 && H06_OPS.indexOf(n) < 0 && W17_OPS.indexOf(n) < 0 && MR_OPS.indexOf(n) < 0 && GB_OPS.indexOf(n) < 0 && RW_OPS.indexOf(n) < 0 && PF_OPS.indexOf(n) < 0 && IMG_OPS.indexOf(n) < 0 && LC_OPS.indexOf(n) < 0 && N303_OPS.indexOf(n) < 0 && N304_OPS.indexOf(n) < 0 && LO_OPS.indexOf(n) < 0 && VR_OPS.indexOf(n) < 0);
+const baseOps = ops.filter((n) => WR_OPS.indexOf(n) < 0 && TX_OPS.indexOf(n) < 0&& R14_OPS.indexOf(n) < 0 &&G12_OPS.indexOf(n) < 0 && H06_OPS.indexOf(n) < 0 && W17_OPS.indexOf(n) < 0 && MR_OPS.indexOf(n) < 0 && GB_OPS.indexOf(n) < 0 && RW_OPS.indexOf(n) < 0 && PF_OPS.indexOf(n) < 0 && IMG_OPS.indexOf(n) < 0 && LC_OPS.indexOf(n) < 0 && N303_OPS.indexOf(n) < 0 && N304_OPS.indexOf(n) < 0 && LO_OPS.indexOf(n) < 0 && VR_OPS.indexOf(n) < 0 && UM_OPS.indexOf(n) < 0);
 
 
 // 12 個の op の正常系の入力（欄の値は画面と同じく文字列）と、期待する要求の形
@@ -1023,4 +1025,22 @@ test('(lo-f) 学習画面の op（22 個）: 選択欄の既定の値（先頭�
     }
     assert.strictEqual(panel.validateUtility(name, values).ok, true, `${name} の先頭の選択肢は通る`);
   }
+});
+
+test('(um) 馬の体重・仕訳の貸借・警備の交代・訪問の予定の正常系と誤り', () => {
+  // (um-a) 馬の体重: 値は数、単位は kg・kan・lb のどれか
+  assert.deepStrictEqual(panel.validateUtility('utility_horse_weight', { value: '500', src: 'kan', dst: 'kg' }).req, { value: 500, src: 'kan', dst: 'kg' });
+  assert.ok(panel.validateUtility('utility_horse_weight', { value: 'x', src: 'kan', dst: 'kg' }).errors.value);
+  assert.ok(panel.validateUtility('utility_horse_weight', { value: '1', src: 'oz', dst: 'kg' }).errors.src);
+  // (um-b) 仕訳の貸借: lines は JSON の空でない一覧
+  assert.deepStrictEqual(panel.validateUtility('utility_journal_balance', { lines: '[{"side": "debit", "amount": 5}]' }).req, { lines: [{ side: 'debit', amount: 5 }] });
+  assert.ok(panel.validateUtility('utility_journal_balance', { lines: '{}' }).errors.lines);
+  assert.ok(panel.validateUtility('utility_journal_balance', { lines: '[]' }).errors.lines);
+  // (um-c) 警備の交代: mode は lengths か overlaps
+  assert.deepStrictEqual(panel.validateUtility('utility_guard_shift', { shifts: '[{"name": "A", "start": 540, "end": 720}]', mode: 'overlaps' }).req, { shifts: [{ name: 'A', start: 540, end: 720 }], mode: 'overlaps' });
+  assert.ok(panel.validateUtility('utility_guard_shift', { shifts: '[{"name": "A", "start": 540, "end": 720}]', mode: 'gaps' }).errors.mode);
+  // (um-d) 訪問の予定: mode は arrange・conflicts・gaps のどれか
+  assert.deepStrictEqual(panel.validateUtility('utility_visit_schedule', { visits: '[{"name": "田中宅", "start": 540, "end": 600}]', mode: 'gaps' }).req, { visits: [{ name: '田中宅', start: 540, end: 600 }], mode: 'gaps' });
+  assert.ok(panel.validateUtility('utility_visit_schedule', { visits: '[1', mode: 'gaps' }).errors.visits);
+  assert.ok(panel.validateUtility('utility_visit_schedule', { visits: '[]', mode: 'arrange' }).errors.visits);
 });
