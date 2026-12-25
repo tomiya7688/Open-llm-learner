@@ -199,3 +199,24 @@ li + li { margin-top: var(--space-xs); }
 a { color: var(--accent); text-underline-offset: 2px; }
 a:hover { color: var(--text); }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Noto Sans Mono", monospace; font-size: 0.92em; padding: 0 var(--space-xs); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); }
+
+/* 見た目の仕上げ（第四段）。設定欄の並び、チェック欄の行、入力欄の見出し、補足の余白を揃える。ids・class 名・動作は変えない。 */
+
+/* 見やすさと保護の設定欄。項目を一行ずつ縦に並べ、チェック欄は文字と揃える */
+.view-opts { display: flex; flex-direction: column; gap: var(--space-1); }
+.view-opts > label { display: flex; align-items: center; gap: var(--space-1); color: var(--text); font-size: var(--font-size); }
+.view-opts > label:has(input[type=checkbox]) { align-items: flex-start; }
+.view-opts input[type=checkbox] { width: 18px; height: 18px; margin: 0.2em 0 0; flex: none; }
+.view-opts select { width: auto; min-width: 8em; align-self: flex-start; }
+.view-opts > p { margin: var(--space-xs) 0 0; }
+
+/* 入力欄の組（見出しと入力欄）。見出しは本文色にして読みやすくする */
+.grid label { color: var(--text); font-weight: 500; }
+.grid input:not([type=checkbox]):not([type=radio]), .grid select { width: 100%; }
+
+/* 補足の注意と空の状態の余白。段落どうしの間隔は揃えて、詰まりを防ぐ */
+.hint + .hint, .status + .toolbar, .toolbar + .status { margin-top: var(--space-1); }
+.toolbar + pre, .toolbar + textarea { margin-top: var(--space-1); }
+
+/* 文字の大きさの変更時も行の高さが崩れないように、ボタンと入力欄の高さを揃える */
+.toolbar input, .toolbar select { min-height: 2.25em; }
