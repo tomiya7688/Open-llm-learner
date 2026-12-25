@@ -309,3 +309,12 @@
 - 同じ `serve_main.py` で、十九の op 名を `LEARN_OPS` に加えます。これにより、学習画面から `POST /ops/<name>` で呼べます。
 - 画面の選択欄（`gui/learn/utility_panel.js` の `UTILITY_OPS`）と入力欄への追加は、別の作業単位（候補 G104）で行います。
 - 試験は、各群の `test_assist_ops_issue_*.py`（計百十件以上）で、正常系・型の誤り・鍵の欠落・未知の mode を確かめます。
+
+## 第十一陣の配線（八群・十六の op を学習画面の許可リストへ）
+
+> 目的: 研究の Issue（#138・#139・#140・#143・#144・#168・#169・#170）の純粋な関数を、学習画面から呼べる op として接続する。
+
+- 対象は `assist_ops_issue_i` 〜 `assist_ops_issue_p` の八群（計十六の op）です。
+- `serve_main.py` は、各群を `trainer.OPS.setdefault` で登録し、十六の op 名を `LEARN_OPS` に加えます。
+- 各純粋な関数の仕様・試験・未対応は、それぞれの設計書（issue-138 〜 issue-170）にあります。
+- 画面の選択欄と入力欄への追加は、別の作業単位（候補 G104）で行います。

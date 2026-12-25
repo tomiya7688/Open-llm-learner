@@ -48,6 +48,7 @@ LEARN_OPS = LEARN_OPS + ("agent_run", "agent_tools")  # エージェントの画
 LEARN_OPS = LEARN_OPS + ("agent_interrupt",)  # エージェントの画面の中断（W41）。動いている agent_run を次の段の前で止める op
 LEARN_OPS = LEARN_OPS + ("runtime_export",)  # 学習画面の「GGUF に書き出す」から呼ぶ op（W20）。trainer.OPS の runtime_export を許可リストに足す
 LEARN_OPS = LEARN_OPS + ("diffusion_train",)  # 学習画面の拡散の学習（W21。gui/learn/app.js が POST /ops/diffusion_train を呼ぶ）
+LEARN_OPS = LEARN_OPS + ("utility_selective_scan", "utility_delta_update", "utility_weight_share", "utility_early_exit", "utility_apply_rules", "utility_local_next", "utility_strategy", "utility_cache_rate", "utility_pareto", "utility_budget_best", "utility_space_count", "utility_space_mix", "utility_paired_win", "utility_forgetting", "utility_segment", "utility_char_class",)  # 利用者の補助機能の第十一陣（16 op）。学習画面の選択欄から POST /ops/<name> で呼ぶ
 LEARN_OPS = LEARN_OPS + ("utility_causal_check", "utility_hw_profile", "utility_resource_budget", "utility_bench_summary", "utility_iter_budget", "utility_ngram_plan", "utility_op_chain", "utility_preset_hw", "utility_logic_gate", "utility_ternary", "utility_hdc", "utility_shift", "utility_contamination", "utility_dedupe", "utility_distill_mix", "utility_capacity_schedule", "utility_budget_alloc", "utility_entropy", "utility_adaptive_steps",)  # 利用者の補助機能の第十陣（19 op）。学習画面の選択欄から POST /ops/<name> で呼ぶ
 LEARN_OPS = LEARN_OPS + ("diffusion_generate",)  # 学習画面の拡散の生成（W21。gui/learn/app.js）
 LEARN_OPS = LEARN_OPS + ("model_fetch",)  # 学習画面のモデルの取得（W21。gui/learn/app.js）
@@ -968,6 +969,30 @@ def with_ops(base):
             import assist_ops_issue_h
             for assist_issue_h_name, assist_issue_h_func in assist_ops_issue_h.OPS.items():  # 利用者の補助機能の第十陣（h組）の op。学習の状態には触れない
                 trainer.OPS.setdefault(assist_issue_h_name, assist_issue_h_func)
+            import assist_ops_issue_i
+            for assist_issue_i_name, assist_issue_i_func in assist_ops_issue_i.OPS.items():  # 利用者の補助機能の第十一陣（i組）の op。学習の状態には触れない
+                trainer.OPS.setdefault(assist_issue_i_name, assist_issue_i_func)
+            import assist_ops_issue_j
+            for assist_issue_j_name, assist_issue_j_func in assist_ops_issue_j.OPS.items():  # 利用者の補助機能の第十一陣（j組）の op。学習の状態には触れない
+                trainer.OPS.setdefault(assist_issue_j_name, assist_issue_j_func)
+            import assist_ops_issue_k
+            for assist_issue_k_name, assist_issue_k_func in assist_ops_issue_k.OPS.items():  # 利用者の補助機能の第十一陣（k組）の op。学習の状態には触れない
+                trainer.OPS.setdefault(assist_issue_k_name, assist_issue_k_func)
+            import assist_ops_issue_l
+            for assist_issue_l_name, assist_issue_l_func in assist_ops_issue_l.OPS.items():  # 利用者の補助機能の第十一陣（l組）の op。学習の状態には触れない
+                trainer.OPS.setdefault(assist_issue_l_name, assist_issue_l_func)
+            import assist_ops_issue_m
+            for assist_issue_m_name, assist_issue_m_func in assist_ops_issue_m.OPS.items():  # 利用者の補助機能の第十一陣（m組）の op。学習の状態には触れない
+                trainer.OPS.setdefault(assist_issue_m_name, assist_issue_m_func)
+            import assist_ops_issue_n
+            for assist_issue_n_name, assist_issue_n_func in assist_ops_issue_n.OPS.items():  # 利用者の補助機能の第十一陣（n組）の op。学習の状態には触れない
+                trainer.OPS.setdefault(assist_issue_n_name, assist_issue_n_func)
+            import assist_ops_issue_o
+            for assist_issue_o_name, assist_issue_o_func in assist_ops_issue_o.OPS.items():  # 利用者の補助機能の第十一陣（o組）の op。学習の状態には触れない
+                trainer.OPS.setdefault(assist_issue_o_name, assist_issue_o_func)
+            import assist_ops_issue_p
+            for assist_issue_p_name, assist_issue_p_func in assist_ops_issue_p.OPS.items():  # 利用者の補助機能の第十一陣（p組）の op。学習の状態には触れない
+                trainer.OPS.setdefault(assist_issue_p_name, assist_issue_p_func)
             import assist_ops_progress
             for assist_progress_name, assist_progress_func in assist_ops_progress.OPS.items():  # 長い評価の進み具合（progress_status_op。読むだけ）
                 trainer.OPS.setdefault(assist_progress_name, assist_progress_func)
