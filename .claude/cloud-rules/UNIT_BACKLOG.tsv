@@ -1,7 +1,12 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-E201	100	750	追補（#168）: 規則の衝突・循環の検出と、近傍の距離による重み付け（重み 1/(1+d)）。既存の規則の適用と既定の扱いは変えない	docs/design/issue-168-local-rules.md
-E203	102	450	追補（#163）: メモリ上の分割索引（ソート済みの分割と二分探索による検索、分割の大きさの決定）。ファイル入出力は含まない	docs/design/issue-163-ngram-index-plan.md
-E204	103	400	追補（#167）: 探索の打ち切り方法の比較（固定回数・損失の停滞・時間予算を記録済みの損失曲線に当てて比べる純粋な関数）	docs/design/issue-167-iter-budget.md
-E205	104	300	追補（#167）: 活性化の型（fp16 などのバイト数）を見積もりに入れる。既定の 4 バイトは変えない	docs/design/issue-167-iter-budget.md
-E206	105	500	追補（#167）: 見積もりと実測の照合。計測値（メモリ使用量の記録）を読み、式の見積もりとの差と割合を出す純粋な関数。計測の実行はしない	docs/design/issue-167-iter-budget.md
-E207	106	550	追補（#163）: 分割の大きさを学習データの長さの分布から決める。分位点で分割長の候補を出し、上限と下限を守る純粋な関数	docs/design/issue-163-ngram-index-plan.md
+E301	200	550	Issue #51 資源の管理者: 資源予算・優先度・タスク退避の判断を純粋な関数で決める（実際の停止や退避はしない）	docs/design/issue-051-resource-governor.md
+E302	201	550	Issue #55 実行時のメモリ計画: VRAM・RAM・ストレージの容量から層の配置（VRAM・RAM・ストレージ）と自動メモリモードを決める純粋な関数	docs/design/issue-055-memory-planner.md
+E303	202	550	Issue #71 エージェントのタスク状態・予算・一時停止と再開の状態機械（予算超過の判定を含む）	docs/design/issue-071-agent-task-state.md
+E304	203	400	Issue #75 エージェントの緊急停止: プロセス木を子から順に止める計画を作る純粋な関数（実際の停止はしない）	docs/design/issue-075-stop-plan.md
+E305	204	500	Issue #96 タスクから手法を推薦する規則: 利用者の目的・資源から手法の候補と理由を出す純粋な関数	docs/design/issue-096-method-recommend.md
+E306	205	550	Issue #101・#103 手法の提供者の登録簿と契約、合成の端子の型検査（型が合うかを確かめる純粋な関数）	docs/design/issue-101-103-registry-ports.md
+E307	206	550	Issue #47・#97 エージェントのプリセットの読込と展開、合成からの流れの展開（トポロジカル順）	docs/design/issue-047-097-preset-flow.md
+E308	207	550	Issue #65・#81 モデル成果物の形式と学習データの契約、モデルの作り方の共通形式の検証（スキーマ検査）	docs/design/issue-065-081-contracts.md
+E309	208	400	Issue #92 操作の一覧と合成の補助: 操作の分類・検索・組み合わせの候補を出す純粋な関数	docs/design/issue-092-action-catalog.md
+E310	209	350	Issue #48 評価値の集約: 評価値の正規化と、重み付きの集約（欠測の扱いを含む）	docs/design/issue-048-score-aggregate.md
+E311	210	500	画面: 今回追加する補助操作を学習画面の選択欄に出し、試験を追加する（画面の担当）	docs/design/issue-092-action-catalog.md
