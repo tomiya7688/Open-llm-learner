@@ -18,6 +18,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import progress_status  # job_id 付きの取得の進みを保存する（N301）
 import run_stop  # 取得の停止要求（N306）
 
 DEFAULT_BASE = "https://huggingface.co"
@@ -191,25 +192,39 @@ def _remove_partial(dest):
         os.remove(dest)
 
 
-# {"責務":{"fetch":"パターンに合うファイルを取得し、manifest.json を書く（既存の出力は上書きしない）。トークンは引数で受け、この一回の要求の中だけで使う"},
-#  "引数":{"repo":"モデル名","out":"保存先","revision":"版","include":"パターンの一覧（空なら全部）","base":"接続先","token":"認証に使うトークン（無ければ None。空文字は拒否）"},
-#  "戻り値":{"manifest":"書いた manifest の内容（トークンは含まない）"},"副作用":{"ファイル":"out にファイルと manifest.json を書く（トークンは書かない）"},
+# {"責務":{"_report_progress":"取得の進み（取得済みのファイル数）を progress_status に保存する。job_id が無ければ何もしない"},
+#  "処理":["job_id が None なら何もしない","job_id があれば、ファイル数を total として進みの記録を始める","取得の一件ごとに done を更新する"],
+#  "引数":{"job_id":"進みを記録する仕事の名前（無ければ None）","total":"取得するファイルの数","done":"いまの取得済みの数（None なら記録を始めるだけ）"},
+#  "戻り値":{"型":"なし"},"副作用":{"ファイル":"progress_status の保存先に <job_id>.json を作る・書き換える"},
+#  "エラー":"job_id の形が不正な時は progress_status が TypeError か ValueError を投げる"}
+def _report_progress(job_id, total, done=None):
+    if job_id is None:
+        return
+    if done is None:
+        progress_status.start(job_id, total)
+    else:
+        progress_status.update(job_id, done)
+
+
+# {"責務":{"fetch":"パターンに合うファイルを取得し、manifest.json を書く（既存の出力は上書きしない）。トークンは引数で受け、この一回の要求の中だけで使う。job_id があれば取得の進みを保存する"},
+#  "引数":{"repo":"モデル名","out":"保存先","revision":"版","include":"パターンの一覧（空なら全部）","base":"接続先","token":"認証に使うトークン（無ければ None。空文字は拒否）","job_id":"進みを記録する仕事の名前（省略可。無ければ進みは保存しない）"},
+#  "戻り値":{"manifest":"書いた manifest の内容（トークンは含まない）"},"副作用":{"ファイル":"out にファイルと manifest.json を書く（トークンは書かない）。job_id があれば進みの記録も書く"},
 #  "エラー":"接続・パス・既存ファイルの誤りは ValueError。トークンが空・文字列でない時も ValueError。エラー文のトークンは伏せる"}
-def fetch(repo, out, revision="main", include=None, base=None, token=None):
+def fetch(repo, out, revision="main", include=None, base=None, token=None, job_id=None):
     # 処理：トークンを検査し、取得を行う。例外の文字列は伏せてから投げ直す。関数を抜けると token の参照は捨てられる
     if token is not None and (not isinstance(token, str) or not token.strip()):
         raise ValueError("token は空にできません（使わない時は指定しないでください）")
     try:
-        return _fetch(repo, out, revision, include, base, token)
+        return _fetch(repo, out, revision, include, base, token, job_id)
     except ValueError as exc:
         raise ValueError(_redact(str(exc), token)) from None
 
 
-# {"責務":{"_fetch":"fetch の本体。一覧を読み、ファイルを取得し、manifest を書く"},
-#  "引数":{"repo":"モデル名","out":"保存先","revision":"版","include":"パターン","base":"接続先","token":"認証に使うトークン（無ければ None）"},
+# {"責務":{"_fetch":"fetch の本体。一覧を読み、ファイルを取得し、manifest を書く。job_id があれば一件ごとに進みを保存する"},
+#  "引数":{"repo":"モデル名","out":"保存先","revision":"版","include":"パターン","base":"接続先","token":"認証に使うトークン（無ければ None）","job_id":"進みを記録する仕事の名前（無ければ None）"},
 #  "戻り値":{"manifest":"書いた manifest の内容"},"副作用":{"ファイル":"out にファイルと manifest.json を書く"},
 #  "エラー":"接続・パス・既存ファイルの誤りは ValueError（伏せる前の文字列）"}
-def _fetch(repo, out, revision, include, base, token):
+def _fetch(repo, out, revision, include, base, token, job_id=None):
     # 処理：接続先が指定されていれば検査し、無ければ resolve_base（HF_ENDPOINT か既定）で決める
     base = resolve_base() if base is None else check_base(base)
     if not repo or "/" not in repo or repo.startswith("/") or ".." in repo:
@@ -220,7 +235,11 @@ def _fetch(repo, out, revision, include, base, token):
         names = [n for n in names if any(fnmatch.fnmatch(n, p) for p in include)]
     if not names:
         raise ValueError("取得するファイルがありません（パターンを確かめてください）")
-    files = [download(base, repo, revision, n, out, token=token) for n in names]
+    _report_progress(job_id, len(names))  # 取得の件数を記録の始まりとして書く（job_id が無ければ何もしない）
+    files = []
+    for i, n in enumerate(names, 1):
+        files.append(download(base, repo, revision, n, out, token=token))
+        _report_progress(job_id, len(names), i)  # 一件取得するごとに進みを更新する
     manifest = {"repo": repo, "revision": revision, "files": files}
     with open(os.path.join(out, "manifest.json"), "x", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2, sort_keys=True)
@@ -276,6 +295,8 @@ def model_fetch_op(req):
     include = req.get("include")
     if include is not None and not (isinstance(include, list) and all(isinstance(p, str) for p in include)):
         raise ValueError("include は文字列の配列にしてください")
+    # job_id（任意）は進みの保存名。形が不正なら progress_status が ValueError にする（N301）
+    job_id = req.get("job_id")
     # endpoint（任意）は https だけ許す。無ければ base（テスト用）、それも無ければ HF_ENDPOINT か既定
     if req.get("endpoint") is not None:
         base = resolve_base(req["endpoint"])
@@ -291,7 +312,7 @@ def model_fetch_op(req):
         token = os.environ.get("HF_TOKEN") or None
     # 値はこの変数だけに持ち、取得が終われば関数の終わりで参照が捨てられる（ファイル・ログ・応答には残さない）
     # fetch は {"manifest": ...} を返すので、中身の manifest を取り出す（以前は外側の辞書を読んで KeyError になっていた）
-    manifest = fetch(repo, out, revision=revision, include=include, base=base, token=token)["manifest"]
+    manifest = fetch(repo, out, revision=revision, include=include, base=base, token=token, job_id=job_id)["manifest"]
     return {"out": out, "files": len(manifest["files"])}
 
 

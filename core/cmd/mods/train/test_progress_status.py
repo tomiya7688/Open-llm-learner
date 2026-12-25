@@ -6,6 +6,7 @@ import tempfile
 import unittest
 
 import assist_ops_progress
+import model_fetch
 import progress_status
 import ranker
 
@@ -99,6 +100,63 @@ class TestRankerProgressFlag(unittest.TestCase):
                 self.assertEqual(calls, [("start", "ev1", 1), ("update", "ev1", 1)])
         finally:
             progress_status.start, progress_status.update = old_start, old_update
+
+
+class TestModelFetchProgress(unittest.TestCase):
+    # {"責務":"model_fetch の取得が job_id 付きの時だけ、一件ごとに進みを保存することを確かめる（一覧と取得は差し替え、通信はしない）","処理":["一時フォルダを保存先と進みの保存先に分けて作る","list_files と download を差し替えて、ファイル名の一覧と取得の結果を返すようにする","保存先の DEFAULT_DIR を一時フォルダへ切り替える"],"引数":{},"戻り値":{"型":"None"},"副作用":{"ファイル":"一時フォルダの中だけ（差し替えた関数は tearDown で戻す）"},"エラー":{}}
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = self._tmp.name
+        self.out = os.path.join(self.root, "out")
+        self.pdir = os.path.join(self.root, "progress")
+        self._old_dir = progress_status.DEFAULT_DIR
+        self._old_list = model_fetch.list_files
+        self._old_download = model_fetch.download
+        progress_status.DEFAULT_DIR = self.pdir
+        self.names = ["a.bin", "b.bin", "c.json"]
+        model_fetch.list_files = lambda base, repo, revision, token=None: list(self.names)
+
+    def tearDown(self):
+        model_fetch.list_files = self._old_list
+        model_fetch.download = self._old_download
+        progress_status.DEFAULT_DIR = self._old_dir
+        self._tmp.cleanup()
+
+    def _fake_download(self, seen):
+        # {"責務":"取得の代わりに、取得の前に保存された進みを seen へ記録し、ファイルの結果を返す","処理":["進みの記録を読み、取得の前の done を seen に足す","name と大きさだけの結果を返す"],"引数":{"base":"接続先（未使用）","repo":"モデル名（未使用）","revision":"版（未使用）","name":"ファイル名","out":"保存先（未使用）","token":"トークン（未使用）"},"戻り値":{"型":"dict","内容":"name・sha256・bytes"},"副作用":{"ファイル":"なし"},"エラー":{}}
+        def fake(base, repo, revision, name, out, token=None):
+            snap = progress_status.read("fetch1", base_dir=self.pdir)
+            seen.append(snap["done"] if snap else None)
+            return {"name": name, "sha256": "0", "bytes": 1}
+        return fake
+
+    def test_fetch_saves_progress_per_file(self):
+        # {"責務":"job_id 付きの取得で、一件ごとに done が増えて最後は全体の数になることを確かめる","処理":["取得の前の done を記録する関数を差し替える","job_id 付きで fetch する","取得の前の done が 0・1・2 の順になることを確かめる","最後の記録が 3/3 になることを確かめる"],"引数":{},"戻り値":{"型":"None"},"副作用":{"ファイル":"一時フォルダの中だけ"},"エラー":{}}
+        seen = []
+        model_fetch.download = self._fake_download(seen)
+        model_fetch.fetch("org/m", self.out, base="https://huggingface.co", job_id="fetch1")
+        self.assertEqual(seen, [0, 1, 2])
+        snap = progress_status.read("fetch1", base_dir=self.pdir)
+        self.assertEqual((snap["done"], snap["total"]), (3, 3))
+
+    def test_fetch_without_job_id_writes_no_progress(self):
+        # {"責務":"job_id が無い取得では、進みの保存先が作られないことを確かめる","処理":["取得の結果を返す関数を差し替える","job_id なしで fetch する","進みの保存先が無いことと、manifest は書かれることを確かめる"],"引数":{},"戻り値":{"型":"None"},"副作用":{"ファイル":"一時フォルダの中だけ"},"エラー":{}}
+        model_fetch.download = lambda base, repo, revision, name, out, token=None: {"name": name, "sha256": "0", "bytes": 1}
+        model_fetch.fetch("org/m", self.out, base="https://huggingface.co")
+        self.assertFalse(os.path.exists(self.pdir))
+        self.assertTrue(os.path.isfile(os.path.join(self.out, "manifest.json")))
+
+    def test_op_passes_job_id_and_bad_id_stops_before_download(self):
+        # {"責務":"取得の操作が job_id を渡すこと、不正な job_id は一件も取らずに ValueError になることを確かめる","処理":["操作に job_id を付けて呼び、進みの記録の完了を確かめる","不正な job_id では取得が呼ばれず ValueError になることを確かめる"],"引数":{},"戻り値":{"型":"None"},"副作用":{"ファイル":"一時フォルダの中だけ"},"エラー":{}}
+        model_fetch.download = lambda base, repo, revision, name, out, token=None: {"name": name, "sha256": "0", "bytes": 1}
+        model_fetch.model_fetch_op({"repo": "org/m", "out": self.out, "job_id": "fetch1"})
+        snap = progress_status.read("fetch1", base_dir=self.pdir)
+        self.assertEqual((snap["done"], snap["total"]), (3, 3))
+        called = []
+        model_fetch.download = lambda *a, **k: called.append(a) or {}
+        with self.assertRaises(ValueError):
+            model_fetch.model_fetch_op({"repo": "org/n", "out": os.path.join(self.root, "o2"), "job_id": "../escape"})
+        self.assertEqual(called, [])
 
 
 if __name__ == "__main__":
