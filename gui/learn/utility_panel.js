@@ -65,6 +65,12 @@
     "utility_ternary", "utility_hdc", "utility_shift", "utility_contamination", "utility_dedupe",
     "utility_distill_mix", "utility_capacity_schedule", "utility_budget_alloc", "utility_entropy",
     "utility_adaptive_steps",
+    // 第十五陣の補助機能（8 個。末尾の (sm-a)〜(sm-e) の試験で確かめる）
+    "utility_semnet_spread", "utility_semnet_top", "utility_tsn_compare", "utility_tsn_plan",
+    "utility_grid", "utility_combo_top", "utility_ema", "utility_memory_write",
+    // 第十六陣の補助機能（7 個。末尾の (nx-a)〜(nx-e) の試験で確かめる）
+    "utility_rule_conflicts", "utility_weighted_neighbors", "utility_shard_lookup", "utility_shard_size",
+    "utility_stop_compare", "utility_activation_bytes", "utility_estimate_check",
     // 画面の無かった学習画面の op（22 個。LEARN_OPS のうち utility_ 以外の名前。serve_main.py の許可リストに対応する）
     "train", "evaluate", "package_describe", "profile_defaults", "preset_list", "package_run", "auto_tune",
     "artifact_list", "artifact_delete", "env_setup", "profile_save", "profile_load", "artifact_delete_file",
@@ -167,6 +173,16 @@
     utility_distill_mix: "蒸留の教師割合", utility_capacity_schedule: "可変容量の幅の列",
     utility_budget_alloc: "学習の step 予算の配分", utility_entropy: "確率分布のエントロピー",
     utility_adaptive_steps: "不確実性と予算からの実行ステップ数",
+    // 第十五陣の補助機能（8 個）の選択欄の名前
+    utility_semnet_spread: "意味ネットワークの活性化の広がり", utility_semnet_top: "意味ネットワークの上位の概念",
+    utility_tsn_compare: "TSN の候補の比較（最良と順位）", utility_tsn_plan: "TSN の計画（層ごとの配分と合計）",
+    utility_grid: "パラメータの格子（組み合わせの一覧と件数）", utility_combo_top: "組み合わせの上位（最大または最小）",
+    utility_ema: "指数移動平均（EMA）の更新", utility_memory_write: "記憶への書込み（容量の上限つき）",
+    // 第十六陣の補助機能（7 個）の選択欄の名前
+    utility_rule_conflicts: "規則の衝突と循環の検出", utility_weighted_neighbors: "近傍の距離から重み",
+    utility_shard_lookup: "分割索引の検索（キーから ID）", utility_shard_size: "分割の大きさの提案（長さの分布から）",
+    utility_stop_compare: "学習の打ち切り方針の比較", utility_activation_bytes: "活性化のバイト数の見積もり",
+    utility_estimate_check: "見積もりと実測の照合（または記録の集計）",
     // 画面の無かった学習画面の op（22 個）の選択欄の名前
     train: "言語モデルの学習", evaluate: "言語モデルの評価（損失と複雑さ）", package_describe: "パッケージの内容の確認",
     profile_defaults: "利用者の既定値（意図と型から）", preset_list: "プリセットの一覧", package_run: "パッケージで文を生成",
@@ -951,6 +967,82 @@
       field("budget", "予算（数）", "number", { placeholder: "例: 4" }),
       field("min_steps", "最小ステップ数（省略可。整数。既定は 1）", "integer", { placeholder: "例: 1" }),
       field("max_steps", "最大ステップ数（省略可。整数。既定は 8）", "integer", { placeholder: "例: 8" })
+    ],
+    // 第十五陣（8 個）。net は concepts と links を持つ JSON のオブジェクト。数の欄は画面の数の入力を使う
+    utility_semnet_spread: [
+      field("net", "意味ネットワーク（JSON のオブジェクト。concepts と links を持つ）", "json", { placeholder: "例: {\"concepts\": [\"猫\", \"動物\"], \"links\": [{\"from\": \"猫\", \"to\": \"動物\", \"weight\": 1}]}" }),
+      field("start", "開始の概念", "text", { placeholder: "例: 猫" }),
+      field("steps", "伝播の回数（数。0 以上）", "number", { placeholder: "例: 3" }),
+      field("decay", "減衰率（0 から 1）", "number", { placeholder: "例: 0.5" })
+    ],
+    utility_semnet_top: [
+      field("net", "意味ネットワーク（JSON のオブジェクト。concepts と links を持つ）", "json", { placeholder: "例: {\"concepts\": [\"猫\", \"動物\"], \"links\": [{\"from\": \"猫\", \"to\": \"動物\", \"weight\": 1}]}" }),
+      field("start", "開始の概念", "text", { placeholder: "例: 猫" }),
+      field("steps", "伝播の回数（数。0 以上）", "number", { placeholder: "例: 3" }),
+      field("decay", "減衰率（0 から 1）", "number", { placeholder: "例: 0.5" }),
+      field("k", "上位の件数（数。1 以上）", "number", { placeholder: "例: 5" })
+    ],
+    utility_tsn_compare: [
+      field("runs", "候補の列（JSON の列。各件は {\"name\", \"score\"}）", "json", { placeholder: "例: [{\"name\": \"a\", \"score\": 0.4}, {\"name\": \"b\", \"score\": 0.7}]" })
+    ],
+    utility_tsn_plan: [
+      field("budget", "予算（数）", "number", { placeholder: "例: 100" }),
+      field("layers", "層の数（数。1 以上）", "number", { placeholder: "例: 4" })
+    ],
+    utility_grid: [
+      field("options", "選択肢（JSON のオブジェクト。名前ごとに値の一覧を入れる）", "json", { placeholder: "例: {\"lr\": [0.1, 0.01], \"depth\": [2, 4]}" })
+    ],
+    utility_combo_top: [
+      field("results", "結果の列（JSON の列。各件は {\"config\", \"score\"}）", "json", { placeholder: "例: [{\"config\": \"a\", \"score\": 0.4}, {\"config\": \"b\", \"score\": 0.7}]" }),
+      field("k", "上位の件数（数。1 以上）", "number", { placeholder: "例: 1" }),
+      field("direction", "並べ方", "select", { options: [["max", "大きい順（最大）"], ["min", "小さい順（最小）"]] })
+    ],
+    utility_ema: [
+      field("state", "現在の状態（数）", "number", { placeholder: "例: 0" }),
+      field("x", "今回の値（数）", "number", { placeholder: "例: 1" }),
+      field("rate", "更新の割合（0 から 1）", "number", { placeholder: "例: 0.1" })
+    ],
+    utility_memory_write: [
+      field("memory", "記憶（JSON のオブジェクト）", "json", { placeholder: "例: {\"猫\": \"cat\"}" }),
+      field("key", "書き込む鍵", "text", { placeholder: "例: 犬" }),
+      field("value", "書き込む値", "text", { placeholder: "例: dog" }),
+      field("capacity", "容量（数。1 以上）", "number", { placeholder: "例: 10" })
+    ],
+    // 第十六陣（7 個）。規則は {match, output} の対象の一覧、距離と分割の索引は [キー, 値] の組の一覧
+    utility_rule_conflicts: [
+      field("rules", "規則（JSON の列。各件は {\"match\", \"output\"}）", "json", { placeholder: "例: [{\"match\": \"猫\", \"output\": \"cat\"}, {\"match\": \"猫\", \"output\": \"kitty\"}]" })
+    ],
+    utility_weighted_neighbors: [
+      field("distances", "近傍と距離（JSON の列。各件は [近傍, 距離]。距離は 0 以上の整数）", "json", { placeholder: "例: [[\"猫\", 1], [\"犬\", 2]]" })
+    ],
+    utility_shard_lookup: [
+      field("entries", "索引の項目（JSON の列。各件は [キー, ID]）", "json", { placeholder: "例: [[\"猫\", 1], [\"犬\", 2]]" }),
+      field("key", "検索するキー", "text", { placeholder: "例: 猫" })
+    ],
+    utility_shard_size: [
+      field("lengths", "長さの一覧（JSON の列。1 以上の整数）", "json", { placeholder: "例: [12, 40, 7, 25]" }),
+      field("lower", "下限（数）", "number", { placeholder: "例: 8" }),
+      field("upper", "上限（数）", "number", { placeholder: "例: 64" }),
+      field("quantiles", "分位点（JSON の列。0 より大きく 1 以下の数）", "json", { placeholder: "例: [0.5, 0.9]" })
+    ],
+    utility_stop_compare: [
+      field("losses", "損失の列（JSON の数の列）", "json", { placeholder: "例: [2.0, 1.5, 1.4, 1.45]" }),
+      field("max_steps", "最大ステップ数（数）", "number", { placeholder: "例: 1000" }),
+      field("patience", "我慢の回数（数）", "number", { placeholder: "例: 2" }),
+      field("min_delta", "最小の減少量（数）", "number", { placeholder: "例: 0.01" }),
+      field("time_per_step", "1 ステップの時間（数）", "number", { placeholder: "例: 0.5" }),
+      field("time_budget", "使える時間（数）", "number", { placeholder: "例: 300" })
+    ],
+    utility_activation_bytes: [
+      field("params_count", "パラメータ数（数）", "number", { placeholder: "例: 1000000" }),
+      field("activation_count", "活性化の要素数（数）", "number", { placeholder: "例: 4096" }),
+      field("dtype", "型", "select", { options: [["fp32", "fp32"], ["fp16", "fp16"], ["bf16", "bf16"], ["int8", "int8"]] })
+    ],
+    // 見積もりと実測の組は両方を入れる。記録の一覧を入れる時は組の欄を空にする（どちらか一方）
+    utility_estimate_check: [
+      field("estimate", "見積もり（数。組で使う）", "number", { placeholder: "例: 1024" }),
+      field("measured", "実測（数。組で使う）", "number", { placeholder: "例: 980" }),
+      field("records", "記録の一覧（JSON の列。各件は文字列。組の代わりに使う）", "json", { placeholder: "例: [\"見積もり 1024 実測 980\"]" })
     ]
   };
 
@@ -1099,7 +1191,40 @@
     return obj;
   }
 
-  // 31 個の op ごとの要求の作り方。誤りは e に入れ、要求は返す（誤りが無い時だけ使う）
+  // {"責務":"数の欄が下限より小さい時に画面の文言を入れる（空の欄は検査しない）","処理":["n が null なら何もしない","n が lo より小さければ文言を入れる"],"引数":{"n":"検査する数（null 可）","lo":"下限","key":"項目","e":"エラーの辞書"},"戻り値":"なし","副作用":"e に文言を入れることがある","エラー":"なし"}
+  function checkMin(n, lo, key, e) {
+    if (n === null || n === undefined) { return; }
+    if (n < lo) { e[key] = lo + " 以上の数で入力してください"; }
+  }
+
+  // {"責務":"JSON の列の各件が、文字列の項目と有限の数の項目を持つオブジェクトかを確かめる（第十五陣の tsn・combo の一覧に使う）","処理":["needJsonList で列の形と空でないことを検査する","各件がオブジェクトで、文字列の項目が空でなく、数の項目が有限の数かを見る","合わなければ画面の文言を入れる"],"引数":{"op":"op の名前","v":"入力の値","key":"項目","strKeys":"空でない文字列の項目の名前の配列","numKeys":"有限の数の項目の名前の配列","e":"エラーの辞書"},"戻り値":"列。誤りなら null（エラーに文言を入れる）","副作用":"なし","エラー":"なし（誤りは e に入る）"}
+  function needRecordList(op, v, key, strKeys, numKeys, e) {
+    var list = needJsonList(op, v, key, e);
+    if (!list) { return null; }
+    var ok = list.every(function (r) {
+      return !!r && typeof r === "object" && !Array.isArray(r) &&
+        strKeys.every(function (k) { return isNonEmptyString(r[k]); }) &&
+        numKeys.every(function (k) { return isFiniteNumber(r[k]); });
+    });
+    if (!ok) {
+      e[key] = labelOf(op, key) + "は " + strKeys.concat(numKeys).join("・") + " を持つオブジェクトの一覧で入力してください";
+      return null;
+    }
+    return list;
+  }
+
+  // {"責務":"JSON の欄を検査し、[キー, 値] の組の一覧として取り出す（各組は 2 要素で、キーは空でない文字列、値は second が真を返すものに限る）","処理":["needJsonList で一覧の形と空でないことを検査する","各組が 2 要素で、キーが空でない文字列かを確かめる","値を second で確かめる","合わなければ画面の文言を入れる"],"引数":{"op":"op の名前","v":"入力の値","key":"項目の名前","second":"値を確かめる関数（真偽を返す）","e":"エラーの辞書"},"戻り値":"組の一覧。誤りなら null（エラーに文言を入れる）","副作用":"なし","エラー":"なし（誤りは e に入る）"}
+  function needPairList(op, v, key, second, e) {
+    var list = needJsonList(op, v, key, e);
+    if (!list) { return null; }
+    var ok = list.every(function (p) {
+      return Array.isArray(p) && p.length === 2 && isNonEmptyString(p[0]) && second(p[1]);
+    });
+    if (!ok) { e[key] = labelOf(op, key) + "は [キー, 値] の組の一覧で入力してください"; return null; }
+    return list;
+  }
+
+  // op ごとの要求の作り方。誤りは e に入れ、要求は返す（誤りが無い時だけ使う）
   var BUILDERS = {
     // {"責務":"Modelfile の要求を作る（SYSTEM とパラメータは入力がある時だけ送る）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
     utility_modelfile: function (v, e) {
@@ -1737,9 +1862,9 @@
       if (bad) { e.pairs = "各組は [原文, 訳文] の二つの文字列で入力してください"; }
       return { pairs: parsed };
     },
-    // {"責務":"規則表の検査の要求を作る（行の JSON の列を受け、各行がオブジェクトかを確かめる。行の中の空の項目は op の検査の結果に出す）","処理":["JSON の列として読む（空の欄は空の列）","各行がオブジェクトかを確かめ、外れたら誤りにする"],"引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書（rows）"}
+    // {"責務":"規則表の検査の要求を作る（行の JSON の列を受け、各行がオブジェクトかを確かめる。行の中の空の項目は op の検査の結果に出す）","処理":["JSON の列として読む（空の欄は必須の誤りにする。他の必須の一覧欄と同じ）","各行がオブジェクトかを確かめ、外れたら誤りにする"],"引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書（rows）"}
     utility_rule_table_check: function (v, e) {
-      var rows = needJsonArray("utility_rule_table_check", v, "rows", e);
+      var rows = needJsonList("utility_rule_table_check", v, "rows", e); // 空の欄は要求を作らない（欄がすべて空の時は送らない、の統一規則）
       if (rows && !objectRows(rows)) { e.rows = "各行は { } で囲んだオブジェクトで入力してください"; }
       return { rows: rows };
     },
@@ -2550,6 +2675,171 @@
         if (x !== null) { req[k] = x; }
       });
       return req;
+    },
+    // {"責務":"意味ネットワークの活性化の広がりの要求を作る（net は concepts と links を持つオブジェクト、開始の概念は文字列、回数は 0 以上、減衰率は 0 から 1）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_semnet_spread: function (v, e) {
+      var op = "utility_semnet_spread";
+      var req = {
+        net: needJsonObjectWith(op, v, "net", ["concepts", "links"], e),
+        start: needText(op, v, "start", e),
+        steps: needNumber(op, v, "steps", e),
+        decay: needNumber(op, v, "decay", e)
+      };
+      checkMin(req.steps, 0, "steps", e);
+      checkRange(req.decay, 0, 1, "decay", e);
+      return req;
+    },
+    // {"責務":"意味ネットワークの上位の概念の要求を作る（net・開始の概念・回数・減衰率は semnet_spread と同じ。上位の件数 k は 1 以上）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_semnet_top: function (v, e) {
+      var op = "utility_semnet_top";
+      var req = {
+        net: needJsonObjectWith(op, v, "net", ["concepts", "links"], e),
+        start: needText(op, v, "start", e),
+        steps: needNumber(op, v, "steps", e),
+        decay: needNumber(op, v, "decay", e),
+        k: needNumber(op, v, "k", e)
+      };
+      checkMin(req.steps, 0, "steps", e);
+      checkRange(req.decay, 0, 1, "decay", e);
+      checkMin(req.k, 1, "k", e);
+      return req;
+    },
+    // {"責務":"TSN の候補の比較の要求を作る（各件は名前と点数を持つ）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_tsn_compare: function (v, e) {
+      return { runs: needRecordList("utility_tsn_compare", v, "runs", ["name"], ["score"], e) };
+    },
+    // {"責務":"TSN の計画の要求を作る（予算は数、層の数は 1 以上）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_tsn_plan: function (v, e) {
+      var op = "utility_tsn_plan";
+      var req = { budget: needNumber(op, v, "budget", e), layers: needNumber(op, v, "layers", e) };
+      checkMin(req.layers, 1, "layers", e);
+      return req;
+    },
+    // {"責務":"パラメータの格子の要求を作る（名前から値の一覧への対応。空でない一覧だけを持つオブジェクトに限る）","処理":["needJsonObject でオブジェクトの形を検査する","各名前の値が空でない一覧かを確かめる"],"引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_grid: function (v, e) {
+      var op = "utility_grid";
+      var options = needJsonObject(op, v, "options", e);
+      if (options) {
+        var names = Object.keys(options);
+        var shaped = names.length > 0 && names.every(function (k) {
+          return Array.isArray(options[k]) && options[k].length > 0;
+        });
+        if (!shaped) {
+          e.options = labelOf(op, "options") + "は名前ごとに空でない一覧（[ ]）を入れたオブジェクトで入力してください";
+          options = null;
+        }
+      }
+      return { options: options };
+    },
+    // {"責務":"組み合わせの上位の要求を作る（結果の列は config と score を持つ。上位の件数は 1 以上。並べ方は最大か最小）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_combo_top: function (v, e) {
+      var op = "utility_combo_top";
+      var req = {
+        results: needRecordList(op, v, "results", ["config"], ["score"], e),
+        k: needNumber(op, v, "k", e),
+        direction: needChoice(op, v, "direction", ["max", "min"], e)
+      };
+      checkMin(req.k, 1, "k", e);
+      return req;
+    },
+    // {"責務":"指数移動平均の更新の要求を作る（状態・今回の値は数、更新の割合は 0 から 1）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_ema: function (v, e) {
+      var op = "utility_ema";
+      var req = {
+        state: needNumber(op, v, "state", e),
+        x: needNumber(op, v, "x", e),
+        rate: needNumber(op, v, "rate", e)
+      };
+      checkRange(req.rate, 0, 1, "rate", e);
+      return req;
+    },
+    // {"責務":"記憶への書込みの要求を作る（記憶はオブジェクト、鍵と値は空でない文字列、容量は 1 以上）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_memory_write: function (v, e) {
+      var op = "utility_memory_write";
+      var req = {
+        memory: needJsonObject(op, v, "memory", e),
+        key: needText(op, v, "key", e),
+        value: needText(op, v, "value", e),
+        capacity: needNumber(op, v, "capacity", e)
+      };
+      checkMin(req.capacity, 1, "capacity", e);
+      return req;
+    },
+    // {"責務":"規則の衝突と循環の検出の要求を作る（各規則は match と output を持つ文字列。要求は server の形の (パターン, 置換語) の組に直す）","処理":["needRecordList で match と output が空でない文字列のオブジェクトかを検査する","各規則を [match, output] の組に直す"],"引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書（rules は組の一覧）"}
+    utility_rule_conflicts: function (v, e) {
+      var op = "utility_rule_conflicts";
+      var rules = needRecordList(op, v, "rules", ["match", "output"], [], e);
+      if (!rules) { return { rules: null }; }
+      return { rules: rules.map(function (r) { return [r.match, r.output]; }) };
+    },
+    // {"責務":"近傍の距離から重みを求める要求を作る（各組は近傍の文字列と 0 以上の整数の距離）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_weighted_neighbors: function (v, e) {
+      var distances = needPairList("utility_weighted_neighbors", v, "distances", function (d) { return Number.isInteger(d) && d >= 0; }, e);
+      return { distances: distances };
+    },
+    // {"責務":"分割索引の検索の要求を作る（索引の項目は [キー, ID] の組。検索するキーは空でない文字列）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_shard_lookup: function (v, e) {
+      var op = "utility_shard_lookup";
+      return {
+        entries: needPairList(op, v, "entries", function (id) { return isNonEmptyString(id) || isFiniteNumber(id); }, e),
+        key: needText(op, v, "key", e)
+      };
+    },
+    // {"責務":"分割の大きさの提案の要求を作る（長さは 1 以上の整数、分位点は 0 より大きく 1 以下、下限と上限は数）","処理":["長さの一覧が 1 以上の整数かを確かめる","分位点の一覧が 0 より大きく 1 以下かを確かめる","下限と上限を数として検査する"],"引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_shard_size: function (v, e) {
+      var op = "utility_shard_size";
+      var lengths = needNumberList(op, v, "lengths", e);
+      if (lengths && !lengths.every(function (x) { return Number.isInteger(x) && x > 0; })) {
+        e.lengths = labelOf(op, "lengths") + "は 1 以上の整数の一覧で入力してください";
+        lengths = null;
+      }
+      var quantiles = needNumberList(op, v, "quantiles", e);
+      if (quantiles && !quantiles.every(function (q) { return q > 0 && q <= 1; })) {
+        e.quantiles = labelOf(op, "quantiles") + "は 0 より大きく 1 以下の数で入力してください";
+        quantiles = null;
+      }
+      return {
+        lengths: lengths,
+        lower: needNumber(op, v, "lower", e),
+        upper: needNumber(op, v, "upper", e),
+        quantiles: quantiles
+      };
+    },
+    // {"責務":"学習の打ち切り方針の比較の要求を作る（損失は数の一覧、他の項目は数）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_stop_compare: function (v, e) {
+      var op = "utility_stop_compare";
+      return {
+        losses: needNumberList(op, v, "losses", e),
+        max_steps: needNumber(op, v, "max_steps", e),
+        patience: needNumber(op, v, "patience", e),
+        min_delta: needNumber(op, v, "min_delta", e),
+        time_per_step: needNumber(op, v, "time_per_step", e),
+        time_budget: needNumber(op, v, "time_budget", e)
+      };
+    },
+    // {"責務":"活性化のバイト数の見積もりの要求を作る（パラメータ数と活性化の要素数は数、型は四つの選択肢から）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_activation_bytes: function (v, e) {
+      var op = "utility_activation_bytes";
+      return {
+        params_count: needNumber(op, v, "params_count", e),
+        activation_count: needNumber(op, v, "activation_count", e),
+        dtype: needChoice(op, v, "dtype", ["fp32", "fp16", "bf16", "int8"], e)
+      };
+    },
+    // {"責務":"見積もりと実測の照合の要求を作る（組は見積もりと実測の両方の数。記録の一覧を入れた時は記録の集計になり、組とは同時に入れられない）","処理":["記録の欄と組の欄のどちらが入っているかを見る","両方入っていれば誤りを入れる","記録の一覧なら文字列の一覧として検査する","組なら両方の数を検査する"],"引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書（{records} か {estimate, measured}）"}
+    utility_estimate_check: function (v, e) {
+      var op = "utility_estimate_check";
+      var hasRecords = strOf(v, "records") !== "";
+      var hasPair = strOf(v, "estimate") !== "" || strOf(v, "measured") !== "";
+      if (hasRecords && hasPair) {
+        e.records = "見積もりと実測の組か、記録の一覧のどちらか一方を入力してください";
+        return {};
+      }
+      if (hasRecords) { return { records: needStringList(op, v, "records", e) }; }
+      return {
+        estimate: needNumber(op, v, "estimate", e),
+        measured: needNumber(op, v, "measured", e)
+      };
     }
   };
 

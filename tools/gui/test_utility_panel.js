@@ -43,7 +43,11 @@ const N304_OPS = ['utility_bad_text', 'utility_checkpoint_keep', 'utility_image_
 const LO_OPS = ['train', 'evaluate', 'package_describe', 'profile_defaults', 'preset_list', 'package_run', 'auto_tune', 'artifact_list', 'artifact_delete', 'env_setup', 'profile_save', 'profile_load', 'artifact_delete_file', 'bundle_export', 'bundle_import', 'pause', 'resume', 'audit_view', 'benchmark_history_read', 'profile_export', 'profile_import', 'alternatives_text'];
 // 第十陣の補助機能（19 個。末尾の (ut-a)〜(ut-d) の試験で確かめる）
 const UT_OPS = ['utility_causal_check', 'utility_hw_profile', 'utility_resource_budget', 'utility_bench_summary', 'utility_iter_budget', 'utility_ngram_plan', 'utility_op_chain', 'utility_preset_hw', 'utility_logic_gate', 'utility_ternary', 'utility_hdc', 'utility_shift', 'utility_contamination', 'utility_dedupe', 'utility_distill_mix', 'utility_capacity_schedule', 'utility_budget_alloc', 'utility_entropy', 'utility_adaptive_steps'];
-const baseOps = ops.filter((n) => WR_OPS.indexOf(n) < 0 && TX_OPS.indexOf(n) < 0&& R14_OPS.indexOf(n) < 0 &&G12_OPS.indexOf(n) < 0 && H06_OPS.indexOf(n) < 0 && W17_OPS.indexOf(n) < 0 && MR_OPS.indexOf(n) < 0 && GB_OPS.indexOf(n) < 0 && RW_OPS.indexOf(n) < 0 && PF_OPS.indexOf(n) < 0 && IMG_OPS.indexOf(n) < 0 && LC_OPS.indexOf(n) < 0 && N303_OPS.indexOf(n) < 0 && N304_OPS.indexOf(n) < 0 && LO_OPS.indexOf(n) < 0 && VR_OPS.indexOf(n) < 0 && UM_OPS.indexOf(n) < 0 && UT_OPS.indexOf(n) < 0);
+// 第十五陣の補助機能（8 個。末尾の (sm-a)〜(sm-e) の試験で確かめる）
+const SM_OPS = ['utility_semnet_spread', 'utility_semnet_top', 'utility_tsn_compare', 'utility_tsn_plan', 'utility_grid', 'utility_combo_top', 'utility_ema', 'utility_memory_write'];
+// 第十六陣の補助機能（7 個。末尾の (nx-a)〜(nx-e) の試験で確かめる）
+const NX_OPS = ['utility_rule_conflicts', 'utility_weighted_neighbors', 'utility_shard_lookup', 'utility_shard_size', 'utility_stop_compare', 'utility_activation_bytes', 'utility_estimate_check'];
+const baseOps = ops.filter((n) => WR_OPS.indexOf(n) < 0 && TX_OPS.indexOf(n) < 0&& R14_OPS.indexOf(n) < 0 &&G12_OPS.indexOf(n) < 0 && H06_OPS.indexOf(n) < 0 && W17_OPS.indexOf(n) < 0 && MR_OPS.indexOf(n) < 0 && GB_OPS.indexOf(n) < 0 && RW_OPS.indexOf(n) < 0 && PF_OPS.indexOf(n) < 0 && IMG_OPS.indexOf(n) < 0 && LC_OPS.indexOf(n) < 0 && N303_OPS.indexOf(n) < 0 && N304_OPS.indexOf(n) < 0 && LO_OPS.indexOf(n) < 0 && VR_OPS.indexOf(n) < 0 && UM_OPS.indexOf(n) < 0 && UT_OPS.indexOf(n) < 0 && SM_OPS.indexOf(n) < 0 && NX_OPS.indexOf(n) < 0);
 
 
 // 12 個の op の正常系の入力（欄の値は画面と同じく文字列）と、期待する要求の形
@@ -1194,4 +1198,222 @@ test('(ut-e) 第十陣の補助機能（19 個）: 型と範囲の誤りは erro
     assert.ok(typeof chk.errors[key] === 'string' && chk.errors[key].length > 0, `${name} の errors に ${key} の文言が入る`);
   }
   assert.strictEqual(v('utility_hdc', { mode: 'x' }).errors.mode, `${panel.labelOf('utility_hdc', 'mode')}は一覧から選んでください`, '選択欄の誤りは画面の文言');
+});
+
+// 第十五陣の補助機能（8 個）の正常系の入力（欄の値は画面と同じく文字列）と、期待する要求の形
+const SM_NET_TEXT = '{"concepts": ["猫", "動物"], "links": [{"from": "猫", "to": "動物", "weight": 1}]}';
+const SM_NET_OBJ = JSON.parse(SM_NET_TEXT);
+const SM_CASES = {
+  utility_semnet_spread: { values: { net: SM_NET_TEXT, start: '猫', steps: '3', decay: '0.5' }, req: { net: SM_NET_OBJ, start: '猫', steps: 3, decay: 0.5 } },
+  utility_semnet_top: { values: { net: SM_NET_TEXT, start: '猫', steps: '2', decay: '0.5', k: '3' }, req: { net: SM_NET_OBJ, start: '猫', steps: 2, decay: 0.5, k: 3 } },
+  utility_tsn_compare: {
+    values: { runs: '[{"name": "a", "score": 0.4}, {"name": "b", "score": 0.7}]' },
+    req: { runs: [{ name: 'a', score: 0.4 }, { name: 'b', score: 0.7 }] },
+  },
+  utility_tsn_plan: { values: { budget: '100', layers: '4' }, req: { budget: 100, layers: 4 } },
+  utility_grid: { values: { options: '{"lr": [0.1, 0.01], "depth": [2, 4]}' }, req: { options: { lr: [0.1, 0.01], depth: [2, 4] } } },
+  utility_combo_top: {
+    values: { results: '[{"config": "a", "score": 0.4}, {"config": "b", "score": 0.7}]', k: '1', direction: 'max' },
+    req: { results: [{ config: 'a', score: 0.4 }, { config: 'b', score: 0.7 }], k: 1, direction: 'max' },
+  },
+  utility_ema: { values: { state: '0', x: '1', rate: '0.1' }, req: { state: 0, x: 1, rate: 0.1 } },
+  utility_memory_write: {
+    values: { memory: '{"猫": "cat"}', key: '犬', value: 'dog', capacity: '10' },
+    req: { memory: { 猫: 'cat' }, key: '犬', value: 'dog', capacity: 10 },
+  },
+};
+
+// 第十五陣の型や範囲の誤りの例（op ごとに、誤った欄の名前と入力）
+const SM_BAD = [
+  ['utility_semnet_spread', { net: '[1]', start: '猫', steps: '3', decay: '0.5' }, 'net'],
+  ['utility_semnet_spread', { net: '{"concepts": []}', start: '猫', steps: '3', decay: '0.5' }, 'net'],
+  ['utility_semnet_spread', { net: SM_NET_TEXT, start: ' ', steps: '3', decay: '0.5' }, 'start'],
+  ['utility_semnet_spread', { net: SM_NET_TEXT, start: '猫', steps: '-1', decay: '0.5' }, 'steps'],
+  ['utility_semnet_spread', { net: SM_NET_TEXT, start: '猫', steps: '3', decay: '1.5' }, 'decay'],
+  ['utility_semnet_top', { net: SM_NET_TEXT, start: '猫', steps: '3', decay: '0.5', k: '0' }, 'k'],
+  ['utility_tsn_compare', { runs: '[{"name": "a"}]' }, 'runs'],
+  ['utility_tsn_compare', { runs: '[{"name": "a", "score": "x"}]' }, 'runs'],
+  ['utility_tsn_plan', { budget: 'x', layers: '4' }, 'budget'],
+  ['utility_tsn_plan', { budget: '100', layers: '0' }, 'layers'],
+  ['utility_grid', { options: '{"lr": []}' }, 'options'],
+  ['utility_grid', { options: '[1]' }, 'options'],
+  ['utility_combo_top', { results: '[{"config": "a"}]', k: '1', direction: 'max' }, 'results'],
+  ['utility_combo_top', { results: '[{"config": "a", "score": 1}]', k: '1', direction: 'both' }, 'direction'],
+  ['utility_combo_top', { results: '[{"config": "a", "score": 1}]', k: '0', direction: 'min' }, 'k'],
+  ['utility_ema', { state: '0', x: '1', rate: '2' }, 'rate'],
+  ['utility_memory_write', { memory: '[]', key: 'a', value: 'b', capacity: '1' }, 'memory'],
+  ['utility_memory_write', { memory: '{}', key: '', value: 'b', capacity: '1' }, 'key'],
+  ['utility_memory_write', { memory: '{}', key: 'a', value: 'b', capacity: '0' }, 'capacity'],
+];
+
+test('(sm-a) 第十五陣の補助機能（8 個）: 一覧・選択欄の名前・欄の定義がそろう', () => {
+  assert.strictEqual(SM_OPS.length, 8, '8 個の op');
+  for (const name of SM_OPS) {
+    assert.ok(ops.indexOf(name) >= 0, `${name} は UTILITY_OPS に入っている`);
+    assert.ok(typeof panel.UTILITY_TITLES[name] === 'string' && panel.UTILITY_TITLES[name].length > 0, `${name} に選択欄の名前がある`);
+    assert.ok(Array.isArray(panel.UTILITY_FIELDS[name]) && panel.UTILITY_FIELDS[name].length > 0, `${name} に欄の定義がある`);
+    const keys = panel.UTILITY_FIELDS[name].map((f) => f.key);
+    assert.strictEqual(new Set(keys).size, keys.length, `${name} の欄の名前は重複しない`);
+    for (const k of Object.keys(SM_CASES[name].values)) {
+      assert.ok(keys.indexOf(k) >= 0, `${name} の欄に ${k} がある`);
+    }
+    for (const f of panel.UTILITY_FIELDS[name]) {
+      assert.ok(['text', 'textarea', 'number', 'integer', 'json', 'select'].indexOf(f.kind) >= 0, `${name}.${f.key} の種類`);
+      if (f.kind === 'select') {
+        assert.ok(Array.isArray(f.options) && f.options.length >= 2, `${name}.${f.key} の選択肢`);
+      }
+    }
+  }
+});
+
+test('(sm-b) 第十五陣の補助機能（8 個）: 正常系の欄の値から要求の形が合う', () => {
+  for (const name of SM_OPS) {
+    const chk = panel.validateUtility(name, SM_CASES[name].values);
+    assert.strictEqual(chk.ok, true, `${name} は通る: ${JSON.stringify(chk.errors)}`);
+    assert.deepStrictEqual(chk.errors, {});
+    assert.deepStrictEqual(chk.req, SM_CASES[name].req, `${name} の要求`);
+  }
+  // 選択欄の max と min は、どちらも要求に入る
+  assert.strictEqual(panel.validateUtility('utility_combo_top', { ...SM_CASES.utility_combo_top.values, direction: 'min' }).req.direction, 'min');
+});
+
+test('(sm-c) 第十五陣の補助機能（8 個）: 空の入力は 8 個すべてで拒否され、画面の文言が errors に入る', () => {
+  for (const name of SM_OPS) {
+    const chk = panel.validateUtility(name, {});
+    assert.strictEqual(chk.ok, false, `${name} は空を拒否する`);
+    assert.deepStrictEqual(chk.req, {}, `${name} は要求を作らない`);
+    const keys = Object.keys(chk.errors);
+    assert.ok(keys.length > 0, `${name} に errors がある`);
+    for (const k of keys) {
+      assert.strictEqual(typeof chk.errors[k], 'string');
+      assert.ok(chk.errors[k].length > 0, `${name}.${k} の文言が空でない`);
+    }
+  }
+});
+
+test('(sm-d) 第十五陣の補助機能（8 個）: 型と範囲の誤りは errors に入り、要求は作られない', () => {
+  for (const [name, values, key] of SM_BAD) {
+    const chk = panel.validateUtility(name, values);
+    assert.strictEqual(chk.ok, false, `${name}.${key} の誤りは拒否する`);
+    assert.deepStrictEqual(chk.req, {}, `${name} は要求を作らない`);
+    assert.ok(typeof chk.errors[key] === 'string' && chk.errors[key].length > 0, `${name} の errors に ${key} の文言が入る: ${JSON.stringify(chk.errors)}`);
+  }
+});
+
+test('(sm-e) 第十五陣の補助機能（8 個）: 未知の選択肢と未知の op 名は既存の検査で拒否される', () => {
+  const bad = panel.validateUtility('utility_combo_top', { ...SM_CASES.utility_combo_top.values, direction: 'median' });
+  assert.strictEqual(bad.ok, false);
+  assert.strictEqual(bad.errors.direction, `${panel.labelOf('utility_combo_top', 'direction')}は一覧から選んでください`);
+  assert.strictEqual(panel.validateUtility('utility_semnet_nope', SM_CASES.utility_ema.values).ok, false);
+});
+
+// 第十六陣の補助機能（7 個）の正常系の入力（欄の値は画面と同じく文字列）と、期待する要求の形
+const NX_CASES = {
+  utility_rule_conflicts: {
+    values: { rules: '[{"match": "猫", "output": "cat"}, {"match": "猫", "output": "kitty"}]' },
+    req: { rules: [['猫', 'cat'], ['猫', 'kitty']] },
+  },
+  utility_weighted_neighbors: { values: { distances: '[["猫", 1], ["犬", 2]]' }, req: { distances: [['猫', 1], ['犬', 2]] } },
+  utility_shard_lookup: { values: { entries: '[["猫", 1], ["犬", 2]]', key: '猫' }, req: { entries: [['猫', 1], ['犬', 2]], key: '猫' } },
+  utility_shard_size: {
+    values: { lengths: '[12, 40, 7, 25]', lower: '8', upper: '64', quantiles: '[0.5, 0.9]' },
+    req: { lengths: [12, 40, 7, 25], lower: 8, upper: 64, quantiles: [0.5, 0.9] },
+  },
+  utility_stop_compare: {
+    values: { losses: '[2.0, 1.5, 1.4, 1.45]', max_steps: '1000', patience: '2', min_delta: '0.01', time_per_step: '0.5', time_budget: '300' },
+    req: { losses: [2.0, 1.5, 1.4, 1.45], max_steps: 1000, patience: 2, min_delta: 0.01, time_per_step: 0.5, time_budget: 300 },
+  },
+  utility_activation_bytes: {
+    values: { params_count: '1000000', activation_count: '4096', dtype: 'bf16' },
+    req: { params_count: 1000000, activation_count: 4096, dtype: 'bf16' },
+  },
+  utility_estimate_check: { values: { estimate: '1024', measured: '980' }, req: { estimate: 1024, measured: 980 } },
+};
+
+// 第十六陣の型や範囲の誤りの例（op ごとに、誤った欄の名前と入力）
+const NX_BAD = [
+  ['utility_rule_conflicts', { rules: '[["猫", "cat"]]' }, 'rules'],
+  ['utility_rule_conflicts', { rules: '[{"match": "猫"}]' }, 'rules'],
+  ['utility_weighted_neighbors', { distances: '[["猫", 1.5]]' }, 'distances'],
+  ['utility_weighted_neighbors', { distances: '[["猫", -1]]' }, 'distances'],
+  ['utility_weighted_neighbors', { distances: '[[1, 1]]' }, 'distances'],
+  ['utility_shard_lookup', { entries: '[["猫"]]', key: '猫' }, 'entries'],
+  ['utility_shard_lookup', { entries: '[["猫", 1]]', key: ' ' }, 'key'],
+  ['utility_shard_size', { lengths: '[0, 3]', lower: '8', upper: '64', quantiles: '[0.5]' }, 'lengths'],
+  ['utility_shard_size', { lengths: '[1.5]', lower: '8', upper: '64', quantiles: '[0.5]' }, 'lengths'],
+  ['utility_shard_size', { lengths: '[3]', lower: '8', upper: '64', quantiles: '[0]' }, 'quantiles'],
+  ['utility_shard_size', { lengths: '[3]', lower: '8', upper: '64', quantiles: '[1.5]' }, 'quantiles'],
+  ['utility_stop_compare', { losses: '["a"]', max_steps: '1', patience: '1', min_delta: '0', time_per_step: '1', time_budget: '1' }, 'losses'],
+  ['utility_stop_compare', { losses: '[1]', max_steps: 'x', patience: '1', min_delta: '0', time_per_step: '1', time_budget: '1' }, 'max_steps'],
+  ['utility_activation_bytes', { params_count: '1', activation_count: '1', dtype: 'fp8' }, 'dtype'],
+  ['utility_activation_bytes', { params_count: '', activation_count: '1', dtype: 'fp32' }, 'params_count'],
+  ['utility_estimate_check', { estimate: '1' }, 'measured'],
+  ['utility_estimate_check', { records: '["a"]', estimate: '1' }, 'records'],
+  ['utility_estimate_check', { records: '[1]' }, 'records'],
+];
+
+test('(nx-a) 第十六陣の補助機能（7 個）: 一覧・選択欄の名前・欄の定義がそろう', () => {
+  assert.strictEqual(NX_OPS.length, 7, '7 個の op');
+  for (const name of NX_OPS) {
+    assert.ok(ops.indexOf(name) >= 0, `${name} は UTILITY_OPS に入っている`);
+    assert.ok(typeof panel.UTILITY_TITLES[name] === 'string' && panel.UTILITY_TITLES[name].length > 0, `${name} に選択欄の名前がある`);
+    assert.ok(Array.isArray(panel.UTILITY_FIELDS[name]) && panel.UTILITY_FIELDS[name].length > 0, `${name} に欄の定義がある`);
+    const keys = panel.UTILITY_FIELDS[name].map((f) => f.key);
+    assert.strictEqual(new Set(keys).size, keys.length, `${name} の欄の名前は重複しない`);
+    for (const f of panel.UTILITY_FIELDS[name]) {
+      assert.ok(['text', 'textarea', 'number', 'integer', 'json', 'select'].indexOf(f.kind) >= 0, `${name}.${f.key} の種類`);
+      if (f.kind === 'select') {
+        assert.ok(Array.isArray(f.options) && f.options.length >= 2, `${name}.${f.key} の選択肢`);
+      }
+    }
+  }
+  for (const name of NX_OPS.filter((n) => NX_CASES[n])) {
+    const keys = panel.UTILITY_FIELDS[name].map((f) => f.key);
+    for (const k of Object.keys(NX_CASES[name].values)) {
+      assert.ok(keys.indexOf(k) >= 0, `${name} の欄に ${k} がある`);
+    }
+  }
+});
+
+test('(nx-b) 第十六陣の補助機能（7 個）: 正常系の欄の値から要求の形が合う', () => {
+  for (const name of NX_OPS.filter((n) => NX_CASES[n])) {
+    const chk = panel.validateUtility(name, NX_CASES[name].values);
+    assert.strictEqual(chk.ok, true, `${name} は通る: ${JSON.stringify(chk.errors)}`);
+    assert.deepStrictEqual(chk.errors, {});
+    assert.deepStrictEqual(chk.req, NX_CASES[name].req, `${name} の要求`);
+  }
+  // 規則は見積もり欄の組と記録の一覧のどちらか一方で、記録の一覧だけを送る
+  const rec = panel.validateUtility('utility_estimate_check', { records: '["見積もり 1024 実測 980"]', estimate: '', measured: '' });
+  assert.strictEqual(rec.ok, true);
+  assert.deepStrictEqual(rec.req, { records: ['見積もり 1024 実測 980'] });
+});
+
+test('(nx-c) 第十六陣の補助機能（7 個）: 空の入力は 7 個すべてで拒否され、画面の文言が errors に入る', () => {
+  for (const name of NX_OPS) {
+    const chk = panel.validateUtility(name, {});
+    assert.strictEqual(chk.ok, false, `${name} は空を拒否する`);
+    assert.deepStrictEqual(chk.req, {}, `${name} は要求を作らない`);
+    const keys = Object.keys(chk.errors);
+    assert.ok(keys.length > 0, `${name} に errors がある`);
+    for (const k of keys) {
+      assert.strictEqual(typeof chk.errors[k], 'string');
+      assert.ok(chk.errors[k].length > 0, `${name}.${k} の文言が空でない`);
+    }
+  }
+});
+
+test('(nx-d) 第十六陣の補助機能（7 個）: 型と範囲の誤りは errors に入り、要求は作られない', () => {
+  for (const [name, values, key] of NX_BAD) {
+    const chk = panel.validateUtility(name, values);
+    assert.strictEqual(chk.ok, false, `${name}.${key} の誤りは拒否する`);
+    assert.deepStrictEqual(chk.req, {}, `${name} は要求を作らない`);
+    assert.ok(typeof chk.errors[key] === 'string' && chk.errors[key].length > 0, `${name} の errors に ${key} の文言が入る: ${JSON.stringify(chk.errors)}`);
+  }
+});
+
+test('(nx-e) 第十六陣の補助機能（7 個）: 未知の選択肢と未知の op 名は既存の検査で拒否される', () => {
+  const bad = panel.validateUtility('utility_activation_bytes', { ...NX_CASES.utility_activation_bytes.values, dtype: 'fp8' });
+  assert.strictEqual(bad.ok, false);
+  assert.strictEqual(bad.errors.dtype, `${panel.labelOf('utility_activation_bytes', 'dtype')}は一覧から選んでください`);
+  assert.strictEqual(panel.validateUtility('utility_shard_nope', NX_CASES.utility_shard_lookup.values).ok, false);
 });
