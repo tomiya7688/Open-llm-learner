@@ -1,2 +1,1 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-Z306	901	250	画面: 補助操作パネル（gui/learn/utility_panel.js）に四件の計算の入力欄を足す（JSON の入力と結果の表示）	docs/design/user-tools-p937.md

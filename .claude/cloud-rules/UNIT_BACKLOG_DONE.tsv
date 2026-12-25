@@ -3167,3 +3167,4 @@ Z304	803	250	利用者 P912: 見守りの訪問の予定の整理（訪問の重
 N301	830	240	学習・評価・比較・取得の長い処理に停止と進捗を付ける（拡散・Task・評価と比較・元モデル取得）	docs/design/learn-screen-usability.md	3aedddb
 N309	843	400	GUI の見た目を整える（配色・余白・文字・ボタンの統一・暗い背景の対応）。設計は learn-screen-usability.md の節 5	docs/design/learn-screen-usability.md	6c5b9d3
 Z305	900	250	配線: 四件の計算（馬の体重の換算・仕訳の貸借・警備の交代・訪問の予定）を補助操作の op として登録する（assist_ops_calc.py と serve_main.py の登録）	docs/design/user-tools-p927.md	1dfc2c7
+Z306	901	250	画面: 補助操作パネル（gui/learn/utility_panel.js）に四件の計算の入力欄を足す（JSON の入力と結果の表示）	docs/design/user-tools-p937.md	05747ae
