@@ -3160,3 +3160,7 @@ Z218	540	300	画像生成の指示文の欄: 既存の「画像を生成」に�
 N204	813	600	ノードの組み合わせ G3: 画面でノードをつないで DSL を編集	docs/design/node-graph-composition.md	8f94493
 Z210	190	250	学習画面: Z203 の進捗の数値を進捗行に出す（評価・比較・取得）	docs/design/learn-screen-usability.md	e13a0db
 Z220	570	300	進捗と検証結果の op: 評価の進捗（done・total）と検証報告（build_validation_report）を返す op を登録し、Z207・Z210 の表示が画面で実際に出るようにする	docs/design/learn-screen-usability.md	e13a0db
+Z301	800	200	利用者 P927: 馬の体重の単位の換算（kg・貫・ポンドを、割り切れる式で相互に換算する純粋関数と試験）	docs/design/user-tools-p927.md	95fb68e
+Z302	801	200	利用者 P937: 仕訳の貸借一致の検査（借方と貸方の合計が一致するかを、小数の誤差なく確かめる純粋関数と試験）	docs/design/user-tools-p937.md	95fb68e
+Z303	802	250	利用者 P938: 警備の交代の時刻の計算と重なりの検査（交代時刻の列から勤務の長さと重なりを求める純粋関数と試験）	docs/design/user-tools-p938.md	95fb68e
+Z304	803	250	利用者 P912: 見守りの訪問の予定の整理（訪問の重なりと、次の訪問までの空き時間を求める純粋関数と試験）	docs/design/user-tools-p912.md	95fb68e
