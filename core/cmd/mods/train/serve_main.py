@@ -58,6 +58,7 @@ LEARN_OPS = LEARN_OPS + ("utility_artifact_lifecycle_op",)  # 成果物の昇格
 LEARN_OPS = LEARN_OPS + ("wait_estimate_op",)
 LEARN_OPS = LEARN_OPS + ("utility_validation_report_op",)  # 学習の分厚い検証の報告（records と reference_inputs から検証の報告を返す。学習画面の結果欄に出す）  # 学習画面の順番待ちの見積もり（推定。gui/learn/app.js が callOp で呼ぶ。assist_ops_wait が登録する）
 LEARN_OPS = LEARN_OPS + ("layer_sizes_op",)
+LEARN_OPS = LEARN_OPS + ("utility_horse_weight", "utility_journal_balance", "utility_guard_shift", "utility_visit_schedule")
 LEARN_OPS = LEARN_OPS + ("utility_label_check", "utility_search_normalize", "utility_image_prompt")  # 画面の補助操作パネルから呼ぶ第九陣の op（assist_ops9）  # 学習済みモデルの層ごとの大きさ（model_dir 直下の通常ファイルを名前順に返す。読むだけ。assist_ops_layers が trainer.OPS に登録する）
 LEARN_OPS = LEARN_OPS + ("progress_status_op",)  # 学習画面の評価の進み具合（gui/learn/app.js が 2 秒ごとに呼ぶ。assist_ops_progress が trainer.OPS に登録する）
 LEARN_OPS = LEARN_OPS + ("utility_dataset_mapping",)  # Task 定義・Dataset Mapping・プリセット推薦（U851。validate・recommend・map。assist_ops_task が trainer.OPS に登録する）
@@ -933,6 +934,9 @@ def with_ops(base):
             import assist_ops9
             for assist9_name, assist9_func in assist_ops9.OPS.items():  # 補助機能の第九陣の op（ラベル検査・検索の正規化・画像の指示文など）。学習の状態には触れない
                 trainer.OPS.setdefault(assist9_name, assist9_func)
+            import assist_ops_calc
+            for assist_calc_name, assist_calc_func in assist_ops_calc.OPS.items():  # 既存の純粋な計算 4 件（馬の体重換算・仕訳の貸借一致・警備の交代・見守りの訪問予定）
+                trainer.OPS.setdefault(assist_calc_name, assist_calc_func)
             import assist_ops_validation
             for assist_validation_name, assist_validation_func in assist_ops_validation.OPS.items():  # 学習の分厚い検証の報告（utility_validation_report_op）
                 trainer.OPS.setdefault(assist_validation_name, assist_validation_func)
