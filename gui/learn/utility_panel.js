@@ -59,6 +59,12 @@
     "utility_time_window_check",
     "utility_validation_report_op",
     "utility_horse_weight", "utility_journal_balance", "utility_guard_shift", "utility_visit_schedule",
+    // 第十陣の補助機能（19 個。serve_main.py の LEARN_OPS に登録済みで、assist_ops_issue_a〜h の OPS に対応する）
+    "utility_causal_check", "utility_hw_profile", "utility_resource_budget", "utility_bench_summary",
+    "utility_iter_budget", "utility_ngram_plan", "utility_op_chain", "utility_preset_hw", "utility_logic_gate",
+    "utility_ternary", "utility_hdc", "utility_shift", "utility_contamination", "utility_dedupe",
+    "utility_distill_mix", "utility_capacity_schedule", "utility_budget_alloc", "utility_entropy",
+    "utility_adaptive_steps",
     // 画面の無かった学習画面の op（22 個。LEARN_OPS のうち utility_ 以外の名前。serve_main.py の許可リストに対応する）
     "train", "evaluate", "package_describe", "profile_defaults", "preset_list", "package_run", "auto_tune",
     "artifact_list", "artifact_delete", "env_setup", "profile_save", "profile_load", "artifact_delete_file",
@@ -150,6 +156,17 @@
     utility_validation_report_op: "検証の報告",
     utility_horse_weight: "馬の体重の換算", utility_journal_balance: "仕訳の貸借の検査",
     utility_guard_shift: "警備の交代の時刻", utility_visit_schedule: "訪問の予定の整理",
+    // 第十陣の補助機能（19 個）の選択欄の名前
+    utility_causal_check: "因果マスクの検査（上三角が全て 0 か）", utility_hw_profile: "ハードウェアの区分と保持方式",
+    utility_resource_budget: "資源の契約と計測値の照合", utility_bench_summary: "評価の記録の集計（Markdown の表）",
+    utility_iter_budget: "反復推論のメモリ見積もり・保持ステップ数", utility_ngram_plan: "索引の分割計画・バイト数の見積もり",
+    utility_op_chain: "基本演算の連結と適用", utility_preset_hw: "ハードウェアに合うプリセットの推薦",
+    utility_logic_gate: "論理ゲートネットの評価", utility_ternary: "三値量子化の誤差",
+    utility_hdc: "HDC の記録ベクトル・最も近い記憶の検索", utility_shift: "シフト重みの積・演算数",
+    utility_contamination: "学習と評価の汚染率", utility_dedupe: "完全一致の重複の除去",
+    utility_distill_mix: "蒸留の教師割合", utility_capacity_schedule: "可変容量の幅の列",
+    utility_budget_alloc: "学習の step 予算の配分", utility_entropy: "確率分布のエントロピー",
+    utility_adaptive_steps: "不確実性と予算からの実行ステップ数",
     // 画面の無かった学習画面の op（22 個）の選択欄の名前
     train: "言語モデルの学習", evaluate: "言語モデルの評価（損失と複雑さ）", package_describe: "パッケージの内容の確認",
     profile_defaults: "利用者の既定値（意図と型から）", preset_list: "プリセットの一覧", package_run: "パッケージで文を生成",
@@ -835,6 +852,105 @@
       field("package_dir", "パッケージのフォルダ", "text", { placeholder: "例: /pkg/chat" }),
       field("text", "生成の入力の文", "textarea", { placeholder: "例: 今日の天気は" }),
       field("alternatives", "案の数（省略可。整数。1〜3。既定 1）", "integer", { placeholder: "例: 2" })
+    ],
+    // 第十陣の補助機能（19 個）の入力欄。種類を選ぶ op は mode の値で使う欄が変わる（使わない欄は空のままでよい）
+    utility_causal_check: [
+      field("matrix", "因果マスク（JSON の正方行列。数の二次元配列）", "json", { placeholder: "例: [[1, 0], [1, 1]]" })
+    ],
+    utility_hw_profile: [
+      field("profile", "ハードウェア（JSON のオブジェクト。ram_gb・vram_gb・ssd_gb・cpu_cores のうち分かるもの）", "json", { placeholder: "例: {\"ram_gb\": 16, \"vram_gb\": 8}" })
+    ],
+    utility_resource_budget: [
+      field("contract", "資源の契約（JSON のオブジェクト。max_seconds・max_memory_gb・min_accuracy）", "json", { placeholder: "例: {\"max_seconds\": 60, \"max_memory_gb\": 8, \"min_accuracy\": 0.7}" }),
+      field("measured", "計測値（JSON のオブジェクト。seconds・memory_gb・accuracy）", "json", { placeholder: "例: {\"seconds\": 42, \"memory_gb\": 6.5, \"accuracy\": 0.75}" })
+    ],
+    utility_bench_summary: [
+      field("records", "評価の記録（JSON の一覧。task・metric・value を持つオブジェクト）", "json", { placeholder: "例: [{\"task\": \"要約\", \"metric\": \"rouge\", \"value\": 0.31}]" })
+    ],
+    utility_iter_budget: [
+      field("mode", "計算の種類", "select", { options: [["estimate", "ピークメモリの見積もり"], ["choose", "上限に収まる保持ステップ数"]] }),
+      field("params", "パラメータ数（整数）", "integer", { placeholder: "例: 1000000" }),
+      field("bytes_per_param", "パラメータ 1 個のバイト数（整数）", "integer", { placeholder: "例: 4" }),
+      field("batch", "バッチ幅（整数）", "integer", { placeholder: "例: 2" }),
+      field("seq_len", "系列長（整数）", "integer", { placeholder: "例: 128" }),
+      field("hidden", "隠れ層の幅（整数）", "integer", { placeholder: "例: 64" }),
+      field("shared_weights", "重みを共有するか", "select", { options: [["false", "共有しない"], ["true", "共有する"]] }),
+      field("steps_in_memory", "メモリに保持するステップ数（見積もりのとき。整数）", "integer", { placeholder: "例: 3" }),
+      field("limit_bytes", "メモリの上限（バイト。保持ステップ数のとき。整数）", "integer", { placeholder: "例: 8000000000" }),
+      field("max_steps", "保持ステップ数の上限（保持ステップ数のとき。整数）", "integer", { placeholder: "例: 8" })
+    ],
+    utility_ngram_plan: [
+      field("mode", "計算の種類", "select", { options: [["plan", "分割の計画と検査"], ["estimate", "索引のバイト数の見積もり"]] }),
+      field("total_bytes", "全体のバイト数（計画のとき。整数）", "integer", { placeholder: "例: 1000000" }),
+      field("shard_limit_bytes", "1 分割の上限バイト数（計画のとき。整数）", "integer", { placeholder: "例: 300000" }),
+      field("n_entries", "項目の数（見積もりのとき。整数）", "integer", { placeholder: "例: 100000" }),
+      field("bytes_per_entry", "項目 1 件のバイト数（見積もりのとき。整数）", "integer", { placeholder: "例: 24" }),
+      field("overhead_ratio", "管理領域の割合（見積もりのとき。例: 0.2）", "number", { placeholder: "例: 0.2" })
+    ],
+    utility_op_chain: [
+      field("names", "演算の順（JSON の文字列の一覧）", "json", { placeholder: "例: [\"split\", \"count\"]" }),
+      field("value", "最初の演算に渡す値", "text", { placeholder: "例: 今日は晴れ" })
+    ],
+    utility_preset_hw: [
+      field("ram_gb", "メモリ容量（GB）", "number", { placeholder: "例: 16" }),
+      field("vram_gb", "GPU メモリ容量（GB）", "number", { placeholder: "例: 8" }),
+      field("goal", "目的", "select", { options: [["chat", "対話"], ["translate", "翻訳"], ["proofread", "校正"], ["search", "検索"], ["train_small", "小さいモデルの学習"]] })
+    ],
+    utility_logic_gate: [
+      field("n_inputs", "入力ビット数（整数）", "integer", { placeholder: "例: 4" }),
+      field("layers", "層ごとのゲート名（JSON の一覧の一覧）", "json", { placeholder: "例: [[\"AND\", \"XOR\"], [\"OR\"]]" }),
+      field("seed", "配線を決める種（整数）", "integer", { placeholder: "例: 0" }),
+      field("bits", "入力のビット列（JSON の 0 と 1 の一覧）", "json", { placeholder: "例: [1, 0, 1, 1]" })
+    ],
+    utility_ternary: [
+      field("weights", "重み（JSON の数の一覧）", "json", { placeholder: "例: [0.5, -0.2, 0.01]" })
+    ],
+    utility_hdc: [
+      field("mode", "計算の種類", "select", { options: [["record", "記録のベクトルの作成"], ["cleanup", "最も近い記憶の検索"]] }),
+      field("pairs", "役割と充填子の組（作成のとき。JSON の [役割, 充填子] の一覧）", "json", { placeholder: "例: [[\"主語\", \"猫\"]]" }),
+      field("dim", "次元（作成のとき。整数）", "integer", { placeholder: "例: 1024" }),
+      field("seed", "シード（作成のとき。整数）", "integer", { placeholder: "例: 0" }),
+      field("query", "問い（検索のとき。JSON の整数の一覧）", "json", { placeholder: "例: [1, -1, 1]" }),
+      field("memory", "記憶（検索のとき。JSON のオブジェクト。名前: ベクトル）", "json", { placeholder: "例: {\"猫\": [1, -1, 1]}" })
+    ],
+    utility_shift: [
+      field("mode", "計算の種類", "select", { options: [["matvec", "重みと入力の積"], ["count", "演算数の計算"]] }),
+      field("weights", "重み（積のとき。JSON の数の一覧）", "json", { placeholder: "例: [0.5, 2, -1]" }),
+      field("x", "入力（積のとき。JSON の数の一覧）", "json", { placeholder: "例: [1, 2, 3]" }),
+      field("count_rows", "行数（演算数のとき。整数）", "integer", { placeholder: "例: 4" }),
+      field("count_cols", "列数（演算数のとき。整数）", "integer", { placeholder: "例: 8" })
+    ],
+    utility_contamination: [
+      field("train", "学習データ（JSON の文字列の一覧）", "json", { placeholder: "例: [\"今日は晴れです\"]" }),
+      field("eval", "評価データ（JSON の文字列の一覧）", "json", { placeholder: "例: [\"今日は晴れです\"]" }),
+      field("n", "n（省略可。整数。既定は 8）", "integer", { placeholder: "例: 8" })
+    ],
+    utility_dedupe: [
+      field("texts", "文字列の一覧（JSON。完全一致の重複を除く）", "json", { placeholder: "例: [\"a\", \"a\", \"b\"]" })
+    ],
+    utility_distill_mix: [
+      field("step", "現在のステップ（整数）", "integer", { placeholder: "例: 100" }),
+      field("total_steps", "全体のステップ数（整数）", "integer", { placeholder: "例: 1000" }),
+      field("teacher_first", "教師を先に使うか", "select", { options: [["yes", "はい（既定）"], ["no", "いいえ"]] })
+    ],
+    utility_capacity_schedule: [
+      field("total_steps", "全体のステップ数（整数）", "integer", { placeholder: "例: 1000" }),
+      field("min_width", "幅の下限（整数）", "integer", { placeholder: "例: 64" }),
+      field("max_width", "幅の上限（整数）", "integer", { placeholder: "例: 256" })
+    ],
+    utility_budget_alloc: [
+      field("total", "総ステップ数（整数）", "integer", { placeholder: "例: 1000" }),
+      field("weights", "重みの一覧（JSON の数の一覧）", "json", { placeholder: "例: [1, 2, 1]" }),
+      field("floor", "下限（省略可。整数。既定は 0）", "integer", { placeholder: "例: 10" })
+    ],
+    utility_entropy: [
+      field("probs", "確率の一覧（JSON の数の一覧）", "json", { placeholder: "例: [0.5, 0.25, 0.25]" })
+    ],
+    utility_adaptive_steps: [
+      field("uncertainty", "不確実性（数）", "number", { placeholder: "例: 0.5" }),
+      field("budget", "予算（数）", "number", { placeholder: "例: 4" }),
+      field("min_steps", "最小ステップ数（省略可。整数。既定は 1）", "integer", { placeholder: "例: 1" }),
+      field("max_steps", "最大ステップ数（省略可。整数。既定は 8）", "integer", { placeholder: "例: 8" })
     ]
   };
 
@@ -958,6 +1074,29 @@
       });
     });
     return rowsOk && pixels.length % 4 === 0 && width % 4 === 0;
+  }
+
+  // {"責務":"JSON の欄を検査し、有限の数の一覧として取り出す（空や数でない要素は画面の文言をエラーに入れる）","処理":["needJsonList で一覧の形と空でないことを検査する","全要素が有限の数かを確かめる"],"引数":{"op":"op の名前","v":"入力の値","key":"項目","e":"エラーの辞書"},"戻り値":"数の一覧。誤りなら null（エラーに文言を入れる）","副作用":"なし","エラー":"なし（誤りは e に入る）"}
+  function needNumberList(op, v, key, e) {
+    var list = needJsonList(op, v, key, e);
+    if (list && !list.every(isFiniteNumber)) { e[key] = labelOf(op, key) + "は数の一覧で入力してください"; return null; }
+    return list;
+  }
+
+  // {"責務":"JSON の欄を検査し、文字列の一覧として取り出す（空や文字列でない要素は画面の文言をエラーに入れる）","処理":["needJsonList で一覧の形と空でないことを検査する","全要素が文字列かを確かめる"],"引数":{"op":"op の名前","v":"入力の値","key":"項目","e":"エラーの辞書"},"戻り値":"文字列の一覧。誤りなら null（エラーに文言を入れる）","副作用":"なし","エラー":"なし（誤りは e に入る）"}
+  function needStringList(op, v, key, e) {
+    var list = needJsonList(op, v, key, e);
+    if (list && !list.every(function (x) { return typeof x === "string"; })) { e[key] = labelOf(op, key) + "は文字列の一覧で入力してください"; return null; }
+    return list;
+  }
+
+  // {"責務":"JSON の欄を検査し、必要な項目が揃ったオブジェクトとして取り出す","処理":["needJsonObject でオブジェクトの形を検査する","必要な項目が無ければ、どの項目が足りないかを画面の文言にする"],"引数":{"op":"op の名前","v":"入力の値","key":"項目","keys":"必要な項目名の配列","e":"エラーの辞書"},"戻り値":"オブジェクト。誤りなら null（エラーに文言を入れる）","副作用":"なし","エラー":"なし（誤りは e に入る）"}
+  function needJsonObjectWith(op, v, key, keys, e) {
+    var obj = needJsonObject(op, v, key, e);
+    if (!obj) { return null; }
+    var missing = keys.filter(function (k) { return !(k in obj); });
+    if (missing.length > 0) { e[key] = labelOf(op, key) + "に " + missing.join("・") + " がありません"; return null; }
+    return obj;
   }
 
   // 31 個の op ごとの要求の作り方。誤りは e に入れ、要求は返す（誤りが無い時だけ使う）
@@ -2237,6 +2376,179 @@
       var n = optInteger("alternatives_text", v, "alternatives", e);
       checkRange(n, 1, 3, "alternatives", e);
       if (n !== null) { req.alternatives = n; }
+      return req;
+    },
+    // {"責務":"因果マスクの検査の要求を作る（行列は数の正方行列）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_causal_check: function (v, e) {
+      var matrix = needJsonList("utility_causal_check", v, "matrix", e);
+      if (matrix && !matrix.every(function (r) { return Array.isArray(r) && r.length === matrix.length && r.every(isFiniteNumber); })) {
+        e.matrix = "因果マスクは数の正方行列で入力してください";
+      }
+      return { matrix: matrix };
+    },
+    // {"責務":"ハードウェアの区分の要求を作る（プロファイルは { } で囲んだ JSON のオブジェクト）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_hw_profile: function (v, e) {
+      return { profile: needJsonObject("utility_hw_profile", v, "profile", e) };
+    },
+    // {"責務":"資源の契約と計測値の照合の要求を作る（契約と計測値は必要な項目が揃ったオブジェクト）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_resource_budget: function (v, e) {
+      var contract = needJsonObjectWith("utility_resource_budget", v, "contract", ["max_seconds", "max_memory_gb", "min_accuracy"], e);
+      var measured = needJsonObjectWith("utility_resource_budget", v, "measured", ["seconds", "memory_gb", "accuracy"], e);
+      return { contract: contract, measured: measured };
+    },
+    // {"責務":"評価の記録の集計の要求を作る（各記録は task・metric・value を持つオブジェクト）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_bench_summary: function (v, e) {
+      var records = needJsonList("utility_bench_summary", v, "records", e);
+      var good = !!records && records.every(function (r) {
+        return !!r && typeof r === "object" && !Array.isArray(r) && ["task", "metric", "value"].every(function (k) { return k in r; });
+      });
+      if (records && !good) { e.records = "評価の記録は task・metric・value を持つオブジェクトの一覧で入力してください"; }
+      return { records: records };
+    },
+    // {"責務":"反復推論のメモリの要求を作る（種類ごとに使う欄を変え、共有の重みは真偽に直す）","処理":["mode を estimate と choose から選ぶ","estimate なら見積もりの欄、choose なら保持ステップ数の欄を整数で検査する"],"引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_iter_budget: function (v, e) {
+      var op = "utility_iter_budget";
+      var mode = needChoice(op, v, "mode", ["estimate", "choose"], e);
+      var req = { mode: mode };
+      if (mode === "estimate" || mode === "choose") {
+        req.shared_weights = needChoice(op, v, "shared_weights", ["true", "false"], e) === "true";
+      }
+      if (mode === "estimate") {
+        ["params", "bytes_per_param", "batch", "seq_len", "hidden", "steps_in_memory"].forEach(function (k) { req[k] = needInteger(op, v, k, e); });
+      } else if (mode === "choose") {
+        ["limit_bytes", "params", "bytes_per_param", "batch", "seq_len", "hidden", "max_steps"].forEach(function (k) { req[k] = needInteger(op, v, k, e); });
+      }
+      return req;
+    },
+    // {"責務":"索引の分割計画・バイト数の見積もりの要求を作る（種類ごとに使う欄を変える）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_ngram_plan: function (v, e) {
+      var op = "utility_ngram_plan";
+      var mode = needChoice(op, v, "mode", ["plan", "estimate"], e);
+      var req = { mode: mode };
+      if (mode === "plan") {
+        req.total_bytes = needInteger(op, v, "total_bytes", e);
+        req.shard_limit_bytes = needInteger(op, v, "shard_limit_bytes", e);
+      } else if (mode === "estimate") {
+        req.n_entries = needInteger(op, v, "n_entries", e);
+        req.bytes_per_entry = needInteger(op, v, "bytes_per_entry", e);
+        req.overhead_ratio = needNumber(op, v, "overhead_ratio", e);
+      }
+      return req;
+    },
+    // {"責務":"基本演算の連結の要求を作る（演算の名前は文字列の一覧。入力の値は本文のまま送る）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_op_chain: function (v, e) {
+      var names = needStringList("utility_op_chain", v, "names", e);
+      return { names: names, value: needText("utility_op_chain", v, "value", e) };
+    },
+    // {"責務":"ハードウェアに合うプリセットの推薦の要求を作る（容量は 0 以上の数、目的は一覧から選ぶ）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_preset_hw: function (v, e) {
+      var op = "utility_preset_hw";
+      var ram = needNumber(op, v, "ram_gb", e);
+      if (ram !== null && ram < 0) { e.ram_gb = "メモリ容量は 0 以上の数で入力してください"; }
+      var vram = needNumber(op, v, "vram_gb", e);
+      if (vram !== null && vram < 0) { e.vram_gb = "GPU メモリ容量は 0 以上の数で入力してください"; }
+      var goal = needChoice(op, v, "goal", ["chat", "translate", "proofread", "search", "train_small"], e);
+      return { ram_gb: ram, vram_gb: vram, goal: goal };
+    },
+    // {"責務":"論理ゲートネットの評価の要求を作る（層はゲート名の一覧の一覧、ビットは 0 と 1 の一覧）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_logic_gate: function (v, e) {
+      var op = "utility_logic_gate";
+      var nInputs = needInteger(op, v, "n_inputs", e);
+      var layers = needJsonList(op, v, "layers", e);
+      var layersOk = !!layers && layers.every(function (l) {
+        return Array.isArray(l) && l.length > 0 && l.every(function (g) { return typeof g === "string"; });
+      });
+      if (layers && !layersOk) { e.layers = "層は、ゲート名の一覧の一覧で入力してください"; }
+      var seed = needInteger(op, v, "seed", e);
+      var bits = needJsonList(op, v, "bits", e);
+      if (bits && !bits.every(function (x) { return x === 0 || x === 1; })) { e.bits = "入力のビットは 0 と 1 の一覧で入力してください"; }
+      return { n_inputs: nInputs, layers: layers, seed: seed, bits: bits };
+    },
+    // {"責務":"三値量子化の要求を作る（重みは数の一覧）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_ternary: function (v, e) {
+      return { weights: needNumberList("utility_ternary", v, "weights", e) };
+    },
+    // {"責務":"HDC の要求を作る（記録の作成と最も近い記憶の検索で、使う欄を変える）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_hdc: function (v, e) {
+      var op = "utility_hdc";
+      var mode = needChoice(op, v, "mode", ["record", "cleanup"], e);
+      if (mode === "record") {
+        var pairs = needJsonList(op, v, "pairs", e);
+        if (pairs && !rowsShaped(pairs, 2)) { e.pairs = "役割と充填子の組は [役割, 充填子] の一覧で入力してください"; }
+        return { mode: mode, pairs: pairs, dim: needInteger(op, v, "dim", e), seed: needInteger(op, v, "seed", e) };
+      }
+      if (mode === "cleanup") {
+        var query = needNumberList(op, v, "query", e);
+        if (query && !query.every(function (x) { return Number.isInteger(x); })) { e.query = "問いは整数の一覧で入力してください"; }
+        return { mode: mode, query: query, memory: needJsonObject(op, v, "memory", e) };
+      }
+      return { mode: mode };
+    },
+    // {"責務":"シフト重みの要求を作る（積は重みと入力の数の一覧、演算数は行数と列数の整数）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_shift: function (v, e) {
+      var op = "utility_shift";
+      var mode = needChoice(op, v, "mode", ["matvec", "count"], e);
+      if (mode === "matvec") {
+        return { weights: needNumberList(op, v, "weights", e), x: needNumberList(op, v, "x", e) };
+      }
+      if (mode === "count") {
+        return { count_rows: needInteger(op, v, "count_rows", e), count_cols: needInteger(op, v, "count_cols", e) };
+      }
+      return { };
+    },
+    // {"責務":"学習と評価の汚染率の要求を作る（両方とも文字列の一覧。n は省略可で、1 以上の整数）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_contamination: function (v, e) {
+      var op = "utility_contamination";
+      var req = { train: needStringList(op, v, "train", e), eval: needStringList(op, v, "eval", e) };
+      var n = optInteger(op, v, "n", e);
+      if (n !== null) {
+        if (n < 1) { e.n = "n は 1 以上の整数で入力してください"; }
+        req.n = n;
+      }
+      return req;
+    },
+    // {"責務":"完全一致の重複を除く要求を作る（文字列の一覧）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_dedupe: function (v, e) {
+      return { texts: needStringList("utility_dedupe", v, "texts", e) };
+    },
+    // {"責務":"蒸留の教師割合の要求を作る（教師を先に使うかは はい・いいえ の選択を真偽にする）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_distill_mix: function (v, e) {
+      var op = "utility_distill_mix";
+      return {
+        step: needInteger(op, v, "step", e),
+        total_steps: needInteger(op, v, "total_steps", e),
+        teacher_first: needChoice(op, v, "teacher_first", ["yes", "no"], e) === "yes"
+      };
+    },
+    // {"責務":"可変容量の幅の列の要求を作る（全体のステップ数と幅の上下限は整数）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_capacity_schedule: function (v, e) {
+      var op = "utility_capacity_schedule";
+      return {
+        total_steps: needInteger(op, v, "total_steps", e),
+        min_width: needInteger(op, v, "min_width", e),
+        max_width: needInteger(op, v, "max_width", e)
+      };
+    },
+    // {"責務":"学習の step 予算の配分の要求を作る（省略可の下限は入力がある時だけ送る）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_budget_alloc: function (v, e) {
+      var op = "utility_budget_alloc";
+      var req = { total: needInteger(op, v, "total", e), weights: needNumberList(op, v, "weights", e) };
+      var floor = optInteger(op, v, "floor", e);
+      if (floor !== null) { req.floor = floor; }
+      return req;
+    },
+    // {"責務":"確率分布のエントロピーの要求を作る（確率は数の一覧）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_entropy: function (v, e) {
+      return { probs: needNumberList("utility_entropy", v, "probs", e) };
+    },
+    // {"責務":"不確実性と予算からの実行ステップ数の要求を作る（最小と最大のステップ数は省略可で、入力がある時だけ送る）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書"}
+    utility_adaptive_steps: function (v, e) {
+      var op = "utility_adaptive_steps";
+      var req = { uncertainty: needNumber(op, v, "uncertainty", e), budget: needNumber(op, v, "budget", e) };
+      ["min_steps", "max_steps"].forEach(function (k) {
+        var x = optInteger(op, v, k, e);
+        if (x !== null) { req[k] = x; }
+      });
       return req;
     }
   };

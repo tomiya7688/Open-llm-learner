@@ -48,6 +48,7 @@ LEARN_OPS = LEARN_OPS + ("agent_run", "agent_tools")  # エージェントの画
 LEARN_OPS = LEARN_OPS + ("agent_interrupt",)  # エージェントの画面の中断（W41）。動いている agent_run を次の段の前で止める op
 LEARN_OPS = LEARN_OPS + ("runtime_export",)  # 学習画面の「GGUF に書き出す」から呼ぶ op（W20）。trainer.OPS の runtime_export を許可リストに足す
 LEARN_OPS = LEARN_OPS + ("diffusion_train",)  # 学習画面の拡散の学習（W21。gui/learn/app.js が POST /ops/diffusion_train を呼ぶ）
+LEARN_OPS = LEARN_OPS + ("utility_spec_check", "utility_graph_validate", "utility_graph_cir", "utility_relation_apply", "utility_relation_discover", "utility_propagate", "utility_recompute_count", "utility_memory_run", "utility_hit_rate", "utility_combine_scores", "utility_gap_report", "utility_reuse_plan", "utility_reuse_missing",)  # 利用者の補助機能の第十二陣（13 op）。学習画面の選択欄から POST /ops/<name> で呼ぶ
 LEARN_OPS = LEARN_OPS + ("utility_selective_scan", "utility_delta_update", "utility_weight_share", "utility_early_exit", "utility_apply_rules", "utility_local_next", "utility_strategy", "utility_cache_rate", "utility_pareto", "utility_budget_best", "utility_space_count", "utility_space_mix", "utility_paired_win", "utility_forgetting", "utility_segment", "utility_char_class",)  # 利用者の補助機能の第十一陣（16 op）。学習画面の選択欄から POST /ops/<name> で呼ぶ
 LEARN_OPS = LEARN_OPS + ("utility_causal_check", "utility_hw_profile", "utility_resource_budget", "utility_bench_summary", "utility_iter_budget", "utility_ngram_plan", "utility_op_chain", "utility_preset_hw", "utility_logic_gate", "utility_ternary", "utility_hdc", "utility_shift", "utility_contamination", "utility_dedupe", "utility_distill_mix", "utility_capacity_schedule", "utility_budget_alloc", "utility_entropy", "utility_adaptive_steps",)  # 利用者の補助機能の第十陣（19 op）。学習画面の選択欄から POST /ops/<name> で呼ぶ
 LEARN_OPS = LEARN_OPS + ("diffusion_generate",)  # 学習画面の拡散の生成（W21。gui/learn/app.js）
@@ -993,6 +994,27 @@ def with_ops(base):
             import assist_ops_issue_p
             for assist_issue_p_name, assist_issue_p_func in assist_ops_issue_p.OPS.items():  # 利用者の補助機能の第十一陣（p組）の op。学習の状態には触れない
                 trainer.OPS.setdefault(assist_issue_p_name, assist_issue_p_func)
+            import assist_ops_issue_q
+            for assist_issue_q_name, assist_issue_q_func in assist_ops_issue_q.OPS.items():  # 利用者の補助機能の第十二陣（q組）の op。学習の状態には触れない
+                trainer.OPS.setdefault(assist_issue_q_name, assist_issue_q_func)
+            import assist_ops_issue_r
+            for assist_issue_r_name, assist_issue_r_func in assist_ops_issue_r.OPS.items():  # 利用者の補助機能の第十二陣（r組）の op。学習の状態には触れない
+                trainer.OPS.setdefault(assist_issue_r_name, assist_issue_r_func)
+            import assist_ops_issue_s
+            for assist_issue_s_name, assist_issue_s_func in assist_ops_issue_s.OPS.items():  # 利用者の補助機能の第十二陣（s組）の op。学習の状態には触れない
+                trainer.OPS.setdefault(assist_issue_s_name, assist_issue_s_func)
+            import assist_ops_issue_t
+            for assist_issue_t_name, assist_issue_t_func in assist_ops_issue_t.OPS.items():  # 利用者の補助機能の第十二陣（t組）の op。学習の状態には触れない
+                trainer.OPS.setdefault(assist_issue_t_name, assist_issue_t_func)
+            import assist_ops_issue_u
+            for assist_issue_u_name, assist_issue_u_func in assist_ops_issue_u.OPS.items():  # 利用者の補助機能の第十二陣（u組）の op。学習の状態には触れない
+                trainer.OPS.setdefault(assist_issue_u_name, assist_issue_u_func)
+            import assist_ops_issue_v
+            for assist_issue_v_name, assist_issue_v_func in assist_ops_issue_v.OPS.items():  # 利用者の補助機能の第十二陣（v組）の op。学習の状態には触れない
+                trainer.OPS.setdefault(assist_issue_v_name, assist_issue_v_func)
+            import assist_ops_issue_w
+            for assist_issue_w_name, assist_issue_w_func in assist_ops_issue_w.OPS.items():  # 利用者の補助機能の第十二陣（w組）の op。学習の状態には触れない
+                trainer.OPS.setdefault(assist_issue_w_name, assist_issue_w_func)
             import assist_ops_progress
             for assist_progress_name, assist_progress_func in assist_ops_progress.OPS.items():  # 長い評価の進み具合（progress_status_op。読むだけ）
                 trainer.OPS.setdefault(assist_progress_name, assist_progress_func)

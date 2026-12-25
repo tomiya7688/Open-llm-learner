@@ -318,3 +318,12 @@
 - `serve_main.py` は、各群を `trainer.OPS.setdefault` で登録し、十六の op 名を `LEARN_OPS` に加えます。
 - 各純粋な関数の仕様・試験・未対応は、それぞれの設計書（issue-138 〜 issue-170）にあります。
 - 画面の選択欄と入力欄への追加は、別の作業単位（候補 G104）で行います。
+
+## 第十二陣の配線（七群・十三の op と学習画面の選択欄）
+
+> 目的: 研究の Issue（#147・#148・#149・#150・#151・#152・#155）の純粋な関数を、学習画面から呼べる op として接続し、十九の op を選択欄に出す。
+
+- 対象は `assist_ops_issue_q` 〜 `assist_ops_issue_w` の七群（計十三の op）です。
+- `serve_main.py` は、各群を `trainer.OPS.setdefault` で登録し、十三の op 名を `LEARN_OPS` に加えます。
+- `gui/learn/utility_panel.js` は、前の単位で配線した十九の op を `UTILITY_OPS`・`UTILITY_TITLES`・`UTILITY_FIELDS`・`BUILDERS` に追加しました。JSON の値は `JSON.parse` で読み、mode を持つ op は選択欄で種類を選びます。
+- 試験は `tools/gui/test_utility_panel.js`（42 件、exit 0）と、各群の `test_assist_ops_issue_*.py` です。

@@ -41,7 +41,9 @@ const UM_OPS = ['utility_horse_weight', 'utility_journal_balance', 'utility_guar
 const N304_OPS = ['utility_bad_text', 'utility_checkpoint_keep', 'utility_image_prompt', 'utility_image_size', 'utility_label_check', 'utility_length_histogram', 'utility_paragraph_split', 'utility_proofread_priority', 'utility_search_normalize', 'utility_time_window_check'];
 // 画面の無かった学習画面の op（22 個。末尾の (lo-a)〜(lo-f) の試験で確かめる）
 const LO_OPS = ['train', 'evaluate', 'package_describe', 'profile_defaults', 'preset_list', 'package_run', 'auto_tune', 'artifact_list', 'artifact_delete', 'env_setup', 'profile_save', 'profile_load', 'artifact_delete_file', 'bundle_export', 'bundle_import', 'pause', 'resume', 'audit_view', 'benchmark_history_read', 'profile_export', 'profile_import', 'alternatives_text'];
-const baseOps = ops.filter((n) => WR_OPS.indexOf(n) < 0 && TX_OPS.indexOf(n) < 0&& R14_OPS.indexOf(n) < 0 &&G12_OPS.indexOf(n) < 0 && H06_OPS.indexOf(n) < 0 && W17_OPS.indexOf(n) < 0 && MR_OPS.indexOf(n) < 0 && GB_OPS.indexOf(n) < 0 && RW_OPS.indexOf(n) < 0 && PF_OPS.indexOf(n) < 0 && IMG_OPS.indexOf(n) < 0 && LC_OPS.indexOf(n) < 0 && N303_OPS.indexOf(n) < 0 && N304_OPS.indexOf(n) < 0 && LO_OPS.indexOf(n) < 0 && VR_OPS.indexOf(n) < 0 && UM_OPS.indexOf(n) < 0);
+// 第十陣の補助機能（19 個。末尾の (ut-a)〜(ut-d) の試験で確かめる）
+const UT_OPS = ['utility_causal_check', 'utility_hw_profile', 'utility_resource_budget', 'utility_bench_summary', 'utility_iter_budget', 'utility_ngram_plan', 'utility_op_chain', 'utility_preset_hw', 'utility_logic_gate', 'utility_ternary', 'utility_hdc', 'utility_shift', 'utility_contamination', 'utility_dedupe', 'utility_distill_mix', 'utility_capacity_schedule', 'utility_budget_alloc', 'utility_entropy', 'utility_adaptive_steps'];
+const baseOps = ops.filter((n) => WR_OPS.indexOf(n) < 0 && TX_OPS.indexOf(n) < 0&& R14_OPS.indexOf(n) < 0 &&G12_OPS.indexOf(n) < 0 && H06_OPS.indexOf(n) < 0 && W17_OPS.indexOf(n) < 0 && MR_OPS.indexOf(n) < 0 && GB_OPS.indexOf(n) < 0 && RW_OPS.indexOf(n) < 0 && PF_OPS.indexOf(n) < 0 && IMG_OPS.indexOf(n) < 0 && LC_OPS.indexOf(n) < 0 && N303_OPS.indexOf(n) < 0 && N304_OPS.indexOf(n) < 0 && LO_OPS.indexOf(n) < 0 && VR_OPS.indexOf(n) < 0 && UM_OPS.indexOf(n) < 0 && UT_OPS.indexOf(n) < 0);
 
 
 // 12 個の op の正常系の入力（欄の値は画面と同じく文字列）と、期待する要求の形
@@ -1043,4 +1045,153 @@ test('(um) 馬の体重・仕訳の貸借・警備の交代・訪問の予定の
   assert.deepStrictEqual(panel.validateUtility('utility_visit_schedule', { visits: '[{"name": "田中宅", "start": 540, "end": 600}]', mode: 'gaps' }).req, { visits: [{ name: '田中宅', start: 540, end: 600 }], mode: 'gaps' });
   assert.ok(panel.validateUtility('utility_visit_schedule', { visits: '[1', mode: 'gaps' }).errors.visits);
   assert.ok(panel.validateUtility('utility_visit_schedule', { visits: '[]', mode: 'arrange' }).errors.visits);
+});
+
+// (ut) 第十陣の補助機能（19 個）の正常系の入力と期待する要求（欄の値は画面と同じく文字列）
+const UT_CASES = {
+  utility_causal_check: { values: { matrix: '[[1, 0], [1, 1]]' }, req: { matrix: [[1, 0], [1, 1]] } },
+  utility_hw_profile: { values: { profile: '{"ram_gb": 16, "vram_gb": 8}' }, req: { profile: { ram_gb: 16, vram_gb: 8 } } },
+  utility_resource_budget: {
+    values: { contract: '{"max_seconds": 60, "max_memory_gb": 8, "min_accuracy": 0.7}', measured: '{"seconds": 42, "memory_gb": 6.5, "accuracy": 0.75}' },
+    req: { contract: { max_seconds: 60, max_memory_gb: 8, min_accuracy: 0.7 }, measured: { seconds: 42, memory_gb: 6.5, accuracy: 0.75 } },
+  },
+  utility_bench_summary: {
+    values: { records: '[{"task": "要約", "metric": "rouge", "value": 0.31}]' },
+    req: { records: [{ task: '要約', metric: 'rouge', value: 0.31 }] },
+  },
+  utility_iter_budget: {
+    values: { mode: 'estimate', params: '1000000', bytes_per_param: '4', batch: '2', seq_len: '128', hidden: '64', shared_weights: 'true', steps_in_memory: '3', limit_bytes: '', max_steps: '' },
+    req: { mode: 'estimate', shared_weights: true, params: 1000000, bytes_per_param: 4, batch: 2, seq_len: 128, hidden: 64, steps_in_memory: 3 },
+  },
+  utility_ngram_plan: {
+    values: { mode: 'plan', total_bytes: '1000', shard_limit_bytes: '300', n_entries: '', bytes_per_entry: '', overhead_ratio: '' },
+    req: { mode: 'plan', total_bytes: 1000, shard_limit_bytes: 300 },
+  },
+  utility_op_chain: { values: { names: '["split", "count"]', value: '今日は晴れ' }, req: { names: ['split', 'count'], value: '今日は晴れ' } },
+  utility_preset_hw: { values: { ram_gb: '16', vram_gb: '8', goal: 'chat' }, req: { ram_gb: 16, vram_gb: 8, goal: 'chat' } },
+  utility_logic_gate: {
+    values: { n_inputs: '4', layers: '[["AND", "XOR"], ["OR"]]', seed: '0', bits: '[1, 0, 1, 1]' },
+    req: { n_inputs: 4, layers: [['AND', 'XOR'], ['OR']], seed: 0, bits: [1, 0, 1, 1] },
+  },
+  utility_ternary: { values: { weights: '[0.5, -0.2, 0.01]' }, req: { weights: [0.5, -0.2, 0.01] } },
+  utility_hdc: {
+    values: { mode: 'record', pairs: '[["主語", "猫"]]', dim: '1024', seed: '0', query: '', memory: '' },
+    req: { mode: 'record', pairs: [['主語', '猫']], dim: 1024, seed: 0 },
+  },
+  utility_shift: {
+    values: { mode: 'matvec', weights: '[0.5, 2, -1]', x: '[1, 2, 3]', count_rows: '', count_cols: '' },
+    req: { weights: [0.5, 2, -1], x: [1, 2, 3] },
+  },
+  utility_contamination: {
+    values: { train: '["今日は晴れです"]', eval: '["明日は雨です"]', n: '4' },
+    req: { train: ['今日は晴れです'], eval: ['明日は雨です'], n: 4 },
+  },
+  utility_dedupe: { values: { texts: '["a", "a", "b"]' }, req: { texts: ['a', 'a', 'b'] } },
+  utility_distill_mix: {
+    values: { step: '100', total_steps: '1000', teacher_first: 'yes' },
+    req: { step: 100, total_steps: 1000, teacher_first: true },
+  },
+  utility_capacity_schedule: {
+    values: { total_steps: '1000', min_width: '64', max_width: '256' },
+    req: { total_steps: 1000, min_width: 64, max_width: 256 },
+  },
+  utility_budget_alloc: { values: { total: '1000', weights: '[1, 2, 1]', floor: '' }, req: { total: 1000, weights: [1, 2, 1] } },
+  utility_entropy: { values: { probs: '[0.5, 0.25, 0.25]' }, req: { probs: [0.5, 0.25, 0.25] } },
+  utility_adaptive_steps: {
+    values: { uncertainty: '0.5', budget: '4', min_steps: '', max_steps: '6' },
+    req: { uncertainty: 0.5, budget: 4, max_steps: 6 },
+  },
+};
+
+test('(ut-a) 第十陣の補助機能（19 個）: 一覧・選択欄の名前・欄の定義がそろう', () => {
+  assert.strictEqual(UT_OPS.length, 19, '19 個の op');
+  for (const name of UT_OPS) {
+    assert.ok(ops.indexOf(name) >= 0, `${name} は UTILITY_OPS に入っている`);
+    assert.ok(typeof panel.UTILITY_TITLES[name] === 'string' && panel.UTILITY_TITLES[name].length > 0, `${name} に選択欄の名前がある`);
+    assert.ok(Array.isArray(panel.UTILITY_FIELDS[name]) && panel.UTILITY_FIELDS[name].length > 0, `${name} に欄の定義がある`);
+    const keys = panel.UTILITY_FIELDS[name].map((f) => f.key);
+    assert.strictEqual(new Set(keys).size, keys.length, `${name} の欄の名前は重複しない`);
+    for (const f of panel.UTILITY_FIELDS[name]) {
+      assert.ok(['text', 'textarea', 'number', 'integer', 'json', 'select'].indexOf(f.kind) >= 0, `${name}.${f.key} の種類`);
+      if (f.kind === 'select') {
+        assert.ok(Array.isArray(f.options) && f.options.length >= 2, `${name}.${f.key} の選択肢`);
+      }
+    }
+  }
+});
+
+test('(ut-b) 第十陣の補助機能（19 個）: 正常系の欄の値から要求の形が既存の run_ の引数と合う', () => {
+  for (const name of UT_OPS) {
+    const c = UT_CASES[name];
+    assert.ok(c, `正常系の入力がある: ${name}`);
+    const chk = panel.validateUtility(name, c.values);
+    assert.strictEqual(chk.ok, true, `${name} は通る: ${JSON.stringify(chk.errors)}`);
+    assert.deepStrictEqual(chk.errors, {});
+    assert.deepStrictEqual(chk.req, c.req, `${name} の要求`);
+  }
+});
+
+test('(ut-c) 第十陣の補助機能（19 個）: 種類を変えた時の要求（使わない欄は要求に入らない）', () => {
+  const v = panel.validateUtility;
+  const choose = v('utility_iter_budget', { mode: 'choose', params: '1000', bytes_per_param: '4', batch: '1', seq_len: '8', hidden: '16', shared_weights: 'false', limit_bytes: '4096', max_steps: '5', steps_in_memory: '' });
+  assert.deepStrictEqual(choose.req, { mode: 'choose', shared_weights: false, limit_bytes: 4096, params: 1000, bytes_per_param: 4, batch: 1, seq_len: 8, hidden: 16, max_steps: 5 });
+  const est = v('utility_ngram_plan', { mode: 'estimate', n_entries: '100', bytes_per_entry: '24', overhead_ratio: '0.2', total_bytes: '', shard_limit_bytes: '' });
+  assert.deepStrictEqual(est.req, { mode: 'estimate', n_entries: 100, bytes_per_entry: 24, overhead_ratio: 0.2 });
+  const cleanup = v('utility_hdc', { mode: 'cleanup', query: '[1, -1, 1]', memory: '{"猫": [1, -1, 1]}', pairs: '', dim: '', seed: '' });
+  assert.deepStrictEqual(cleanup.req, { mode: 'cleanup', query: [1, -1, 1], memory: { 猫: [1, -1, 1] } });
+  const count = v('utility_shift', { mode: 'count', count_rows: '4', count_cols: '8', weights: '', x: '' });
+  assert.deepStrictEqual(count.req, { count_rows: 4, count_cols: 8 });
+  const noTeacher = v('utility_distill_mix', { step: '5', total_steps: '10', teacher_first: 'no' });
+  assert.deepStrictEqual(noTeacher.req, { step: 5, total_steps: 10, teacher_first: false });
+  const floored = v('utility_budget_alloc', { total: '10', weights: '[1, 1]', floor: '2' });
+  assert.deepStrictEqual(floored.req, { total: 10, weights: [1, 1], floor: 2 });
+});
+
+test('(ut-d) 第十陣の補助機能（19 個）: 空の入力は 19 個すべてで拒否され、画面の文言が errors に入る', () => {
+  for (const name of UT_OPS) {
+    const chk = panel.validateUtility(name, {});
+    assert.strictEqual(chk.ok, false, `${name} は空を拒否する`);
+    assert.deepStrictEqual(chk.req, {}, `${name} は要求を作らない`);
+    const keys = Object.keys(chk.errors);
+    assert.ok(keys.length > 0, `${name} に errors がある`);
+    for (const k of keys) {
+      assert.strictEqual(typeof chk.errors[k], 'string');
+      assert.ok(chk.errors[k].length > 0, `${name}.${k} の文言が空でない`);
+    }
+  }
+});
+
+test('(ut-e) 第十陣の補助機能（19 個）: 型と範囲の誤りは errors に入り、要求は作られない', () => {
+  const v = panel.validateUtility;
+  const cases = [
+    ['utility_causal_check', { matrix: '[[1, 0, 0], [1, 1]]' }, 'matrix'],
+    ['utility_hw_profile', { profile: '[1]' }, 'profile'],
+    ['utility_resource_budget', { contract: '{"max_seconds": 60}', measured: '{"seconds": 1, "memory_gb": 1, "accuracy": 1}' }, 'contract'],
+    ['utility_bench_summary', { records: '[{"task": "要約", "metric": "rouge"}]' }, 'records'],
+    ['utility_iter_budget', { mode: 'gaps' }, 'mode'],
+    ['utility_ngram_plan', { mode: 'plan', total_bytes: '1.5', shard_limit_bytes: '300' }, 'total_bytes'],
+    ['utility_op_chain', { names: '[1, 2]', value: 'x' }, 'names'],
+    ['utility_preset_hw', { ram_gb: '-1', vram_gb: '8', goal: 'chat' }, 'ram_gb'],
+    ['utility_preset_hw', { ram_gb: '16', vram_gb: '8', goal: 'cooking' }, 'goal'],
+    ['utility_logic_gate', { n_inputs: '4', layers: '[[]]', seed: '0', bits: '[1]' }, 'layers'],
+    ['utility_logic_gate', { n_inputs: '4', layers: '[["AND"]]', seed: '0', bits: '[2, 0]' }, 'bits'],
+    ['utility_ternary', { weights: '["a"]' }, 'weights'],
+    ['utility_hdc', { mode: 'record', pairs: '[["役割"]]', dim: '8', seed: '0' }, 'pairs'],
+    ['utility_hdc', { mode: 'cleanup', query: '[0.5]', memory: '{}' }, 'query'],
+    ['utility_shift', { mode: 'matvec', weights: '[1]', x: 'x' }, 'x'],
+    ['utility_contamination', { train: '["a"]', eval: '["b"]', n: '0' }, 'n'],
+    ['utility_dedupe', { texts: '[1]' }, 'texts'],
+    ['utility_distill_mix', { step: '1', total_steps: '2', teacher_first: 'maybe' }, 'teacher_first'],
+    ['utility_capacity_schedule', { total_steps: '10', min_width: '1.5', max_width: '4' }, 'min_width'],
+    ['utility_budget_alloc', { total: '10', weights: '[1, 1]', floor: 'a' }, 'floor'],
+    ['utility_entropy', { probs: '["a"]' }, 'probs'],
+    ['utility_adaptive_steps', { uncertainty: '0.5', budget: '4', min_steps: 'x' }, 'min_steps'],
+  ];
+  for (const [name, values, key] of cases) {
+    const chk = v(name, values);
+    assert.strictEqual(chk.ok, false, `${name}.${key} の誤りは拒否する`);
+    assert.deepStrictEqual(chk.req, {}, `${name} は要求を作らない`);
+    assert.ok(typeof chk.errors[key] === 'string' && chk.errors[key].length > 0, `${name} の errors に ${key} の文言が入る`);
+  }
+  assert.strictEqual(v('utility_hdc', { mode: 'x' }).errors.mode, `${panel.labelOf('utility_hdc', 'mode')}は一覧から選んでください`, '選択欄の誤りは画面の文言');
 });
