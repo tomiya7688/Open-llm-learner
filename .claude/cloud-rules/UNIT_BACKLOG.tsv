@@ -1,12 +1,17 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-E301	200	550	Issue #51 資源の管理者: 資源予算・優先度・タスク退避の判断を純粋な関数で決める（実際の停止や退避はしない）	docs/design/issue-051-resource-governor.md
-E302	201	550	Issue #55 実行時のメモリ計画: VRAM・RAM・ストレージの容量から層の配置（VRAM・RAM・ストレージ）と自動メモリモードを決める純粋な関数	docs/design/issue-055-memory-planner.md
-E303	202	550	Issue #71 エージェントのタスク状態・予算・一時停止と再開の状態機械（予算超過の判定を含む）	docs/design/issue-071-agent-task-state.md
-E304	203	400	Issue #75 エージェントの緊急停止: プロセス木を子から順に止める計画を作る純粋な関数（実際の停止はしない）	docs/design/issue-075-stop-plan.md
-E305	204	500	Issue #96 タスクから手法を推薦する規則: 利用者の目的・資源から手法の候補と理由を出す純粋な関数	docs/design/issue-096-method-recommend.md
-E306	205	550	Issue #101・#103 手法の提供者の登録簿と契約、合成の端子の型検査（型が合うかを確かめる純粋な関数）	docs/design/issue-101-103-registry-ports.md
-E307	206	550	Issue #47・#97 エージェントのプリセットの読込と展開、合成からの流れの展開（トポロジカル順）	docs/design/issue-047-097-preset-flow.md
-E308	207	550	Issue #65・#81 モデル成果物の形式と学習データの契約、モデルの作り方の共通形式の検証（スキーマ検査）	docs/design/issue-065-081-contracts.md
 E309	208	400	Issue #92 操作の一覧と合成の補助: 操作の分類・検索・組み合わせの候補を出す純粋な関数	docs/design/issue-092-action-catalog.md
 E310	209	350	Issue #48 評価値の集約: 評価値の正規化と、重み付きの集約（欠測の扱いを含む）	docs/design/issue-048-score-aggregate.md
 E311	210	500	画面: 今回追加する補助操作を学習画面の選択欄に出し、試験を追加する（画面の担当）	docs/design/issue-092-action-catalog.md
+E312	300	400	Issue #88 能力の維持と稀なケースの回帰検査: 事例ごとの点数を比べ、落ちた事例を列挙する純粋な関数	docs/design/issue-088-retention-gate.md
+E313	301	400	Issue #89 固定予算の容量の再利用: 予算内で再利用する層・節の順番を決める純粋な関数（学習はしない）	docs/design/issue-089-recycle-schedule.md
+E314	302	550	Issue #52・#53・#54 層の逐次読込と専門家の入れ替え（LRU）、LoRA 学習の段取りの計画（実際の読込はしない）	docs/design/issue-052-054-streaming-plan.md
+E315	303	400	Issue #43 モデルの能力の抽象化: 能力の記録と要求の照合（満たすか・足りない能力は何か）	docs/design/issue-043-capability.md
+E316	304	350	Issue #85 利用の傾向の集計: 利用記録から件数・割合・上位の用途を出す純粋な関数	docs/design/issue-085-usage-profile.md
+E317	305	400	Issue #60・#61 書き出しの計画: 形式と量子化の組から変換が可能かと順番を決める純粋な関数（変換はしない）	docs/design/issue-060-061-exporter-plan.md
+E319	307	500	Issue #66 Safetensors のヘッダ検査: 先頭の長さ・JSON ヘッダ・テンソルの名前・型・形・範囲を検査する純粋な関数（バイト列を引数で受ける）	docs/design/issue-066-safetensors-header.md
+E320	308	400	Issue #62 GGUF のヘッダ検査: マジック・版・テンソル数・メタデータ数を検査する純粋な関数（バイト列を引数で受ける）	docs/design/issue-062-gguf-header.md
+E321	309	450	Issue #67 PyTorch .pt の安全な検査規則: zip 内の一覧と危険な命令の検出を、ファイルを開かずに規則で決める純粋な関数	docs/design/issue-067-pt-safe-check.md
+E322	310	400	Issue #34・#35 実行器の境界: Luau・Ruby の実行器を差し替え可能な境界として作り、未検出を明示して返す（§25 の一段目）	docs/design/issue-034-035-runner-boundary.md
+E323	311	450	Issue #37 ComfyUI ワークフローの検査: ノードの型・リンクの整合・循環を検査する純粋な関数（実行はしない）	docs/design/issue-037-comfy-workflow.md
+E324	312	350	Issue #36 SDXL 生成の入力検査: プロンプト・画像サイズ（8 の倍数）・ステップ数の範囲を検査する純粋な関数	docs/design/issue-036-sdxl-input.md
+E325	313	350	Issue #45 判定モデルの集計規則: 多数決・閾値・同点の扱いを決める純粋な関数（モデルは動かさない）	docs/design/issue-045-judgment-rule.md
