@@ -91,7 +91,7 @@ score = ( Σ w_i * v_i ) / W   （i ∈ U、v_i は評価値）
 - `core/cmd/mods/train/score_aggregate.py`: `normalize` と `aggregate` の本体。標準ライブラリだけを使います。
 - `core/cmd/mods/train/assist_ops_issue_bb.py`: 要求の辞書から `aggregate` を呼ぶ入口。
 - `core/cmd/mods/train/test_score_aggregate.py`: 正規化と集約の試験（23 件）。
-- `core/cmd/mods/train/test_assist_ops_issue_bb.py`: 入口の試験（8 件）。
+- `core/cmd/mods/train/test_assist_ops_issue_bb.py`: 入口の試験（7 件）。
 
 各関数の宣言の直前には、日本語の JSON 風コメント（責務・処理・引数・戻り値・副作用・エラー）を置きます。
 
