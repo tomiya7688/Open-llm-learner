@@ -1,13 +1,6 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-E309	208	400	Issue #92 操作の一覧と合成の補助: 操作の分類・検索・組み合わせの候補を出す純粋な関数	docs/design/issue-092-action-catalog.md
-E310	209	350	Issue #48 評価値の集約: 評価値の正規化と、重み付きの集約（欠測の扱いを含む）	docs/design/issue-048-score-aggregate.md
 E311	210	500	画面: 今回追加する補助操作を学習画面の選択欄に出し、試験を追加する（画面の担当）	docs/design/issue-092-action-catalog.md
-E312	300	400	Issue #88 能力の維持と稀なケースの回帰検査: 事例ごとの点数を比べ、落ちた事例を列挙する純粋な関数	docs/design/issue-088-retention-gate.md
-E313	301	400	Issue #89 固定予算の容量の再利用: 予算内で再利用する層・節の順番を決める純粋な関数（学習はしない）	docs/design/issue-089-recycle-schedule.md
 E314	302	550	Issue #52・#53・#54 層の逐次読込と専門家の入れ替え（LRU）、LoRA 学習の段取りの計画（実際の読込はしない）	docs/design/issue-052-054-streaming-plan.md
-E315	303	400	Issue #43 モデルの能力の抽象化: 能力の記録と要求の照合（満たすか・足りない能力は何か）	docs/design/issue-043-capability.md
-E316	304	350	Issue #85 利用の傾向の集計: 利用記録から件数・割合・上位の用途を出す純粋な関数	docs/design/issue-085-usage-profile.md
-E317	305	400	Issue #60・#61 書き出しの計画: 形式と量子化の組から変換が可能かと順番を決める純粋な関数（変換はしない）	docs/design/issue-060-061-exporter-plan.md
 E319	307	500	Issue #66 Safetensors のヘッダ検査: 先頭の長さ・JSON ヘッダ・テンソルの名前・型・形・範囲を検査する純粋な関数（バイト列を引数で受ける）	docs/design/issue-066-safetensors-header.md
 E320	308	400	Issue #62 GGUF のヘッダ検査: マジック・版・テンソル数・メタデータ数を検査する純粋な関数（バイト列を引数で受ける）	docs/design/issue-062-gguf-header.md
 E321	309	450	Issue #67 PyTorch .pt の安全な検査規則: zip 内の一覧と危険な命令の検出を、ファイルを開かずに規則で決める純粋な関数	docs/design/issue-067-pt-safe-check.md
