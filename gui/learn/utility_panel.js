@@ -71,6 +71,9 @@
     // 第十六陣の補助機能（7 個。末尾の (nx-a)〜(nx-e) の試験で確かめる）
     "utility_rule_conflicts", "utility_weighted_neighbors", "utility_shard_lookup", "utility_shard_size",
     "utility_stop_compare", "utility_activation_bytes", "utility_estimate_check",
+    // 第十七陣の補助機能（8 個。末尾の (s17-a)〜(s17-c) の試験で確かめる）
+    "utility_action_search", "utility_action_combine", "utility_score_aggregate", "utility_retention_check",
+    "utility_recycle_plan", "utility_capability_match", "utility_usage_profile", "utility_export_plan",
     // 画面の無かった学習画面の op（22 個。LEARN_OPS のうち utility_ 以外の名前。serve_main.py の許可リストに対応する）
     "train", "evaluate", "package_describe", "profile_defaults", "preset_list", "package_run", "auto_tune",
     "artifact_list", "artifact_delete", "env_setup", "profile_save", "profile_load", "artifact_delete_file",
@@ -183,6 +186,11 @@
     utility_shard_lookup: "分割索引の検索（キーから ID）", utility_shard_size: "分割の大きさの提案（長さの分布から）",
     utility_stop_compare: "学習の打ち切り方針の比較", utility_activation_bytes: "活性化のバイト数の見積もり",
     utility_estimate_check: "見積もりと実測の照合（または記録の集計）",
+    // 第十七陣の補助機能（8 個）の選択欄の名前
+    utility_action_search: "操作の候補の検索", utility_action_combine: "操作の組み合わせの検査",
+    utility_score_aggregate: "評価値の重み付き集約", utility_retention_check: "学習後の性能の維持の判定",
+    utility_recycle_plan: "容量の再利用の計画", utility_capability_match: "能力に合うモデルの選択",
+    utility_usage_profile: "利用の傾向の集計", utility_export_plan: "書き出しの計画（形式と量子化）",
     // 画面の無かった学習画面の op（22 個）の選択欄の名前
     train: "言語モデルの学習", evaluate: "言語モデルの評価（損失と複雑さ）", package_describe: "パッケージの内容の確認",
     profile_defaults: "利用者の既定値（意図と型から）", preset_list: "プリセットの一覧", package_run: "パッケージで文を生成",
@@ -1043,6 +1051,43 @@
       field("estimate", "見積もり（数。組で使う）", "number", { placeholder: "例: 1024" }),
       field("measured", "実測（数。組で使う）", "number", { placeholder: "例: 980" }),
       field("records", "記録の一覧（JSON の列。各件は文字列。組の代わりに使う）", "json", { placeholder: "例: [\"見積もり 1024 実測 980\"]" })
+    ],
+    // 第十七陣の補助機能（8 個）の入力欄。要求の項目の名前は serve_main.py の各 op の引数の名前に合わせる
+    utility_action_search: [
+      field("text", "検索語", "text", { placeholder: "例: 要約" })
+    ],
+    utility_action_combine: [
+      field("first", "一つ目の操作の名前", "text", { placeholder: "例: summarize" }),
+      field("second", "二つ目の操作の名前", "text", { placeholder: "例: translate" })
+    ],
+    utility_score_aggregate: [
+      field("scores", "評価値（JSON のオブジェクト。名前から数）", "json", { placeholder: "例: {\"acc\": 0.9, \"f1\": 0.8}" }),
+      field("weights", "重み（JSON のオブジェクト。名前から数）", "json", { placeholder: "例: {\"acc\": 1, \"f1\": 2}" }),
+      field("missing", "欠けた評価値の扱い（省略可。skip・zero・error。既定は skip）", "text", { placeholder: "例: skip" })
+    ],
+    utility_retention_check: [
+      field("before", "学習前の評価（JSON のオブジェクト）", "json", { placeholder: "例: {\"acc\": 0.9}" }),
+      field("after", "学習後の評価（JSON のオブジェクト）", "json", { placeholder: "例: {\"acc\": 0.88}" }),
+      field("tolerance", "許す低下の幅（数）", "number", { placeholder: "例: 0.05" }),
+      field("rare", "まれな項目（JSON の列。省略可）", "json", { placeholder: "例: [\"acc\"]" })
+    ],
+    utility_recycle_plan: [
+      field("units", "単位の列（JSON の列）", "json", { placeholder: "例: [{\"name\": \"a\"}]" }),
+      field("budget_params", "総パラメータ予算（整数。0 以上）", "integer", { placeholder: "例: 1000" }),
+      field("rounds", "回数（整数。1 以上）", "integer", { placeholder: "例: 2" })
+    ],
+    utility_capability_match: [
+      field("records", "モデルの一覧（JSON の列。各件は {\"model\", \"capabilities\"}）", "json", { placeholder: "例: [{\"model\": \"m1\", \"capabilities\": {\"code\": 1}}]" }),
+      field("required", "必要な能力（JSON のオブジェクト）", "json", { placeholder: "例: {\"code\": 1}" })
+    ],
+    utility_usage_profile: [
+      field("records", "利用記録（JSON の列。各件は {\"use\", \"count\"}）", "json", { placeholder: "例: [{\"use\": \"要約\", \"count\": 3}]" }),
+      field("top", "上位の件数（整数。省略可。既定は 3）", "integer", { placeholder: "例: 3" })
+    ],
+    utility_export_plan: [
+      field("source", "元の形式", "text", { placeholder: "例: safetensors" }),
+      field("target", "書き出しの形式", "text", { placeholder: "例: gguf" }),
+      field("quant", "量子化の種類", "text", { placeholder: "例: q4_0" })
     ]
   };
 
@@ -2839,6 +2884,84 @@
       return {
         estimate: needNumber(op, v, "estimate", e),
         measured: needNumber(op, v, "measured", e)
+      };
+    },
+    // {"責務":"操作の検索の要求を作る（検索語は空でない文字列。前後の空白は除く）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書 {text}"}
+    utility_action_search: function (v, e) {
+      return { text: needText("utility_action_search", v, "text", e).trim() };
+    },
+    // {"責務":"二つの操作の組み合わせの検査の要求を作る（両方とも空でない文字列）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書 {first, second}"}
+    utility_action_combine: function (v, e) {
+      var op = "utility_action_combine";
+      return {
+        first: needText(op, v, "first", e).trim(),
+        second: needText(op, v, "second", e).trim()
+      };
+    },
+    // {"責務":"評価値の重み付き集約の要求を作る（評価値と重みは JSON のオブジェクト。欠けた評価値の扱いは入力がある時だけ送る）","処理":["scores と weights をオブジェクトとして検査する","missing が空でなければ skip・zero・error のどれかを検査して入れる"],"引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書 {scores, weights, missing（任意）}"}
+    utility_score_aggregate: function (v, e) {
+      var op = "utility_score_aggregate";
+      var req = {
+        scores: needJsonObject(op, v, "scores", e),
+        weights: needJsonObject(op, v, "weights", e)
+      };
+      if (strOf(v, "missing") !== "") { req.missing = needChoice(op, v, "missing", ["skip", "zero", "error"], e); }
+      return req;
+    },
+    // {"責務":"学習の前後の性能の維持の判定の要求を作る（前後の評価は JSON のオブジェクト、許す幅は数。まれな項目は入力がある時だけ送る）","処理":["before と after をオブジェクトとして検査する","tolerance を数として検査する","rare が空でなければ一覧として検査して入れる"],"引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書 {before, after, tolerance, rare（任意）}"}
+    utility_retention_check: function (v, e) {
+      var op = "utility_retention_check";
+      var req = {
+        before: needJsonObject(op, v, "before", e),
+        after: needJsonObject(op, v, "after", e),
+        tolerance: needNumber(op, v, "tolerance", e)
+      };
+      if (strOf(v, "rare") !== "") { req.rare = needJsonList(op, v, "rare", e); }
+      return req;
+    },
+    // {"責務":"容量の再利用の計画の要求を作る（単位の一覧、総パラメータ予算は 0 以上の整数、回数は 1 以上の整数）","処理":["units を空でない一覧として検査する","budget_params と rounds を整数として検査し、範囲を確かめる"],"引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書 {units, budget_params, rounds}"}
+    utility_recycle_plan: function (v, e) {
+      var op = "utility_recycle_plan";
+      var req = {
+        units: needJsonList(op, v, "units", e),
+        budget_params: needInteger(op, v, "budget_params", e),
+        rounds: needInteger(op, v, "rounds", e)
+      };
+      checkMin(req.budget_params, 0, "budget_params", e);
+      checkMin(req.rounds, 1, "rounds", e);
+      return req;
+    },
+    // {"責務":"能力に合うモデルの選択の要求を作る（各モデルは model の文字列と capabilities のオブジェクトを持つ。必要な能力はオブジェクト）","処理":["records を空でない一覧として検査する","各件が model の空でない文字列と capabilities のオブジェクトを持つかを確かめる","required をオブジェクトとして検査する"],"引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書 {records, required}"}
+    utility_capability_match: function (v, e) {
+      var op = "utility_capability_match";
+      var records = needJsonList(op, v, "records", e);
+      if (records && !records.every(function (r) {
+        return !!r && typeof r === "object" && !Array.isArray(r) && isNonEmptyString(r.model) &&
+          !!r.capabilities && typeof r.capabilities === "object" && !Array.isArray(r.capabilities);
+      })) {
+        e.records = labelOf(op, "records") + "は {\"model\", \"capabilities\"} を持つオブジェクトの一覧で入力してください";
+        records = null;
+      }
+      return {
+        records: records,
+        required: needJsonObject(op, v, "required", e)
+      };
+    },
+    // {"責務":"利用の傾向の集計の要求を作る（利用記録は use の空でない文字列と count の数を持つ。上位の件数は入力がある時だけ整数で送る）","処理":["records を use と count を持つ記録の一覧として検査する","top が空でなければ整数として検査して入れる"],"引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書 {records, top（任意）}"}
+    utility_usage_profile: function (v, e) {
+      var op = "utility_usage_profile";
+      var req = { records: needRecordList(op, v, "records", ["use"], ["count"], e) };
+      var top = optInteger(op, v, "top", e);
+      if (top !== null) { req.top = top; }
+      return req;
+    },
+    // {"責務":"書き出しの計画の要求を作る（元の形式・書き出しの形式・量子化の種類は空でない文字列。前後の空白は除く）","引数":{"v":"入力の値","e":"エラーの辞書"},"戻り値":"要求の辞書 {source, target, quant}"}
+    utility_export_plan: function (v, e) {
+      var op = "utility_export_plan";
+      return {
+        source: needText(op, v, "source", e).trim(),
+        target: needText(op, v, "target", e).trim(),
+        quant: needText(op, v, "quant", e).trim()
       };
     }
   };

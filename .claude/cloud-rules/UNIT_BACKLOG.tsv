@@ -1,10 +1,3 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-E311	210	500	画面: 今回追加する補助操作を学習画面の選択欄に出し、試験を追加する（画面の担当）	docs/design/issue-092-action-catalog.md
 E314	302	550	Issue #52・#53・#54 層の逐次読込と専門家の入れ替え（LRU）、LoRA 学習の段取りの計画（実際の読込はしない）	docs/design/issue-052-054-streaming-plan.md
-E319	307	500	Issue #66 Safetensors のヘッダ検査: 先頭の長さ・JSON ヘッダ・テンソルの名前・型・形・範囲を検査する純粋な関数（バイト列を引数で受ける）	docs/design/issue-066-safetensors-header.md
-E320	308	400	Issue #62 GGUF のヘッダ検査: マジック・版・テンソル数・メタデータ数を検査する純粋な関数（バイト列を引数で受ける）	docs/design/issue-062-gguf-header.md
-E321	309	450	Issue #67 PyTorch .pt の安全な検査規則: zip 内の一覧と危険な命令の検出を、ファイルを開かずに規則で決める純粋な関数	docs/design/issue-067-pt-safe-check.md
-E322	310	400	Issue #34・#35 実行器の境界: Luau・Ruby の実行器を差し替え可能な境界として作り、未検出を明示して返す（§25 の一段目）	docs/design/issue-034-035-runner-boundary.md
-E323	311	450	Issue #37 ComfyUI ワークフローの検査: ノードの型・リンクの整合・循環を検査する純粋な関数（実行はしない）	docs/design/issue-037-comfy-workflow.md
-E324	312	350	Issue #36 SDXL 生成の入力検査: プロンプト・画像サイズ（8 の倍数）・ステップ数の範囲を検査する純粋な関数	docs/design/issue-036-sdxl-input.md
 E325	313	350	Issue #45 判定モデルの集計規則: 多数決・閾値・同点の扱いを決める純粋な関数（モデルは動かさない）	docs/design/issue-045-judgment-rule.md

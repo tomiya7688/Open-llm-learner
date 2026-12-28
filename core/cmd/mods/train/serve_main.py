@@ -56,6 +56,8 @@ LEARN_OPS = LEARN_OPS + ("utility_resource_decide", "utility_task_apply", "utili
 LEARN_OPS = LEARN_OPS + ("utility_memory_plan",)  # 利用者の補助機能の第十五陣（メモリ計画）。学習画面の選択欄から呼ぶ
 LEARN_OPS = LEARN_OPS + ("utility_action_search", "utility_action_combine", "utility_score_aggregate", "utility_retention_check", "utility_recycle_plan", "utility_capability_match", "utility_usage_profile", "utility_export_plan",)  # 利用者の補助機能の第十六陣（8 op）。学習画面の選択欄から POST /ops/<name> で呼ぶ
 LEARN_OPS = LEARN_OPS + ("utility_layer_stream", "utility_expert_cache", "utility_lora_plan",)  # 利用者の補助機能の第十六陣（逐次読込の計画・3 op）
+LEARN_OPS = LEARN_OPS + ("utility_safetensors_header", "utility_gguf_header", "utility_script_check", "utility_comfy_check", "utility_image_input_check",)  # 利用者の補助機能の第十七陣（5 op）
+LEARN_OPS = LEARN_OPS + ("utility_pt_safe_check",)  # 利用者の補助機能の第十七陣（pt の検査・1 op）
 LEARN_OPS = LEARN_OPS + ("utility_selective_scan", "utility_delta_update", "utility_weight_share", "utility_early_exit", "utility_apply_rules", "utility_local_next", "utility_strategy", "utility_cache_rate", "utility_pareto", "utility_budget_best", "utility_space_count", "utility_space_mix", "utility_paired_win", "utility_forgetting", "utility_segment", "utility_char_class",)  # 利用者の補助機能の第十一陣（16 op）。学習画面の選択欄から POST /ops/<name> で呼ぶ
 LEARN_OPS = LEARN_OPS + ("utility_causal_check", "utility_hw_profile", "utility_resource_budget", "utility_bench_summary", "utility_iter_budget", "utility_ngram_plan", "utility_op_chain", "utility_preset_hw", "utility_logic_gate", "utility_ternary", "utility_hdc", "utility_shift", "utility_contamination", "utility_dedupe", "utility_distill_mix", "utility_capacity_schedule", "utility_budget_alloc", "utility_entropy", "utility_adaptive_steps",)  # 利用者の補助機能の第十陣（19 op）。学習画面の選択欄から POST /ops/<name> で呼ぶ
 LEARN_OPS = LEARN_OPS + ("diffusion_generate",)  # 学習画面の拡散の生成（W21。gui/learn/app.js）
@@ -1091,6 +1093,24 @@ def with_ops(base):
             import assist_ops_issue_be
             for assist_issue_be_name, assist_issue_be_func in assist_ops_issue_be.OPS.items():  # 利用者の補助機能の第十六陣（be組）の op。学習の状態には触れない
                 trainer.OPS.setdefault(assist_issue_be_name, assist_issue_be_func)
+            import assist_ops_issue_bi
+            for assist_issue_bi_name, assist_issue_bi_func in assist_ops_issue_bi.OPS.items():  # 利用者の補助機能の第十七陣（bi組）の op。学習の状態には触れない
+                trainer.OPS.setdefault(assist_issue_bi_name, assist_issue_bi_func)
+            import assist_ops_issue_bj
+            for assist_issue_bj_name, assist_issue_bj_func in assist_ops_issue_bj.OPS.items():  # 利用者の補助機能の第十七陣（bj組）の op。学習の状態には触れない
+                trainer.OPS.setdefault(assist_issue_bj_name, assist_issue_bj_func)
+            import assist_ops_issue_bl
+            for assist_issue_bl_name, assist_issue_bl_func in assist_ops_issue_bl.OPS.items():  # 利用者の補助機能の第十七陣（bl組）の op。学習の状態には触れない
+                trainer.OPS.setdefault(assist_issue_bl_name, assist_issue_bl_func)
+            import assist_ops_issue_bm
+            for assist_issue_bm_name, assist_issue_bm_func in assist_ops_issue_bm.OPS.items():  # 利用者の補助機能の第十七陣（bm組）の op。学習の状態には触れない
+                trainer.OPS.setdefault(assist_issue_bm_name, assist_issue_bm_func)
+            import assist_ops_issue_bn
+            for assist_issue_bn_name, assist_issue_bn_func in assist_ops_issue_bn.OPS.items():  # 利用者の補助機能の第十七陣（bn組）の op。学習の状態には触れない
+                trainer.OPS.setdefault(assist_issue_bn_name, assist_issue_bn_func)
+            import assist_ops_issue_bk
+            for assist_issue_bk_name, assist_issue_bk_func in assist_ops_issue_bk.OPS.items():  # 利用者の補助機能の第十七陣（bk組）の op。学習の状態には触れない
+                trainer.OPS.setdefault(assist_issue_bk_name, assist_issue_bk_func)
             import assist_ops_issue_ad
             for assist_issue_ad_name, assist_issue_ad_func in assist_ops_issue_ad.OPS.items():  # 利用者の補助機能の第十四陣（ad組）の op。学習の状態には触れない
                 trainer.OPS.setdefault(assist_issue_ad_name, assist_issue_ad_func)

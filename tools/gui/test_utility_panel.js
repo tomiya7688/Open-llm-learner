@@ -47,7 +47,9 @@ const UT_OPS = ['utility_causal_check', 'utility_hw_profile', 'utility_resource_
 const SM_OPS = ['utility_semnet_spread', 'utility_semnet_top', 'utility_tsn_compare', 'utility_tsn_plan', 'utility_grid', 'utility_combo_top', 'utility_ema', 'utility_memory_write'];
 // 第十六陣の補助機能（7 個。末尾の (nx-a)〜(nx-e) の試験で確かめる）
 const NX_OPS = ['utility_rule_conflicts', 'utility_weighted_neighbors', 'utility_shard_lookup', 'utility_shard_size', 'utility_stop_compare', 'utility_activation_bytes', 'utility_estimate_check'];
-const baseOps = ops.filter((n) => WR_OPS.indexOf(n) < 0 && TX_OPS.indexOf(n) < 0&& R14_OPS.indexOf(n) < 0 &&G12_OPS.indexOf(n) < 0 && H06_OPS.indexOf(n) < 0 && W17_OPS.indexOf(n) < 0 && MR_OPS.indexOf(n) < 0 && GB_OPS.indexOf(n) < 0 && RW_OPS.indexOf(n) < 0 && PF_OPS.indexOf(n) < 0 && IMG_OPS.indexOf(n) < 0 && LC_OPS.indexOf(n) < 0 && N303_OPS.indexOf(n) < 0 && N304_OPS.indexOf(n) < 0 && LO_OPS.indexOf(n) < 0 && VR_OPS.indexOf(n) < 0 && UM_OPS.indexOf(n) < 0 && UT_OPS.indexOf(n) < 0 && SM_OPS.indexOf(n) < 0 && NX_OPS.indexOf(n) < 0);
+// 第十七陣の補助機能（8 個。末尾の (s17-a)〜(s17-c) の試験で確かめる）
+const S17_OPS = ['utility_action_search', 'utility_action_combine', 'utility_score_aggregate', 'utility_retention_check', 'utility_recycle_plan', 'utility_capability_match', 'utility_usage_profile', 'utility_export_plan'];
+const baseOps = ops.filter((n) => WR_OPS.indexOf(n) < 0 && TX_OPS.indexOf(n) < 0&& R14_OPS.indexOf(n) < 0 &&G12_OPS.indexOf(n) < 0 && H06_OPS.indexOf(n) < 0 && W17_OPS.indexOf(n) < 0 && MR_OPS.indexOf(n) < 0 && GB_OPS.indexOf(n) < 0 && RW_OPS.indexOf(n) < 0 && PF_OPS.indexOf(n) < 0 && IMG_OPS.indexOf(n) < 0 && LC_OPS.indexOf(n) < 0 && N303_OPS.indexOf(n) < 0 && N304_OPS.indexOf(n) < 0 && LO_OPS.indexOf(n) < 0 && VR_OPS.indexOf(n) < 0 && UM_OPS.indexOf(n) < 0 && UT_OPS.indexOf(n) < 0 && SM_OPS.indexOf(n) < 0 && NX_OPS.indexOf(n) < 0 && S17_OPS.indexOf(n) < 0);
 
 
 // 12 個の op の正常系の入力（欄の値は画面と同じく文字列）と、期待する要求の形
@@ -1416,4 +1418,103 @@ test('(nx-e) 第十六陣の補助機能（7 個）: 未知の選択肢と未知
   assert.strictEqual(bad.ok, false);
   assert.strictEqual(bad.errors.dtype, `${panel.labelOf('utility_activation_bytes', 'dtype')}は一覧から選んでください`);
   assert.strictEqual(panel.validateUtility('utility_shard_nope', NX_CASES.utility_shard_lookup.values).ok, false);
+});
+
+// 第十七陣の正常系の入力（欄の値は画面と同じく文字列）と、期待する要求の形
+const S17_CASES = {
+  utility_action_search: { values: { text: ' 要約 ' }, req: { text: '要約' } },
+  utility_action_combine: { values: { first: ' a ', second: 'b' }, req: { first: 'a', second: 'b' } },
+  utility_score_aggregate: {
+    values: { scores: '{"acc": 0.9, "f1": 0.8}', weights: '{"acc": 1, "f1": 2}', missing: 'zero' },
+    req: { scores: { acc: 0.9, f1: 0.8 }, weights: { acc: 1, f1: 2 }, missing: 'zero' },
+  },
+  utility_retention_check: {
+    values: { before: '{"acc": 0.9}', after: '{"acc": 0.88}', tolerance: '0.05', rare: '' },
+    req: { before: { acc: 0.9 }, after: { acc: 0.88 }, tolerance: 0.05 },
+  },
+  utility_recycle_plan: {
+    values: { units: '[{"name": "a"}]', budget_params: '1000', rounds: '2' },
+    req: { units: [{ name: 'a' }], budget_params: 1000, rounds: 2 },
+  },
+  utility_capability_match: {
+    values: { records: '[{"model": "m1", "capabilities": {"code": 1}}]', required: '{"code": 1}' },
+    req: { records: [{ model: 'm1', capabilities: { code: 1 } }], required: { code: 1 } },
+  },
+  utility_usage_profile: {
+    values: { records: '[{"use": "要約", "count": 3}]', top: '' }, req: { records: [{ use: '要約', count: 3 }] },
+  },
+  utility_export_plan: {
+    values: { source: ' safetensors ', target: 'gguf', quant: 'q4_0' },
+    req: { source: 'safetensors', target: 'gguf', quant: 'q4_0' },
+  },
+};
+
+// 第十七陣の型・範囲・選択の誤り（op ごとに、誤った欄の名前と入力）
+const S17_BAD = [
+  ['utility_action_search', { text: '' }, 'text'],
+  ['utility_action_combine', { first: 'a', second: ' ' }, 'second'],
+  ['utility_score_aggregate', { scores: '[1]', weights: '{}' }, 'scores'],
+  ['utility_score_aggregate', { scores: '{}', weights: '{}', missing: 'max' }, 'missing'],
+  ['utility_retention_check', { before: '{}', after: '{}', tolerance: 'abc' }, 'tolerance'],
+  ['utility_retention_check', { before: '{}', after: '{}', tolerance: '0.1', rare: '{}' }, 'rare'],
+  ['utility_recycle_plan', { units: '[1]', budget_params: '-1', rounds: '1' }, 'budget_params'],
+  ['utility_recycle_plan', { units: '[1]', budget_params: '10', rounds: '0' }, 'rounds'],
+  ['utility_recycle_plan', { units: '{}', budget_params: '10', rounds: '1' }, 'units'],
+  ['utility_capability_match', { records: '[{"model": "", "capabilities": {}}]', required: '{}' }, 'records'],
+  ['utility_capability_match', { records: '[{"model": "m", "capabilities": []}]', required: '{}' }, 'records'],
+  ['utility_capability_match', { records: '[{"model": "m", "capabilities": {}}]', required: '[1]' }, 'required'],
+  ['utility_usage_profile', { records: '[{"use": "要約", "count": "3"}]', top: '' }, 'records'],
+  ['utility_usage_profile', { records: '[{"use": "要約", "count": 3}]', top: 'x' }, 'top'],
+  ['utility_export_plan', { source: 'a', target: 'b', quant: '' }, 'quant'],
+];
+
+test('(s17-a) 第十七陣の補助機能（8 個）: 正常系は要求の形が合い、任意の欄は省けば要求に入らない', () => {
+  for (const name of S17_OPS) {
+    assert.ok(ops.indexOf(name) >= 0, `${name} は UTILITY_OPS にある`);
+    assert.ok(typeof panel.UTILITY_TITLES[name] === 'string' && panel.UTILITY_TITLES[name].length > 0, `${name} に文言がある`);
+    const keys = panel.UTILITY_FIELDS[name].map((f) => f.key);
+    assert.ok(keys.length > 0, `${name} に欄がある`);
+    const c = S17_CASES[name];
+    assert.ok(c, `正常系の入力がある: ${name}`);
+    const chk = panel.validateUtility(name, c.values);
+    assert.strictEqual(chk.ok, true, `${name} は通る: ${JSON.stringify(chk.errors)}`);
+    assert.deepStrictEqual(chk.req, c.req, `${name} の要求`);
+    for (const k of Object.keys(c.values)) {
+      assert.ok(keys.indexOf(k) >= 0, `${name} の欄に ${k} がある`);
+    }
+  }
+  // 任意の欄に値があれば要求に入る（上位の件数・欠けた評価値の扱い・まれな項目）
+  const top = panel.validateUtility('utility_usage_profile', { ...S17_CASES.utility_usage_profile.values, top: '5' });
+  assert.strictEqual(top.ok, true, JSON.stringify(top.errors));
+  assert.deepStrictEqual(top.req, { records: [{ use: '要約', count: 3 }], top: 5 });
+  const rare = panel.validateUtility('utility_retention_check', { ...S17_CASES.utility_retention_check.values, rare: '["acc"]' });
+  assert.strictEqual(rare.ok, true, JSON.stringify(rare.errors));
+  assert.deepStrictEqual(rare.req.rare, ['acc']);
+  const noMissing = panel.validateUtility('utility_score_aggregate', { ...S17_CASES.utility_score_aggregate.values, missing: '' });
+  assert.strictEqual(noMissing.ok, true);
+  assert.strictEqual(Object.prototype.hasOwnProperty.call(noMissing.req, 'missing'), false);
+});
+
+test('(s17-b) 第十七陣の補助機能（8 個）: 空の入力は 8 個すべてで拒否され、画面の文言が errors に入る', () => {
+  for (const name of S17_OPS) {
+    const chk = panel.validateUtility(name, {});
+    assert.strictEqual(chk.ok, false, `${name} は空を拒否する`);
+    assert.deepStrictEqual(chk.req, {}, `${name} は要求を作らない`);
+    const keys = Object.keys(chk.errors);
+    assert.ok(keys.length > 0, `${name} に errors がある`);
+    for (const k of keys) {
+      assert.strictEqual(typeof chk.errors[k], 'string');
+      assert.ok(chk.errors[k].length > 0, `${name}.${k} の文言が空でない`);
+    }
+  }
+});
+
+test('(s17-c) 第十七陣の補助機能（8 個）: 型・範囲・選択の誤りは errors に入り、要求は作られない。未知の op 名は拒否される', () => {
+  for (const [name, values, key] of S17_BAD) {
+    const chk = panel.validateUtility(name, values);
+    assert.strictEqual(chk.ok, false, `${name}.${key} の誤りは拒否する`);
+    assert.deepStrictEqual(chk.req, {}, `${name} は要求を作らない`);
+    assert.ok(typeof chk.errors[key] === 'string' && chk.errors[key].length > 0, `${name} の errors に ${key} の文言が入る: ${JSON.stringify(chk.errors)}`);
+  }
+  assert.strictEqual(panel.validateUtility('utility_export_plan_nope', S17_CASES.utility_export_plan.values).ok, false);
 });
