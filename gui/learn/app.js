@@ -2524,6 +2524,59 @@
     });
   }
 
+  // {"責務":"計算の関数の欄を動かす。一覧を読み、探す語で絞り、選んだ関数を引数の JSON で utility_call に送る","処理":["一覧を utility_call_list から読み選択欄に入れる","探す語が変わったら絞り込んで選択欄を作り直す","実行で引数を検査し、通れば utility_call を呼んで結果を出す"],"引数":{},"戻り値":"なし","エラー":"一覧の読込や実行の失敗は欄の文に出す"}
+  (function initCallFunctions() {
+    var V = window.OllUtilityCallView;
+    var all = [];
+    var qEl = document.getElementById("ucall-q");
+    var listEl = document.getElementById("ucall-list");
+    var argsEl = document.getElementById("ucall-args");
+    var statusEl = document.getElementById("ucall-status");
+    var outEl = document.getElementById("ucall-out");
+    function refresh() {
+      listEl.textContent = "";
+      V.filterEntries(all, qEl.value, 200).forEach(function (e) {
+        var opt = document.createElement("option");
+        opt.value = String(all.indexOf(e));
+        opt.textContent = V.describeEntry(e);
+        listEl.appendChild(opt);
+      });
+    }
+    function selected() {
+      var i = parseInt(listEl.value, 10);
+      return isNaN(i) ? null : all[i];
+    }
+    callOp("utility_call_list", {}).then(function (res) {
+      var payload = res && res.result !== undefined ? res.result : res;
+      all = (payload && payload.entries) || [];
+      statusEl.textContent = "計算の関数 " + all.length + " 件を読み込みました";
+      refresh();
+    }).catch(function (e) {
+      statusEl.className = "status error";
+      statusEl.textContent = "一覧を読めませんでした: " + String(e.message || e);
+    });
+    qEl.addEventListener("input", refresh);
+    document.getElementById("ucall-run").addEventListener("click", function () {
+      var e = selected();
+      var chk = V.buildCallRequest(e, argsEl.value);
+      if (!chk.ok) {
+        statusEl.className = "status error";
+        statusEl.textContent = Object.keys(chk.errors).map(function (k) { return chk.errors[k]; }).join("。");
+        return;
+      }
+      statusEl.className = "status";
+      statusEl.textContent = "実行しています…";
+      callOp("utility_call", chk.req).then(function (res) {
+        var payload = res && res.result !== undefined ? res.result : res;
+        outEl.textContent = JSON.stringify(payload, null, 2);
+        statusEl.textContent = payload && payload.error ? payload.error : "結果を表示しました";
+      }).catch(function (err) {
+        statusEl.className = "status error";
+        statusEl.textContent = "失敗しました: " + String(err.message || err);
+      });
+    });
+  })();
+
   (function initUtilityPanel() {
     var UP = window.OllUtilityPanel;
     var sel = document.getElementById("util-op");

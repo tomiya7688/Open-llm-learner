@@ -59,6 +59,7 @@ LEARN_OPS = LEARN_OPS + ("utility_layer_stream", "utility_expert_cache", "utilit
 LEARN_OPS = LEARN_OPS + ("utility_safetensors_header", "utility_gguf_header", "utility_script_check", "utility_comfy_check", "utility_image_input_check",)  # 利用者の補助機能の第十七陣（5 op）
 LEARN_OPS = LEARN_OPS + ("utility_pt_safe_check",)  # 利用者の補助機能の第十七陣（pt の検査・1 op）
 LEARN_OPS = LEARN_OPS + ("utility_call",)  # 利用者の計算の関数を一覧から呼ぶ（第十八陣）
+LEARN_OPS = LEARN_OPS + ("utility_call_list",)  # 計算の関数の一覧（画面の検索欄用、第十八陣）
 LEARN_OPS = LEARN_OPS + ("utility_selective_scan", "utility_delta_update", "utility_weight_share", "utility_early_exit", "utility_apply_rules", "utility_local_next", "utility_strategy", "utility_cache_rate", "utility_pareto", "utility_budget_best", "utility_space_count", "utility_space_mix", "utility_paired_win", "utility_forgetting", "utility_segment", "utility_char_class",)  # 利用者の補助機能の第十一陣（16 op）。学習画面の選択欄から POST /ops/<name> で呼ぶ
 LEARN_OPS = LEARN_OPS + ("utility_causal_check", "utility_hw_profile", "utility_resource_budget", "utility_bench_summary", "utility_iter_budget", "utility_ngram_plan", "utility_op_chain", "utility_preset_hw", "utility_logic_gate", "utility_ternary", "utility_hdc", "utility_shift", "utility_contamination", "utility_dedupe", "utility_distill_mix", "utility_capacity_schedule", "utility_budget_alloc", "utility_entropy", "utility_adaptive_steps",)  # 利用者の補助機能の第十陣（19 op）。学習画面の選択欄から POST /ops/<name> で呼ぶ
 LEARN_OPS = LEARN_OPS + ("diffusion_generate",)  # 学習画面の拡散の生成（W21。gui/learn/app.js）

@@ -591,6 +591,23 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
     <p id="up-out" class="status" role="status" aria-live="polite"></p>
   </section>
 
+  <section aria-labelledby="ucall-h">
+    <h2 id="ucall-h">計算の関数を探して実行</h2>
+    <p class="status">名前や説明の一部を入れて、関数を探します。引数は JSON（例: {"x": 1}）で書きます。一覧にない関数は呼べません。</p>
+    <div class="grid">
+      <label for="ucall-q">探す語</label>
+      <input id="ucall-q" type="search" autocomplete="off" placeholder="例: 加算、twice">
+      <label for="ucall-list">関数</label>
+      <select id="ucall-list" size="6"></select>
+      <label for="ucall-args">引数（JSON）</label>
+      <textarea id="ucall-args" rows="3" placeholder="{}"></textarea>
+    </div>
+    <div class="toolbar">
+      <button id="ucall-run" type="button" class="primary">実行</button>
+    </div>
+    <p id="ucall-status" class="status" role="status" aria-live="polite"></p>
+    <pre id="ucall-out" class="result-text" aria-label="計算の関数の結果" style="white-space:pre-wrap"></pre>
+  </section>
   <section aria-labelledby="util-h">
     <h2 id="util-h">補助機能</h2>
     <p class="status">単位換算・和暦・表記の検査・伏せ字・差分・写真の位置の削除・年表・GeoJSON と STL の要約・発言の区間・片手の操作・注釈の配置を呼べます。加えて、買い物リスト・単語帳・締め切り・目次・読みやすさ・表の検査・長文の分割・JSONL の検査・説明文・損失の傾き・反復練習の間隔・プリセットの提案・文献の検索と書式・番号の検査を呼べます。入力は送る前に検査します。結果は読むだけで、学習の状態は変わりません。</p>
@@ -740,6 +757,7 @@ summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-mu
 <script src="/learn/static/eviction_panel.js"></script>
 <script src="/learn/static/evacuation_plan_form.js"></script>
 <script src="/learn/static/utility_panel.js"></script>
+<script src="/learn/static/utility_call_view.js"></script>
 <script src="/learn/static/resume_button.js"></script>
 <script src="/learn/static/fetch_stage.js"></script>
 <script src="/learn/static/op_result_view.js"></script>

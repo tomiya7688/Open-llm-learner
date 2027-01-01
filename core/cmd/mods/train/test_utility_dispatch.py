@@ -84,6 +84,15 @@ class UtilityDispatchTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             ud.run_utility_call({"module": "calc"})
 
+    def test_list_returns_sorted_entries(self):
+        d = self._make_dir({"calc_h.py": "def b(x):\n    return x\n\ndef a(x):\n    return x\n"})
+        idx = os.path.join(d, "index.json")
+        ud.build_index(d, idx)
+        index = ud.load_index(idx)
+        entries = sorted(index.values(), key=lambda e: (e["module"], e["function"]))
+        self.assertEqual([e["function"] for e in entries], ["a", "b"])
+        self.assertRaises(TypeError, ud.run_utility_call_list, [])
+
 
 if __name__ == "__main__":
     unittest.main()

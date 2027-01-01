@@ -89,5 +89,13 @@ def run_utility_call(params):
     index = load_index(os.path.join(base_dir, "utility_index.json"))
     return call_utility(index, base_dir, params["module"], params["function"], params.get("kwargs", {}))
 
-# {"責務":"補助操作の登録表（utility_call のみ）","処理":["名前と関数を対応させる"],"引数":{},"戻り値":"名前から関数への辞書","エラー":"なし"}
-OPS = {"utility_call": run_utility_call}
+# {"責務":"一覧に載った関数の一覧を返す（画面の検索欄用）","処理":["既定の utility_index.json を読む","entries をそのまま返す"],"引数":{},"戻り値":"{\"entries\": [...]}","エラー":"一覧が無い・壊れている時は ValueError（日本語）"}
+def run_utility_call_list(params):
+    if params is not None and not isinstance(params, dict):
+        raise TypeError("params は辞書で渡してください")
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    index = load_index(os.path.join(base_dir, "utility_index.json"))
+    return {"entries": sorted(index.values(), key=lambda e: (e["module"], e["function"]))}
+
+# {"責務":"補助操作の登録表（一覧の取得と呼び出し）","処理":["名前と関数を対応させる"],"引数":{},"戻り値":"名前から関数への辞書","エラー":"なし"}
+OPS = {"utility_call": run_utility_call, "utility_call_list": run_utility_call_list}
