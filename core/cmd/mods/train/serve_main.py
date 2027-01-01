@@ -58,6 +58,7 @@ LEARN_OPS = LEARN_OPS + ("utility_action_search", "utility_action_combine", "uti
 LEARN_OPS = LEARN_OPS + ("utility_layer_stream", "utility_expert_cache", "utility_lora_plan",)  # 利用者の補助機能の第十六陣（逐次読込の計画・3 op）
 LEARN_OPS = LEARN_OPS + ("utility_safetensors_header", "utility_gguf_header", "utility_script_check", "utility_comfy_check", "utility_image_input_check",)  # 利用者の補助機能の第十七陣（5 op）
 LEARN_OPS = LEARN_OPS + ("utility_pt_safe_check",)  # 利用者の補助機能の第十七陣（pt の検査・1 op）
+LEARN_OPS = LEARN_OPS + ("utility_call",)  # 利用者の計算の関数を一覧から呼ぶ（第十八陣）
 LEARN_OPS = LEARN_OPS + ("utility_selective_scan", "utility_delta_update", "utility_weight_share", "utility_early_exit", "utility_apply_rules", "utility_local_next", "utility_strategy", "utility_cache_rate", "utility_pareto", "utility_budget_best", "utility_space_count", "utility_space_mix", "utility_paired_win", "utility_forgetting", "utility_segment", "utility_char_class",)  # 利用者の補助機能の第十一陣（16 op）。学習画面の選択欄から POST /ops/<name> で呼ぶ
 LEARN_OPS = LEARN_OPS + ("utility_causal_check", "utility_hw_profile", "utility_resource_budget", "utility_bench_summary", "utility_iter_budget", "utility_ngram_plan", "utility_op_chain", "utility_preset_hw", "utility_logic_gate", "utility_ternary", "utility_hdc", "utility_shift", "utility_contamination", "utility_dedupe", "utility_distill_mix", "utility_capacity_schedule", "utility_budget_alloc", "utility_entropy", "utility_adaptive_steps",)  # 利用者の補助機能の第十陣（19 op）。学習画面の選択欄から POST /ops/<name> で呼ぶ
 LEARN_OPS = LEARN_OPS + ("diffusion_generate",)  # 学習画面の拡散の生成（W21。gui/learn/app.js）
@@ -1111,6 +1112,9 @@ def with_ops(base):
             import assist_ops_issue_bk
             for assist_issue_bk_name, assist_issue_bk_func in assist_ops_issue_bk.OPS.items():  # 利用者の補助機能の第十七陣（bk組）の op。学習の状態には触れない
                 trainer.OPS.setdefault(assist_issue_bk_name, assist_issue_bk_func)
+            import utility_dispatch
+            for utility_name, utility_func in utility_dispatch.OPS.items():  # 未接続の計算の関数を一覧から呼ぶ（第十八陣）。一覧にない関数は呼ばない
+                trainer.OPS.setdefault(utility_name, utility_func)
             import assist_ops_issue_ad
             for assist_issue_ad_name, assist_issue_ad_func in assist_ops_issue_ad.OPS.items():  # 利用者の補助機能の第十四陣（ad組）の op。学習の状態には触れない
                 trainer.OPS.setdefault(assist_issue_ad_name, assist_issue_ad_func)
