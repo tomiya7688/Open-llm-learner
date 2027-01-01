@@ -16,6 +16,7 @@ EXCLUDES=(
   ':(exclude)*.pb.go'
   ':(exclude)*__pycache__*'
   ':(exclude)*.pyc'
+  ':(exclude)*utility_index.json'  # 関数の一覧は生成物（tools/cloud/build_utility_index.py）なので量に入れない
   ':(exclude)*.pdf'
   ':(exclude)*.png'
   ':(exclude)*.jpg'
