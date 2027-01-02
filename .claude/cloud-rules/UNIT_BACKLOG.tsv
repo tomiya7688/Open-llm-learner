@@ -1,6 +1,4 @@
 # id	順番	見積もり行数	作業（目標と設計書）	設計書
-E314	302	550	Issue #52・#53・#54 層の逐次読込と専門家の入れ替え（LRU）、LoRA 学習の段取りの計画（実際の読込はしない）	docs/design/issue-052-054-streaming-plan.md
-E325	313	350	Issue #45 判定モデルの集計規則: 多数決・閾値・同点の扱いを決める純粋な関数（モデルは動かさない）	docs/design/issue-045-judgment-rule.md
 R201	201	150	実機の試験: safetensors_header を、公式ライブラリで作った実ファイルに対して試験する（venv が無い環境では飛ばす）	docs/design/issue-066-safetensors-header.md
 R202	202	150	実機の試験: gguf_header を、公開の GGUF（先頭 24 バイト）に対して試験する（ファイルが無い環境では飛ばす）	docs/design/issue-062-gguf-header.md
 R203	203	200	実行器の配線: 実際の実行系（ruby・luau）を SubprocessRunner で呼ぶ op を追加し、LEARN_OPS と試験に入れる	docs/design/issue-034-035-runner-boundary.md
