@@ -1,6 +1,6 @@
 # Luau・Ruby の実行器の境界（Issue #34・#35）
 
-> 状態: 段階1（境界と既定の実行器）を実装済み。実機での実行は未検証です。
+> 状態: 段階1（境界と既定の実行器）と段階2（実際の実行系を呼ぶ実行器）を実装済み。Ruby と Luau の実行はこの環境で確認済みです。Core 経由の試験と cancel は未実施です。
 
 > 実機の試験は §25 の手順に従い、未実行の時は「未検証」と書きます。
 
@@ -167,7 +167,11 @@ Luau と Ruby の実機での実行は、利用者の計算機でしか行えま
 
 ### 実機の試験結果
 
-- 状態: 未検証。この環境では実行系を起動していないため、結果は無い。
+- 状態: 実行系を導入して確認済み（この環境。Ruby と Luau）。
+- Ruby 3.3.6: `script_runner_real.SubprocessRunner("ruby", ".rb").run("puts 1 + 2")` の結果は `{ok: True, result: "3"}`。未検出・例外・時間切れも、例外にせず `ok: False` と理由で返ることを確認した。
+- Luau: ソース（luau-lang/luau の shallow clone）を cmake で Release ビルドし、`luau` を作成した。`luau t.luau`（`print(1 + 2)`）の標準出力は `3`。`SubprocessRunner("luau", ".luau")` でも `{ok: True, result: "3"}`。
+- 試験: `test_script_runner_real`（6 件。luau が無い時は 1 件を飛ばす）。PATH に luau を入れた状態で 6 件 OK。
+- 未実施: 段階3の 5（他の MOD を Core 経由で呼ぶ試験、cancel の試験）。これは Core の実装を要するため、次の単位で行う。
 
 ## 関連
 

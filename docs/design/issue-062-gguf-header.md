@@ -6,7 +6,9 @@
 
 本書は、Canonical model を llama.cpp で直接利用できる Runtime Export として出力する前段の検査を定めます。対象は GGUF ファイルの先頭 24 バイト（マジック・版・テンソル件数・metadata 件数）です。検査は `core/cmd/mods/train/gguf_header.py` の `check_header` が行い、バイト列だけを受け取って dict を返します。学習画面からは `assist_ops_issue_bj.py` の `utility_gguf_header` 操作として呼び出します。形式の問題は例外にせず `problems` に日本語で並べます。ファイルの読込、テンソルの読込、llama.cpp の実行は本書の範囲に含めず、§6 の未対応に記します。
 
-> 実機の試験（llama.cpp でのロードと推論）は本書の範囲外です。実機で確かめるまでは「未検証」と書きます。
+> 実機の試験（llama.cpp でのロードと推論）の結果:
+> - 確認済み: 公開の GGUF モデル（ggml-org/models の stories260K.gguf、1.1MB）を、この環境の llama.cpp（CPU ビルド、llama-cli）で読み込み、本文を生成した（終了コード 0）。`utility_gguf_header` の検査は、その先頭 24 バイトで問題なし（版 3・テンソル 48・メタデータ 19）。壊れた版（0）は問題として検出した。
+> - 未検証: アプリ自身の書き出し（`trainer.write_gguf` / `export_gguf`）の出力。この処理は torch を要し、この環境の空き（約 2.5GB）では torch を入れられないため、動かせなかった。完了条件（アプリの出力を llama.cpp でロード・推論）は、まだ満たしていない。
 
 ## 1. 目的
 
