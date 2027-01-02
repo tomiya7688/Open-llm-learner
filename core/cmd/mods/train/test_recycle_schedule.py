@@ -42,7 +42,8 @@ class PlanRecycleTest(unittest.TestCase):
         self.assertEqual(plan["rounds"][0]["recycle"], ["b", "c", "a"])
         self.assertEqual(plan["rounds"][0]["kept"], [])
         self.assertEqual(plan["rounds"][0]["params_after"], 0)
-        self.assertTrue(plan["within_budget"])
+        self.assertEqual(plan["oversized"], ["a"])
+        self.assertFalse(plan["within_budget"])
 
     # 使用率が同じ単位は名前順に並ぶことを確かめる。
     def test_ties_broken_by_name(self):
@@ -54,11 +55,27 @@ class PlanRecycleTest(unittest.TestCase):
         plan = recycle_schedule.plan_recycle(units, 200, 1)
         self.assertEqual(plan["rounds"][0]["recycle"], ["k"])
 
-    # 単位を全部取り除いても予算に届かない時は within_budget が偽になることを確かめる。
-    def test_budget_zero_recycles_all_and_is_within(self):
+    # 予算 0 では全部が取り除かれ、予算を超える単位（params が 0 より大きい単位）は oversized に入り within_budget は偽になることを確かめる。
+    def test_budget_zero_recycles_all_and_flags_oversized(self):
         plan = recycle_schedule.plan_recycle(self.units, 0, 1)
         self.assertEqual(sorted(plan["rounds"][0]["recycle"]), ["a", "b", "c"])
         self.assertEqual(plan["rounds"][0]["params_after"], 0)
+        expected = sorted(u["name"] for u in self.units if u["params"] > 0)
+        self.assertEqual(plan["oversized"], expected)
+        self.assertEqual(plan["within_budget"], not expected)
+
+    # 一つの単位が予算を単独で超えると within_budget は偽になり、その名前が oversized に入ることを確かめる（以前は常に真だった）。
+    def test_single_oversized_unit_makes_not_within(self):
+        units = [{"name": "big", "params": 100, "usage": 0.9}, {"name": "small", "params": 1, "usage": 0.1}]
+        plan = recycle_schedule.plan_recycle(units, 10, 1)
+        self.assertEqual(plan["oversized"], ["big"])
+        self.assertFalse(plan["within_budget"])
+
+    # 予算ちょうどの単位は超えないので、oversized は空で within_budget は真になることを確かめる。
+    def test_unit_equal_to_budget_is_within(self):
+        units = [{"name": "exact", "params": 10, "usage": 0.5}]
+        plan = recycle_schedule.plan_recycle(units, 10, 1)
+        self.assertEqual(plan["oversized"], [])
         self.assertTrue(plan["within_budget"])
 
     # 空の単位の列では何も起きず、予算以内と判定されることを確かめる。

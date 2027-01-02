@@ -57,7 +57,7 @@ def _recycle_one_round(working, budget_params):
     return recycled, kept, total
 
 
-# {"責務":"複数ラウンドの再利用計画を立て、予算内に収まるかを判定する","処理":["units と予算と回数を検査する","ラウンドごとに前のラウンドで残った単位へ同じ規則を適用する","再利用された単位は以後のラウンドの候補にしない","最後の合計が予算以下なら within_budget を真にする"],"引数":{"units":"単位の列。各要素は name（文字列）・params（0 以上の整数）・usage（0 から 1 の数）","budget_params":"総パラメータ予算（0 以上の整数）","rounds":"計画するラウンド数（1 以上の整数）"},"戻り値":"{\"rounds\": [{\"round\", \"recycle\", \"kept\", \"params_after\"}], \"within_budget\": bool}","副作用":"なし","エラー":"型・範囲が不正、または名前が重複する時は ValueError"}
+# {"責務":"複数ラウンドの再利用計画を立て、予算内に収まるかを判定する（予算を単独で超える単位が無い時だけ収まる）","処理":["units と予算と回数を検査する","ラウンドごとに前のラウンドで残った単位へ同じ規則を適用する","再利用された単位は以後のラウンドの候補にしない","最後の合計が予算以下なら within_budget を真にする"],"引数":{"units":"単位の列。各要素は name（文字列）・params（0 以上の整数）・usage（0 から 1 の数）","budget_params":"総パラメータ予算（0 以上の整数）","rounds":"計画するラウンド数（1 以上の整数）"},"戻り値":"{\"rounds\": [{\"round\", \"recycle\", \"kept\", \"params_after\"}], \"within_budget\": bool}","副作用":"なし","エラー":"型・範囲が不正、または名前が重複する時は ValueError"}
 def plan_recycle(units, budget_params, rounds):
     checked = _validate_units(units)
     _validate_budget_and_rounds(budget_params, rounds)
@@ -73,5 +73,6 @@ def plan_recycle(units, budget_params, rounds):
         })
         # 次のラウンドは残った単位だけを入力にする
         working = kept
-    final_total = plan_rounds[-1]["params_after"]
-    return {"rounds": plan_rounds, "within_budget": final_total <= budget_params}
+    # 予算を一つの単位だけで超えるものは、どの順で取り除いても常駐できない（#89 の判定の修正）
+    oversized = sorted(unit["name"] for unit in checked if unit["params"] > budget_params)
+    return {"rounds": plan_rounds, "oversized": oversized, "within_budget": not oversized}

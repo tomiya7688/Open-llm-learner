@@ -70,7 +70,8 @@ params_after = Σ params(k)      （k は kept の単位）
 全体の判定は次のとおりです。
 
 ```
-within_budget = (最後のラウンドの params_after <= budget_params)
+oversized = 予算を単独で超える単位の名前（params > budget_params）
+within_budget = (oversized が空)
 ```
 
 ### 出力
@@ -83,7 +84,8 @@ within_budget = (最後のラウンドの params_after <= budget_params)
     {"round": 1, "recycle": [名前...], "kept": [名前...], "params_after": 整数},
     ...
   ],
-  "within_budget": 真偽値
+  "oversized": 予算を単独で超える単位の名前の列,
+  "within_budget": 真偽値（oversized が空の時だけ真）
 }
 ```
 
@@ -108,7 +110,7 @@ within_budget = (最後のラウンドの params_after <= budget_params)
 - 入力の辞書は書き換えません。
 - 同じ入力からは、常に同じ結果が出ます（乱数や時刻を使いません）。
 
-注意点として、取り除く単位がなくなるまで合計を下げるため、この式の `within_budget` は現在の入力では常に真になります。
+注意点として、取り除く単位がなくなるまで合計を下げるため、合計の比較では判定できません。そこで判定は「予算を単独で超える単位が無いこと」に改めました（以前は常に真でした）。
 再利用で取り除いたパラメータを、後で新しい容量として予算内に戻す処理を入れた時に、この判定は意味を持ちます。
 その処理は未対応です（下の「未対応」を参照してください）。
 
@@ -159,7 +161,7 @@ cd core/cmd/mods/train && python3 -m unittest test_recycle_schedule test_assist_
 - 保持の評価（#88）、タスクの評価と採用・巻き戻し（#81、#20）は行いません。
 - capacity-demand-profile と capacity-reallocation-plan のスキーマへの適合の検査は行いません。
 - Fresh Capacity の配置（同じ場所への再成長、需要に応じた再配置、専門ブロック、MoE の expert の再利用）は行いません。
-- 再利用した合計を、新しい容量として予算内に戻す処理は行いません。そのため `within_budget` は現在の入力では常に真です。
+- 再利用した合計を、新しい容量として予算内に戻す処理は行いません。判定は `oversized` の有無で行い、予算を単独で超える単位がある時は偽になります。
 - Model Builder での Grow・Compress・Recycle の選択とは連携しません。
 
 ## 関連
