@@ -45,9 +45,10 @@ def reproducible(path):
         except OSError:
             continue
         if name.encode() in data:
-            m = URL_RE.search(data)
-            if m:
-                return True, m.group(0).decode(errors="replace")
+            # 名前を含む URL を優先する（無ければ取得元は確かめられない）
+            for m in URL_RE.finditer(data):
+                if name.encode() in m.group(0):
+                    return True, m.group(0).decode(errors="replace")
     return False, ""
 
 
@@ -58,11 +59,20 @@ def referenced(path):
     name = os.path.basename(path.rstrip("/"))
     if not name:
         return False
+    # フォルダは名前が汎用になりがち（llama.cpp など）。ソースの中の説明語と区別できないので、完全なパスだけを見る
+    if os.path.isdir(path):
+        name = path
     # 説明文（docs）は依存ではないので数えない。コード・設定だけを見る
-    r = subprocess.run(["git", "-C", REPO, "grep", "-l", "-F", "--", name, "--",
+    # 説明文（docs・コメント行・URL の中の名前）は依存ではないので数えない。コード・設定の行だけを見る
+    r = subprocess.run(["git", "-C", REPO, "grep", "-n", "-F", "--", name, "--",
                         ":(exclude)docs", ":(exclude).claude/cloud-rules"],
                        capture_output=True, text=True)
-    return r.returncode == 0 and r.stdout.strip() != ""
+    for line in r.stdout.splitlines():
+        text = line.split(":", 2)[-1].strip()
+        if text.startswith(("#", "//", "*", "/*")) or "http" in text:
+            continue
+        return True
+    return False
 
 
 # {"責務":{"judge":"一つの候補について、削除するか残すかと理由を決める"},
